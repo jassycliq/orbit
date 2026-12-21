@@ -7,7 +7,17 @@ package com.jassycliq.orbit.core.model
 data class SourceStatus(val kind: SourceKind, val setup: SourceSetup)
 
 /** The data sources Orbit knows. The user picks one in Settings › API keys. */
-enum class SourceKind { Reddit, Lemmy }
+enum class SourceKind {
+    Reddit,
+    Lemmy,
+
+    /** PieFed speaks a Lemmy-style API, so the Lemmy source serves it too (with its own instance and accounts). */
+    PieFed,
+    ;
+
+    /** Federated sources live on many servers, so the user picks one (an instance) before anything loads. */
+    val isFederated: Boolean get() = this != Reddit
+}
 
 sealed interface SourceSetup {
     /** Everything the source needs is configured. */

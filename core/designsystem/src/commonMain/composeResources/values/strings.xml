@@ -87,9 +87,10 @@
     <string name="missing_key_message">%1$s only answers apps that use their own key. Add yours to browse, vote and comment.</string>
     <string name="missing_key_action">Open API keys</string>
     <string name="missing_instance_title">Pick a %1$s instance</string>
-    <string name="missing_instance_message">%1$s is spread across many servers. Enter the one you use, like lemmy.world, to start browsing.</string>
+    <string name="missing_instance_message">%1$s is spread across many servers. Enter the one you use to start browsing.</string>
     <string name="source_reddit">Reddit</string>
     <string name="source_lemmy">Lemmy</string>
+    <string name="source_piefed">PieFed</string>
     <string name="pick_a_post">Pick a post</string>
     <string name="comments">Comments</string>
     <string name="saved">Saved</string>

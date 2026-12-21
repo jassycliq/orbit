@@ -23,7 +23,9 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.longOrNull
 
 /**
- * Maps Lemmy's API v3 views (`PostView`, `CommentView`, …) to Orbit's models. [baseUrl] is the instance the
+ * Maps Lemmy's API v3 views (`PostView`, `CommentView`, …) to Orbit's models, and PieFed's copies of them:
+ * PieFed renames a few fields (a post's `title`, a comment's `body`, a person's `user_name`/`about`, the
+ * creator's `user_id`), so those read either name. [baseUrl] is the instance the
  * app talks to (`https://lemmy.world`): people and communities from other instances get `name@host` names,
  * which is also how the API looks them up, and permalinks point at this instance.
  */
@@ -41,7 +43,7 @@ internal class LemmyJson(private val baseUrl: String) {
         val communityName = qualifiedName(community)
         return Post(
             id = id.toString(),
-            title = post.str("name").orEmpty(),
+            title = postTitle(post),
             author = qualifiedName(view.obj("creator")),
             subreddit = communityName,
             score = counts?.long("score")?.toInt() ?: 0,
@@ -54,12 +56,12 @@ internal class LemmyJson(private val baseUrl: String) {
             isSelf = url == null,
             isNsfw = post.bool("nsfw") == true || community?.bool("nsfw") == true,
             isSpoiler = false,
-            isStickied = post.bool("featured_community") == true || post.bool("featured_local") == true,
+            isStickied = post.bool("featured_community") == true || post.bool("featured_local") == true || post.bool("sticky") == true,
             flair = null,
             vote = vote(view),
             isSaved = view.bool("saved") == true,
             thumbnailUrl = thumbnail,
-            media = media(url, post.str("url_content_type"), thumbnail),
+            media = media(url, post.str("url_content_type") ?: contentTypeOf(post.str("post_type")), thumbnail),
         )
     }
 
@@ -68,7 +70,7 @@ internal class LemmyJson(private val baseUrl: String) {
 
     fun comment(view: JsonObject, depth: Int, replies: List<CommentNode> = emptyList()): CommentNode.Comment {
         val comment = view.obj("comment") ?: JsonObject(emptyMap())
-        val creatorId = comment.long("creator_id")
+        val creatorId = creatorIdOf(comment)
         return CommentNode.Comment(
             id = (comment.long("id") ?: 0).toString(),
             depth = depth,
@@ -76,7 +78,7 @@ internal class LemmyJson(private val baseUrl: String) {
             body = commentBody(comment),
             score = view.obj("counts")?.long("score")?.toInt() ?: 0,
             createdUtcSeconds = epochSeconds(comment.str("published")),
-            isSubmitter = creatorId != null && creatorId == view.obj("post")?.long("creator_id"),
+            isSubmitter = creatorId != null && creatorId == view.obj("post")?.let(::creatorIdOf),
             isStickied = comment.bool("distinguished") == true,
             vote = vote(view),
             isSaved = view.bool("saved") == true,
@@ -98,7 +100,7 @@ internal class LemmyJson(private val baseUrl: String) {
             createdUtcSeconds = epochSeconds(comment.str("published")),
             subreddit = qualifiedName(view.obj("community")),
             postId = (post?.long("id") ?: comment.long("post_id") ?: 0).toString(),
-            postTitle = post?.str("name").orEmpty(),
+            postTitle = post?.let(::postTitle).orEmpty(),
             permalink = "$baseUrl/comment/$id",
             vote = vote(view),
             isSaved = view.bool("saved") == true,
@@ -147,7 +149,7 @@ internal class LemmyJson(private val baseUrl: String) {
         return Subreddit(
             name = qualifiedName(community),
             title = community.str("title").orEmpty(),
-            subscribers = view.obj("counts")?.long("subscribers") ?: 0,
+            subscribers = view.obj("counts")?.let { it.long("subscribers") ?: it.long("subscriptions_count") } ?: 0,
             iconUrl = community.str("icon"),
             isNsfw = community.bool("nsfw") == true,
             publicDescription = community.str("description").orEmpty(),
@@ -163,17 +165,17 @@ internal class LemmyJson(private val baseUrl: String) {
             commentKarma = 0,
             createdUtcSeconds = epochSeconds(person.str("published")),
             iconUrl = person.str("avatar"),
-            description = person.str("bio").orEmpty(),
+            description = (person.str("bio") ?: person.str("about")).orEmpty(),
             isFriend = false,
             isSuspended = person.bool("banned") == true,
         )
     }
 
-    /** A `CommentReplyView` or `PersonMentionView` as an inbox row. */
+    /** A `CommentReplyView` or `PersonMentionView` as an inbox row (PieFed sends mentions as reply views). */
     fun commentInboxItem(view: JsonObject, mention: Boolean): InboxItem {
         val comment = view.obj("comment") ?: JsonObject(emptyMap())
         val commentId = comment.long("id") ?: 0
-        val record = view.obj(if (mention) "person_mention" else "comment_reply")
+        val record = (if (mention) view.obj("person_mention") else null) ?: view.obj("comment_reply")
         val recordId = record?.long("id") ?: 0
         val postId = (view.obj("post")?.long("id") ?: comment.long("post_id") ?: 0).toString()
         val community = qualifiedName(view.obj("community"))
@@ -188,10 +190,10 @@ internal class LemmyJson(private val baseUrl: String) {
             },
             author = qualifiedName(view.obj("creator")),
             recipient = null,
-            subject = view.obj("post")?.str("name").orEmpty(),
+            subject = view.obj("post")?.let(::postTitle).orEmpty(),
             body = commentBody(comment),
             subreddit = community,
-            postTitle = view.obj("post")?.str("name"),
+            postTitle = view.obj("post")?.let(::postTitle),
             createdUtcSeconds = epochSeconds(comment.str("published")),
             isUnread = record?.bool("read") == false,
             score = view.obj("counts")?.long("score")?.toInt() ?: 0,
@@ -231,7 +233,7 @@ internal class LemmyJson(private val baseUrl: String) {
 
     /** `name` for people and communities on this instance, `name@host` for the rest. */
     fun qualifiedName(actor: JsonObject?): String {
-        val name = actor?.str("name").orEmpty()
+        val name = actor?.let(::actorName).orEmpty()
         val host = actor?.str("actor_id")?.let(::hostOf)
         return if (host == null || host == localHost) name else "$name@$host"
     }
@@ -239,7 +241,7 @@ internal class LemmyJson(private val baseUrl: String) {
     private fun commentBody(comment: JsonObject): String = when {
         comment.bool("deleted") == true -> DELETED
         comment.bool("removed") == true -> REMOVED
-        else -> comment.str("content").orEmpty()
+        else -> commentText(comment).orEmpty()
     }
 
     private fun vote(view: JsonObject): VoteDirection = when (view.long("my_vote")) {
@@ -279,6 +281,23 @@ internal class LemmyJson(private val baseUrl: String) {
         private const val REMOVED = "[removed]"
         private val IMAGE_EXT = listOf(".jpg", ".jpeg", ".png", ".gif", ".webp", ".avif")
         private val VIDEO_EXT = listOf(".mp4", ".webm", ".mov")
+
+        /** A comment's markdown: Lemmy's `content`, PieFed's `body`. */
+        fun commentText(comment: JsonObject): String? = comment.str("content") ?: comment.str("body")
+
+        /** A person's or community's name: Lemmy's `name`, PieFed's `user_name` for people. */
+        fun actorName(actor: JsonObject): String? = actor.str("name") ?: actor.str("user_name")
+
+        private fun postTitle(post: JsonObject): String = (post.str("name") ?: post.str("title")).orEmpty()
+
+        private fun creatorIdOf(item: JsonObject): Long? = item.long("creator_id") ?: item.long("user_id")
+
+        /** PieFed says what a post links to (`post_type`) instead of the link's content type. */
+        private fun contentTypeOf(postType: String?): String? = when (postType) {
+            "Image" -> "image/*"
+            "Video" -> "video/*"
+            else -> null
+        }
 
         fun hostOf(url: String): String? =
             url.substringAfter("://", "").substringBefore('/').substringBefore('?').lowercase().takeIf { it.isNotEmpty() }
