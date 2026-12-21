@@ -320,7 +320,7 @@ private class FlightSpec(
 }
 
 @Composable
-private fun currentSharedScope(): SharedElementTransitionScope? {
+internal fun currentSharedScope(): SharedElementTransitionScope? {
     if (!SharedElementTransitionScope.isAvailable || !LocalSharedElementsAllowed.current) return null
     // Another window (see OrbitSharedElementLayout): its layouts can't be measured against the host's.
     val host = LocalSharedElementWindow.current
@@ -345,7 +345,7 @@ private fun SharedElementTransitionScope.activeScope(withCover: Boolean = true):
  * An overlay's cover scope while one is up or coming and going (see [OverlayCoverScope]); else the outer
  * stack's scope while it pushes or pops (a screen over a tab), else this stack's own.
  */
-private fun SharedElementTransitionScope.navigationScope(withCover: Boolean = true): AnimatedVisibilityScope? {
+internal fun SharedElementTransitionScope.navigationScope(withCover: Boolean = true): AnimatedVisibilityScope? {
     if (withCover) findAnimatedScope(OverlayCoverScope)?.takeUnless { it.transition.isSettled }?.let { return it }
     val outer = findAnimatedScope(OuterNavigationScope)
     if (outer != null && !outer.transition.isSettled) return outer
