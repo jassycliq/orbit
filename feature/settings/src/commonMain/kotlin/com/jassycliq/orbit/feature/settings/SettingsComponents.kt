@@ -1,10 +1,16 @@
 package com.jassycliq.orbit.feature.settings
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -31,7 +37,10 @@ import com.jassycliq.orbit.core.designsystem.components.OrbitTextField
 import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
 import com.jassycliq.orbit.core.designsystem.resources.action_add
 import com.jassycliq.orbit.core.designsystem.theme.Dimens
+import com.jassycliq.orbit.core.designsystem.theme.OrbitColors
+import com.jassycliq.orbit.core.model.CommentsTheme
 import com.jassycliq.orbit.feature.settings.resources.Res
+import com.jassycliq.orbit.feature.settings.resources.comments_theme
 import com.jassycliq.orbit.feature.settings.resources.filter_add_to
 import com.jassycliq.orbit.feature.settings.resources.filter_remove
 import com.jassycliq.orbit.feature.settings.resources.settings_links_off
@@ -114,6 +123,31 @@ fun <T> ChoiceRow(
         )
     }
 }
+
+/**
+ * Apollo's Comments Theme: the choice of rail set, with the current theme's seven depth rails drawn under it
+ * as they stack in a thread, so the pick shows before opening a post.
+ */
+@Composable
+fun CommentsThemeRow(selected: CommentsTheme, modifier: Modifier = Modifier, onSelect: (CommentsTheme) -> Unit) {
+    Column(modifier) {
+        ChoiceRow(
+            title = stringResource(Res.string.comments_theme),
+            options = CommentsTheme.entries,
+            selected = selected,
+            label = { it.label() },
+            onSelect = onSelect,
+        )
+        Row(Modifier.padding(horizontal = Dimens.pagePadding).padding(bottom = Dimens.space8).height(Dimens.space24)) {
+            repeat(RAIL_COUNT) { level ->
+                if (level > 0) Spacer(Modifier.width(Dimens.threadIndent - Dimens.threadRail))
+                Spacer(Modifier.width(Dimens.threadRail).fillMaxHeight().background(OrbitColors.rail(level + 1)))
+            }
+        }
+    }
+}
+
+private const val RAIL_COUNT = 7
 
 /**
  * A list of filter entries as removable chips, with a field to add one. [normalize] cleans up what's typed

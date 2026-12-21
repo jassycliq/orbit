@@ -133,6 +133,11 @@ fun SettingsUi(state: SettingsState, modifier: Modifier = Modifier) {
                     }
                 }
                 item {
+                    CommentsThemeRow(state.appearance.commentsTheme) { theme ->
+                        state.eventSink(SettingsEvent.UpdateAppearance { it.copy(commentsTheme = theme) })
+                    }
+                }
+                item {
                     ChoiceRow(
                         title = stringResource(Res.string.settings_post_size),
                         options = PostLayout.entries,

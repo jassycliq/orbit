@@ -2,6 +2,7 @@ package com.jassycliq.orbit.data.settings
 
 import com.jassycliq.orbit.core.model.ApiCredentials
 import com.jassycliq.orbit.core.model.AutoplayMode
+import com.jassycliq.orbit.core.model.CommentsTheme
 import com.jassycliq.orbit.core.model.FeedFilters
 import com.jassycliq.orbit.core.model.JumpHorizontal
 import com.jassycliq.orbit.core.model.JumpMode
@@ -23,6 +24,8 @@ data class AppearanceSettings(
     val dynamicColor: Boolean = false,
     /** Apollo's "Pure Black" dark mode: true black surfaces for OLED screens. */
     val pureBlack: Boolean = false,
+    /** Apollo's separate Comments Theme: the colors of the comment depth rails. */
+    val commentsTheme: CommentsTheme = CommentsTheme.Spectrum,
     val postLayout: PostLayout = PostLayout.Large,
     val blurNsfw: Boolean = true,
     val blurSpoilers: Boolean = true,

@@ -35,7 +35,7 @@ The build now fails if any checked pair regresses (the `contrast` entries in `or
 | S3 | Search | A query with no matches shows nothing under the field | Fixed. `EmptyState` ("No subreddits match", with Go to r/<query>). |
 | S4 | Inbox, Profile | Each draws its own centered empty text | Fixed. Both use `EmptyState`; Profile's error uses `ErrorState`. |
 | S5 | Feed, Inbox, Profile | An error with content on screen is a snackbar; an error with nothing to show is `ErrorState` | Good. Keep this rule everywhere. |
-| S6 | Vote buttons | `IconToggleButton` gives pressed, focused and disabled states. The M3 Expressive shape morph on toggle is not used | Done (motion system PR): `IconButtonDefaults.toggleableShapes()` morphs on press, plus a pop and haptic on toggle. |
+| S6 | Vote buttons | `IconToggleButton` gives pressed, focused and disabled states. The M3 Expressive shape morph on toggle is not used | Done (motion system PR): `IconButtonDefaults.toggleableShapes()` morphs on press and between the round unvoted and the rounded-square voted shape, plus a pop and haptic on toggle. |
 | S7 | Swipe actions | Armed and long-armed states have color, icon scale and haptics. Nothing exposes the four actions to TalkBack or a keyboard (no `customActions` anywhere) | Fixed. `SwipeActions` exposes its actions as accessibility custom actions on every swipeable row. |
 | S8 | Composer | While a post is submitting, the Post button is replaced by a `LoadingIndicator`, so it can't be sent twice | Good. |
 | S9 | Loading | Screens use the M3 Expressive `LoadingIndicator` and search the wavy progress bar; no legacy spinners | Good. |
@@ -61,8 +61,8 @@ targets do respond, but their invisible tap areas overlap neighbors and the row 
 
 | # | Where | Finding | Status |
 | --- | --- | --- | --- |
-| T1 | Post header: `r/subreddit` and `u/author` | Two text links about 20dp tall and 4dp apart. Their widened tap areas overlap, so a tap between them goes to the nearer one | Follow-up: give each its own slot (two chips, or `minimumInteractiveComponentSize()` with spacing). |
-| T2 | `r/subreddit` in feed and profile rows, the author's name in a comment | A text link 16dp tall inside a row that is itself tappable. The link's widened tap area takes taps aimed at the row around it | Follow-up: check on a device. If opening a subreddit or profile by accident is common, shrink the link's reach or move it to the ••• sheet. |
+| T1 | Post header: `r/subreddit` and `u/author` | Two text links about 20dp tall and 4dp apart. Their widened tap areas overlap, so a tap between them goes to the nearer one | Fixed. `OrbitTextLink(reach = LinkReach.Slot)`: each link has its own 48dp-tall slot with 8dp inside it on either side, so the two no longer share a tap area. |
+| T2 | `r/subreddit` in feed and profile rows, the author's name in a comment | A text link 16dp tall inside a row that is itself tappable. The link's widened tap area takes taps aimed at the row around it | Fixed by shrinking the reach (not yet checked on a device). `OrbitTextLink` (default `LinkReach.Inline`) turns off Compose's widening for the link, so it answers only on its text plus 4dp above and below; a tap beside it goes to the row. Go to r/… stays in the ••• sheet as the larger target. |
 | T3 | Inline video mute button | 36dp circle; the widened tap area has no competing neighbor | Fine. |
 | T4 | Vote buttons, app bar actions, ••• buttons, list rows, composer pickers | Material `IconButton`s and `ListItem`s, 48dp or taller | Good. |
 
@@ -73,12 +73,14 @@ targets do respond, but their invisible tap areas overlap neighbors and the row 
   where one fits.
 - Inline status glyphs (the saved star in comment metadata) are 14dp and not tappable, which is fine. The
   size is now the `iconInline` token.
-- Not verified: 200% font scale and TalkBack reading order. A large-font screenshot test would cover
-  the first.
+- 200% font scale: covered by screenshot tests (`feed_large_font_200`, `feed_compact_font_200`,
+  `post_comments_font_200`; `snapshot(fontScale = LARGEST_FONT_SCALE)`). The test scales text linearly,
+  which is harsher than Android's nonlinear curve.
+- Not verified: TalkBack reading order.
 
-## Theme settings still to build
+## Theme settings
 
 The checklist's theme manager (section 7) needs Light, Dark and System, pure black, and a comments theme.
-Settings now has Theme, Wallpaper colors (Material You, off by default so the Orbit palette shows) and
-Pure black (also over wallpaper colors). Still missing: a separate comments theme, and there is one set of
-rails.
+Settings has Theme, Wallpaper colors (Material You, off by default so the Orbit palette shows), Pure black
+(also over wallpaper colors) and Comments theme: Spectrum (the original seven rails) or Ocean (a second
+set from green through blue to violet), with a preview of the seven rails under the choice. Done.

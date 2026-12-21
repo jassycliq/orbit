@@ -15,6 +15,7 @@ import com.jassycliq.orbit.core.model.FeedFilters
 import com.jassycliq.orbit.core.model.JumpHorizontal
 import com.jassycliq.orbit.core.model.JumpMode
 import com.jassycliq.orbit.core.model.JumpVertical
+import com.jassycliq.orbit.core.model.CommentsTheme
 import com.jassycliq.orbit.core.model.LongSwipeTrigger
 import com.jassycliq.orbit.data.platform.SecretCipher
 import com.jassycliq.orbit.data.platform.encryptLegacySecrets
@@ -71,6 +72,7 @@ internal class DataStoreSettingsRepository(
             showMediaProgress = this[SHOW_MEDIA_PROGRESS] ?: d.showMediaProgress,
             dynamicColor = this[DYNAMIC_COLOR] ?: d.dynamicColor,
             pureBlack = this[PURE_BLACK] ?: d.pureBlack,
+            commentsTheme = enumOrNull<CommentsTheme>(this[COMMENTS_THEME]) ?: d.commentsTheme,
             longSwipeTrigger = enumOrNull<LongSwipeTrigger>(this[LONG_SWIPE_TRIGGER]) ?: d.longSwipeTrigger,
             openYouTubeInApp = this[OPEN_YOUTUBE_IN_APP] ?: d.openYouTubeInApp,
             smartRotationLock = this[SMART_ROTATION_LOCK] ?: d.smartRotationLock,
@@ -165,6 +167,7 @@ internal class DataStoreSettingsRepository(
             prefs[SHOW_MEDIA_PROGRESS] = next.showMediaProgress
             prefs[DYNAMIC_COLOR] = next.dynamicColor
             prefs[PURE_BLACK] = next.pureBlack
+            prefs[COMMENTS_THEME] = next.commentsTheme.name
             prefs[LONG_SWIPE_TRIGGER] = next.longSwipeTrigger.name
             prefs[OPEN_YOUTUBE_IN_APP] = next.openYouTubeInApp
             prefs[SMART_ROTATION_LOCK] = next.smartRotationLock
@@ -189,6 +192,7 @@ internal class DataStoreSettingsRepository(
         val AUTOPLAY_MODE = stringPreferencesKey("autoplay_mode")
         val DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color")
         val PURE_BLACK = booleanPreferencesKey("pure_black")
+        val COMMENTS_THEME = stringPreferencesKey("comments_theme")
         val LONG_SWIPE_TRIGGER = stringPreferencesKey("long_swipe_trigger")
         val SHOW_MEDIA_PROGRESS = booleanPreferencesKey("show_media_progress")
         val OPEN_YOUTUBE_IN_APP = booleanPreferencesKey("open_youtube_in_app")

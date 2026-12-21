@@ -55,7 +55,12 @@ class OrbitApp(
             ThemeMode.Dark -> true
         }
         SmartRotationLock(appearance.smartRotationLock)
-        OrbitTheme(darkTheme = dark, dynamicColor = appearance.dynamicColor, pureBlack = appearance.pureBlack) {
+        OrbitTheme(
+            darkTheme = dark,
+            dynamicColor = appearance.dynamicColor,
+            pureBlack = appearance.pureBlack,
+            commentsTheme = appearance.commentsTheme,
+        ) {
             Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                 // Window size from the root constraints (tracks desktop resizes too), posture from the platform
                 // (fold/hinge awareness on foldables).

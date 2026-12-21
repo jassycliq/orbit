@@ -2,7 +2,9 @@ package com.jassycliq.orbit.feature.post
 
 import com.jassycliq.orbit.core.model.CommentSort
 import com.jassycliq.orbit.core.model.CommentTree
+import com.jassycliq.orbit.core.model.CommentsTheme
 import com.jassycliq.orbit.core.screenshots.Fixtures
+import com.jassycliq.orbit.core.screenshots.LARGEST_FONT_SCALE
 import com.jassycliq.orbit.core.screenshots.ScreenshotTest
 import com.jassycliq.orbit.core.screenshots.snapshot
 import com.jassycliq.orbit.data.settings.AppearanceSettings
@@ -44,4 +46,15 @@ class PostScreenshots : ScreenshotTest() {
 
     @Test
     fun collapsedThread() = snapshot("post_comments_collapsed", content = { PostUi(post(collapsed = setOf("c1"))) })
+
+    /** The second rail set (Settings › Comments theme › Ocean). */
+    @Test
+    fun commentsOcean() = snapshot("post_comments_ocean", commentsTheme = CommentsTheme.Ocean, content = { PostUi(post()) })
+
+    @Test
+    fun commentsOceanDark() = snapshot("post_comments_ocean_dark", dark = true, commentsTheme = CommentsTheme.Ocean, content = { PostUi(post()) })
+
+    /** 200% font size: the header links, comment metadata and bodies wrap instead of clipping. */
+    @Test
+    fun commentsLargestFont() = snapshot("post_comments_font_200", fontScale = LARGEST_FONT_SCALE, content = { PostUi(post()) })
 }

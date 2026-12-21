@@ -4,6 +4,7 @@ import com.jassycliq.orbit.core.model.FeedSort
 import com.jassycliq.orbit.core.model.Post
 import com.jassycliq.orbit.core.screenshots.Devices
 import com.jassycliq.orbit.core.screenshots.Fixtures
+import com.jassycliq.orbit.core.screenshots.LARGEST_FONT_SCALE
 import com.jassycliq.orbit.core.screenshots.ScreenshotTest
 import com.jassycliq.orbit.core.screenshots.snapshot
 import com.jassycliq.orbit.data.settings.AppearanceSettings
@@ -70,6 +71,13 @@ class FeedScreenshots : ScreenshotTest() {
 
     @Test
     fun compact() = snapshot("feed_compact", content = { FeedUi(feed(layout = PostLayout.Compact)) })
+
+    /** 200% font size: titles and metadata wrap, and the vote and ••• buttons keep their size. */
+    @Test
+    fun largeLargestFont() = snapshot("feed_large_font_200", fontScale = LARGEST_FONT_SCALE, content = { FeedUi(feed()) })
+
+    @Test
+    fun compactLargestFont() = snapshot("feed_compact_font_200", fontScale = LARGEST_FONT_SCALE, content = { FeedUi(feed(layout = PostLayout.Compact)) })
 
     @Test
     fun error() = snapshot(
