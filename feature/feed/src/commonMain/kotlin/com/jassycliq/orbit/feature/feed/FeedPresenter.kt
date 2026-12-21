@@ -1,19 +1,19 @@
 package com.jassycliq.orbit.feature.feed
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import com.jassycliq.orbit.core.designsystem.resources.error_generic
+import com.jassycliq.orbit.core.coroutines.PresenterScopes
+import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
 import com.jassycliq.orbit.core.designsystem.resources.toast_reply_posted
+import com.jassycliq.orbit.core.designsystem.userMessage
 import com.jassycliq.orbit.core.model.ContentRef
 import com.jassycliq.orbit.core.model.FeedFilters
 import com.jassycliq.orbit.core.model.FeedSort
@@ -55,12 +55,9 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getPluralString
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
-import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
 
 @AssistedInject
 class FeedPresenter(
@@ -71,6 +68,7 @@ class FeedPresenter(
     private val auth: AuthRepository,
     private val readHistory: ReadHistoryRepository,
     private val savedCategories: SavedCategoryRepository,
+    private val scopes: PresenterScopes,
 ) : Presenter<FeedState> {
 
     @CircuitInject(FeedScreen::class, AppScope::class)
@@ -82,7 +80,6 @@ class FeedPresenter(
     @Composable
     override fun present(): FeedState {
         val capabilities by source.capabilities.collectAsState()
-        val scope = rememberCoroutineScope()
         val appearance by settings.appearance.collectAsState(AppearanceSettings())
         val feedSettings by settings.feed.collectAsState(FeedSettings())
         // Adding keys in Settings › API keys reloads the feed on the way back.
@@ -108,6 +105,7 @@ class FeedPresenter(
         var error by remember { mutableStateOf<String?>(null) }
         var missingKeyFor by remember { mutableStateOf<String?>(null) }
         var message by remember { mutableStateOf<String?>(null) }
+        val scope = scopes.rememberScope { message = it.userMessage() }
         var selected by rememberSaveable { mutableStateOf<String?>(null) }
         // Optimistic vote/save edits layered over the loaded pages.
         val overrides = remember { mutableStateMapOf<String, Post>() }
@@ -128,14 +126,8 @@ class FeedPresenter(
                 }
             }
             if (signedIn) {
-                scope.launch {
-                    try {
-                        source.hideAll(toHide.map { it.ref })
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (e: Exception) {
-                        message = getString(Res.string.feed_hide_not_synced, e.message ?: getString(Res.string.feed_unknown_error))
-                    }
+                scope.launch(onError = { message = getString(Res.string.feed_hide_not_synced, it.userMessage(Res.string.feed_unknown_error)) }) {
+                    source.hideAll(toHide.map { it.ref })
                 }
             }
         }
@@ -146,47 +138,49 @@ class FeedPresenter(
             if (feedSettings.autoHideRead) hide(ReadMarking.readPosts(page, latestReadIds), announce = false)
         }
 
-        LaunchedEffect(sort, timeRange, reloadKey, activeAccount, credentials) {
-            error = null
-            missingKeyFor = null
-            try {
-                val page = source.feed(screen.subreddit, sort, timeRange, after = null)
-                posts = page.items
-                autoHide(page.items)
-                after = page.after
-                endReached = page.after == null
-                overrides.clear()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                missingKeyFor = e.missingApiKeyService()
-                error = e.message ?: getString(Res.string.feed_load_failed)
-            } finally {
+        scope.LaunchedEffect(
+            sort,
+            timeRange,
+            reloadKey,
+            activeAccount,
+            credentials,
+            onError = {
+                missingKeyFor = it.missingApiKeyService()
+                error = it.userMessage(Res.string.feed_load_failed)
                 loading = false
                 refreshing = false
-            }
+            },
+        ) {
+            error = null
+            missingKeyFor = null
+            val page = source.feed(screen.subreddit, sort, timeRange, after = null)
+            posts = page.items
+            autoHide(page.items)
+            after = page.after
+            endReached = page.after == null
+            overrides.clear()
+            loading = false
+            refreshing = false
         }
 
         fun loadMore() {
             val cursor = after ?: return
             if (appending || endReached) return
             appending = true
-            scope.launch {
-                try {
-                    val page = source.feed(screen.subreddit, sort, timeRange, after = cursor)
-                    val known = posts.mapTo(HashSet()) { it.id }
-                    val fresh = page.items.filter { it.id !in known }
-                    posts = posts + fresh
-                    autoHide(fresh)
-                    after = page.after
-                    endReached = page.after == null
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    message = e.message ?: getString(Res.string.feed_load_more_failed)
-                } finally {
+            scope.launch(
+                onError = {
+                    message = it.userMessage(Res.string.feed_load_more_failed)
                     appending = false
-                }
+                },
+            ) {
+                val page = source.feed(screen.subreddit, sort, timeRange, after = cursor)
+                val known = posts.mapTo(HashSet()) { it.id }
+                val fresh = page.items.filter { it.id !in known }
+                posts = posts + fresh
+                autoHide(fresh)
+                after = page.after
+                endReached = page.after == null
+                appending = false
             }
         }
 
@@ -196,16 +190,12 @@ class FeedPresenter(
             val before = current(post)
             val updated = change(before)
             overrides[post.id] = updated
-            scope.launch {
-                try {
-                    call(updated)
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
+            scope.launch(
+                onError = {
                     overrides[post.id] = before
-                    message = e.message ?: getString(DsRes.string.error_generic)
-                }
-            }
+                    message = it.userMessage()
+                },
+            ) { call(updated) }
         }
 
         val composer = rememberAnsweringNavigator<ComposerScreen.Result>(navigator) { result ->

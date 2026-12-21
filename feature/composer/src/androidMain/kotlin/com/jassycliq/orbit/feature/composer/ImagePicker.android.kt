@@ -11,8 +11,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.platform.LocalContext
+import com.jassycliq.orbit.core.coroutines.LocalOrbitDispatchers
 import com.jassycliq.orbit.core.model.PickedImage
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -20,11 +20,12 @@ import kotlinx.coroutines.withContext
 actual fun rememberImagePicker(onPicked: (PickedImage) -> Unit): () -> Unit {
     val context = LocalContext.current.applicationContext
     val scope = rememberCoroutineScope()
+    val io = LocalOrbitDispatchers.current.io
     val currentOnPicked by rememberUpdatedState(onPicked)
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) {
             scope.launch {
-                withContext(Dispatchers.IO) { context.readImage(uri) }?.let(currentOnPicked)
+                withContext(io) { context.readImage(uri) }?.let(currentOnPicked)
             }
         }
     }
