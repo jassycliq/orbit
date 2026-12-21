@@ -10,6 +10,7 @@ plugins {
     alias(libs.plugins.metro) apply false
     alias(libs.plugins.kotlinSerialization) apply false
     alias(libs.plugins.roborazzi) apply false
+    id("orbit.module-graph") apply false
 }
 
 // The compile-checks plugin's own tests run with `./gradlew jvmTest`, like every other unit test (and in CI).
