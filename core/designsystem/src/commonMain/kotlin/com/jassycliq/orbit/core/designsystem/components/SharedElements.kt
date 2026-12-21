@@ -101,6 +101,16 @@ val isScreenTransitionRunning: Boolean
     }
 
 /**
+ * True once this screen is on its way out (popped, covered, or a predictive back drag is under way), so a screen
+ * can stop taking touches that would act on it mid-exit. False outside a nav host.
+ */
+val isScreenLeaving: Boolean
+    @Composable get() {
+        val transition = currentSharedScope()?.navigationScope()?.transition ?: return false
+        return transition.targetState != EnterExitState.Visible
+    }
+
+/**
  * This element (an image, an icon, a container) is the same object as the element with [key] on the
  * screen or pane being opened or closed, and flies there. [shape] clips it while it flies, as its parent
  * clips it at rest; null leaves it unclipped (text that keeps its own size while it moves). With a [source], it flies only if it's the one claimed in [LocalSharedElementSources].
