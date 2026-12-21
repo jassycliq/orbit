@@ -56,14 +56,6 @@ abstract class VideoPlayer {
 /** False where there's no inline player (desktop for now): callers show the poster and open the browser. */
 expect val inlineVideoSupported: Boolean
 
-/** Builds this platform's player for a stream; [SharedVideoPlayers] calls it the first time a stream is leased. */
-internal fun interface PlatformPlayerFactory {
-    fun create(source: VideoSource, loop: Boolean, muted: Boolean, startPositionMs: Long): VideoPlayer
-}
-
-@Composable
-internal expect fun rememberPlatformPlayerFactory(): PlatformPlayerFactory
-
 /** The video frame. [shutter] (usually the poster) shows until the first frame renders. */
 @Composable
 expect fun VideoSurface(
@@ -112,10 +104,7 @@ fun rememberSharedVideoPlayer(
     speed: Float = 1f,
 ): SharedVideo {
     val players = LocalSharedVideoPlayers.current
-    val factory = rememberPlatformPlayerFactory()
-    val video = remember(source, players) {
-        players.lease(source.key) { start -> factory.create(source, loop, muted, start) }
-    }
+    val video = remember(source, players) { players.lease(source, loop, muted) }
     val owner = video.isOwner
     val player = video.player
     LaunchedEffect(video, owner, active) {
