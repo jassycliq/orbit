@@ -4,6 +4,9 @@
     <string name="wallpaper_colors_summary">Use Material You colors from your wallpaper instead of Orbit's</string>
     <string name="pure_black">Pure black</string>
     <string name="pure_black_summary">True black backgrounds in dark theme, for OLED screens</string>
+    <string name="comments_theme">Comments theme</string>
+    <string name="comments_theme_spectrum">Spectrum</string>
+    <string name="comments_theme_ocean">Ocean</string>
     <string name="section_gestures">Gestures</string>
     <string name="long_swipe_trigger">Long swipe trigger point</string>
     <string name="long_swipe_short">Short</string>
