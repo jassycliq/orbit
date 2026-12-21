@@ -42,6 +42,7 @@ import com.jassycliq.orbit.data.settings.SettingsRepository
 import com.jassycliq.orbit.data.settings.ThemeMode
 import com.jassycliq.orbit.data.diagnostics.CrashReports
 import com.jassycliq.orbit.data.update.AppUpdater
+import com.jassycliq.orbit.core.permissions.Permissions
 import com.jassycliq.orbit.feature.home.screen.HomeScreen
 import com.slack.circuit.runtime.screen.Screen
 import dev.zacsweers.metro.AppScope
@@ -64,6 +65,7 @@ class OrbitApp(
     private val updater: AppUpdater,
     private val crashes: CrashReports,
     private val appLock: AppLock,
+    private val permissions: Permissions,
 ) {
     @Composable
     operator fun invoke(root: Screen = HomeScreen, onRootPop: () -> Unit = {}) {
@@ -116,6 +118,8 @@ class OrbitApp(
                         UpdatePrompt(updater)
                         // The previous run crashed: offer its report so it can be shared from the phone.
                         CrashReportPrompt(crashes)
+                        // Why Orbit asks for a permission, or where to turn it on (any Permissions.request).
+                        PermissionPrompts(permissions)
                     }
                 }
             }

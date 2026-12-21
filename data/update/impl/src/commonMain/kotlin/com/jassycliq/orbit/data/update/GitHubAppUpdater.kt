@@ -6,6 +6,9 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.longPreferencesKey
 import com.jassycliq.orbit.core.coroutines.AppCoroutineScope
 import com.jassycliq.orbit.core.coroutines.runSuspendCatching
+import com.jassycliq.orbit.core.permissions.Permission
+import com.jassycliq.orbit.core.permissions.Permissions
+import com.jassycliq.orbit.core.permissions.isGranted
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.SingleIn
@@ -37,6 +40,7 @@ internal class GitHubAppUpdater(
     private val httpClient: HttpClient,
     private val json: Json,
     private val installed: InstalledApp,
+    private val permissions: Permissions,
     /** The app-wide store, where "Later" remembers the build it put off. */
     private val dataStore: DataStore<Preferences>,
     @AppCoroutineScope private val scope: CoroutineScope,
@@ -77,8 +81,13 @@ internal class GitHubAppUpdater(
         val latest = manifest ?: return
         if (job?.isActive == true) return
         val update = latest.toUpdate()
-        _state.value = UpdateState.Downloading(update)
         job = scope.launch {
+            // Ask for "Install unknown apps" before downloading, not after 30 MB; backing out keeps the offer up.
+            if (!permissions.request(Permission.InstallPackages).isGranted) {
+                _state.value = UpdateState.Available(update)
+                return@launch
+            }
+            _state.value = UpdateState.Downloading(update)
             val result = runSuspendCatching {
                 httpClient.prepareGet(latest.apkUrl) {
                     timeout { requestTimeoutMillis = DOWNLOAD_TIMEOUT_MS }

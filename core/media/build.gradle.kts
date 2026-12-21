@@ -15,6 +15,7 @@ kotlin {
         implementation(project(":core:model"))
         implementation(project(":core:coroutines"))
         implementation(project(":core:designsystem"))
+        implementation(project(":core:permissions"))
         implementation(libs.kotlinx.coroutinesCore)
     }
     sourceSets.commonTest.dependencies {

@@ -8,7 +8,7 @@ plugins {
     id("orbit.compile-checks")
 }
 
-orbitChecks { ruleSet("compose") }
+orbitChecks { ruleSet("compose", "permissions") }
 
 kotlin {
     compilerOptions {

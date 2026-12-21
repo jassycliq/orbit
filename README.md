@@ -28,12 +28,13 @@ source, and each instance, keeps its own accounts.
 | Module | What it holds |
 | --- | --- |
 | `build-logic` | Convention plugins: `orbit.kmp.library`, `orbit.compose`, `orbit.metro`, `orbit.feature`, `orbit.screen`, `orbit.app-root`, `orbit.design-tokens` (token lint + codegen), `orbit.compile-checks` (adds the compile-checks compiler plugin) |
-| `build-logic/compile-checks` | Kotlin compiler plugin (FIR checkers) that fails the compile on rule breaks: `checks-core` (plugin, on every module) + rule-set modules (`checks-compose`, `checks-strings`, `checks-designsystem` added by `orbit.compose`; `checks-coroutines` by `orbit.kmp.library`) |
+| `build-logic/compile-checks` | Kotlin compiler plugin (FIR checkers) that fails the compile on rule breaks: `checks-core` (plugin, on every module) + rule-set modules (`checks-compose`, `checks-strings`, `checks-designsystem` added by `orbit.compose`; `checks-coroutines` and `checks-permissions` by `orbit.kmp.library`) |
 | `:core:model` | Pure domain types + logic (posts, comment tree flattening, formatting). Unit tested. |
 | `design/` | `DESIGN.md` (design spec), `orbit.tokens.json` (W3C DTCG tokens, the source of truth), `AUDIT.md` |
 | `:core:designsystem` | M3 Expressive theme generated from the design tokens, swipe actions, vote controls, state views, peek-able media, window-size local |
 | `:core:navigation` | `@CommonParcelize`, predictive-back bridge, `DeepLinkResolver` |
 | `:core:coroutines` | Coroutine plumbing from DI: `OrbitDispatchers`, the `@AppCoroutineScope` app scope, `PresenterScopes` (presenter scopes whose failures go to the screen's `onError` instead of crashing) and the shared `CoroutineErrors` handler |
+| `:core:permissions` | The permissions framework's API: `Permission` (each entry names its `<uses-permission>` with `@AndroidManifest`), `PermissionStatus` (Granted, Denied(canAsk), Unavailable(NotSetUp/Unsupported/NotDeclared)) and the injected `Permissions` (status, observe, suspend `request`, and the rationale/open-settings `prompt` that `PermissionPrompts` in `:feature:app` shows). Used by app lock, media saving and the updater |
 | `:core:media` | Inline video/GIF player (Media3 ExoPlayer on Android, poster fallback on desktop) and playback memory |
 | `:data:platform` | DataStore + Ktor engine per platform, app-wide singletons contributed to `AppScope` (`InfraBindings`), `SecretCipher` (tokens and API keys are AES-GCM encrypted at rest; Android Keystore key on Android) |
 | `:data:source:api` | The source-neutral content API features use: `ContentRepository`, `InboxRepository`, `SubmitRepository`, plus `SourceCapabilities` (what the source can do) and `SourceStatus` (which source, and what it still needs set up). Items are addressed by `ContentRef`, never by a source's own ids. |
@@ -43,6 +44,7 @@ source, and each instance, keeps its own accounts.
 | `:data:{settings,auth}:{api,impl}` | Repositories. Features only see `api`. |
 | `:data:diagnostics:{api,impl}` | Crash reports: an uncaught-exception handler writes the stack trace to a file, and the next launch offers it through the share sheet (`CrashReportPrompt` in `:feature:app`). |
 | `:data:update:{api,impl}` | Self-updates: reads the `latest.json` manifest each GitHub Release carries and installs the newer APK through a `PackageInstaller` session (SHA-256 checked first). Release builds on Android only; the prompt is `UpdatePrompt` in `:feature:app`. |
+| `:data:permissions:impl` | `Permissions` on Android: the only code that calls the platform's permission APIs (checkSelfPermission, the request contract on the resumed activity, BiometricManager, canRequestPackageInstalls), never throws (a missing declaration reads as `NotDeclared`). Desktop grants saving and reports the rest unsupported |
 | `:data:applock:{api,impl}` | Settings › App lock (Apollo's Passcode): the system BiometricPrompt with the screen lock as fallback, so Orbit stores no passcode; locks at launch and after the Require unlock delay, and keeps the Recents preview blank while on. The lock screen is `AppLockGate` in `:feature:app`. Android 10+ only. |
 | `:data:imgur:{api,impl}` | Image uploads for posts and comments, with the user's own Imgur client id |
 | `:feature:<name>` + `:feature:<name>:screen` | One feature each; other features navigate via the `:screen` module only |

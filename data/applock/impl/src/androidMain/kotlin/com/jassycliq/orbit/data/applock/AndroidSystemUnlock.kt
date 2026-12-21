@@ -1,11 +1,15 @@
 package com.jassycliq.orbit.data.applock
 
-import android.app.KeyguardManager
 import android.content.Context
 import android.hardware.biometrics.BiometricManager
 import android.hardware.biometrics.BiometricPrompt
 import android.os.Build
 import android.os.CancellationSignal
+import com.jassycliq.orbit.core.permissions.Permission
+import com.jassycliq.orbit.core.permissions.PermissionStatus
+import com.jassycliq.orbit.core.permissions.Permissions
+import com.jassycliq.orbit.core.permissions.UnavailableReason
+import com.jassycliq.orbit.data.platform.ActivityTracker
 import com.jassycliq.orbit.data.platform.PlatformContext
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
@@ -15,28 +19,22 @@ import kotlin.coroutines.resume
 
 /**
  * The system BiometricPrompt with the screen lock as the fallback (fingerprint or face, else the PIN, pattern or
- * password), so Orbit never sees or stores a passcode. Android 9 has no prompt that offers the screen lock, so
- * the lock is unsupported there.
+ * password), so Orbit never sees or stores a passcode. Whether the prompt can run (USE_BIOMETRIC declared, a
+ * fingerprint or screen lock set up, Android 10+) is [Permission.Biometric]'s status from [Permissions].
  */
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)
 internal class AndroidSystemUnlock(
     private val app: PlatformContext,
     private val activities: ActivityTracker,
+    private val permissions: Permissions,
 ) : SystemUnlock {
 
-    override fun availability(): LockAvailability = when {
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.R -> {
-            val manager = app.getSystemService(BiometricManager::class.java)
-            when (manager?.canAuthenticate(AUTHENTICATORS)) {
-                BiometricManager.BIOMETRIC_SUCCESS -> LockAvailability.Available
-                BiometricManager.BIOMETRIC_ERROR_NONE_ENROLLED -> LockAvailability.NotSetUp
-                else -> LockAvailability.Unsupported
-            }
-        }
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q ->
-            if (app.getSystemService(KeyguardManager::class.java)?.isDeviceSecure == true) LockAvailability.Available else LockAvailability.NotSetUp
-        else -> LockAvailability.Unsupported
+    override fun availability(): LockAvailability = when (val status = permissions.status(Permission.Biometric)) {
+        PermissionStatus.Granted -> LockAvailability.Available
+        is PermissionStatus.Unavailable -> if (status.reason == UnavailableReason.NotSetUp) LockAvailability.NotSetUp else LockAvailability.Unsupported
+        // USE_BIOMETRIC is granted at install, so Denied doesn't happen; treat it like no prompt.
+        is PermissionStatus.Denied -> LockAvailability.Unsupported
     }
 
     override suspend fun authenticate(prompt: UnlockPrompt): UnlockResult = suspendCancellableCoroutine { continuation ->
