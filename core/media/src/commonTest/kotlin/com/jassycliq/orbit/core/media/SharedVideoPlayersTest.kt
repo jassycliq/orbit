@@ -180,22 +180,39 @@ class SharedVideoPlayersTest {
         assertNull(players.still("clip"))
     }
 
+    // Jose: going back, the thumbnail should be the frame the video was on, not the poster.
     @Test
-    fun theLastViewLeavesItsFrameForThePosterToDissolve() {
+    fun aVideoLeavesItsLastFrameOnItsThumbnail() {
         val viewer = show()
         built.single().frame = FakeFrame
-        players.captureStill("clip")
         viewer.onForgotten()
-        assertEquals("clip", players.leftBehind)
         assertSame(FakeFrame, players.still("clip"))
-        // Only one waits: the next one to leave takes its place.
-        val other = show("other")
-        built.last().frame = FakeFrame
-        players.captureStill("other")
-        other.onForgotten()
+        // Opening it again starts from that frame; it goes once the video plays.
+        show()
+        assertSame(FakeFrame, players.still("clip"))
+        players.clearStill("clip")
         assertNull(players.still("clip"))
-        players.clearStill("other")
-        assertNull(players.leftBehind)
+    }
+
+    @Test
+    fun onlyTheLatestFramesAreKept() {
+        repeat(11) { index ->
+            val row = show("clip$index")
+            built.last().frame = FakeFrame
+            row.onForgotten()
+        }
+        assertNull(players.still("clip0"))
+        assertSame(FakeFrame, players.still("clip1"))
+        assertSame(FakeFrame, players.still("clip10"))
+    }
+
+    // A video on show again must not lose its frame to the limit before it has drawn.
+    @Test
+    fun aVideoBeingReopenedKeepsItsFrame() {
+        show("clip").also { built.last().frame = FakeFrame }.onForgotten()
+        show("clip")
+        repeat(11) { index -> show("other$index").also { built.last().frame = FakeFrame }.onForgotten() }
+        assertSame(FakeFrame, players.still("clip"))
     }
 
     @Test
