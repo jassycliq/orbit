@@ -33,6 +33,8 @@ class DeepLinkActivity : ComponentActivity() {
     private var generation by mutableIntStateOf(0)
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // Bar icons start from the system's dark mode; OrbitTheme's SystemBarIcons switches them to the app
+        // theme's before the first frame.
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         generation = savedInstanceState?.getInt(KEY_GENERATION) ?: 0
