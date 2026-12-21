@@ -6,7 +6,8 @@ import kotlinx.serialization.json.JsonObject
 
 /**
  * Lemmy's web links (lemmy-ui paths) as Orbit destinations. On the instance the app talks to, `/post/<id>`,
- * `/post/<id>/<comment>`, `/c/<name>` and `/u/<name>` open in Orbit directly. The same shapes on any other
+ * `/post/<id>/<comment>`, `/c/<name>` and `/u/<name>` open in Orbit directly, as does PieFed's
+ * `/c/<name>/p/<id>/<slug>` post link. The same shapes on any other
  * host are federated copies whose ids differ here, so they come back as [LinkTarget.ShareLink] for a lookup
  * on this instance ([resolvedUrl]). Media links route as everywhere else; Reddit links go to the browser.
  */
@@ -59,7 +60,7 @@ internal object LemmyLinks {
             "post" -> if (id.matches(numeric)) LinkTarget.Post(id, segments.getOrNull(2)?.takeIf { it.matches(numeric) }) else null
             // A bare comment link doesn't say which post it's under: look it up like a remote one.
             "comment" -> null
-            "c" -> LinkTarget.Subreddit(id)
+            "c" -> pieFedPost(segments) ?: LinkTarget.Subreddit(id)
             "u" -> LinkTarget.User(id)
             else -> null
         }
@@ -67,7 +68,14 @@ internal object LemmyLinks {
 
     private fun isLemmyShaped(segments: List<String>): Boolean = when (segments.getOrNull(0)) {
         "post", "comment" -> segments.getOrNull(1)?.matches(numeric) == true
-        "c", "u" -> segments.size == 2
+        "c" -> segments.size == 2 || pieFedPost(segments) != null
+        "u" -> segments.size == 2
         else -> false
+    }
+
+    /** PieFed's `/c/<community>/p/<id>[/<slug>]`. */
+    private fun pieFedPost(segments: List<String>): LinkTarget.Post? {
+        val id = segments.getOrNull(3)?.takeIf { segments[2] == "p" && it.matches(numeric) } ?: return null
+        return LinkTarget.Post(id)
     }
 }

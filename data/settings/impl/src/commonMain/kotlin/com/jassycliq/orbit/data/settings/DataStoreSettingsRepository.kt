@@ -52,6 +52,7 @@ internal class DataStoreSettingsRepository(
         ApiCredentials(
             source = enumOrNull<SourceKind>(prefs[DATA_SOURCE]) ?: SourceKind.Reddit,
             lemmyInstance = prefs[LEMMY_INSTANCE].orEmpty(),
+            piefedInstance = prefs[PIEFED_INSTANCE].orEmpty(),
             redditClientId = cipher.open(prefs[REDDIT_CLIENT_ID]).orEmpty(),
             redditRedirectUri = prefs[REDDIT_REDIRECT_URI] ?: ApiCredentials.DEFAULT_REDIRECT_URI,
             redditUserAgent = prefs[REDDIT_USER_AGENT].orEmpty(),
@@ -154,6 +155,7 @@ internal class DataStoreSettingsRepository(
         dataStore.edit { prefs ->
             prefs[DATA_SOURCE] = credentials.source.name
             prefs[LEMMY_INSTANCE] = credentials.lemmyInstance.trim()
+            prefs[PIEFED_INSTANCE] = credentials.piefedInstance.trim()
             prefs.putSecret(REDDIT_CLIENT_ID, credentials.redditClientId.trim())
             prefs[REDDIT_REDIRECT_URI] = credentials.redditRedirectUri.trim().ifBlank { ApiCredentials.DEFAULT_REDIRECT_URI }
             prefs[REDDIT_USER_AGENT] = credentials.redditUserAgent.trim()
@@ -191,6 +193,7 @@ internal class DataStoreSettingsRepository(
         val REDDIT_USER_AGENT = stringPreferencesKey("reddit_user_agent")
         val DATA_SOURCE = stringPreferencesKey("data_source")
         val LEMMY_INSTANCE = stringPreferencesKey("lemmy_instance")
+        val PIEFED_INSTANCE = stringPreferencesKey("piefed_instance")
         val IMGUR_CLIENT_ID = stringPreferencesKey("imgur_client_id")
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val POST_LAYOUT = stringPreferencesKey("post_layout")

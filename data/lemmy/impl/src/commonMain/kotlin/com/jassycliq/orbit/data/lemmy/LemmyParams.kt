@@ -43,10 +43,13 @@ internal val LemmyCapabilities = SourceCapabilities(
     signIn = SignInMethod.Password,
 )
 
-/** [LemmyCapabilities] for an instance, given its `/api/v3/site` answer (null when it couldn't be read). */
-internal fun lemmyCapabilities(site: JsonObject?): SourceCapabilities {
-    val downvotes = site?.obj("site_view")?.obj("local_site")?.bool("enable_downvotes")
-    return if (downvotes == false) LemmyCapabilities.without(listOf(SourceFeature.Downvote)) else LemmyCapabilities
+/**
+ * [base] for an instance, given its `/site` answer (null when it couldn't be read). Lemmy keeps the downvote
+ * switch in `site_view.local_site`, PieFed in `site`.
+ */
+internal fun lemmyCapabilities(base: SourceCapabilities, site: JsonObject?): SourceCapabilities {
+    val downvotes = site?.obj("site_view")?.obj("local_site")?.bool("enable_downvotes") ?: site?.obj("site")?.bool("enable_downvotes")
+    return if (downvotes == false) base.without(listOf(SourceFeature.Downvote)) else base
 }
 
 /** Lemmy's `SortType` for a feed or profile sort; Top folds the time range into the name (`TopWeek`). */

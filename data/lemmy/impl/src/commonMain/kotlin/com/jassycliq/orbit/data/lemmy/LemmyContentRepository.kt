@@ -28,13 +28,10 @@ import com.jassycliq.orbit.core.model.UserProfile
 import com.jassycliq.orbit.core.model.VoteDirection
 import com.jassycliq.orbit.data.source.ContentRepository
 import com.jassycliq.orbit.data.source.NotSignedInException
-import com.jassycliq.orbit.data.source.SourceKey
 import com.jassycliq.orbit.data.source.SourceSessionScope
 import com.jassycliq.orbit.data.source.UnsupportedBySourceException
-import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
-import dev.zacsweers.metro.binding
 import io.ktor.http.HttpMethod
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
@@ -53,8 +50,6 @@ import kotlinx.serialization.json.putJsonArray
 
 @Inject
 @SingleIn(SourceSessionScope::class)
-@ContributesIntoMap(SourceSessionScope::class, binding = binding<ContentRepository>())
-@SourceKey(SourceKind.Lemmy)
 internal class LemmyContentRepository(
     private val api: LemmyApiClient,
     session: LemmySession,
@@ -64,12 +59,14 @@ internal class LemmyContentRepository(
     /** The session's instance (`https://lemmy.world`), or null before one is picked. */
     private val baseUrl: String? = session.baseUrl
 
-    override val status: StateFlow<SourceStatus> = MutableStateFlow(SourceStatus(SourceKind.Lemmy, lemmySetup(baseUrl)))
+    private val dialect = api.dialect
+
+    override val status: StateFlow<SourceStatus> = MutableStateFlow(SourceStatus(dialect.kind, lemmySetup(baseUrl)))
 
     // Instances can turn downvotes off; the site settings say so. Until they load (or if they can't), assume on.
     override val capabilities: StateFlow<SourceCapabilities> =
-        flow { emit(lemmyCapabilities(baseUrl?.let { runSuspendCatching { api.getOrNull("/site") }.getOrNull() })) }
-            .stateIn(appScope, SharingStarted.Eagerly, LemmyCapabilities)
+        flow { emit(lemmyCapabilities(dialect.capabilities, baseUrl?.let { runSuspendCatching { api.getOrNull("/site") }.getOrNull() })) }
+            .stateIn(appScope, SharingStarted.Eagerly, dialect.capabilities)
 
     override fun route(url: String): LinkTarget = LemmyLinks.route(url, baseUrl)
 
@@ -186,6 +183,10 @@ internal class LemmyContentRepository(
     override suspend fun hideAll(targets: List<ContentRef.Post>) = targets.chunked(HIDE_BATCH).forEach { hide(it, hidden = true) }
 
     private suspend fun hide(targets: List<ContentRef.Post>, hidden: Boolean) {
+        if (!dialect.hidesInBatches) {
+            targets.forEach { api.write("/post/hide", buildJsonObject { put("post_id", it.lemmyId); put("hidden", hidden) }) }
+            return
+        }
         api.write("/post/hide", buildJsonObject {
             putJsonArray("post_ids") { targets.forEach { add(it.lemmyId) } }
             put("hide", hidden)
@@ -220,6 +221,8 @@ internal class LemmyContentRepository(
                 "saved_only" to (section == ProfileSection.Saved).takeIf { it },
                 "page" to page,
                 "limit" to LemmyPaging.LIMIT,
+                // PieFed sends a person's posts and comments only when asked.
+                "include_content" to true.takeIf { dialect == LemmyDialect.PieFed },
             ),
         )
         val posts = if (section == ProfileSection.Comments) emptyList() else root.arr("posts")
@@ -242,7 +245,7 @@ internal class LemmyContentRepository(
         api.getOrNull("/post", mapOf("id" to id))?.obj("post_view")?.let { api.mapper().post(it) }
 
     private suspend fun post(id: String): Post {
-        val view = api.get("/post", mapOf("id" to id)).obj("post_view") ?: throw LemmyApiException(404, "couldnt_find_post")
+        val view = api.get("/post", mapOf("id" to id)).obj("post_view") ?: throw api.failure(404, "couldnt_find_post")
         return api.mapper().post(view)
     }
 
@@ -293,7 +296,7 @@ internal class LemmyContentRepository(
 
     override suspend fun reply(parent: ContentRef, markdown: String): CommentNode.Comment {
         val body = buildJsonObject {
-            put("content", markdown)
+            put(dialect.commentTextField, markdown)
             when (parent) {
                 is ContentRef.Post -> put("post_id", parent.lemmyId)
                 is ContentRef.Comment -> {
@@ -303,15 +306,15 @@ internal class LemmyContentRepository(
                 is ContentRef.Message -> throw UnsupportedBySourceException("Commenting on messages")
             }
         }
-        val view = api.write("/comment", body).obj("comment_view") ?: error("Lemmy didn't return the comment.")
+        val view = api.write("/comment", body).obj("comment_view") ?: error("${dialect.serviceName} didn't return the comment.")
         return api.mapper().comment(view, depth = 0)
     }
 
     override suspend fun editText(target: ContentRef, markdown: String): String = when (target) {
         is ContentRef.Post -> api.write("/post", buildJsonObject { put("post_id", target.lemmyId); put("body", markdown) }, HttpMethod.Put)
             .obj("post_view")?.obj("post")?.str("body") ?: markdown
-        is ContentRef.Comment -> api.write("/comment", buildJsonObject { put("comment_id", target.lemmyId); put("content", markdown) }, HttpMethod.Put)
-            .obj("comment_view")?.obj("comment")?.str("content") ?: markdown
+        is ContentRef.Comment -> api.write("/comment", buildJsonObject { put("comment_id", target.lemmyId); put(dialect.commentTextField, markdown) }, HttpMethod.Put)
+            .obj("comment_view")?.obj("comment")?.let(LemmyJson::commentText) ?: markdown
         is ContentRef.Message -> throw UnsupportedBySourceException("Editing messages")
     }
 
@@ -327,9 +330,9 @@ internal class LemmyContentRepository(
         submission.problem?.let { throw IllegalArgumentException("Not ready to submit: $it") }
         val name = PostSubmission.normalizeSubreddit(submission.subreddit).removePrefix("c/").removePrefix("!")
         val communityId = api.get("/community", mapOf("name" to name)).obj("community_view")?.obj("community")?.long("id")
-            ?: throw LemmyApiException(404, "couldnt_find_community")
+            ?: throw api.failure(404, "couldnt_find_community")
         val body = buildJsonObject {
-            put("name", submission.title.trim())
+            put(dialect.postTitleField, submission.title.trim())
             put("community_id", communityId)
             put("nsfw", submission.isNsfw)
             when (submission.kind) {
@@ -339,23 +342,23 @@ internal class LemmyContentRepository(
                 PostKind.Crosspost -> throw UnsupportedBySourceException("Crossposts")
             }
         }
-        return (api.write("/post", body).obj("post_view")?.obj("post")?.long("id") ?: error("Lemmy didn't return the post.")).toString()
+        return (api.write("/post", body).obj("post_view")?.obj("post")?.long("id") ?: error("${dialect.serviceName} didn't return the post.")).toString()
     }
 
     /** A person's numeric id, which Lemmy's block and message endpoints take instead of a name. */
     private suspend fun personId(username: String): Long =
         api.get("/user", mapOf("username" to username, "limit" to 1)).obj("person_view")?.obj("person")?.long("id")
-            ?: throw LemmyApiException(404, "couldnt_find_person")
+            ?: throw api.failure(404, "couldnt_find_person")
 
     private suspend fun postIdOf(comment: ContentRef.Comment): Long =
         api.get("/comment", mapOf("id" to comment.lemmyId)).obj("comment_view")?.obj("comment")?.long("post_id")
-            ?: throw LemmyApiException(404, "couldnt_find_comment")
+            ?: throw api.failure(404, "couldnt_find_comment")
 
     private suspend fun postPage(root: JsonObject, after: String?): Page<Post> {
         val mapper = api.mapper()
         val posts = root.arr("posts")
-        // 0.19 returns an opaque cursor; older servers only page by number.
-        val next = root.str("next_page")?.let { CURSOR + it }
+        // Lemmy 0.19 returns an opaque cursor, PieFed the next page's number; older Lemmy only pages by number.
+        val next = root.str("next_page")?.let { if (dialect.pagesByCursor) CURSOR + it else it }
             ?: if (posts.size >= LemmyPaging.LIMIT) (LemmyPaging.pageOf(after?.takeUnless { it.startsWith(CURSOR) }) + 1).toString() else null
         return Page(posts.map(mapper::post), next.takeIf { posts.isNotEmpty() })
     }

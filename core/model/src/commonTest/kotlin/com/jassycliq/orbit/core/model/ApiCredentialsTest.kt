@@ -21,4 +21,25 @@ class ApiCredentialsTest {
         )
         assertEquals("lemmy@", ApiCredentials(source = SourceKind.Lemmy).storageScope)
     }
+
+    @Test
+    fun pieFedHasItsOwnInstanceAndStorage() {
+        val credentials = ApiCredentials(source = SourceKind.PieFed, lemmyInstance = "lemmy.world", piefedInstance = "https://PieFed.Social/")
+        assertEquals("piefed@piefed.social", credentials.storageScope)
+        assertEquals("https://piefed.social", credentials.instanceBaseUrl)
+        // The same host on another source is other data: ids and accounts differ.
+        assertNotEquals(
+            ApiCredentials(source = SourceKind.Lemmy, lemmyInstance = "piefed.social").storageScope,
+            credentials.storageScope,
+        )
+        assertEquals("piefed.social", credentials.withInstance(SourceKind.PieFed, "piefed.social").piefedInstance)
+        assertEquals("lemmy.world", credentials.withInstance(SourceKind.PieFed, "x").lemmyInstance)
+    }
+
+    @Test
+    fun redditHasNoInstance() {
+        val credentials = ApiCredentials(lemmyInstance = "lemmy.world", piefedInstance = "piefed.social")
+        assertNull(credentials.instanceBaseUrl)
+        assertEquals(credentials, credentials.withInstance(SourceKind.Reddit, "x"))
+    }
 }

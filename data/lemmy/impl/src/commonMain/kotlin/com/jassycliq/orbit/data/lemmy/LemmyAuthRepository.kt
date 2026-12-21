@@ -7,13 +7,10 @@ import com.jassycliq.orbit.core.model.AuthState
 import com.jassycliq.orbit.core.model.SourceKind
 import com.jassycliq.orbit.data.auth.AuthRepository
 import com.jassycliq.orbit.data.auth.AuthorizationRequest
-import com.jassycliq.orbit.data.source.SourceKey
 import com.jassycliq.orbit.data.source.SourceSessionScope
 import com.jassycliq.orbit.data.source.UnsupportedBySourceException
-import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
-import dev.zacsweers.metro.binding
 import io.ktor.http.HttpMethod
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.SharingStarted
@@ -29,8 +26,6 @@ import kotlinx.serialization.json.put
  */
 @Inject
 @SingleIn(SourceSessionScope::class)
-@ContributesIntoMap(SourceSessionScope::class, binding = binding<AuthRepository>())
-@SourceKey(SourceKind.Lemmy)
 internal class LemmyAuthRepository(
     private val api: LemmyApiClient,
     private val session: LemmySession,
@@ -54,16 +49,17 @@ internal class LemmyAuthRepository(
                 HttpMethod.Post,
                 "/user/login",
                 buildJsonObject {
-                    put("username_or_email", username.trim())
+                    put(api.dialect.loginNameField, username.trim())
                     put("password", password)
-                    twoFactorCode?.trim()?.takeIf { it.isNotEmpty() }?.let { put("totp_2fa_token", it) }
+                    // PieFed's login takes no 2FA code (and checks for unknown fields), so only Lemmy gets one.
+                    twoFactorCode?.trim()?.takeIf { it.isNotEmpty() && api.dialect == LemmyDialect.Lemmy }?.let { put("totp_2fa_token", it) }
                 },
             )
-            val token = login.str("jwt") ?: throw LemmyApiException(400, login.str("error") ?: "incorrect_login")
+            val token = login.str("jwt") ?: throw api.failure(400, login.str("error") ?: "incorrect_login")
             // The token alone doesn't say who you are; the site's my_user does (with the name's real casing).
             val person = api.anonymous(HttpMethod.Get, "/site", body = null, token = token)
                 .obj("my_user")?.obj("local_user_view")?.obj("person")
-            val name = person?.str("name") ?: username.trim()
+            val name = person?.let(LemmyJson::actorName) ?: username.trim()
             session.add(name, person?.long("id"), token)
             AuthState.SignedIn(name)
         }
