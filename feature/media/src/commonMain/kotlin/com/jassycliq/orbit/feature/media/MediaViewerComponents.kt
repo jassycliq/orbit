@@ -76,8 +76,9 @@ import com.jassycliq.orbit.feature.media.screen.MediaItem
 /**
  * One page: a zoomable image, or a video. Pinch zooms; while zoomed, one-finger drags pan (and the pager +
  * dismiss gesture are disabled by the host). Double-tap toggles 1x / 2.5x. Videos zoom like images, play
- * while their page is [active], scrub with a horizontal press-drag anywhere on the frame, and long-press
- * for the playback speed menu.
+ * while their page is [active], and scrub with a horizontal press-drag anywhere on the frame. Long-press
+ * opens Apollo's media menu: Save/Download, Share link, the playback speed choices (videos) and Open in
+ * browser. Each bump of [unmuteRequests] (a volume-up key press) unmutes the active video.
  */
 @Composable
 fun MediaPage(
@@ -87,6 +88,9 @@ fun MediaPage(
     speed: Float,
     onSpeedChange: (Float) -> Unit,
     onZoomChanged: (Boolean) -> Unit,
+    unmuteRequests: Int,
+    onSave: () -> Unit,
+    onShare: () -> Unit,
     modifier: Modifier = Modifier,
     onTap: () -> Unit,
 ) {
@@ -101,6 +105,13 @@ fun MediaPage(
     val player = if (item.isVideo && inlineVideoSupported) rememberViewerPlayer(item, active, speed) else null
     var menuOpen by remember { mutableStateOf(false) }
     var scrubbing by remember { mutableStateOf(false) }
+    // Apollo: the volume buttons unmute a fullscreen video (and that choice is remembered for the viewer).
+    LaunchedEffect(unmuteRequests) {
+        if (unmuteRequests > 0 && active && player != null && !item.isGif && player.isMuted) {
+            player.updateMuted(false)
+            PlaybackMemory.viewerMuted = false
+        }
+    }
 
     Box(
         modifier
@@ -111,7 +122,7 @@ fun MediaPage(
                 detectTapGestures(
                     onTap = { onTap() },
                     onDoubleTap = { setScale(if (scale > 1f) 1f else 2.5f) },
-                    onLongPress = if (player != null) { _ -> menuOpen = true } else null,
+                    onLongPress = { menuOpen = true },
                 )
             }
             .pointerInput(item.url) {
@@ -177,15 +188,6 @@ fun MediaPage(
                         },
                     )
                 }
-                Box(Modifier.align(Alignment.Center)) {
-                    VideoMenu(
-                        expanded = menuOpen,
-                        speed = speed,
-                        onSpeedChange = onSpeedChange,
-                        onOpenInBrowser = { uriHandler.openUri(item.url) },
-                        onDismiss = { menuOpen = false },
-                    )
-                }
             }
             item.isVideo -> {
                 RemoteImage(item.posterUrl, null, contentModifier, contentScale = ContentScale.Fit)
@@ -196,6 +198,18 @@ fun MediaPage(
                 }
             }
             else -> RemoteImage(item.url, item.caption, contentModifier, contentScale = ContentScale.Fit)
+        }
+        Box(Modifier.align(Alignment.Center)) {
+            MediaMenu(
+                expanded = menuOpen,
+                item = item,
+                speed = speed.takeIf { player != null },
+                onSpeedChange = onSpeedChange,
+                onSave = onSave,
+                onShare = onShare,
+                onOpenInBrowser = { uriHandler.openUri(item.url) },
+                onDismiss = { menuOpen = false },
+            )
         }
     }
 }
@@ -275,31 +289,42 @@ private fun VideoControls(player: VideoPlayer, hasAudio: Boolean, onToggleMute: 
     }
 }
 
-/** Long-press menu on a video: Apollo's Playback Speed choices (current one checked) and Open in browser. */
+/**
+ * Apollo's long-press media menu: Save Image / Save GIF / Download Video, Share Link, the Playback Speed
+ * choices with the current one checked (videos with a player, so [speed] is non-null), and Open in browser.
+ */
 @Composable
-private fun VideoMenu(
+private fun MediaMenu(
     expanded: Boolean,
-    speed: Float,
+    item: MediaItem,
+    speed: Float?,
     onSpeedChange: (Float) -> Unit,
+    onSave: () -> Unit,
+    onShare: () -> Unit,
     onOpenInBrowser: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
-        Text(
-            "Playback speed",
-            Modifier.padding(horizontal = Dimens.space12, vertical = Dimens.space8),
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.primary,
-        )
-        PlaybackSpeeds.forEach { option ->
-            DropdownMenuItem(
-                text = { Text(speedLabel(option)) },
-                trailingIcon = { if (option == speed) Icon(Icons.Filled.Check, "Current speed") },
-                onClick = {
-                    onDismiss()
-                    onSpeedChange(option)
-                },
+        DropdownMenuItem(text = { Text(saveLabel(item)) }, onClick = { onDismiss(); onSave() })
+        DropdownMenuItem(text = { Text("Share link") }, onClick = { onDismiss(); onShare() })
+        if (speed != null) {
+            HorizontalDivider()
+            Text(
+                "Playback speed",
+                Modifier.padding(horizontal = Dimens.space12, vertical = Dimens.space8),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary,
             )
+            PlaybackSpeeds.forEach { option ->
+                DropdownMenuItem(
+                    text = { Text(speedLabel(option)) },
+                    trailingIcon = { if (option == speed) Icon(Icons.Filled.Check, "Current speed") },
+                    onClick = {
+                        onDismiss()
+                        onSpeedChange(option)
+                    },
+                )
+            }
         }
         HorizontalDivider()
         DropdownMenuItem(text = { Text("Open in browser") }, onClick = { onDismiss(); onOpenInBrowser() })
@@ -326,8 +351,12 @@ fun BoxScope.ViewerChrome(
     count: Int,
     item: MediaItem?,
     hasComments: Boolean,
+    isSaving: Boolean,
     onClose: () -> Unit,
     onComments: () -> Unit,
+    onSave: () -> Unit,
+    onSaveAll: () -> Unit,
+    onShare: () -> Unit,
 ) {
     val uriHandler = LocalUriHandler.current
     var menuOpen by remember { mutableStateOf(false) }
@@ -343,9 +372,17 @@ fun BoxScope.ViewerChrome(
             }
         }
         Box {
-            FilledTonalIconButton(onClick = { menuOpen = true }) { Icon(Icons.Filled.MoreVert, "More") }
+            FilledTonalIconButton(onClick = { menuOpen = true }) {
+                if (isSaving) LoadingIndicator(Modifier.size(24.dp)) else Icon(Icons.Filled.MoreVert, "More")
+            }
             DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                 item?.let {
+                    DropdownMenuItem(text = { Text(saveLabel(it)) }, enabled = !isSaving, onClick = { menuOpen = false; onSave() })
+                    // Apollo's Save All Media for galleries.
+                    if (count > 1) {
+                        DropdownMenuItem(text = { Text("Save all $count") }, enabled = !isSaving, onClick = { menuOpen = false; onSaveAll() })
+                    }
+                    DropdownMenuItem(text = { Text("Share link") }, onClick = { menuOpen = false; onShare() })
                     DropdownMenuItem(text = { Text("Open in browser") }, onClick = { menuOpen = false; uriHandler.openUri(it.url) })
                 }
             }

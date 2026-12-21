@@ -27,7 +27,8 @@ import androidx.compose.ui.unit.dp
  * ("Show GIF Progress"), and a volume button that unmutes this one video. The caller decides which video
  * is active (only one plays at a time) and which one is audible.
  *
- * Where there's no inline player, or the stream fails, this just shows [poster].
+ * Where there's no inline player, or the stream fails, this just shows [poster]. While [active] is false
+ * the video stays loaded but paused (the comments header pauses once scrolled out of view).
  */
 @Composable
 fun InlineVideo(
@@ -36,6 +37,7 @@ fun InlineVideo(
     onToggleMute: () -> Unit,
     showProgress: Boolean,
     modifier: Modifier = Modifier,
+    active: Boolean = true,
     poster: @Composable () -> Unit,
 ) {
     if (!inlineVideoSupported) {
@@ -43,7 +45,7 @@ fun InlineVideo(
         return
     }
     val player = rememberVideoPlayer(source, loop = true, muted = muted)
-    LaunchedEffect(player) { player.play() }
+    LaunchedEffect(player, active) { if (active) player.play() else player.pause() }
     LaunchedEffect(player, muted) { player.updateMuted(muted) }
 
     Box(modifier) {

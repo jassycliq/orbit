@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -50,8 +51,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -65,6 +68,10 @@ import com.jassycliq.orbit.core.designsystem.components.VoteControls
 import com.jassycliq.orbit.core.designsystem.components.tint
 import com.jassycliq.orbit.core.designsystem.theme.Dimens
 import com.jassycliq.orbit.core.designsystem.theme.OrbitColors
+import com.jassycliq.orbit.core.media.InlineVideo
+import com.jassycliq.orbit.core.media.VideoSource
+import com.jassycliq.orbit.core.media.inlineVideoSupported
+import com.jassycliq.orbit.core.media.rememberOnUnmeteredNetwork
 import com.jassycliq.orbit.core.model.CommentNode
 import com.jassycliq.orbit.core.model.CommentRow
 import com.jassycliq.orbit.core.model.CommentSort
@@ -73,6 +80,7 @@ import com.jassycliq.orbit.core.model.Post
 import com.jassycliq.orbit.core.model.VoteDirection
 import com.jassycliq.orbit.core.model.compactCount
 import com.jassycliq.orbit.core.model.relativeAge
+import com.jassycliq.orbit.data.settings.AppearanceSettings
 import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
 
@@ -82,6 +90,7 @@ fun PostHeader(
     post: Post,
     isMine: Boolean,
     allCollapsed: Boolean,
+    appearance: AppearanceSettings,
     onEvent: (PostEvent) -> Unit,
     onRequestDelete: () -> Unit,
     modifier: Modifier = Modifier,
@@ -121,22 +130,7 @@ fun PostHeader(
                     Text(media.url, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
             }
-            else -> {
-                val preview = when (media) {
-                    is Media.Image -> media.previewUrl ?: media.url
-                    is Media.Gallery -> media.images.first().let { it.previewUrl ?: it.url }
-                    is Media.Video -> media.posterUrl
-                    else -> null
-                }
-                PeekableMedia(peekUrl = preview, onOpen = { onEvent(PostEvent.OpenMedia()) }) {
-                    RemoteImage(
-                        url = preview,
-                        contentDescription = post.title,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxWidth().heightIn(max = 480.dp).aspectRatio(16f / 10f).clip(MaterialTheme.shapes.large),
-                    )
-                }
-            }
+            else -> PostHeaderMedia(post, media, appearance, onOpen = { onEvent(PostEvent.OpenMedia()) })
         }
         if (post.selfText.isNotBlank()) {
             MarkdownText(post.selfText, style = MaterialTheme.typography.bodyLarge, onLinkClick = { onEvent(PostEvent.OpenLink(it)) })
@@ -149,6 +143,73 @@ fun PostHeader(
             }
             IconButton(onClick = { onEvent(PostEvent.Reply(null)) }) { Icon(Icons.Filled.Edit, "Reply") }
             PostHeaderMenu(post, isMine, allCollapsed, onEvent, onRequestDelete)
+        }
+    }
+}
+
+/**
+ * The header's image, album cover or video. A video plays inline, muted and looping (Apollo's header
+ * video), when autoplay allows it, and pauses once its midpoint scrolls out of view; tapping opens the
+ * viewer, which continues from the same spot. Blurred (NSFW/spoiler) media never autoplays.
+ */
+@Composable
+private fun PostHeaderMedia(post: Post, media: Media, appearance: AppearanceSettings, onOpen: () -> Unit) {
+    val preview = when (media) {
+        is Media.Image -> media.previewUrl ?: media.url
+        is Media.Gallery -> media.images.first().let { it.previewUrl ?: it.url }
+        is Media.Video -> media.posterUrl
+        else -> null
+    }
+    val blurred = (post.isNsfw && appearance.blurNsfw) || (post.isSpoiler && appearance.blurSpoilers)
+    val autoplay = media is Media.Video && !blurred && inlineVideoSupported && appearance.autoplayMedia.allows(rememberOnUnmeteredNetwork())
+    val aspect = if (media is Media.Video && media.width > 0 && media.height > 0) {
+        (media.width.toFloat() / media.height).coerceIn(0.6f, 2.2f)
+    } else {
+        16f / 10f
+    }
+    var inView by remember { mutableStateOf(true) }
+    var muted by remember { mutableStateOf(true) }
+    PeekableMedia(peekUrl = preview, onOpen = onOpen) {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .heightIn(max = 480.dp)
+                .aspectRatio(aspect)
+                .clip(MaterialTheme.shapes.large)
+                .then(
+                    if (autoplay) {
+                        // The list clips its children, so the visible height drops below half once the
+                        // midpoint passes under the top bar (or off the bottom).
+                        Modifier.onGloballyPositioned { coords ->
+                            inView = coords.boundsInWindow().height >= coords.size.height / 2f
+                        }
+                    } else {
+                        Modifier
+                    },
+                ),
+        ) {
+            val poster = @Composable {
+                RemoteImage(
+                    url = preview,
+                    contentDescription = post.title,
+                    contentScale = ContentScale.Crop,
+                    blurred = blurred,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+            if (autoplay && media is Media.Video) {
+                InlineVideo(
+                    source = VideoSource(media.url, media.hlsUrl, media.isGif),
+                    muted = muted,
+                    onToggleMute = { muted = !muted },
+                    showProgress = appearance.showMediaProgress,
+                    active = inView,
+                    modifier = Modifier.fillMaxSize(),
+                    poster = poster,
+                )
+            } else {
+                poster()
+            }
         }
     }
 }

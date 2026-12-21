@@ -1,6 +1,7 @@
 package com.jassycliq.orbit.data.settings
 
 import com.jassycliq.orbit.core.model.ApiCredentials
+import com.jassycliq.orbit.core.model.AutoplayMode
 import com.jassycliq.orbit.core.model.JumpHorizontal
 import com.jassycliq.orbit.core.model.JumpMode
 import com.jassycliq.orbit.core.model.JumpVertical
@@ -16,8 +17,11 @@ data class AppearanceSettings(
     val postLayout: PostLayout = PostLayout.Large,
     val blurNsfw: Boolean = true,
     val blurSpoilers: Boolean = true,
-    /** Apollo's "Autoplay GIFs/Videos" (default Always): the most visible feed video plays inline, muted. */
-    val autoplayMedia: Boolean = true,
+    /**
+     * Apollo's "Autoplay GIFs/Videos" (default Always): the most visible feed video and the comments-page
+     * header video play inline, muted. Wi-Fi Only autoplays on unmetered networks only.
+     */
+    val autoplayMedia: AutoplayMode = AutoplayMode.Always,
     /** Apollo's "Show GIF Progress": a thin progress line along inline videos and GIFs. */
     val showMediaProgress: Boolean = true,
 )

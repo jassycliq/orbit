@@ -3,6 +3,7 @@ package com.jassycliq.orbit.feature.post
 import com.jassycliq.orbit.core.model.CommentRow
 import com.jassycliq.orbit.core.model.CommentSort
 import com.jassycliq.orbit.core.model.Post
+import com.jassycliq.orbit.data.settings.AppearanceSettings
 import com.jassycliq.orbit.data.settings.CommentSettings
 import com.slack.circuit.runtime.CircuitUiState
 
@@ -31,6 +32,8 @@ data class PostState(
     /** Comments posted since your last visit (not counting yours). */
     val newCount: Int,
     val commentSettings: CommentSettings,
+    /** Autoplay, media progress and blur options for the header media. */
+    val appearance: AppearanceSettings,
     val eventSink: (PostEvent) -> Unit,
 ) : CircuitUiState {
     fun isMine(author: String): Boolean = username != null && author.equals(username, ignoreCase = true)
