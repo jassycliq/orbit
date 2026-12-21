@@ -51,8 +51,8 @@ import com.jassycliq.orbit.feature.composer.screen.ComposerScreen
 import com.jassycliq.orbit.feature.feed.screen.FeedScreen
 import com.jassycliq.orbit.feature.link.screen.LinkScreen
 import com.jassycliq.orbit.feature.media.screen.mediaViewerScreenFor
+import com.jassycliq.orbit.core.media.MediaSaver
 import com.jassycliq.orbit.core.media.message
-import com.jassycliq.orbit.core.media.rememberMediaSaver
 import com.jassycliq.orbit.core.media.saveAll
 import com.jassycliq.orbit.data.media.MediaResolver
 import com.jassycliq.orbit.data.media.saveRequests
@@ -90,6 +90,7 @@ class PostPresenter(
     private val savedCategories: SavedCategoryRepository,
     private val sortMemory: CommentSortMemoryRepository,
     private val mediaResolver: MediaResolver,
+    private val mediaSaver: MediaSaver,
     private val scopes: PresenterScopes,
 ) : Presenter<PostState> {
     @OptIn(ExperimentalTime::class)
@@ -130,7 +131,6 @@ class PostPresenter(
         var message by remember { mutableStateOf<String?>(null) }
         val scope = scopes.rememberScope { message = it.userMessage() }
         var externalUrl by remember { mutableStateOf<String?>(null) }
-        val mediaSaver = rememberMediaSaver()
         var savingMedia by remember { mutableStateOf(false) }
         val authState by auth.authState.collectAsState()
         val username = (authState as? AuthState.SignedIn)?.username

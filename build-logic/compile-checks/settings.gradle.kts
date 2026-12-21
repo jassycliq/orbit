@@ -23,3 +23,5 @@ include(":checks-strings")
 include(":checks-coroutines")
 // Raw Material components that have a design-system wrapper (orbit.compose).
 include(":checks-designsystem")
+// Permissions declared by the module that uses them, and only used through the framework (orbit.kmp.library).
+include(":checks-permissions")

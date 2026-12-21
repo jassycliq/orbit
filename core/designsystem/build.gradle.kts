@@ -20,6 +20,10 @@ kotlin {
         // Keyboard list cursors (KeyboardList.kt) take commands from the shared shortcut plumbing.
         api(project(":core:keyboard"))
     }
+    // Animated GIF/WebP decoding (AnimatedImages.kt); Android-only artifact.
+    sourceSets.androidMain.dependencies {
+        implementation(libs.coil.gif)
+    }
 }
 
 // Shared action labels (Upvote, Save, Open in browser…) are used by every feature's sheets.

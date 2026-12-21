@@ -371,6 +371,8 @@ internal object RedditJson {
                 width = previewSource?.int("width") ?: 0,
                 height = previewSource?.int("height") ?: 0,
                 previewUrl = previewUrl,
+                // A GIF without Reddit's mp4 variant (handled above) plays as the GIF file itself.
+                animated = MediaLinks.isAnimatedImage(url),
             )
         }
         if (isSelf) return Media.None
@@ -378,7 +380,7 @@ internal object RedditJson {
         val width = previewSource?.int("width") ?: 0
         val height = previewSource?.int("height") ?: 0
         when (val direct = MediaLinks.direct(url)) {
-            is LinkTarget.Image -> return Media.Image(direct.url, width, height, previewUrl)
+            is LinkTarget.Image -> return Media.Image(direct.url, width, height, previewUrl, MediaLinks.isAnimatedImage(direct.url))
             is LinkTarget.Video -> return Media.Video(direct.url, null, width, height, previewUrl, direct.isGif)
             else -> Unit
         }
@@ -395,10 +397,13 @@ internal object RedditJson {
             val meta = metadata.obj(item.str("media_id").orEmpty()) ?: return@forEach
             if (meta.str("status") != "valid") return@forEach
             val source = meta.obj("s") ?: return@forEach
-            val full = source.str("u") ?: source.str("gif") ?: return@forEach
+            // Animated gallery items (`e: AnimatedImage`) have only a `gif` (and `mp4`) link, no `u`.
+            val gif = source.str("gif")
+            val full = source.str("u") ?: gif ?: return@forEach
             val preview = meta.arr("p").orEmpty().mapNotNull { it as? JsonObject }
                 .firstOrNull { (it.int("x") ?: 0) >= PREVIEW_WIDTH }?.str("u")
-            images += Media.Image(full, source.int("x") ?: 0, source.int("y") ?: 0, preview ?: full)
+            val animated = full == gif || meta.str("e") == "AnimatedImage"
+            images += Media.Image(full, source.int("x") ?: 0, source.int("y") ?: 0, preview ?: full, animated)
             captions += item.str("caption")
         }
         return if (images.isEmpty()) null else Media.Gallery(images, captions)

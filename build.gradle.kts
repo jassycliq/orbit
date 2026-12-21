@@ -18,8 +18,10 @@ plugins {
 // The compile-checks plugin's own tests run with `./gradlew jvmTest`, like every other unit test (and in CI).
 tasks.register("jvmTest") {
     group = "verification"
-    description = "Runs the tests of the compile-checks compiler plugin (build-logic/compile-checks)."
+    description = "Runs the tests of build-logic and the compile-checks compiler plugin (build-logic/compile-checks)."
     val checks = gradle.includedBuild("compile-checks")
     // Every rule-set module of build-logic/compile-checks has tests; add new ones here.
-    listOf("compose", "strings", "designsystem", "coroutines").forEach { dependsOn(checks.task(":checks-$it:test")) }
+    listOf("compose", "strings", "designsystem", "coroutines", "permissions").forEach { dependsOn(checks.task(":checks-$it:test")) }
+    // build-logic's own tests (ModuleGraph, design tokens, manifest permission parsing).
+    dependsOn(gradle.includedBuild("build-logic").task(":test"))
 }

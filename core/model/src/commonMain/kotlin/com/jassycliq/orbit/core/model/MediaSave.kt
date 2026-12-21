@@ -11,7 +11,8 @@ data class SaveRequest(val url: String, val kind: SaveKind)
  * image, RedGIFs are silent loops (GIFs) and Streamable videos have sound. Null when there's nothing to save.
  */
 fun Media.saveKind(): SaveKind? = when (this) {
-    is Media.Image, is Media.Gallery -> SaveKind.Image
+    is Media.Image -> if (animated) SaveKind.Gif else SaveKind.Image
+    is Media.Gallery -> SaveKind.Image
     is Media.Video -> if (isGif) SaveKind.Gif else SaveKind.Video
     is Media.Hosted -> when (host) {
         MediaHost.ImgurAlbum -> SaveKind.Image
@@ -26,8 +27,8 @@ fun Media.savesSeveral(): Boolean = (this is Media.Gallery && images.size > 1) |
 
 /** The files to save for media that needs no host lookup; [Media.Hosted] returns null (look it up first). */
 fun Media.directSaveRequests(): List<SaveRequest>? = when (this) {
-    is Media.Image -> listOf(SaveRequest(url, SaveKind.Image))
-    is Media.Gallery -> images.map { SaveRequest(it.url, SaveKind.Image) }
+    is Media.Image -> listOf(SaveRequest(url, if (animated) SaveKind.Gif else SaveKind.Image))
+    is Media.Gallery -> images.map { SaveRequest(it.url, if (it.animated) SaveKind.Gif else SaveKind.Image) }
     is Media.Video -> listOf(SaveRequest(url, if (isGif) SaveKind.Gif else SaveKind.Video))
     is Media.Hosted -> null
     is Media.Link, Media.None -> emptyList()

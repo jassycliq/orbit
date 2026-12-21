@@ -1,7 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="feed_empty_title">Nothing left to read</string>
-    <string name="feed_empty_message">Posts you hid and filtered subreddits and keywords stay out of this feed.</string>
+    <string name="feed_empty_message">Everything loaded here was hidden: posts you hid or already read, and filtered subreddits and keywords.</string>
+    <string name="feed_no_posts_title">No posts here yet</string>
+    <string name="feed_no_posts_message">This feed has nothing to show right now.</string>
+    <string name="feed_home_shows_all">You aren't subscribed to any communities yet, so Home is showing All. Subscribe to communities to make Home yours.</string>
     <string name="feed_options">Feed options</string>
     <string name="new_post">New post</string>
     <string name="hide_read_posts">Hide read posts</string>

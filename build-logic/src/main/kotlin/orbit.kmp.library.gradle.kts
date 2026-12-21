@@ -53,3 +53,8 @@ fun hasAndroidResources(): Boolean {
 if (path != ":core:coroutines") {
     extensions.configure<com.jassycliq.orbit.buildlogic.CompileChecksExtension> { ruleSet("coroutines") }
 }
+
+// Permissions go through :core:permissions: the "permissions" rule set fails the compile when a module passes a
+// Permission its own androidMain manifest doesn't declare, or calls the platform's permission APIs itself
+// (:data:permissions:impl, the framework, turns that second rule off).
+extensions.configure<com.jassycliq.orbit.buildlogic.CompileChecksExtension> { ruleSet("permissions") }

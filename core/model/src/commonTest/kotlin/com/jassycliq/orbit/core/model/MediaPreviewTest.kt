@@ -2,7 +2,9 @@ package com.jassycliq.orbit.core.model
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class MediaPreviewTest {
     private val image = Media.Image("https://i.redd.it/full.jpg", width = 1200, height = 600, previewUrl = "https://preview.redd.it/small.jpg")
@@ -31,5 +33,13 @@ class MediaPreviewTest {
         assertEquals(16f / 9f, Media.Image("u", 0, 0).aspectRatio())
         assertEquals(16f / 9f, Media.Gallery(emptyList()).aspectRatio())
         assertEquals(16f / 9f, Media.None.aspectRatio())
+    }
+
+    @Test
+    fun videosAndAnimatedImagesPlayInline() {
+        assertTrue(Media.Video("u", null, 1, 1, null, isGif = false).playsInline())
+        assertTrue(image.copy(animated = true).playsInline())
+        assertFalse(image.playsInline())
+        assertFalse(Media.Gallery(listOf(image.copy(animated = true))).playsInline())
     }
 }

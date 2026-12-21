@@ -53,6 +53,7 @@ import com.slack.circuit.test.test
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -247,22 +248,80 @@ class FeedPresenterTest {
         }
     }
 
+    @Test
+    fun homeWithNoSubscriptionsShowsAllAndSaysSo() = runTest {
+        // Lemmy and PieFed: a signed-in Home lists only subscriptions, so a new account's Home comes back empty.
+        val source = FakeContent(pages = { feed, _ -> if (feed == "all") Page(listOf(post("x")), after = null) else Page(emptyList(), after = null) })
+        val auth = FakeAuth().apply { accounts.value = Accounts(listOf("jose"), active = "jose") }
+        presenter(source, auth = auth).test(LocalDensity provides Density(1f)) {
+            var state = awaitLoaded()
+            while (state.posts.isEmpty()) state = awaitItem()
+            assertEquals(listOf("x"), state.posts.map { it.id })
+            assertTrue(state.homeShowsAll)
+            cancelAndIgnoreRemainingEvents()
+        }
+        assertEquals(listOf(null, "all"), source.feeds)
+    }
+
+    @Test
+    fun anEmptyHomeWithSubscriptionsSaysThereAreNoPosts() = runTest {
+        val source = FakeContent(pages = { _, _ -> Page(emptyList(), after = null) }, subscribed = listOf("pics"))
+        val auth = FakeAuth().apply { accounts.value = Accounts(listOf("jose"), active = "jose") }
+        presenter(source, auth = auth).test(LocalDensity provides Density(1f)) {
+            val state = awaitLoaded()
+            assertEquals(FeedEmptyReason.NoPosts, state.emptyReason)
+            assertFalse(state.homeShowsAll)
+            cancelAndIgnoreRemainingEvents()
+        }
+        assertEquals(listOf<String?>(null), source.feeds)
+    }
+
+    @Test
+    fun aPageThatIsAllFilteredLoadsTheNextOne() = runTest {
+        // Page 1 is only read posts, which Auto Hide Read drops; the list must not stop on "Nothing left to read".
+        val source = FakeContent(pages = { _, after ->
+            if (after == null) Page(listOf(post("a"), post("b")), after = "2") else Page(listOf(post("c")), after = null)
+        })
+        val readHistory = FakeReadHistory().apply { readPostIds.value = listOf("a", "b") }
+        val settings = FakeSettings().apply { feed.value = FeedSettings(autoHideRead = true) }
+        presenter(source, settings = settings, readHistory = readHistory).test(LocalDensity provides Density(1f)) {
+            var state = awaitLoaded()
+            while (state.posts.isEmpty()) state = awaitItem()
+            assertEquals(listOf("c"), state.posts.map { it.id })
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun aFeedThatIsAllFilteredSaysSo() = runTest {
+        val readHistory = FakeReadHistory().apply { readPostIds.value = listOf("a", "b") }
+        val settings = FakeSettings().apply { feed.value = FeedSettings(autoHideRead = true) }
+        presenter(FakeContent(), settings = settings, readHistory = readHistory).test(LocalDensity provides Density(1f)) {
+            var state = awaitLoaded()
+            while (state.emptyReason != FeedEmptyReason.Filtered) state = awaitItem()
+            assertTrue(state.posts.isEmpty())
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
     private fun TestScope.presenter(
         source: ContentRepository,
         screen: FeedScreen = this@FeedPresenterTest.screen,
         settings: SettingsRepository = FakeSettings(),
         prefs: CommunityPrefsRepository = FakeCommunityPrefs(),
         readHistory: ReadHistoryRepository = FakeReadHistory(),
+        auth: AuthRepository = FakeAuth(),
     ) = FeedPresenter(
         screen = screen,
         navigator = FakeNavigator(screen),
         source = source,
         settings = settings,
-        auth = FakeAuth(),
+        auth = auth,
         readHistory = readHistory,
         savedCategories = FakeSavedCategories(),
         communityPrefs = prefs,
         mediaResolver = NoMediaLookups,
+        mediaSaver = { },
         scopes = PresenterScopes.forTest(OrbitDispatchers.single(UnconfinedTestDispatcher(testScheduler))),
     )
 
@@ -289,15 +348,22 @@ class FeedPresenterTest {
         media = Media.None,
     )
 
-    private inner class FakeContent(private val extra: List<Post> = emptyList()) : ContentRepository {
+    private inner class FakeContent(
+        private val extra: List<Post> = emptyList(),
+        /** The page for a feed and cursor; by default every feed is posts a and b, then [extra]. */
+        private val pages: ((feed: String?, after: String?) -> Page<Post>)? = null,
+        private val subscribed: List<String> = emptyList(),
+    ) : ContentRepository {
         var feedRequests = 0
         val sorts = mutableListOf<FeedSortChoice>()
+        val feeds = mutableListOf<String?>()
         override val status = MutableStateFlow(SourceStatus(SourceKind.Reddit, SourceSetup.Ready))
         override val capabilities = MutableStateFlow(SourceCapabilities.All)
         override suspend fun feed(community: String?, sort: FeedSort, time: TimeRange?, after: String?): Page<Post> {
             feedRequests++
             sorts += FeedSortChoice(sort, time)
-            return Page(listOf(post("a"), post("b")) + extra, after = null)
+            if (after == null) feeds += community
+            return pages?.invoke(community, after) ?: Page(listOf(post("a"), post("b")) + extra, after = null)
         }
         override suspend fun postWithComments(postId: String, sort: CommentSort, commentId: String?, context: Int): PostWithComments = unused()
         override fun userWebUrl(username: String): String = unused()
@@ -320,7 +386,7 @@ class FeedPresenterTest {
             searches += Triple(query, community, sort)
             return Page(listOf(post("s")), after = null)
         }
-        override suspend fun subscriptions(): List<Subreddit> = emptyList()
+        override suspend fun subscriptions(): List<Subreddit> = subscribed.map { Subreddit(it, title = it, subscribers = 0, iconUrl = null, isNsfw = false, publicDescription = "") }
         override suspend fun reply(parent: ContentRef, markdown: String): CommentNode.Comment = unused()
         override suspend fun editText(target: ContentRef, markdown: String): String = unused()
         val deleted = mutableListOf<ContentRef>()

@@ -1,24 +1,19 @@
 package com.jassycliq.orbit.core.media
 
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
-import com.jassycliq.orbit.core.coroutines.LocalOrbitDispatchers
+import com.jassycliq.orbit.core.coroutines.OrbitDispatchers
+import com.jassycliq.orbit.core.model.SaveRequest
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
 import java.io.File
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URI
-import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
 
 /** Desktop saves into ~/Pictures/Orbit. Reddit videos keep only their video track here. */
-@Composable
-actual fun rememberMediaSaver(): MediaSaver {
-    val io = LocalOrbitDispatchers.current.io
-    return remember(io) { desktopSaver(io) }
-}
-
-private fun desktopSaver(io: CoroutineDispatcher) = MediaSaver { request ->
-    withContext(io) {
+@ContributesBinding(AppScope::class)
+internal class DesktopMediaSaver(private val dispatchers: OrbitDispatchers) : MediaSaver {
+    override suspend fun save(request: SaveRequest): Unit = withContext(dispatchers.io) {
         val dir = File(System.getProperty("user.home"), "Pictures/Orbit").apply { mkdirs() }
         val connection = URI(request.url).toURL().openConnection() as HttpURLConnection
         try {
@@ -30,6 +25,7 @@ private fun desktopSaver(io: CoroutineDispatcher) = MediaSaver { request ->
                 .map { n -> if (n == 0) File(dir, name) else File(dir, "${name.substringBeforeLast('.')}-$n.${name.substringAfterLast('.')}") }
                 .first { !it.exists() }
             connection.inputStream.use { input -> target.outputStream().use { input.copyTo(it) } }
+            Unit
         } finally {
             connection.disconnect()
         }

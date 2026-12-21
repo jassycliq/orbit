@@ -37,6 +37,15 @@ and fast tests. Read README.md for the module map.
   The `coroutine-scopes` compile check fails on self-made scopes, raw `Dispatchers`, `rememberCoroutineScope`
   in a presenter and `catch (CancellationException)` (escape: `// coroutines-ok: <why>`); UI code may keep
   `rememberCoroutineScope` for animations.
+- Permissions: check and request them through the injected `Permissions` (`:core:permissions`; Android impl in
+  `:data:permissions:impl`), never the platform APIs (`checkSelfPermission`, `RequestPermission`,
+  `BiometricManager.canAuthenticate`, `canRequestPackageInstalls`, ...). `request` suspends, shows Orbit's
+  rationale/open-settings prompt (`PermissionPrompts` in `:feature:app`) when needed and never throws. The module that
+  passes a `Permission` declares its `<uses-permission>` in its own `src/androidMain/AndroidManifest.xml`, not the
+  app shell. The `permissions` rule set (`checks-permissions`, every library module) fails the compile on an
+  undeclared `Permission` (`permission-manifest`) or a platform permission call (`permission-apis`; escape
+  `// permissions-ok: <why>`). New permission: a `Permission` entry with `@AndroidManifest`, its status/request in
+  `AndroidPermissions`/`DesktopPermissions`, `manifestName`, and its texts in `PermissionPrompts`.
 - Metro: contributed classes need no `@Inject` (`contributesAsInject`). Profiling builds pass `-Porbit.metroTracing=true`
   to trace every binding the graph creates (Metro runtime tracing; the AppGraph takes an AndroidX `Tracer`).
 - `:core:model` stays pure (no Compose/DI) and gets unit tests for logic.
@@ -47,7 +56,7 @@ and fast tests. Read README.md for the module map.
 - Compile checks: repo rules that need types belong in `build-logic/compile-checks`, a Kotlin compiler plugin
   (FIR checkers) so a break fails `compileKotlin*` in the IDE and CI. `checks-core` (the plugin, no rules) is on
   every module via `orbit.kmp.library`; each rule set is its own module that a convention adds with
-  `orbitChecks { ruleSet("<name>") }`: `checks-coroutines` (`orbit.kmp.library`, all but `:core:coroutines`),
+  `orbitChecks { ruleSet("<name>") }`: `checks-coroutines` (`orbit.kmp.library`, all but `:core:coroutines`), `checks-permissions` (`orbit.kmp.library`),
   `checks-compose`, `checks-strings` and `checks-designsystem` (`orbit.compose`; the app shells add `compose`).
   Rules about shipped code set `checksTests = false` and skip test compilations. A line-comment escape
   (`// not-ui-text`) uses `hasMarker` from `checks-core`. New rule: a `CompileCheck`
@@ -87,7 +96,7 @@ and fast tests. Read README.md for the module map.
   "Baseline profiles" workflow, on an emulator); add a journey there when you add a main screen.
 
 ## Verify
-`./gradlew jvmTest :androidApp:assembleDebug :desktopApp:compileKotlin verifyRoborazziAndroidHostTest`
+`./gradlew jvmTest :androidApp:assembleDebug :desktopApp:compileKotlin verifyRoborazziAndroidHostTest :core:media:testAndroidHostTest`
 (same as CI). Screenshot tests live in the module they cover (`orbit.screenshots`; `<Thing>Screenshots` classes in
 `src/androidHostTest/kotlin`, helpers from `:core:screenshots`). A UI change that's intended:
 `:<module>:recordRoborazziAndroidHostTest` and commit the PNGs; new screens get a screenshot test. User-visible flows get a Maestro flow in `.maestro/` (CI runs them in apksim; see README).

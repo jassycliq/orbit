@@ -5,6 +5,7 @@
     <string name="media_saved_some">Saved %1$d of %2$d</string>
     <string name="media_save_failed">Couldn't save</string>
     <string name="media_save_failed_reason">Couldn't save: %1$s</string>
+    <string name="media_save_not_allowed">storage access is off</string>
     <string name="media_save_image">Save image</string>
     <string name="media_save_images">Save all images</string>
     <string name="media_save_gif">Save GIF</string>

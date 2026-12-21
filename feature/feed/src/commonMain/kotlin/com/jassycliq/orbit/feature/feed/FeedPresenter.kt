@@ -13,6 +13,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import com.jassycliq.orbit.core.coroutines.PresenterScopes
+import com.jassycliq.orbit.core.coroutines.runSuspendCatching
 import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
 import com.jassycliq.orbit.core.designsystem.resources.share_image_failed
 import com.jassycliq.orbit.core.designsystem.resources.toast_copied
@@ -85,8 +86,8 @@ import com.slack.circuit.retained.rememberRetained
 import com.slack.circuit.runtime.Navigator
 import com.slack.circuit.runtime.presenter.Presenter
 import com.slack.circuit.runtime.rememberAnsweringNavigator
+import com.jassycliq.orbit.core.media.MediaSaver
 import com.jassycliq.orbit.core.media.message
-import com.jassycliq.orbit.core.media.rememberMediaSaver
 import com.jassycliq.orbit.core.media.saveAll
 import com.jassycliq.orbit.data.media.MediaResolver
 import com.jassycliq.orbit.data.media.saveRequests
@@ -109,6 +110,7 @@ class FeedPresenter(
     private val savedCategories: SavedCategoryRepository,
     private val communityPrefs: CommunityPrefsRepository,
     private val mediaResolver: MediaResolver,
+    private val mediaSaver: MediaSaver,
     private val scopes: PresenterScopes,
 ) : Presenter<FeedState> {
     @Composable
@@ -167,7 +169,6 @@ class FeedPresenter(
         var missingRequirement by rememberRetained { mutableStateOf(SourceRequirement.ClientId) }
         var message by remember { mutableStateOf<String?>(null) }
         val scope = scopes.rememberScope { message = it.userMessage() }
-        val mediaSaver = rememberMediaSaver()
         var savingMedia by remember { mutableStateOf(false) }
         var selected by rememberSaveable { mutableStateOf<String?>(null) }
         // Optimistic vote/save edits layered over the loaded pages.
@@ -235,9 +236,16 @@ class FeedPresenter(
         // Page 1 loads once per key; returning to the feed with the same key keeps what's already loaded.
         val loadKey = FeedLoadKey(sortChoice, reloadKey, activeAccount, credentials, searchKey)
 
+        // Home on Lemmy and PieFed lists only your subscriptions, so a new account's Home is empty (Reddit fills
+        // an empty front page itself). With no subscriptions Home shows All instead, and says so.
+        var homeShowsAll by rememberRetained { mutableStateOf(false) }
+        val shownFeed = if (homeShowsAll) FeedTarget.ALL else screen.subreddit
+        // Pages in a row that filters and hides left empty, so looking further for posts stops somewhere.
+        var emptyPages by rememberRetained { mutableIntStateOf(0) }
+
         // A page of the feed, or of the search it's showing.
-        suspend fun page(key: FeedLoadKey, choice: FeedSortChoice, cursor: String?): Page<Post> = when (val search = key.search) {
-            null -> source.feed(screen.subreddit, choice.sort, choice.timeRange, after = cursor)
+        suspend fun page(key: FeedLoadKey, choice: FeedSortChoice, cursor: String?, feed: String? = shownFeed): Page<Post> = when (val search = key.search) {
+            null -> source.feed(feed, choice.sort, choice.timeRange, after = cursor)
             else -> source.searchPosts(search.query, screen.subreddit, search.sort, search.timeRange, after = cursor)
         }
 
@@ -261,7 +269,12 @@ class FeedPresenter(
             if (loadKey.credentials == null || choice == null || loadedKey == loadKey) return@LaunchedEffect
             error = null
             missingKeyFor = null
-            val page = page(loadKey, choice, cursor = null)
+            emptyPages = 0
+            var page = page(loadKey, choice, cursor = null, feed = screen.subreddit)
+            val fallBack = screen.subreddit == null && loadKey.search == null && loadKey.account != null && page.items.isEmpty() &&
+                capabilities.canSubscribe && runSuspendCatching { source.subscriptions().isEmpty() }.getOrDefault(false)
+            if (fallBack) page = page(loadKey, choice, cursor = null, feed = FeedTarget.ALL)
+            homeShowsAll = fallBack
             posts = page.items
             autoHide(page.items)
             after = page.after
@@ -331,8 +344,25 @@ class FeedPresenter(
 
         val filters = feedSettings.filters
         val visible = posts
-            .filter { it.id !in hiddenIds && !filters.hides(it, screen.subreddit) && !CommunityList.excludes(it, screen.subreddit, subscribedNames) }
+            .filter { it.id !in hiddenIds && !filters.hides(it, shownFeed) && !CommunityList.excludes(it, shownFeed, subscribedNames) }
             .map(::current)
+        // Everything loaded was hidden or filtered: the list has nothing to scroll to the end of, so load the next
+        // pages here until one shows something (or a few in a row don't).
+        val looksFurther = visible.isEmpty() && posts.isNotEmpty() && !endReached && !loading && emptyPages < MAX_EMPTY_PAGES
+        scope.LaunchedEffect(looksFurther, after, onError = {}) {
+            if (looksFurther && !appending) {
+                emptyPages++
+                loadMore()
+            }
+        }
+        val showsSomething = visible.isNotEmpty()
+        scope.LaunchedEffect(showsSomething, onError = {}) { if (showsSomething) emptyPages = 0 }
+        val emptyReason = when {
+            visible.isNotEmpty() -> null
+            posts.isEmpty() -> FeedEmptyReason.NoPosts
+            looksFurther || appending -> FeedEmptyReason.LookingFurther
+            else -> FeedEmptyReason.Filtered
+        }
         val singleSubreddit = singleCommunity
         val selectedPost = selected?.let { id -> visible.firstOrNull { it.id == id } }?.let { PostScreen(it.id, it.subreddit) }
 
@@ -348,6 +378,8 @@ class FeedPresenter(
             sort = (sortChoice ?: FeedSortChoice.Default).sort,
             timeRange = sortChoice?.timeRange,
             posts = visible,
+            emptyReason = emptyReason,
+            homeShowsAll = homeShowsAll && activeQuery == null,
             isLoading = loading,
             isRefreshing = refreshing,
             isAppending = appending,
@@ -632,6 +664,9 @@ class FeedPresenter(
  * What page 1 of the feed was loaded for; a new key (sort, refresh, account, keys, source or search) loads it
  * again.
  */
+/** Pages [FeedPresenter] loads on its own, one after another, while hides and filters leave the feed empty. */
+private const val MAX_EMPTY_PAGES = 5
+
 private data class FeedLoadKey(
     val sort: FeedSortChoice?,
     val reload: Int,

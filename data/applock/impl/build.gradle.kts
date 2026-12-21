@@ -12,6 +12,7 @@ kotlin {
         implementation(project(":data:applock:api"))
         implementation(project(":data:platform"))
         implementation(project(":core:coroutines"))
+        implementation(project(":core:permissions"))
     }
     sourceSets.commonTest.dependencies {
         implementation(libs.kotlinx.coroutinesTest)

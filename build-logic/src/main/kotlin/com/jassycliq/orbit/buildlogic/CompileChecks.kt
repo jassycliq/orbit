@@ -52,13 +52,25 @@ class CompileChecksGradlePlugin : KotlinCompilerPluginSupportPlugin {
         // Rules about shipped code (UI text, coroutine scopes, design-system imports) sit out test compilations
         // (jvm "test", Android "hostTest"/"unitTest"/"androidTest", ...).
         val tests = kotlinCompilation.name.contains("test", ignoreCase = true)
-        return extension.disabled.map { rules ->
-            rules.sorted().map { SubpluginOption("disable", it) } + listOfNotNull(SubpluginOption("tests", "true").takeIf { tests })
+        val project = kotlinCompilation.project
+        // The permissions rule set checks each Permission a module uses against the module's own manifest.
+        val manifest = project.providers.fileContents(project.layout.projectDirectory.file(ANDROID_MANIFEST)).asText.orElse("")
+        return extension.disabled.zip(manifest) { rules, xml ->
+            rules.sorted().map { SubpluginOption("disable", it) } +
+                listOfNotNull(SubpluginOption("tests", "true").takeIf { tests }) +
+                manifestPermissions(xml).map { SubpluginOption("fact", "manifest-permission=$it") }
         }
     }
+
+    /** The `<uses-permission>` (and `-sdk-23`) names in an Android manifest. */
+    internal fun manifestPermissions(xml: String): List<String> =
+        USES_PERMISSION.findAll(xml.replace(XML_COMMENT, "")).map { it.groupValues[1] }.distinct().sorted().toList()
 
     private companion object {
         const val GROUP = "com.jassycliq.orbit.buildlogic"
         const val PLUGIN_CLASSPATH = "kotlinCompilerPluginClasspath"
+        const val ANDROID_MANIFEST = "src/androidMain/AndroidManifest.xml"
+        val XML_COMMENT = Regex("<!--.*?-->", RegexOption.DOT_MATCHES_ALL)
+        val USES_PERMISSION = Regex("""<uses-permission(?:-sdk-23)?\b[^>]*?android:name\s*=\s*"([^"]+)"""")
     }
 }
