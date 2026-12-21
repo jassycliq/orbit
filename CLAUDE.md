@@ -12,7 +12,9 @@ and fast tests. Read README.md for the module map.
   Reddit, Lemmy or another backend can sit behind it. Address items with `ContentRef`, keep API names (fullnames,
   sort paths) inside the source's impl, and gate features on `SourceCapabilities` rather than assuming Reddit.
 - Features depend on `:data:*:api` and other features' `:screen` modules only, never on impls;
-  `:screen` modules depend on `:core:*` only. `orbit.feature`/`orbit.screen` fail the build on a forbidden edge.
+  `:screen` modules depend on `:core:*` only. Only `:shared` (the app root) may depend on feature or data impls,
+  so no catch-all modules (tests go in the module they cover). `ModuleGraph` in build-logic, applied to every
+  project, fails the build on a forbidden edge.
 - Compile speed: new code goes in a module of the right layer (or a new one); `:shared` holds only the
   app root, nav host and DI wiring.
   Android resource processing runs only in modules that have `res/` or `composeResources/`, so add those
@@ -38,6 +40,7 @@ and fast tests. Read README.md for the module map.
 - API keys are user-entered at runtime and stored in DataStore. Never commit keys; the repo is public.
 
 ## Verify
-`./gradlew jvmTest :androidApp:assembleDebug :desktopApp:compileKotlin :screenshot-tests:verifyRoborazziDebug`
-(same as CI). A UI change that's intended: `:screenshot-tests:recordRoborazziDebug` and commit the PNGs; new screens
-get a screenshot test. User-visible flows get a Maestro flow in `.maestro/` (CI runs them in apksim; see README).
+`./gradlew jvmTest :androidApp:assembleDebug :desktopApp:compileKotlin verifyRoborazziAndroidHostTest`
+(same as CI). Screenshot tests live in the module they cover (`orbit.screenshots`; `<Thing>Screenshots` classes in
+`src/androidHostTest/kotlin`, helpers from `:core:screenshots`). A UI change that's intended:
+`:<module>:recordRoborazziAndroidHostTest` and commit the PNGs; new screens get a screenshot test. User-visible flows get a Maestro flow in `.maestro/` (CI runs them in apksim; see README).

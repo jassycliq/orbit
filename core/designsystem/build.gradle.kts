@@ -3,6 +3,7 @@
 plugins {
     id("orbit.compose")
     id("orbit.design-tokens")
+    id("orbit.screenshots")
 }
 
 kotlin {

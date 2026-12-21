@@ -16,7 +16,12 @@ kotlin {
     android {
         // ":feature:feed:screen" -> "com.jassycliq.orbit.feature.feed.screen"
         namespace = "com.jassycliq.orbit." + path.removePrefix(":").replace(':', '.').replace('-', '.')
-        compileSdk = libs.findVersion("android-compileSdk").get().requiredVersion.toInt()
+        // Compose 1.13 and Coil 3.7 AARs require compileSdk 37.1+ (checked when host tests merge resources).
+        compileSdk {
+            version = release(libs.findVersion("android-compileSdk").get().requiredVersion.toInt()) {
+                minorApiLevel = libs.findVersion("android-compileSdkMinor").get().requiredVersion.toInt()
+            }
+        }
         minSdk = libs.findVersion("android-minSdk").get().requiredVersion.toInt()
         compilerOptions {
             jvmTarget = JvmTarget.JVM_11
