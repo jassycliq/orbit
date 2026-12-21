@@ -3,15 +3,26 @@ package com.jassycliq.orbit.data.platform
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
+import kotlinx.coroutines.CoroutineScope
 import okio.Path.Companion.toPath
 
 internal const val DATASTORE_FILE = "orbit.preferences_pb"
 
 /**
  * A preferences DataStore in the app's files: [fileName] defaults to the app-wide store. Only the folder
- * differs per platform. Create each file's store once per process (DataStore refuses two on one file).
+ * differs per platform. Only one store may be open on a file at a time (DataStore refuses a second). A store
+ * that lives for the whole process can leave [scope] null; one that closes earlier passes a scope it cancels,
+ * which releases the file once that scope's work has ended.
  */
-expect fun createDataStore(context: PlatformContext, fileName: String = DATASTORE_FILE): DataStore<Preferences>
+expect fun createDataStore(
+    context: PlatformContext,
+    fileName: String = DATASTORE_FILE,
+    scope: CoroutineScope? = null,
+): DataStore<Preferences>
 
-internal fun createDataStoreWithPath(producePath: () -> String): DataStore<Preferences> =
-    PreferenceDataStoreFactory.createWithPath(produceFile = { producePath().toPath() })
+internal fun createDataStoreWithPath(scope: CoroutineScope?, producePath: () -> String): DataStore<Preferences> =
+    if (scope == null) {
+        PreferenceDataStoreFactory.createWithPath(produceFile = { producePath().toPath() })
+    } else {
+        PreferenceDataStoreFactory.createWithPath(scope = scope, produceFile = { producePath().toPath() })
+    }

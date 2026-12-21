@@ -4,7 +4,6 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
-import com.jassycliq.orbit.core.coroutines.AppCoroutineScope
 import com.jassycliq.orbit.core.model.Accounts
 import com.jassycliq.orbit.core.model.ApiCredentials
 import com.jassycliq.orbit.core.model.AuthState
@@ -13,11 +12,11 @@ import com.jassycliq.orbit.data.platform.SecretCipher
 import com.jassycliq.orbit.data.platform.isEncryptedSecret
 import com.jassycliq.orbit.data.platform.open
 import com.jassycliq.orbit.data.settings.SettingsRepository
+import com.jassycliq.orbit.data.source.SessionCoroutineScope
 import com.jassycliq.orbit.data.source.SourceKey
 import com.jassycliq.orbit.data.source.SourceSessionScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.ContributesIntoMap
-import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import io.ktor.client.HttpClient
 import io.ktor.client.request.forms.submitForm
@@ -49,7 +48,6 @@ import kotlinx.serialization.json.Json
  * requests use the active one.
  */
 @OptIn(ExperimentalTime::class)
-@Inject
 @SingleIn(SourceSessionScope::class)
 @ContributesIntoMap(SourceSessionScope::class, binding = dev.zacsweers.metro.binding<AuthRepository>())
 @SourceKey(SourceKind.Reddit)
@@ -60,7 +58,7 @@ internal class RedditAuthRepository(
     private val settings: SettingsRepository,
     private val json: Json,
     private val cipher: SecretCipher,
-    @AppCoroutineScope appScope: CoroutineScope,
+    @SessionCoroutineScope sessionScope: CoroutineScope,
 ) : AuthRepository, AccessTokenProvider {
 
     private val mutex = Mutex()
@@ -76,7 +74,7 @@ internal class RedditAuthRepository(
     private var appToken: CachedToken? = null
 
     init {
-        appScope.launch {
+        sessionScope.launch {
             mutex.withLock {
                 // Old single-account tokens (plaintext or encrypted) move to per-account keys, sealed if needed.
                 dataStore.edit { prefs ->

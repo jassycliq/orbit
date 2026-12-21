@@ -11,7 +11,6 @@ import com.jassycliq.orbit.feature.profile.screen.ProfileScreen
 import com.slack.circuit.runtime.screen.Screen
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
-import dev.zacsweers.metro.Inject
 
 /**
  * The screen a routed link opens in Orbit, or null when it belongs in the browser. Deep links use this to
@@ -37,7 +36,6 @@ fun screenFor(target: LinkTarget): Screen? = when (target) {
  * Deep links for the app graph, so the entry point needs no dependency on this module. The active source
  * reads the link: on Lemmy a Reddit link has no in-app screen and goes to the browser.
  */
-@Inject
 @ContributesBinding(AppScope::class)
 internal class LinkDeepLinkResolver(private val source: ContentRepository) : DeepLinkResolver {
     override fun screenFor(url: String): Screen? = screenFor(source.route(url))

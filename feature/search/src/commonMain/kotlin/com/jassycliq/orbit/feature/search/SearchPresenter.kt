@@ -15,24 +15,16 @@ import com.slack.circuit.codegen.annotations.CircuitInject
 import com.slack.circuit.runtime.Navigator
 import com.slack.circuit.runtime.presenter.Presenter
 import dev.zacsweers.metro.AppScope
-import dev.zacsweers.metro.Assisted
-import dev.zacsweers.metro.AssistedFactory
-import dev.zacsweers.metro.AssistedInject
+import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.delay
 
-@AssistedInject
+@CircuitInject(SearchScreen::class, AppScope::class)
+@Inject
 class SearchPresenter(
-    @Assisted private val navigator: Navigator,
+    private val navigator: Navigator,
     private val source: ContentRepository,
     private val scopes: PresenterScopes,
 ) : Presenter<SearchState> {
-
-    @CircuitInject(SearchScreen::class, AppScope::class)
-    @AssistedFactory
-    fun interface Factory {
-        fun create(navigator: Navigator): SearchPresenter
-    }
-
     @Composable
     override fun present(): SearchState {
         var query by rememberSaveable { mutableStateOf("") }

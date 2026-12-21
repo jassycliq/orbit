@@ -36,26 +36,18 @@ import com.slack.circuit.retained.rememberRetained
 import com.slack.circuit.runtime.Navigator
 import com.slack.circuit.runtime.presenter.Presenter
 import dev.zacsweers.metro.AppScope
-import dev.zacsweers.metro.Assisted
-import dev.zacsweers.metro.AssistedFactory
-import dev.zacsweers.metro.AssistedInject
+import dev.zacsweers.metro.Inject
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 
-@AssistedInject
+@CircuitInject(MediaViewerScreen::class, AppScope::class)
+@Inject
 class MediaViewerPresenter(
-    @Assisted private val screen: MediaViewerScreen,
-    @Assisted private val navigator: Navigator,
+    private val screen: MediaViewerScreen,
+    private val navigator: Navigator,
     private val resolver: MediaResolver,
     private val scopes: PresenterScopes,
 ) : Presenter<MediaViewerState> {
-
-    @CircuitInject(MediaViewerScreen::class, AppScope::class)
-    @AssistedFactory
-    fun interface Factory {
-        fun create(screen: MediaViewerScreen, navigator: Navigator): MediaViewerPresenter
-    }
-
     @Composable
     override fun present(): MediaViewerState {
         val saver = rememberMediaSaver()

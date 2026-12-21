@@ -9,7 +9,6 @@ import com.jassycliq.orbit.core.model.CommunityList
 import com.jassycliq.orbit.data.source.SessionScoped
 import com.jassycliq.orbit.data.source.SourceSessionScope
 import dev.zacsweers.metro.ContributesBinding
-import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import dev.zacsweers.metro.binding
 import kotlinx.coroutines.flow.Flow
@@ -17,7 +16,6 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
 // One per source session (Reddit, or a Lemmy instance), on that session's own DataStore.
-@Inject
 @ContributesBinding(SourceSessionScope::class, binding = binding<@SessionScoped CommunityPrefsRepository>())
 @SingleIn(SourceSessionScope::class)
 internal class DataStoreCommunityPrefsRepository(

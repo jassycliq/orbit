@@ -4,10 +4,10 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
-import com.jassycliq.orbit.core.coroutines.AppCoroutineScope
 import com.jassycliq.orbit.core.model.Accounts
 import com.jassycliq.orbit.data.platform.SecretCipher
 import com.jassycliq.orbit.data.platform.open
+import com.jassycliq.orbit.data.source.SessionCoroutineScope
 import com.jassycliq.orbit.data.source.SessionScoped
 import com.jassycliq.orbit.data.source.SourceSession
 import com.jassycliq.orbit.data.source.SourceSessionScope
@@ -37,7 +37,7 @@ internal class LemmySession(
     private val appStore: DataStore<Preferences>,
     private val cipher: SecretCipher,
     private val json: Json,
-    @AppCoroutineScope appScope: CoroutineScope,
+    @SessionCoroutineScope sessionScope: CoroutineScope,
 ) {
     /** The instance's base URL (`https://lemmy.world`), or null when none is set. */
     val baseUrl: String? = session.instanceUrl
@@ -52,7 +52,7 @@ internal class LemmySession(
     val accounts: StateFlow<Accounts> = _accounts.asStateFlow()
 
     init {
-        appScope.launch { mutex.withLock { ensureLoaded() } }
+        sessionScope.launch { mutex.withLock { ensureLoaded() } }
     }
 
     /** The active account's token. */

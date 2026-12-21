@@ -1,12 +1,12 @@
 package com.jassycliq.orbit.data.lemmy
 
-import com.jassycliq.orbit.core.coroutines.AppCoroutineScope
 import com.jassycliq.orbit.core.coroutines.runSuspendCatching
 import com.jassycliq.orbit.core.model.Accounts
 import com.jassycliq.orbit.core.model.AuthState
 import com.jassycliq.orbit.core.model.SourceKind
 import com.jassycliq.orbit.data.auth.AuthRepository
 import com.jassycliq.orbit.data.auth.AuthorizationRequest
+import com.jassycliq.orbit.data.source.SessionCoroutineScope
 import com.jassycliq.orbit.data.source.SourceSessionScope
 import com.jassycliq.orbit.data.source.UnsupportedBySourceException
 import dev.zacsweers.metro.Inject
@@ -29,14 +29,14 @@ import kotlinx.serialization.json.put
 internal class LemmyAuthRepository(
     private val api: LemmyApiClient,
     private val session: LemmySession,
-    @AppCoroutineScope appScope: CoroutineScope,
+    @SessionCoroutineScope sessionScope: CoroutineScope,
 ) : AuthRepository {
 
     override val accounts: StateFlow<Accounts> = session.accounts
 
     override val authState: StateFlow<AuthState> = session.accounts
         .map { accounts -> accounts.active?.let(AuthState::SignedIn) ?: AuthState.SignedOut }
-        .stateIn(appScope, SharingStarted.Eagerly, AuthState.SignedOut)
+        .stateIn(sessionScope, SharingStarted.Eagerly, AuthState.SignedOut)
 
     override suspend fun beginAuthorization(): AuthorizationRequest = throw UnsupportedBySourceException("Browser sign-in")
 

@@ -15,28 +15,20 @@ import com.slack.circuit.runtime.Navigator
 import com.slack.circuit.runtime.presenter.Presenter
 import com.slack.circuit.runtime.screen.Screen
 import dev.zacsweers.metro.AppScope
-import dev.zacsweers.metro.Assisted
-import dev.zacsweers.metro.AssistedFactory
-import dev.zacsweers.metro.AssistedInject
+import dev.zacsweers.metro.Inject
 
 /**
  * Resolves a share link, then swaps itself for the destination so back skips the lookup: as a deep link's
  * root it becomes the new root, otherwise it's popped before the destination is pushed.
  */
-@AssistedInject
+@CircuitInject(LinkScreen::class, AppScope::class)
+@Inject
 class LinkPresenter(
-    @Assisted private val screen: LinkScreen,
-    @Assisted private val navigator: Navigator,
+    private val screen: LinkScreen,
+    private val navigator: Navigator,
     private val source: ContentRepository,
     private val scopes: PresenterScopes,
 ) : Presenter<LinkState> {
-
-    @CircuitInject(LinkScreen::class, AppScope::class)
-    @AssistedFactory
-    fun interface Factory {
-        fun create(screen: LinkScreen, navigator: Navigator): LinkPresenter
-    }
-
     @Composable
     override fun present(): LinkState {
         var attempt by rememberSaveable { mutableIntStateOf(0) }

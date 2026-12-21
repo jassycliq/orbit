@@ -20,24 +20,16 @@ import com.slack.circuit.runtime.Navigator
 import com.slack.circuit.runtime.presenter.Presenter
 import com.slack.circuit.runtime.screen.Screen
 import dev.zacsweers.metro.AppScope
-import dev.zacsweers.metro.Assisted
-import dev.zacsweers.metro.AssistedFactory
-import dev.zacsweers.metro.AssistedInject
+import dev.zacsweers.metro.Inject
 
-@AssistedInject
+@CircuitInject(SettingsScreen::class, AppScope::class)
+@Inject
 class SettingsPresenter(
-    @Assisted private val navigator: Navigator,
+    private val navigator: Navigator,
     private val settings: SettingsRepository,
     private val communityPrefs: CommunityPrefsRepository,
     private val scopes: PresenterScopes,
 ) : Presenter<SettingsState> {
-
-    @CircuitInject(SettingsScreen::class, AppScope::class)
-    @AssistedFactory
-    fun interface Factory {
-        fun create(navigator: Navigator): SettingsPresenter
-    }
-
     @Composable
     override fun present(): SettingsState {
         val scope = scopes.rememberScope()
