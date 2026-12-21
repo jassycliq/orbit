@@ -26,10 +26,10 @@ import androidx.media3.ui.compose.SURFACE_TYPE_TEXTURE_VIEW
 actual val inlineVideoSupported: Boolean = true
 
 @Composable
-internal actual fun rememberPlatformVideoPlayer(source: VideoSource, loop: Boolean, muted: Boolean, startPositionMs: Long): VideoPlayer {
+internal actual fun rememberPlatformPlayerFactory(): PlatformPlayerFactory {
     val context = LocalContext.current.applicationContext
-    // Loop/mute are only the starting configuration; callers change mute through the player afterwards.
-    return remember(source) { ExoVideoPlayer(context, source, loop, muted, startPositionMs) }
+    // Loop/mute are only the starting configuration; the owning view changes them through the player afterwards.
+    return remember(context) { PlatformPlayerFactory { source, loop, muted, start -> ExoVideoPlayer(context, source, loop, muted, start) } }
 }
 
 @OptIn(UnstableApi::class)
@@ -92,7 +92,7 @@ internal class ExoVideoPlayer(
         isMuted = muted
         positionMs = startPositionMs
         exo.setMediaItem(source.toMediaItem(), startPositionMs)
-        exo.repeatMode = if (loop) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
+        updateLoop(loop)
         exo.volume = if (muted) 0f else 1f
         // Muted inline videos must not take audio focus (and pause the user's music).
         exo.setAudioAttributes(MOVIE_AUDIO, !muted)
@@ -121,6 +121,10 @@ internal class ExoVideoPlayer(
     }
 
     override fun updateSpeed(speed: Float) = exo.setPlaybackSpeed(speed)
+
+    override fun updateLoop(loop: Boolean) {
+        exo.repeatMode = if (loop) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
+    }
 
     override fun refresh() {
         positionMs = exo.currentPosition
