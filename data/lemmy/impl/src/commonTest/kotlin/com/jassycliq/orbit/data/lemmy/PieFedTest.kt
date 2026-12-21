@@ -180,7 +180,8 @@ class PieFedTest {
              "community": {"id": 6136, "name": "pics", "nsfw": true, "actor_id": "https://piefed.example/c/pics"}}
             """,
         )
-        val gallery = assertIs<Media.Gallery>(mapper.post(view).media)
+        val post = mapper.post(view)
+        val gallery = assertIs<Media.Gallery>(post.media)
         assertEquals(
             listOf(
                 "https://media.piefed.example/posts/wp/96/one.jpg",
@@ -189,7 +190,10 @@ class PieFedTest {
             ),
             gallery.images.map { it.url },
         )
-        assertEquals("https://media.piefed.example/posts/hT/Yd/cover.webp", gallery.previewImageUrl())
+        // The thumbnail is a stitched collage: neither the row's thumbnail nor the viewer's first frame uses it.
+        assertTrue(gallery.images.all { it.previewUrl == null })
+        assertEquals("https://media.piefed.example/posts/wp/96/one.jpg", gallery.previewImageUrl())
+        assertEquals("https://media.piefed.example/posts/wp/96/one.jpg", post.thumbnailUrl)
         assertTrue(gallery.images.last().animated)
         assertTrue(gallery.captions.isEmpty())
     }

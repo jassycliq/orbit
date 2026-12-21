@@ -43,6 +43,8 @@ internal class LemmyJson(private val baseUrl: String) {
         val thumbnail = post.str("thumbnail_url")
         val community = view.obj("community")
         val communityName = qualifiedName(community)
+        val media = gallery(post)
+            ?: media(url, post.str("url_content_type") ?: contentTypeOf(post.str("post_type")), thumbnail, post.obj("image_details"))
         return Post(
             id = id.toString(),
             title = postTitle(post),
@@ -62,9 +64,9 @@ internal class LemmyJson(private val baseUrl: String) {
             flair = null,
             vote = vote(view),
             isSaved = view.bool("saved") == true,
-            thumbnailUrl = thumbnail,
-            media = gallery(post, thumbnail)
-                ?: media(url, post.str("url_content_type") ?: contentTypeOf(post.str("post_type")), thumbnail, post.obj("image_details")),
+            // A gallery's thumbnail is PieFed's stitched collage; the first image is what opens in the viewer.
+            thumbnailUrl = if (media is Media.Gallery) media.images.first().url else thumbnail,
+            media = media,
             upvoteRatio = upvoteRatio(counts?.long("upvotes"), counts?.long("downvotes")),
             editedUtcSeconds = post.str("updated")?.let(::epochSeconds)?.takeIf { it > 0 },
         )
@@ -295,9 +297,10 @@ internal class LemmyJson(private val baseUrl: String) {
     /**
      * PieFed's gallery posts (`post_type: "Gallery"`) list their images in `gallery` and link to their own
      * page, so without this they'd be a link to the browser. Entries are image URLs; objects with a `url`
-     * (and an optional caption) are read too. The cover's thumbnail stands in as the first image's preview.
+     * (and an optional caption) are read too. PieFed's `thumbnail_url` for these is a collage of the images,
+     * so it is never used as an image's preview: the viewer would open on the collage and then swap.
      */
-    private fun gallery(post: JsonObject, thumbnail: String?): Media? {
+    private fun gallery(post: JsonObject): Media.Gallery? {
         val entries = (post["gallery"] as? JsonArray).orEmpty().mapNotNull { entry ->
             when (entry) {
                 is JsonPrimitive -> entry.contentOrNull?.let { it to null }
@@ -306,15 +309,7 @@ internal class LemmyJson(private val baseUrl: String) {
             }
         }.filter { it.first.isNotBlank() }
         if (entries.isEmpty()) return null
-        val images = entries.mapIndexed { index, (url, _) ->
-            Media.Image(
-                url = url,
-                width = 0,
-                height = 0,
-                previewUrl = thumbnail.takeIf { index == 0 },
-                animated = MediaLinks.isAnimatedImage(url, null),
-            )
-        }
+        val images = entries.map { (url, _) -> Media.Image(url, 0, 0, animated = MediaLinks.isAnimatedImage(url, null)) }
         val captions = entries.map { it.second }
         return Media.Gallery(images, if (captions.any { it != null }) captions else emptyList())
     }
