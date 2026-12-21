@@ -3845,6 +3845,27 @@
       },
       "$description": "Comment thread rail width."
     },
+    "squiggleAmplitude": {
+      "$value": {
+        "value": 2,
+        "unit": "px"
+      },
+      "$description": "How far the wavy seam between choice segments swings either side of center."
+    },
+    "squiggleWavelength": {
+      "$value": {
+        "value": 12,
+        "unit": "px"
+      },
+      "$description": "Length of one wave of the seam between choice segments."
+    },
+    "squiggleStroke": {
+      "$value": {
+        "value": 1.5,
+        "unit": "px"
+      },
+      "$description": "Line width of the wavy seam between two unselected choice segments."
+    },
     "loadingIndicator": {
       "$value": {
         "value": 64,

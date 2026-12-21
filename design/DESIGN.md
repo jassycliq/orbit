@@ -461,6 +461,10 @@ The front matter's `components` block lists the token pairings. Shared component
 - **VoteControls**: `IconToggleButton`s (48dp targets) with the score between them, tinted by vote.
 - **LoadingState / ErrorState / EmptyState**: the three non-content states every list screen needs.
 - **Thread rails**: `OrbitColors.rail(depth)`, `{size.rail}` wide; the set follows Settings › Comments theme.
+- **Choice groups** (`OrbitChoiceGroup`): one connected control, not separate pills. Segments meet, only
+  the two outer ends are rounded (`{shape.corner.full}`), and every seam is a small squiggle
+  (`{size.squiggleAmplitude}` swing, `{size.squiggleWavelength}` wave, `{size.squiggleStroke}` line).
+  The selected segment fills with `primary` right up to the wavy seam, fading on the fast effects spec.
 - **App bars**: `LargeFlexibleTopAppBar` that collapses on scroll, or a single-row `TopAppBar` that
   slides away when Hide Bars on Scroll is on. A feed's title is also its Jump Bar trigger. Keep to two
   actions; everything else goes in the screen's ••• sheet.
