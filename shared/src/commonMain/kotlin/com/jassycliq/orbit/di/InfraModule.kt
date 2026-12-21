@@ -1,0 +1,46 @@
+package com.jassycliq.orbit.di
+
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import com.jassycliq.orbit.data.platform.PlatformContext
+import com.jassycliq.orbit.data.platform.createDataStore
+import com.jassycliq.orbit.data.platform.httpEngine
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.BindingContainer
+import dev.zacsweers.metro.Provides
+import dev.zacsweers.metro.SingleIn
+import io.ktor.client.HttpClient
+import io.ktor.client.plugins.HttpTimeout
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.serialization.json.Json
+
+/** App-wide infrastructure singletons. */
+@BindingContainer
+internal object InfraModule {
+    @Provides
+    @SingleIn(AppScope::class)
+    fun appScope(): CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    @Provides
+    @SingleIn(AppScope::class)
+    fun json(): Json = Json {
+        ignoreUnknownKeys = true
+        isLenient = true
+    }
+
+    @Provides
+    @SingleIn(AppScope::class)
+    fun dataStore(context: PlatformContext): DataStore<Preferences> = createDataStore(context)
+
+    @Provides
+    @SingleIn(AppScope::class)
+    fun httpClient(): HttpClient = HttpClient(httpEngine()) {
+        expectSuccess = false
+        install(HttpTimeout) {
+            requestTimeoutMillis = 30_000
+            connectTimeoutMillis = 15_000
+        }
+    }
+}

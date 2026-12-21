@@ -1,0 +1,37 @@
+package com.jassycliq.orbit.data.reddit
+
+import com.jassycliq.orbit.core.model.CommentNode
+import com.jassycliq.orbit.core.model.CommentSort
+import com.jassycliq.orbit.core.model.FeedSort
+import com.jassycliq.orbit.core.model.Page
+import com.jassycliq.orbit.core.model.Post
+import com.jassycliq.orbit.core.model.PostWithComments
+import com.jassycliq.orbit.core.model.Subreddit
+import com.jassycliq.orbit.core.model.TimeRange
+import com.jassycliq.orbit.core.model.VoteDirection
+
+/**
+ * Reddit read/write operations. Reads work signed out (app-only token, or keyless JSON when no client id
+ * is configured); writes throw [NotSignedInException] unless a user is signed in.
+ */
+interface RedditRepository {
+    /** [subreddit] null = the front page (subscriptions when signed in, popular otherwise). */
+    suspend fun feed(subreddit: String?, sort: FeedSort, time: TimeRange?, after: String?): Page<Post>
+
+    suspend fun postWithComments(postId: String, sort: CommentSort): PostWithComments
+
+    /** Expands a "load more comments" stub into its comments (re-nested under their parents). */
+    suspend fun moreComments(postId: String, more: CommentNode.More, sort: CommentSort): List<CommentNode>
+
+    suspend fun vote(fullname: String, direction: VoteDirection)
+
+    suspend fun setSaved(fullname: String, saved: Boolean)
+
+    suspend fun searchSubreddits(query: String): List<Subreddit>
+
+    suspend fun subscriptions(): List<Subreddit>
+}
+
+class NotSignedInException : IllegalStateException("Sign in to Reddit to do that.")
+
+class RedditApiException(val status: Int, message: String) : IllegalStateException(message)

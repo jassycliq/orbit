@@ -1,0 +1,113 @@
+package com.jassycliq.orbit.data.reddit
+
+import com.jassycliq.orbit.core.model.CommentNode
+import com.jassycliq.orbit.core.model.Media
+import com.jassycliq.orbit.core.model.VoteDirection
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertIs
+import kotlin.test.assertTrue
+import kotlinx.serialization.json.Json
+
+class RedditJsonTest {
+    private val json = Json { ignoreUnknownKeys = true }
+
+    @Test
+    fun parsesListingWithImageAndGalleryAndVideo() {
+        val page = RedditJson.postListing(json.parseToJsonElement(LISTING))
+        assertEquals("t3_next", page.after)
+        assertEquals(3, page.items.size)
+
+        val image = page.items[0]
+        assertEquals("A picture", image.title)
+        assertEquals(VoteDirection.Up, image.vote)
+        val media = assertIs<Media.Image>(image.media)
+        assertEquals("https://i.redd.it/abc.jpg", media.url)
+        assertEquals("https://preview.redd.it/abc-640.jpg", media.previewUrl)
+
+        val gallery = assertIs<Media.Gallery>(page.items[1].media)
+        assertEquals(listOf("https://i.redd.it/one.jpg", "https://i.redd.it/two.png"), gallery.images.map { it.url })
+        assertEquals("first", gallery.captions[0])
+
+        val video = assertIs<Media.Video>(page.items[2].media)
+        assertEquals("https://v.redd.it/vid/DASH_720.mp4", video.url)
+        assertTrue(!video.isGif)
+    }
+
+    @Test
+    fun parsesNestedCommentsAndMoreStubs() {
+        val (post, comments) = RedditJson.postWithComments(json.parseToJsonElement(COMMENTS))
+        assertEquals("p1", post.id)
+        val top = assertIs<CommentNode.Comment>(comments[0])
+        assertEquals("op", top.author)
+        assertTrue(top.isSubmitter)
+        val reply = assertIs<CommentNode.Comment>(top.replies[0])
+        assertEquals(1, reply.depth)
+        val more = assertIs<CommentNode.More>(comments[1])
+        assertEquals(listOf("x1", "x2"), more.childIds)
+    }
+
+    @Test
+    fun rebuildsMoreChildrenTree() {
+        val nodes = RedditJson.moreChildren(json.parseToJsonElement(MORE_CHILDREN), baseDepth = 0, opAuthor = "")
+        assertEquals(listOf("x1"), nodes.map { it.id })
+        val child = (nodes[0] as CommentNode.Comment).replies.single()
+        assertEquals("x2", child.id)
+    }
+
+    @Test
+    fun keylessUrlsUseJsonSuffix() {
+        assertEquals(
+            "https://www.reddit.com/r/android/hot.json?limit=50&raw_json=1",
+            RedditApiClient.buildUrl("/r/android/hot", mapOf("limit" to "50", "after" to null), keyless = true),
+        )
+        assertEquals(
+            "https://oauth.reddit.com/r/android/hot?limit=50&raw_json=1",
+            RedditApiClient.buildUrl("/r/android/hot", mapOf("limit" to "50"), keyless = false),
+        )
+    }
+
+    private companion object {
+        val LISTING = """
+        {"kind":"Listing","data":{"after":"t3_next","children":[
+          {"kind":"t3","data":{"id":"a","title":"A picture","author":"u1","subreddit":"pics","score":10,
+            "num_comments":2,"created_utc":1700000000.0,"permalink":"/r/pics/comments/a/","url":"https://i.redd.it/abc.jpg",
+            "domain":"i.redd.it","selftext":"","is_self":false,"over_18":false,"spoiler":false,"stickied":false,
+            "likes":true,"saved":false,"thumbnail":"https://b.thumbs.redditmedia.com/t.jpg","post_hint":"image",
+            "preview":{"images":[{"source":{"url":"https://i.redd.it/abc.jpg","width":2000,"height":1000},
+              "resolutions":[{"url":"https://preview.redd.it/abc-320.jpg","width":320,"height":160},
+                             {"url":"https://preview.redd.it/abc-640.jpg","width":640,"height":320}]}]}}},
+          {"kind":"t3","data":{"id":"b","title":"Gallery","author":"u2","subreddit":"pics","score":1,"num_comments":0,
+            "created_utc":1700000000,"permalink":"/r/pics/comments/b/","url":"https://www.reddit.com/gallery/b",
+            "domain":"reddit.com","is_self":false,"is_gallery":true,"likes":null,"thumbnail":"self",
+            "gallery_data":{"items":[{"media_id":"one","caption":"first"},{"media_id":"two"}]},
+            "media_metadata":{
+              "one":{"status":"valid","s":{"u":"https://i.redd.it/one.jpg","x":1000,"y":800},"p":[]},
+              "two":{"status":"valid","s":{"u":"https://i.redd.it/two.png","x":800,"y":800},"p":[]}}}},
+          {"kind":"t3","data":{"id":"c","title":"Video","author":"u3","subreddit":"videos","score":5,"num_comments":0,
+            "created_utc":1700000000,"permalink":"/r/videos/comments/c/","url":"https://v.redd.it/vid","domain":"v.redd.it",
+            "is_self":false,"likes":false,"is_video":true,
+            "secure_media":{"reddit_video":{"fallback_url":"https://v.redd.it/vid/DASH_720.mp4","hls_url":"https://v.redd.it/vid/HLS.m3u8",
+              "width":1280,"height":720,"is_gif":false}}}}
+        ]}}
+        """.trimIndent()
+
+        val COMMENTS = """
+        [{"kind":"Listing","data":{"after":null,"children":[{"kind":"t3","data":{"id":"p1","title":"T","author":"op",
+          "subreddit":"s","score":1,"num_comments":3,"created_utc":1,"permalink":"/p","url":"https://x","is_self":true,"selftext":"hi"}}]}},
+         {"kind":"Listing","data":{"children":[
+           {"kind":"t1","data":{"id":"c1","author":"op","body":"top","score":3,"created_utc":1,"depth":0,
+             "replies":{"kind":"Listing","data":{"children":[
+               {"kind":"t1","data":{"id":"c2","author":"r","body":"reply","score":1,"created_utc":2,"depth":1,"replies":""}}]}}}},
+           {"kind":"more","data":{"id":"m1","parent_id":"t3_p1","count":2,"depth":0,"children":["x1","x2"]}}
+         ]}}]
+        """.trimIndent()
+
+        val MORE_CHILDREN = """
+        {"json":{"errors":[],"data":{"things":[
+          {"kind":"t1","data":{"id":"x1","name":"t1_x1","parent_id":"t3_p1","author":"a","body":"one","depth":0}},
+          {"kind":"t1","data":{"id":"x2","name":"t1_x2","parent_id":"t1_x1","author":"b","body":"two","depth":1}}
+        ]}}}
+        """.trimIndent()
+    }
+}

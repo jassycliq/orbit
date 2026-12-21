@@ -1,0 +1,66 @@
+rootProject.name = "Orbit"
+enableFeaturePreview("TYPESAFE_PROJECT_ACCESSORS")
+
+includeBuild("build-logic")
+
+pluginManagement {
+    repositories {
+        google {
+            mavenContent {
+                includeGroupAndSubgroups("androidx")
+                includeGroupAndSubgroups("com.android")
+                includeGroupAndSubgroups("com.google")
+            }
+        }
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+
+dependencyResolutionManagement {
+    repositories {
+        google {
+            mavenContent {
+                includeGroupAndSubgroups("androidx")
+                includeGroupAndSubgroups("com.android")
+                includeGroupAndSubgroups("com.google")
+            }
+        }
+        mavenCentral()
+    }
+}
+
+plugins {
+    id("org.gradle.toolchains.foojay-resolver-convention") version "1.0.0"
+}
+
+include(":androidApp")
+include(":desktopApp")
+include(":shared")
+
+include(":core:model")
+include(":core:designsystem")
+include(":core:navigation")
+
+include(":data:platform")
+include(":data:settings:api")
+include(":data:settings:impl")
+include(":data:auth:api")
+include(":data:auth:impl")
+include(":data:reddit:api")
+include(":data:reddit:impl")
+
+include(":feature:home")
+include(":feature:home:screen")
+include(":feature:feed")
+include(":feature:feed:screen")
+include(":feature:post")
+include(":feature:post:screen")
+include(":feature:media")
+include(":feature:media:screen")
+include(":feature:search")
+include(":feature:search:screen")
+include(":feature:account")
+include(":feature:account:screen")
+include(":feature:settings")
+include(":feature:settings:screen")

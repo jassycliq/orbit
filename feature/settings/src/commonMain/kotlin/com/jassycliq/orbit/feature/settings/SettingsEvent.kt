@@ -1,0 +1,13 @@
+package com.jassycliq.orbit.feature.settings
+
+import com.jassycliq.orbit.data.settings.PostLayout
+import com.jassycliq.orbit.data.settings.ThemeMode
+import com.slack.circuit.runtime.CircuitUiEvent
+
+sealed interface SettingsEvent : CircuitUiEvent {
+    data object OpenApiKeys : SettingsEvent
+    data class SetTheme(val mode: ThemeMode) : SettingsEvent
+    data class SetPostLayout(val layout: PostLayout) : SettingsEvent
+    data class SetBlurNsfw(val enabled: Boolean) : SettingsEvent
+    data class SetBlurSpoilers(val enabled: Boolean) : SettingsEvent
+}

@@ -1,0 +1,97 @@
+package com.jassycliq.orbit.data.reddit
+
+import com.jassycliq.orbit.core.model.CommentNode
+import com.jassycliq.orbit.core.model.CommentSort
+import com.jassycliq.orbit.core.model.FeedSort
+import com.jassycliq.orbit.core.model.Page
+import com.jassycliq.orbit.core.model.Post
+import com.jassycliq.orbit.core.model.PostWithComments
+import com.jassycliq.orbit.core.model.Subreddit
+import com.jassycliq.orbit.core.model.TimeRange
+import com.jassycliq.orbit.core.model.VoteDirection
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
+
+@Inject
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
+internal class RedditRepositoryImpl(private val api: RedditApiClient) : RedditRepository {
+
+    override suspend fun feed(subreddit: String?, sort: FeedSort, time: TimeRange?, after: String?): Page<Post> {
+        val path = if (subreddit.isNullOrBlank()) "/${sort.path}" else "/r/$subreddit/${sort.path}"
+        val root = api.get(
+            path,
+            mapOf(
+                "after" to after,
+                "limit" to "50",
+                "t" to time?.takeIf { sort.supportsTimeRange }?.apiValue,
+            ),
+        )
+        return RedditJson.postListing(root)
+    }
+
+    override suspend fun postWithComments(postId: String, sort: CommentSort): PostWithComments {
+        val root = api.get("/comments/$postId", mapOf("sort" to sort.apiValue, "limit" to "200"))
+        val (post, comments) = RedditJson.postWithComments(root)
+        return PostWithComments(post, comments)
+    }
+
+    override suspend fun moreComments(postId: String, more: CommentNode.More, sort: CommentSort): List<CommentNode> {
+        if (more.childIds.isEmpty()) {
+            // "continue this thread": Reddit wants the parent comment's own permalink instead.
+            val parent = more.parentId.removePrefix("t1_")
+            val root = api.get("/comments/$postId/_/$parent", mapOf("sort" to sort.apiValue))
+            val (_, comments) = RedditJson.postWithComments(root)
+            val replies = (comments.firstOrNull() as? CommentNode.Comment)?.replies.orEmpty()
+            return replies.map { it.shiftDepth(more.depth - (replies.firstOrNull()?.depth ?: 0)) }
+        }
+        val root = api.get(
+            "/api/morechildren",
+            mapOf(
+                "api_type" to "json",
+                "link_id" to "t3_$postId",
+                "children" to more.childIds.take(MAX_MORE_CHILDREN).joinToString(","),
+                "sort" to sort.apiValue,
+            ),
+        )
+        return RedditJson.moreChildren(root, baseDepth = more.depth, opAuthor = "")
+    }
+
+    override suspend fun vote(fullname: String, direction: VoteDirection) {
+        api.post("/api/vote", mapOf("id" to fullname, "dir" to direction.apiValue.toString()))
+    }
+
+    override suspend fun setSaved(fullname: String, saved: Boolean) {
+        api.post(if (saved) "/api/save" else "/api/unsave", mapOf("id" to fullname))
+    }
+
+    override suspend fun searchSubreddits(query: String): List<Subreddit> {
+        if (query.isBlank()) return emptyList()
+        val root = api.get("/subreddits/search", mapOf("q" to query, "limit" to "25", "include_over_18" to "on"))
+        return RedditJson.subredditListing(root).items
+    }
+
+    override suspend fun subscriptions(): List<Subreddit> {
+        if (!api.isSignedIn()) return emptyList()
+        val all = ArrayList<Subreddit>()
+        var after: String? = null
+        do {
+            val page = RedditJson.subredditListing(api.get("/subreddits/mine/subscriber", mapOf("limit" to "100", "after" to after)))
+            all += page.items
+            after = page.after
+        } while (after != null && all.size < MAX_SUBSCRIPTIONS)
+        return all.sortedBy { it.name.lowercase() }
+    }
+
+    private fun CommentNode.shiftDepth(delta: Int): CommentNode = when (this) {
+        is CommentNode.More -> copy(depth = depth + delta)
+        is CommentNode.Comment -> copy(depth = depth + delta, replies = replies.map { it.shiftDepth(delta) })
+    }
+
+    private companion object {
+        const val MAX_MORE_CHILDREN = 100
+        const val MAX_SUBSCRIPTIONS = 1_000
+    }
+}

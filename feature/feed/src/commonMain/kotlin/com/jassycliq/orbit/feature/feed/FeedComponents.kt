@@ -1,0 +1,433 @@
+package com.jassycliq.orbit.feature.feed
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LargeFlexibleTopAppBar
+import androidx.compose.material3.LoadingIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.jassycliq.orbit.core.designsystem.components.ErrorState
+import com.jassycliq.orbit.core.designsystem.components.LoadingState
+import com.jassycliq.orbit.core.designsystem.components.PeekableMedia
+import com.jassycliq.orbit.core.designsystem.components.RemoteImage
+import com.jassycliq.orbit.core.designsystem.components.SwipeAction
+import com.jassycliq.orbit.core.designsystem.components.SwipeActions
+import com.jassycliq.orbit.core.designsystem.components.VoteControls
+import com.jassycliq.orbit.core.designsystem.components.tint
+import com.jassycliq.orbit.core.designsystem.theme.Dimens
+import com.jassycliq.orbit.core.designsystem.theme.OrbitColors
+import com.jassycliq.orbit.core.model.FeedSort
+import com.jassycliq.orbit.core.model.Media
+import com.jassycliq.orbit.core.model.Post
+import com.jassycliq.orbit.core.model.TimeRange
+import com.jassycliq.orbit.core.model.VoteDirection
+import com.jassycliq.orbit.core.model.compactCount
+import com.jassycliq.orbit.core.model.relativeAge
+import com.jassycliq.orbit.data.settings.AppearanceSettings
+import com.jassycliq.orbit.data.settings.PostLayout
+import kotlin.time.Clock
+import kotlin.time.ExperimentalTime
+
+@Composable
+fun FeedListPane(state: FeedState, listState: LazyListState, twoPane: Boolean, modifier: Modifier = Modifier) {
+    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val snackbar = remember { SnackbarHostState() }
+    val refreshState = rememberPullToRefreshState()
+    LaunchedEffect(state.message) {
+        state.message?.let {
+            snackbar.showSnackbar(it)
+            state.eventSink(FeedEvent.MessageShown)
+        }
+    }
+    // Infinite scroll: ask for the next page when the last few rows come into view.
+    val nearEnd by remember {
+        derivedStateOf {
+            val last = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
+            last >= listState.layoutInfo.totalItemsCount - 6
+        }
+    }
+    LaunchedEffect(nearEnd, state.posts.size) {
+        if (nearEnd && state.posts.isNotEmpty() && !state.endReached) state.eventSink(FeedEvent.LoadMore)
+    }
+
+    Scaffold(
+        modifier = modifier.fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection),
+        topBar = {
+            LargeFlexibleTopAppBar(
+                title = { Text(state.title) },
+                subtitle = { Text(sortLabel(state.sort, state.timeRange)) },
+                navigationIcon = {
+                    if (state.canGoBack) {
+                        IconButton(onClick = { state.eventSink(FeedEvent.Back) }) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back")
+                        }
+                    }
+                },
+                actions = { SortMenu(state.sort) { sort, time -> state.eventSink(FeedEvent.ChangeSort(sort, time)) } },
+                scrollBehavior = scrollBehavior,
+            )
+        },
+        snackbarHost = { SnackbarHost(snackbar) },
+    ) { padding ->
+        when {
+            state.isLoading -> LoadingState(Modifier.padding(padding))
+            state.error != null && state.posts.isEmpty() ->
+                ErrorState(state.error, onRetry = { state.eventSink(FeedEvent.Refresh) }, modifier = Modifier.padding(padding))
+            else -> PullToRefreshBox(
+                isRefreshing = state.isRefreshing,
+                onRefresh = { state.eventSink(FeedEvent.Refresh) },
+                state = refreshState,
+                indicator = {
+                    PullToRefreshDefaults.LoadingIndicator(
+                        state = refreshState,
+                        isRefreshing = state.isRefreshing,
+                        modifier = Modifier.align(Alignment.TopCenter),
+                    )
+                },
+                modifier = Modifier.padding(padding),
+                contentAlignment = Alignment.TopCenter,
+            ) {
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier.fillMaxSize().then(if (twoPane) Modifier else Modifier.widthIn(max = Dimens.contentMaxWidth)),
+                ) {
+                    itemsIndexed(state.posts, key = { _, post -> post.id }) { _, post ->
+                        PostRow(
+                            post = post,
+                            appearance = state.appearance,
+                            selected = twoPane && state.selectedPost?.postId == post.id,
+                            onEvent = state.eventSink,
+                            twoPane = twoPane,
+                        )
+                        HorizontalDivider(color = MaterialTheme.colorScheme.surfaceContainerHighest)
+                    }
+                    if (state.isAppending) {
+                        item { Box(Modifier.fillMaxWidth().padding(Dimens.space16), contentAlignment = Alignment.Center) { LoadingIndicator() } }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** A feed row with Apollo's default post swipes: drag right = upvote (long: downvote), left = reply (long: save). */
+@Composable
+fun PostRow(
+    post: Post,
+    appearance: AppearanceSettings,
+    selected: Boolean,
+    twoPane: Boolean,
+    onEvent: (FeedEvent) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    SwipeActions(
+        modifier = modifier,
+        leadingShort = SwipeAction(Icons.Filled.KeyboardArrowUp, "Upvote", OrbitColors.Upvote) {
+            onEvent(FeedEvent.Vote(post, post.vote.toggled(VoteDirection.Up)))
+        },
+        leadingLong = SwipeAction(Icons.Filled.KeyboardArrowDown, "Downvote", OrbitColors.Downvote) {
+            onEvent(FeedEvent.Vote(post, post.vote.toggled(VoteDirection.Down)))
+        },
+        trailingShort = SwipeAction(Icons.Filled.Edit, "Reply", OrbitColors.Reply) { onEvent(FeedEvent.Reply(post)) },
+        trailingLong = SwipeAction(Icons.Filled.Star, if (post.isSaved) "Unsave" else "Save", OrbitColors.Save) {
+            onEvent(FeedEvent.ToggleSave(post))
+        },
+    ) {
+        Surface(
+            color = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface,
+            modifier = Modifier.fillMaxWidth().clickable { onEvent(FeedEvent.OpenPost(post, inline = twoPane)) },
+        ) {
+            when (appearance.postLayout) {
+                PostLayout.Large -> LargePost(post, appearance, onEvent)
+                PostLayout.Compact -> CompactPost(post, appearance, onEvent)
+            }
+        }
+    }
+}
+
+@Composable
+private fun LargePost(post: Post, appearance: AppearanceSettings, onEvent: (FeedEvent) -> Unit) {
+    Column(Modifier.padding(horizontal = Dimens.pagePadding, vertical = Dimens.space12), verticalArrangement = Arrangement.spacedBy(Dimens.space8)) {
+        Text(post.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+        PostFlags(post)
+        PostMediaPreview(post, appearance, onEvent)
+        if (post.isSelf && post.selfText.isNotBlank()) {
+            Text(
+                post.selfText,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        PostFooter(post, onEvent)
+    }
+}
+
+@Composable
+private fun CompactPost(post: Post, appearance: AppearanceSettings, onEvent: (FeedEvent) -> Unit) {
+    Row(Modifier.padding(horizontal = Dimens.pagePadding, vertical = Dimens.space12), horizontalArrangement = Arrangement.spacedBy(Dimens.space12)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Dimens.space4)) {
+            Text(post.title, style = MaterialTheme.typography.titleSmall, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            PostMeta(post)
+            Row(horizontalArrangement = Arrangement.spacedBy(Dimens.space12)) {
+                Text(compactCount(post.score), style = MaterialTheme.typography.labelMedium, color = post.vote.tint(MaterialTheme.colorScheme.onSurfaceVariant))
+                Text("${compactCount(post.commentCount)} comments", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        val thumb = post.thumbnailUrl ?: previewUrl(post.media)
+        if (thumb != null) {
+            PeekableMedia(peekUrl = fullUrl(post.media) ?: thumb, onOpen = { openMedia(post, onEvent) }) {
+                RemoteImage(
+                    url = thumb,
+                    contentDescription = null,
+                    blurred = shouldBlur(post, appearance),
+                    modifier = Modifier.size(Dimens.compactThumbnail).clip(MaterialTheme.shapes.medium),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun PostMediaPreview(post: Post, appearance: AppearanceSettings, onEvent: (FeedEvent) -> Unit) {
+    val uriHandler = LocalUriHandler.current
+    when (val media = post.media) {
+        Media.None -> Unit
+        is Media.Link -> Surface(
+            shape = MaterialTheme.shapes.large,
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            modifier = Modifier.fillMaxWidth().clickable { uriHandler.openUri(media.url) },
+        ) {
+            Row(Modifier.padding(Dimens.space12), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Dimens.space12)) {
+                if (media.previewUrl != null) {
+                    RemoteImage(media.previewUrl, null, Modifier.size(56.dp).clip(MaterialTheme.shapes.medium), blurred = shouldBlur(post, appearance))
+                }
+                Column(Modifier.weight(1f)) {
+                    Text(post.domain, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                    Text(media.url, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        }
+        else -> {
+            val aspect = aspectOf(media).coerceIn(0.6f, 2.2f)
+            PeekableMedia(peekUrl = fullUrl(media), onOpen = { openMedia(post, onEvent) }) {
+                Box(Modifier.fillMaxWidth().heightIn(max = 520.dp).aspectRatio(aspect).clip(MaterialTheme.shapes.large)) {
+                    RemoteImage(
+                        url = previewUrl(media),
+                        contentDescription = post.title,
+                        contentScale = ContentScale.Crop,
+                        blurred = shouldBlur(post, appearance),
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                    MediaBadge(media, Modifier.align(Alignment.BottomEnd).padding(Dimens.space8))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MediaBadge(media: Media, modifier: Modifier = Modifier) {
+    val label = when (media) {
+        is Media.Gallery -> "${media.images.size} images"
+        is Media.Video -> if (media.isGif) "GIF" else null
+        else -> null
+    }
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(Dimens.space4)) {
+        if (media is Media.Video && !media.isGif) {
+            Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.inverseSurface.copy(alpha = 0.8f)) {
+                Icon(Icons.Filled.PlayArrow, "Video", Modifier.padding(Dimens.space8), tint = MaterialTheme.colorScheme.inverseOnSurface)
+            }
+        }
+        if (label != null) {
+            Surface(shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.inverseSurface.copy(alpha = 0.8f)) {
+                Text(label, Modifier.padding(horizontal = Dimens.space8, vertical = Dimens.space4), color = MaterialTheme.colorScheme.inverseOnSurface, style = MaterialTheme.typography.labelMedium)
+            }
+        }
+    }
+}
+
+@Composable
+private fun PostFooter(post: Post, onEvent: (FeedEvent) -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) { PostMeta(post, showSubreddit = true) { onEvent(FeedEvent.OpenSubreddit(post.subreddit)) } }
+        VoteControls(post.score, post.vote, onVote = { onEvent(FeedEvent.Vote(post, it)) })
+        PostOverflowMenu(post, onEvent)
+    }
+}
+
+@OptIn(ExperimentalTime::class)
+@Composable
+private fun PostMeta(post: Post, showSubreddit: Boolean = true, onSubredditClick: (() -> Unit)? = null) {
+    val now = Clock.System.now().epochSeconds
+    Row(horizontalArrangement = Arrangement.spacedBy(Dimens.space4), verticalAlignment = Alignment.CenterVertically) {
+        if (showSubreddit) {
+            Text(
+                "r/${post.subreddit}",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = if (onSubredditClick != null) Modifier.clickable(onClick = onSubredditClick) else Modifier,
+            )
+        }
+        Text(
+            "· ${post.author} · ${relativeAge(post.createdUtcSeconds, now)} · ${compactCount(post.commentCount)} 💬",
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@Composable
+private fun PostFlags(post: Post) {
+    val flags = buildList {
+        if (post.isStickied) add("Pinned")
+        if (post.isNsfw) add("NSFW")
+        if (post.isSpoiler) add("Spoiler")
+        post.flair?.let(::add)
+    }
+    if (flags.isEmpty()) return
+    Row(horizontalArrangement = Arrangement.spacedBy(Dimens.space8)) {
+        flags.forEach { AssistChip(onClick = {}, label = { Text(it, maxLines = 1) }) }
+    }
+}
+
+@Composable
+private fun PostOverflowMenu(post: Post, onEvent: (FeedEvent) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    val uriHandler = LocalUriHandler.current
+    Box {
+        IconButton(onClick = { open = true }) { Icon(Icons.Filled.MoreVert, "More") }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            DropdownMenuItem(
+                text = { Text(if (post.vote == VoteDirection.Up) "Undo upvote" else "Upvote") },
+                onClick = { open = false; onEvent(FeedEvent.Vote(post, post.vote.toggled(VoteDirection.Up))) },
+            )
+            DropdownMenuItem(
+                text = { Text(if (post.vote == VoteDirection.Down) "Undo downvote" else "Downvote") },
+                onClick = { open = false; onEvent(FeedEvent.Vote(post, post.vote.toggled(VoteDirection.Down))) },
+            )
+            DropdownMenuItem(
+                text = { Text(if (post.isSaved) "Unsave" else "Save") },
+                onClick = { open = false; onEvent(FeedEvent.ToggleSave(post)) },
+            )
+            DropdownMenuItem(text = { Text("Go to r/${post.subreddit}") }, onClick = { open = false; onEvent(FeedEvent.OpenSubreddit(post.subreddit)) })
+            DropdownMenuItem(text = { Text("Open in browser") }, onClick = { open = false; uriHandler.openUri("https://www.reddit.com${post.permalink}") })
+        }
+    }
+}
+
+@Composable
+private fun SortMenu(current: FeedSort, onSelect: (FeedSort, TimeRange?) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    var timeFor by remember { mutableStateOf<FeedSort?>(null) }
+    Box {
+        IconButton(onClick = { open = true }) { Icon(Icons.Filled.KeyboardArrowDown, "Sort") }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false; timeFor = null }) {
+            val pending = timeFor
+            if (pending == null) {
+                FeedSort.entries.forEach { sort ->
+                    DropdownMenuItem(
+                        text = { Text(sort.label, fontWeight = if (sort == current) FontWeight.Bold else null) },
+                        onClick = {
+                            if (sort.supportsTimeRange) timeFor = sort else { open = false; onSelect(sort, null) }
+                        },
+                    )
+                }
+            } else {
+                TimeRange.entries.forEach { range ->
+                    DropdownMenuItem(text = { Text(range.label) }, onClick = { open = false; timeFor = null; onSelect(pending, range) })
+                }
+            }
+        }
+    }
+}
+
+private fun sortLabel(sort: FeedSort, time: TimeRange?): String =
+    if (time != null && sort.supportsTimeRange) "${sort.label} · ${time.label}" else sort.label
+
+private fun shouldBlur(post: Post, appearance: AppearanceSettings): Boolean =
+    (post.isNsfw && appearance.blurNsfw) || (post.isSpoiler && appearance.blurSpoilers)
+
+private fun openMedia(post: Post, onEvent: (FeedEvent) -> Unit) {
+    if (post.media is Media.Link || post.media == Media.None) onEvent(FeedEvent.OpenPost(post, inline = false)) else onEvent(FeedEvent.OpenMedia(post))
+}
+
+private fun previewUrl(media: Media): String? = when (media) {
+    is Media.Image -> media.previewUrl ?: media.url
+    is Media.Gallery -> media.images.firstOrNull()?.let { it.previewUrl ?: it.url }
+    is Media.Video -> media.posterUrl
+    is Media.Link -> media.previewUrl
+    Media.None -> null
+}
+
+private fun fullUrl(media: Media): String? = when (media) {
+    is Media.Image -> media.url
+    is Media.Gallery -> media.images.firstOrNull()?.url
+    is Media.Video -> media.posterUrl
+    else -> null
+}
+
+private fun aspectOf(media: Media): Float {
+    val (w, h) = when (media) {
+        is Media.Image -> media.width to media.height
+        is Media.Gallery -> media.images.firstOrNull()?.let { it.width to it.height } ?: (0 to 0)
+        is Media.Video -> media.width to media.height
+        else -> 0 to 0
+    }
+    return if (w > 0 && h > 0) w.toFloat() / h else 16f / 9f
+}

@@ -1,0 +1,75 @@
+package com.jassycliq.orbit.feature.account
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.LargeFlexibleTopAppBar
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import com.jassycliq.orbit.core.designsystem.theme.Dimens
+import com.jassycliq.orbit.core.model.AuthState
+import com.jassycliq.orbit.feature.account.screen.AccountScreen
+import com.slack.circuit.codegen.annotations.CircuitInject
+import dev.zacsweers.metro.AppScope
+
+@CircuitInject(AccountScreen::class, AppScope::class)
+@Composable
+fun AccountUi(state: AccountState, modifier: Modifier = Modifier) {
+    val snackbar = remember { SnackbarHostState() }
+    LaunchedEffect(state.error) {
+        state.error?.let {
+            snackbar.showSnackbar(it)
+            state.eventSink(AccountEvent.DismissError)
+        }
+    }
+    Scaffold(
+        modifier = modifier.fillMaxSize(),
+        topBar = {
+            LargeFlexibleTopAppBar(
+                title = { Text((state.auth as? AuthState.SignedIn)?.let { "u/${it.username}" } ?: "Account") },
+            )
+        },
+        snackbarHost = { SnackbarHost(snackbar) },
+    ) { padding ->
+        Box(
+            Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(padding),
+            contentAlignment = Alignment.TopCenter,
+        ) {
+            Column(
+                Modifier
+                    .widthIn(max = Dimens.contentMaxWidth)
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(Dimens.pagePadding),
+                verticalArrangement = Arrangement.spacedBy(Dimens.space16),
+            ) {
+                when (val auth = state.auth) {
+                    is AuthState.SignedIn -> SignedInCard(auth.username) { state.eventSink(AccountEvent.SignOut) }
+                    AuthState.SignedOut -> SignedOutCard(
+                        working = state.isWorking,
+                        onSignIn = { state.eventSink(AccountEvent.SignIn) },
+                        onOpenKeys = { state.eventSink(AccountEvent.OpenApiKeys) },
+                    )
+                }
+                if (state.awaitingPastedUrl && state.auth is AuthState.SignedOut) {
+                    PasteRedirectCard(working = state.isWorking) { state.eventSink(AccountEvent.SubmitRedirectUrl(it)) }
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,11 @@
+plugins {
+    id("orbit.feature")
+}
+
+kotlin {
+    sourceSets.commonMain.dependencies {
+        implementation(project(":feature:account:screen"))
+        implementation(project(":feature:settings:screen"))
+        implementation(project(":data:auth:api"))
+    }
+}

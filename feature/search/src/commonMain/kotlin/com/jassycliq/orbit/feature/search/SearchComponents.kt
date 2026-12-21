@@ -1,0 +1,90 @@
+package com.jassycliq.orbit.feature.search
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.List
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material3.Icon
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.dp
+import com.jassycliq.orbit.core.designsystem.components.RemoteImage
+import com.jassycliq.orbit.core.designsystem.theme.Dimens
+import com.jassycliq.orbit.core.model.Subreddit
+
+@Composable
+fun SubredditSearchField(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    onSubmit: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    OutlinedTextField(
+        value = query,
+        onValueChange = onQueryChange,
+        leadingIcon = { Icon(Icons.Filled.Search, null) },
+        placeholder = { Text("Search or go to a subreddit") },
+        singleLine = true,
+        shape = MaterialTheme.shapes.extraLarge,
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go, autoCorrectEnabled = false),
+        keyboardActions = KeyboardActions(onGo = { onSubmit(query) }),
+        modifier = modifier.fillMaxWidth(),
+    )
+}
+
+@Composable
+fun ShortcutRows(onOpen: (String?) -> Unit, modifier: Modifier = Modifier) {
+    Column(modifier) {
+        Shortcut("Front page", Icons.Filled.Home) { onOpen(null) }
+        Shortcut("Popular", Icons.Filled.Star) { onOpen("popular") }
+        @Suppress("DEPRECATION")
+        Shortcut("All", Icons.Filled.List) { onOpen("all") }
+    }
+}
+
+@Composable
+private fun Shortcut(label: String, icon: ImageVector, onClick: () -> Unit) {
+    ListItem(
+        headlineContent = { Text(label) },
+        leadingContent = { Icon(icon, null, tint = MaterialTheme.colorScheme.primary) },
+        modifier = Modifier.clickable(onClick = onClick),
+    )
+}
+
+@Composable
+fun ListHeader(title: String, modifier: Modifier = Modifier) {
+    Text(
+        title,
+        style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = modifier.padding(start = Dimens.pagePadding, top = Dimens.space16, bottom = Dimens.space4),
+    )
+}
+
+@Composable
+fun SubredditRow(subreddit: Subreddit, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    ListItem(
+        headlineContent = { Text("r/${subreddit.name}") },
+        supportingContent = subreddit.publicDescription.takeIf { it.isNotBlank() }?.let { { Text(it, maxLines = 2) } },
+        leadingContent = {
+            RemoteImage(subreddit.iconUrl, null, Modifier.size(40.dp).clip(CircleShape))
+        },
+        modifier = modifier.clickable(onClick = onClick),
+    )
+}

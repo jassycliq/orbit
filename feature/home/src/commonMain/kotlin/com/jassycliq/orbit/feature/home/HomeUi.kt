@@ -1,0 +1,63 @@
+package com.jassycliq.orbit.feature.home
+
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AccountCircle
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteItem
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffoldDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import com.jassycliq.orbit.core.designsystem.components.LocalWindowAdaptiveInfo
+import com.jassycliq.orbit.feature.home.screen.HomeScreen
+import com.slack.circuit.codegen.annotations.CircuitInject
+import com.slack.circuit.foundation.CircuitContent
+import dev.zacsweers.metro.AppScope
+
+/**
+ * Tab shell. Material 3 Expressive navigation suite: a short bottom bar on phones, a navigation rail on
+ * tablets/unfolded foldables/desktop. Each tab's saveable state survives switching tabs.
+ */
+@CircuitInject(HomeScreen::class, AppScope::class)
+@Composable
+fun HomeUi(state: HomeState, modifier: Modifier = Modifier) {
+    val suiteType = NavigationSuiteScaffoldDefaults.navigationSuiteType(LocalWindowAdaptiveInfo.current)
+    val tabStates = rememberSaveableStateHolder()
+    NavigationSuiteScaffold(
+        navigationSuiteType = suiteType,
+        modifier = modifier.fillMaxSize(),
+        navigationItems = {
+            HomeTab.entries.forEach { tab ->
+                NavigationSuiteItem(
+                    selected = tab == state.selectedTab,
+                    onClick = { state.eventSink(HomeEvent.SelectTab(tab)) },
+                    icon = { Icon(tab.icon(), contentDescription = null) },
+                    label = { Text(tab.label) },
+                    navigationSuiteType = suiteType,
+                )
+            }
+        },
+    ) {
+        val tab = state.selectedTab
+        tabStates.SaveableStateProvider(tab.name) {
+            CircuitContent(
+                screen = tab.screen,
+                onNavEvent = { state.eventSink(HomeEvent.ChildNavigation(it)) },
+            )
+        }
+    }
+}
+
+private fun HomeTab.icon(): ImageVector = when (this) {
+    HomeTab.Posts -> Icons.Filled.Home
+    HomeTab.Search -> Icons.Filled.Search
+    HomeTab.Account -> Icons.Filled.AccountCircle
+    HomeTab.Settings -> Icons.Filled.Settings
+}
