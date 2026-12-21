@@ -28,12 +28,10 @@ import com.jassycliq.orbit.data.source.ContentRepository
 import com.jassycliq.orbit.data.source.session.SourceSessions
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
-import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.flow.StateFlow
 
 /** The [ContentRepository] features get: every call goes to the active source session (see SourceSessionGraph). */
-@Inject
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)
 internal class ActiveContentRepository(private val sessions: SourceSessions) : ContentRepository {

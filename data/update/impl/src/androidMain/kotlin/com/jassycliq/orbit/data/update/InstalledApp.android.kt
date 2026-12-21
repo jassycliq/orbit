@@ -13,7 +13,6 @@ import com.jassycliq.orbit.core.coroutines.runSuspendCatching
 import com.jassycliq.orbit.data.platform.PlatformContext
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
-import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import io.ktor.utils.io.ByteReadChannel
 import io.ktor.utils.io.readAvailable
@@ -25,7 +24,6 @@ import java.security.MessageDigest
  * straight into the session while its SHA-256 is computed, and the session is only committed when it matches.
  * Android then shows its own install confirmation (and, the first time, the "install unknown apps" toggle).
  */
-@Inject
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)
 internal class AndroidInstalledApp(

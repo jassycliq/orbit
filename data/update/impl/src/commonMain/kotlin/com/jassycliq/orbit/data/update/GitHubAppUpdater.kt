@@ -4,7 +4,6 @@ import com.jassycliq.orbit.core.coroutines.AppCoroutineScope
 import com.jassycliq.orbit.core.coroutines.runSuspendCatching
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
-import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.timeout
@@ -26,7 +25,6 @@ import kotlinx.serialization.json.Json
  * Checks the manifest CI publishes with each GitHub Release and installs the APK it points at. The
  * `releases/latest/download/…` URLs always resolve to the newest release's assets.
  */
-@Inject
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)
 internal class GitHubAppUpdater(

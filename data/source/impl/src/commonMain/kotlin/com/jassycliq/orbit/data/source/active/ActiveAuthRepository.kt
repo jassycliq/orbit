@@ -7,7 +7,6 @@ import com.jassycliq.orbit.data.auth.AuthorizationRequest
 import com.jassycliq.orbit.data.source.session.SourceSessions
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
-import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.flow.StateFlow
 
@@ -15,7 +14,6 @@ import kotlinx.coroutines.flow.StateFlow
  * The [AuthRepository] features get: sign-in and accounts of the picked source. Each source keeps its own
  * accounts, so switching sources shows that source's accounts (and signed-out state if it has none).
  */
-@Inject
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)
 internal class ActiveAuthRepository(private val sessions: SourceSessions) : AuthRepository {
