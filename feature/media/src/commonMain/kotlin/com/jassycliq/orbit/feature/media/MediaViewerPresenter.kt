@@ -31,6 +31,7 @@ import com.jassycliq.orbit.feature.media.screen.MediaItem
 import com.jassycliq.orbit.feature.media.screen.MediaViewerScreen
 import com.jassycliq.orbit.feature.post.screen.PostScreen
 import com.slack.circuit.codegen.annotations.CircuitInject
+import com.slack.circuit.retained.collectAsRetainedState
 import com.slack.circuit.retained.rememberRetained
 import com.slack.circuit.runtime.Navigator
 import com.slack.circuit.runtime.presenter.Presenter
@@ -57,7 +58,7 @@ class MediaViewerPresenter(
             message = it.userMessage()
             saving = false
         }
-        val appearance by settings.appearance.collectAsState(null)
+        val appearance by settings.appearance.collectAsRetainedState(null)
         val capabilities by source.capabilities.collectAsState()
         var items by rememberRetained { mutableStateOf(screen.items) }
         var hostedFailure by rememberRetained { mutableStateOf<MediaFailure?>(null) }

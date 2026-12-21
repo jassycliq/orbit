@@ -41,6 +41,7 @@ import com.jassycliq.orbit.data.settings.CommentSettings
 import com.jassycliq.orbit.data.settings.CommunityPrefsRepository
 import com.jassycliq.orbit.data.settings.DefaultFeed
 import com.jassycliq.orbit.data.settings.FeedSettings
+import com.jassycliq.orbit.data.settings.PostLayout
 import com.jassycliq.orbit.data.settings.ReadHistoryRepository
 import com.jassycliq.orbit.data.settings.SavedCategoryRepository
 import com.jassycliq.orbit.data.settings.SettingsRepository
@@ -88,6 +89,26 @@ class FeedPresenterTest {
             cancelAndIgnoreRemainingEvents()
         }
         assertEquals(1, source.feedRequests)
+    }
+
+    @Test
+    fun comingBackToTheFeedKeepsItsLayoutFromTheFirstFrame() = runTest {
+        // Closing the media viewer brings the feed back while the media flies home to its row. If the first
+        // frame fell back to the default Large layout until settings loaded again, the rows sat elsewhere and
+        // the flight headed for another post before the compact rows snapped in.
+        val source = FakeContent()
+        val settings = FakeSettings().apply { appearance.value = AppearanceSettings(postLayout = PostLayout.Compact) }
+        val registry = RetainedStateRegistry()
+        presenter(source, settings = settings).test(LocalRetainedStateRegistry provides registry, LocalDensity provides Density(1f)) {
+            var state = awaitLoaded()
+            while (state.layout != PostLayout.Compact) state = awaitItem()
+            registry.saveAll()
+            cancelAndIgnoreRemainingEvents()
+        }
+        presenter(source, settings = settings).test(LocalRetainedStateRegistry provides registry, LocalDensity provides Density(1f)) {
+            assertEquals(PostLayout.Compact, awaitItem().layout)
+            cancelAndIgnoreRemainingEvents()
+        }
     }
 
     @Test

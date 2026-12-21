@@ -50,6 +50,7 @@ import com.jassycliq.orbit.core.designsystem.components.rememberShareText
 import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
 import com.jassycliq.orbit.core.designsystem.resources.toast_link_copied
 import com.jassycliq.orbit.core.designsystem.theme.OrbitMotion
+import com.jassycliq.orbit.core.designsystem.theme.SystemBarIcons
 import com.jassycliq.orbit.core.media.AllowRotation
 import com.jassycliq.orbit.core.media.shareableMediaUrl
 import com.jassycliq.orbit.core.keyboard.KeyCommand
@@ -133,6 +134,9 @@ fun MediaViewerUi(state: MediaViewerState, modifier: Modifier = Modifier) {
     val exitFade = exitFrom?.let { from ->
         ((abs(dismissOffset.value) - abs(from)) / (heightPx - abs(from)).coerceAtLeast(1f)).coerceIn(0f, 1f)
     } ?: 0f
+    // Light bar icons over the black backdrop; once a drag has faded it past halfway, or the viewer is on its
+    // way out, the screen underneath shows through and its theme takes the bars back.
+    if (exitFrom == null && progress < 0.5f) SystemBarIcons(onDarkBackground = true)
     val settle = OrbitMotion.defaultSpatial<Float>()
     val flyOut = OrbitMotion.fastSpatial<Float>()
     fun dismissWithFling(velocity: Float) {

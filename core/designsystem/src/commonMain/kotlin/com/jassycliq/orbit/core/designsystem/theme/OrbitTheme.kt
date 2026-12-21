@@ -12,6 +12,7 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.TextStyle
 import com.jassycliq.orbit.core.designsystem.tokens.OrbitColorSchemeTokens
 import com.jassycliq.orbit.core.designsystem.tokens.OrbitTokens
@@ -22,7 +23,8 @@ import com.jassycliq.orbit.core.model.CommentsTheme
  * Orbit's Material 3 Expressive theme, built from the design tokens in `design/orbit.tokens.json` (spec:
  * `design/DESIGN.md`): expressive motion springs, a rounder shape scale, and Material You dynamic color on
  * Android 12+ with the Orbit violet palette as the fallback. Orbit's own semantic colors ([OrbitColors])
- * always come from the tokens, so votes and swipe actions look the same under any wallpaper.
+ * always come from the tokens, so votes and swipe actions look the same under any wallpaper. The system bar
+ * icons follow this theme's background ([SystemBarIcons]).
  *
  * @param dynamicColor use Material You colors where the platform has them.
  * @param pureBlack in dark theme, put surfaces on true black (OLED), under dynamic color too.
@@ -47,6 +49,8 @@ fun OrbitTheme(
         darkTheme && pureBlack -> remember(dynamicScheme, tokens) { dynamicScheme.withSurfacesFrom(tokens) }
         else -> dynamicScheme
     }
+    // Status and navigation bar icons follow this theme's background, not the system's dark mode.
+    SystemBarIcons(onDarkBackground = colorScheme.background.luminance() < 0.5f)
     val extendedColors = remember(tokens, commentsTheme) { tokens.toExtendedColors(commentsTheme) }
     CompositionLocalProvider(LocalOrbitExtendedColors provides extendedColors) {
         MaterialExpressiveTheme(

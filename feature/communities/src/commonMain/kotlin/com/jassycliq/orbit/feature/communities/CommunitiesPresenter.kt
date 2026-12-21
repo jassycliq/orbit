@@ -31,6 +31,7 @@ import com.jassycliq.orbit.feature.communities.screen.CommunitiesScreen
 import com.jassycliq.orbit.feature.communities.screen.CommunityInfoScreen
 import com.jassycliq.orbit.feature.feed.screen.FeedScreen
 import com.slack.circuit.codegen.annotations.CircuitInject
+import com.slack.circuit.retained.collectAsRetainedState
 import com.slack.circuit.runtime.Navigator
 import com.slack.circuit.runtime.presenter.Presenter
 import dev.zacsweers.metro.AppScope
@@ -54,9 +55,9 @@ class CommunitiesPresenter(
         val status by source.status.collectAsState()
         val accounts by auth.accounts.collectAsState()
         // Adding keys in Settings › API keys reloads the list.
-        val credentials by settings.credentials.collectAsState(null)
-        val favoriteNames by prefs.favorites.collectAsState(emptyList())
-        val defaultFeed by prefs.defaultFeed.collectAsState(DefaultFeed())
+        val credentials by settings.credentials.collectAsRetainedState(null)
+        val favoriteNames by prefs.favorites.collectAsRetainedState(emptyList())
+        val defaultFeed by prefs.defaultFeed.collectAsRetainedState(DefaultFeed())
         var query by rememberSaveable { mutableStateOf("") }
         var editing by rememberSaveable { mutableStateOf(false) }
         var subscriptions by remember { mutableStateOf(emptyList<Subreddit>()) }
