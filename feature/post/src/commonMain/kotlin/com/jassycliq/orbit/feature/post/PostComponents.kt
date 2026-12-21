@@ -172,6 +172,7 @@ import com.jassycliq.orbit.core.model.SourceCapabilities
 import com.jassycliq.orbit.core.model.SourceFeature
 import com.jassycliq.orbit.core.model.VoteDirection
 import com.jassycliq.orbit.core.model.compactCount
+import com.jassycliq.orbit.core.model.playsInline
 import com.jassycliq.orbit.core.model.relativeAge
 import com.jassycliq.orbit.core.navigation.PostMediaKey
 import com.jassycliq.orbit.core.navigation.PostTitleKey
@@ -323,16 +324,17 @@ private fun PostHeaderMedia(post: Post, media: Media, appearance: AppearanceSett
         else -> null
     }
     val blurred = (post.isNsfw && appearance.blurNsfw) || (post.isSpoiler && appearance.blurSpoilers)
-    val autoplay = media is Media.Video && !blurred && inlineVideoSupported && appearance.autoplayMedia.allows(rememberOnUnmeteredNetwork())
-    val aspect = if (media is Media.Video && media.width > 0 && media.height > 0) {
-        (media.width.toFloat() / media.height).coerceIn(0.6f, 2.2f)
-    } else {
-        16f / 10f
+    val playable = (media is Media.Video && inlineVideoSupported) || (media is Media.Image && media.animated)
+    val autoplay = playable && !blurred && appearance.autoplayMedia.allows(rememberOnUnmeteredNetwork())
+    val aspect = when {
+        media is Media.Video && media.width > 0 && media.height > 0 -> (media.width.toFloat() / media.height).coerceIn(0.6f, 2.2f)
+        media is Media.Image && media.animated && media.width > 0 && media.height > 0 -> (media.width.toFloat() / media.height).coerceIn(0.6f, 2.2f)
+        else -> 16f / 10f
     }
     var inView by remember { mutableStateOf(true) }
     var muted by remember { mutableStateOf(true) }
     var holdMenu by remember { mutableStateOf(false) }
-    val video = media is Media.Video || (media is Media.Hosted && media.host != MediaHost.ImgurAlbum)
+    val video = media.playsInline() || (media is Media.Hosted && media.host != MediaHost.ImgurAlbum)
     val holdLink = media.mediaLink()
     val holdKind = media.saveKind()
     if (holdMenu && holdLink != null && holdKind != null) {
@@ -382,7 +384,10 @@ private fun PostHeaderMedia(post: Post, media: Media, appearance: AppearanceSett
                 Modifier.fillMaxSize().orbitSharedElement(PostMediaKey(post.id, blurred), MaterialTheme.shapes.large),
                 content = { poster() },
             )
-            if (autoplay && media is Media.Video) {
+            if (autoplay && media is Media.Image && inView) {
+                // A GIF file plays as an animated image over its still poster while it's in view.
+                RemoteImage(media.url, post.title, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, animate = true)
+            } else if (autoplay && media is Media.Video) {
                 InlineVideo(
                     source = VideoSource(media.url, media.hlsUrl, media.isGif),
                     muted = muted,

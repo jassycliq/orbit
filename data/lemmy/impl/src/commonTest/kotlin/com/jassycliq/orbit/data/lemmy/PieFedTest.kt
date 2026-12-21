@@ -116,4 +116,27 @@ class PieFedTest {
         assertEquals(LinkTarget.Subreddit("piefed_meta"), LemmyLinks.route("https://piefed.social/c/piefed_meta", "https://piefed.social"))
         assertEquals(LinkTarget.ShareLink("https://piefed.world/c/x/p/9/t"), LemmyLinks.route("https://piefed.world/c/x/p/9/t", "https://piefed.social"))
     }
+
+    @Test
+    fun aGifImagePostIsAnAnimatedImageWithItsSize() {
+        // PieFed's own upload of a GIF: post_type Image, the .gif file as both url and thumbnail, and its size.
+        val view = obj(
+            """
+            {"post": {"id": 1046261, "user_id": 85986, "community_id": 6843, "title": "A GIF", "nsfw": false,
+                      "published": "2026-12-21T15:37:29.457705Z", "post_type": "Image",
+                      "url": "https://media.piefed.social/file/posts/Qc/40/Qc40iXZmHxCBzff.gif",
+                      "thumbnail_url": "https://media.piefed.social/file/posts/Qc/40/Qc40iXZmHxCBzff.gif",
+                      "image_details": {"height": 169, "width": 300}},
+             "counts": {"post_id": 1046261, "comments": 0, "score": 1},
+             "creator": {"id": 85986, "user_name": "someone", "actor_id": "https://piefed.social/u/someone"},
+             "community": {"id": 6843, "name": "gifs", "nsfw": false, "actor_id": "https://piefed.social/c/gifs"}}
+            """,
+        )
+        val media = assertIs<Media.Image>(mapper.post(view).media)
+        assertTrue(media.animated)
+        assertEquals(300, media.width)
+        assertEquals(169, media.height)
+        // A still image post stays still.
+        assertFalse(assertIs<Media.Image>(mapper.post(postView).media).animated)
+    }
 }
