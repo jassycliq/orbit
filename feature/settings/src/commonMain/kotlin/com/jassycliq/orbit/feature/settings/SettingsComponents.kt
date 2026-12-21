@@ -3,7 +3,6 @@ package com.jassycliq.orbit.feature.settings
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.toggleable
@@ -12,16 +11,9 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.InputChip
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.ToggleButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -30,8 +22,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
+import com.jassycliq.orbit.core.designsystem.components.OrbitChoiceGroup
 import com.jassycliq.orbit.core.designsystem.components.OrbitIconButton
-import com.jassycliq.orbit.core.designsystem.components.throttledClickable
+import com.jassycliq.orbit.core.designsystem.components.OrbitInputChip
+import com.jassycliq.orbit.core.designsystem.components.OrbitListItem
+import com.jassycliq.orbit.core.designsystem.components.OrbitSwitch
+import com.jassycliq.orbit.core.designsystem.components.OrbitTextField
 import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
 import com.jassycliq.orbit.core.designsystem.resources.action_add
 import com.jassycliq.orbit.core.designsystem.theme.Dimens
@@ -56,11 +52,12 @@ fun SectionHeader(title: String, modifier: Modifier = Modifier) {
 
 @Composable
 fun NavigationRow(title: String, subtitle: String?, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    ListItem(
-        headlineContent = { Text(title) },
-        supportingContent = subtitle?.let { { Text(it) } },
-        trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
-        modifier = modifier.throttledClickable(onClick = onClick),
+    OrbitListItem(
+        headline = title,
+        supporting = subtitle,
+        trailing = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
+        modifier = modifier,
+        onClick = onClick,
     )
 }
 
@@ -88,10 +85,10 @@ fun SwitchRow(
     subtitle: String? = null,
     onChange: (Boolean) -> Unit,
 ) {
-    ListItem(
-        headlineContent = { Text(title) },
-        supportingContent = subtitle?.let { { Text(it) } },
-        trailingContent = { Switch(checked = checked, onCheckedChange = null) },
+    OrbitListItem(
+        headline = title,
+        supporting = subtitle,
+        trailing = { OrbitSwitch(checked = checked, onCheckedChange = null) },
         modifier = modifier.toggleable(value = checked, role = Role.Switch, onValueChange = onChange),
     )
 }
@@ -108,24 +105,13 @@ fun <T> ChoiceRow(
 ) {
     Column(modifier.fillMaxWidth().padding(horizontal = Dimens.pagePadding, vertical = Dimens.space8)) {
         Text(title, style = MaterialTheme.typography.bodyLarge)
-        Row(
-            Modifier.fillMaxWidth().padding(top = Dimens.space8),
-            horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
-        ) {
-            options.forEachIndexed { index, option ->
-                ToggleButton(
-                    checked = option == selected,
-                    onCheckedChange = { onSelect(option) },
-                    shapes = when (index) {
-                        0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
-                        options.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
-                        else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
-                    },
-                    modifier = Modifier.weight(1f),
-                    content = { Text(label(option)) },
-                )
-            }
-        }
+        OrbitChoiceGroup(
+            options = options,
+            selected = selected,
+            label = label,
+            onSelect = onSelect,
+            modifier = Modifier.padding(top = Dimens.space8),
+        )
     }
 }
 
@@ -161,23 +147,22 @@ fun FilterListEditor(
                 horizontalArrangement = Arrangement.spacedBy(Dimens.space8),
             ) {
                 items.forEach { item ->
-                    InputChip(
-                        selected = false,
-                        onClick = { onRemove(item) },
-                        label = { Text(label(item)) },
-                        trailingIcon = { Icon(Icons.Filled.Close, contentDescription = stringResource(Res.string.filter_remove, label(item))) },
+                    OrbitInputChip(
+                        label = label(item),
+                        removeLabel = stringResource(Res.string.filter_remove, label(item)),
+                        onRemove = { onRemove(item) },
                     )
                 }
             }
         }
-        OutlinedTextField(
+        OrbitTextField(
             value = draft,
             onValueChange = { draft = it },
-            placeholder = { Text(stringResource(DsRes.string.action_add)) },
+            placeholder = stringResource(DsRes.string.action_add),
             singleLine = true,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = { add() }),
-            trailingIcon = {
+            trailing = {
                 OrbitIconButton(
                     onClick = add,
                     enabled = cleaned != null,

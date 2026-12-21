@@ -27,17 +27,13 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Done
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Share
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -67,7 +63,10 @@ import com.jassycliq.orbit.core.designsystem.components.OrbitButton
 import com.jassycliq.orbit.core.designsystem.components.OrbitFilledTonalButton
 import com.jassycliq.orbit.core.designsystem.components.OrbitFilledTonalIconButton
 import com.jassycliq.orbit.core.designsystem.components.OrbitIconButton
+import com.jassycliq.orbit.core.designsystem.components.OrbitLoadingIndicator
+import com.jassycliq.orbit.core.designsystem.components.OrbitLoadingSize
 import com.jassycliq.orbit.core.designsystem.components.OrbitOutlinedButton
+import com.jassycliq.orbit.core.designsystem.components.OrbitSlider
 import com.jassycliq.orbit.core.designsystem.components.RemoteImage
 import com.jassycliq.orbit.core.designsystem.components.SheetAction
 import com.jassycliq.orbit.core.designsystem.components.orbitSharedElement
@@ -243,7 +242,7 @@ fun MediaPage(
                 )
                 when {
                     player.error != null -> MediaErrorCard(item.url) { uriHandler.openUri(item.url) }
-                    player.isBuffering && !player.hasFirstFrame -> LoadingIndicator()
+                    player.isBuffering && !player.hasFirstFrame -> OrbitLoadingIndicator()
                 }
                 if (scrubbing) {
                     Surface(shape = MaterialTheme.shapes.extraLarge, color = Color.Black.copy(alpha = 0.7f), contentColor = Color.White) {
@@ -356,8 +355,7 @@ private fun VideoControls(player: VideoPlayer, hasAudio: Boolean, onToggleMute: 
                 content = { Icon(if (player.isPlaying) MediaIcons.Pause else Icons.Filled.PlayArrow, stringResource(if (player.isPlaying) Res.string.media_pause else Res.string.media_play)) },
             )
             Text(formatPlaybackTime(player.positionMs), style = MaterialTheme.typography.labelMedium)
-            @Suppress("DEPRECATION") // The value overload maps straight onto the player's progress; no SliderState to sync.
-            Slider(
+            OrbitSlider(
                 value = player.progress,
                 onValueChange = { player.seekTo((it * player.durationMs).toLong()) },
                 modifier = Modifier.weight(1f).padding(horizontal = Dimens.space8),
@@ -458,7 +456,7 @@ fun BoxScope.ViewerChrome(
         Box {
             OrbitFilledTonalIconButton(
                 onClick = { menuOpen = true },
-                content = { if (isSaving) LoadingIndicator(Modifier.size(24.dp)) else Icon(Icons.Filled.MoreVert, stringResource(DsRes.string.action_more)) },
+                content = { if (isSaving) OrbitLoadingIndicator(size = OrbitLoadingSize.Icon) else Icon(Icons.Filled.MoreVert, stringResource(DsRes.string.action_more)) },
             )
             if (menuOpen && item != null) {
                 ActionSheet(
@@ -554,7 +552,7 @@ fun HostedPlaceholder(state: MediaViewerState, modifier: Modifier = Modifier) {
                     }
                 }
             }
-            state.hostedLoading -> LoadingIndicator(Modifier.size(Dimens.loadingIndicator))
+            state.hostedLoading -> OrbitLoadingIndicator(size = OrbitLoadingSize.Large)
         }
     }
 }

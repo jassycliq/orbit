@@ -15,7 +15,6 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -29,6 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.jassycliq.orbit.core.designsystem.components.ActionSheet
 import com.jassycliq.orbit.core.designsystem.components.OrbitIconButton
+import com.jassycliq.orbit.core.designsystem.components.OrbitTextField
 import com.jassycliq.orbit.core.designsystem.components.SheetAction
 import com.jassycliq.orbit.core.designsystem.components.throttledCombinedClickable
 import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
@@ -105,10 +105,10 @@ fun MessageReplyBar(sending: Boolean, onSend: (text: String, onSent: () -> Unit)
             horizontalArrangement = Arrangement.spacedBy(Dimens.space8),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            OutlinedTextField(
+            OrbitTextField(
                 value = text,
                 onValueChange = { text = it },
-                placeholder = { Text(stringResource(Res.string.inbox_message)) },
+                placeholder = stringResource(Res.string.inbox_message),
                 maxLines = 5,
                 enabled = !sending,
                 modifier = Modifier.weight(1f),

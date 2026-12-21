@@ -24,23 +24,11 @@ import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LargeFlexibleTopAppBar
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
-import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
-import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -51,7 +39,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -59,12 +46,23 @@ import androidx.compose.ui.unit.dp
 import com.jassycliq.orbit.core.designsystem.components.EmptyState
 import com.jassycliq.orbit.core.designsystem.components.ErrorState
 import com.jassycliq.orbit.core.designsystem.components.LoadingState
+import com.jassycliq.orbit.core.designsystem.components.OrbitBottomSheet
 import com.jassycliq.orbit.core.designsystem.components.OrbitButton
+import com.jassycliq.orbit.core.designsystem.components.OrbitDivider
+import com.jassycliq.orbit.core.designsystem.components.OrbitDividerStyle
+import com.jassycliq.orbit.core.designsystem.components.OrbitFilterChip
 import com.jassycliq.orbit.core.designsystem.components.OrbitIconButton
+import com.jassycliq.orbit.core.designsystem.components.OrbitLoadingRow
+import com.jassycliq.orbit.core.designsystem.components.OrbitPullToRefresh
+import com.jassycliq.orbit.core.designsystem.components.OrbitScaffold
 import com.jassycliq.orbit.core.designsystem.components.OrbitTextButton
+import com.jassycliq.orbit.core.designsystem.components.OrbitTextField
+import com.jassycliq.orbit.core.designsystem.components.OrbitTopBar
+import com.jassycliq.orbit.core.designsystem.components.OrbitTopBarSize
 import com.jassycliq.orbit.core.designsystem.components.SharedRowElement
 import com.jassycliq.orbit.core.designsystem.components.SwipeAction
 import com.jassycliq.orbit.core.designsystem.components.SwipeActions
+import com.jassycliq.orbit.core.designsystem.components.rememberOrbitTopBarScroll
 import com.jassycliq.orbit.core.designsystem.components.throttledClickable
 import com.jassycliq.orbit.core.designsystem.components.tint
 import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
@@ -110,9 +108,8 @@ import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun InboxListPane(state: InboxState, listState: LazyListState, twoPane: Boolean, modifier: Modifier = Modifier) {
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val scrollBehavior = rememberOrbitTopBarScroll()
     val snackbar = remember { SnackbarHostState() }
-    val refreshState = rememberPullToRefreshState()
     LaunchedEffect(state.message) {
         state.message?.let {
             snackbar.showSnackbar(it)
@@ -129,12 +126,15 @@ fun InboxListPane(state: InboxState, listState: LazyListState, twoPane: Boolean,
         if (nearEnd && state.items.isNotEmpty() && !state.endReached) state.eventSink(InboxEvent.LoadMore)
     }
 
-    Scaffold(
-        modifier = modifier.fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection),
+    OrbitScaffold(
+        modifier = modifier.fillMaxSize(),
+        scrollBehavior = scrollBehavior,
+        snackbar = snackbar,
         topBar = {
-            LargeFlexibleTopAppBar(
-                title = { Text(state.box.label()) },
-                subtitle = { Text(if (state.unreadCount > 0) stringResource(Res.string.inbox_unread_count, state.unreadCount) else stringResource(Res.string.inbox_all_caught_up)) },
+            OrbitTopBar(
+                title = state.box.label(),
+                subtitle = if (state.unreadCount > 0) stringResource(Res.string.inbox_unread_count, state.unreadCount) else stringResource(Res.string.inbox_all_caught_up),
+                size = OrbitTopBarSize.Large,
                 actions = {
                     OrbitIconButton(
                         onClick = { state.eventSink(InboxEvent.Refresh) },
@@ -149,7 +149,6 @@ fun InboxListPane(state: InboxState, listState: LazyListState, twoPane: Boolean,
                 scrollBehavior = scrollBehavior,
             )
         },
-        snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
             BoxChips(selected = state.box, boxes = state.capabilities.inboxBoxes, onSelect = { state.eventSink(InboxEvent.SelectBox(it)) })
@@ -157,19 +156,7 @@ fun InboxListPane(state: InboxState, listState: LazyListState, twoPane: Boolean,
                 state.isLoading -> LoadingState()
                 state.error != null && state.items.isEmpty() ->
                     ErrorState(state.error, onRetry = { state.eventSink(InboxEvent.Refresh) })
-                else -> PullToRefreshBox(
-                    isRefreshing = state.isRefreshing,
-                    onRefresh = { state.eventSink(InboxEvent.Refresh) },
-                    state = refreshState,
-                    indicator = {
-                        PullToRefreshDefaults.LoadingIndicator(
-                            state = refreshState,
-                            isRefreshing = state.isRefreshing,
-                            modifier = Modifier.align(Alignment.TopCenter),
-                        )
-                    },
-                    contentAlignment = Alignment.TopCenter,
-                ) {
+                else -> OrbitPullToRefresh(isRefreshing = state.isRefreshing, onRefresh = { state.eventSink(InboxEvent.Refresh) }) {
                     LazyColumn(
                         state = listState,
                         modifier = Modifier.fillMaxSize().then(if (twoPane) Modifier else Modifier.widthIn(max = Dimens.contentMaxWidth)),
@@ -186,18 +173,10 @@ fun InboxListPane(state: InboxState, listState: LazyListState, twoPane: Boolean,
                                     twoPane = twoPane,
                                     sent = state.box == InboxBox.Sent,
                                 )
-                                HorizontalDivider(color = MaterialTheme.colorScheme.surfaceContainerHighest)
+                                OrbitDivider(style = OrbitDividerStyle.ListRow)
                             }
                         }
-                        if (state.isAppending) {
-                            item {
-                                Box(
-                                    Modifier.fillMaxWidth().padding(Dimens.space16),
-                                    contentAlignment = Alignment.Center,
-                                    content = { LoadingIndicator() },
-                                )
-                            }
-                        }
+                        if (state.isAppending) item(content = { OrbitLoadingRow() })
                     }
                 }
             }
@@ -215,7 +194,7 @@ fun BoxChips(selected: InboxBox, boxes: List<InboxBox>, onSelect: (InboxBox) -> 
     ) {
         items(
             boxes,
-            itemContent = { box -> FilterChip(selected = box == selected, onClick = { onSelect(box) }, label = { Text(box.label()) }) },
+            itemContent = { box -> OrbitFilterChip(label = box.label(), selected = box == selected, onClick = { onSelect(box) }) },
         )
     }
 }
@@ -346,7 +325,7 @@ private fun EmptyBox(box: InboxBox) {
 @Composable
 fun ReplySheet(target: InboxItem, sending: Boolean, onSend: (String) -> Unit, onDismiss: () -> Unit) {
     var text by rememberSaveable(target.ref.key) { mutableStateOf("") }
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    OrbitBottomSheet(onDismiss = onDismiss) {
         Column(
             Modifier.fillMaxWidth().imePadding().padding(horizontal = Dimens.space16).padding(bottom = Dimens.space16),
             verticalArrangement = Arrangement.spacedBy(Dimens.space12),
@@ -359,10 +338,10 @@ fun ReplySheet(target: InboxItem, sending: Boolean, onSend: (String) -> Unit, on
                 maxLines = 3,
                 overflow = TextOverflow.Ellipsis,
             )
-            OutlinedTextField(
+            OrbitTextField(
                 value = text,
                 onValueChange = { text = it },
-                placeholder = { Text(stringResource(Res.string.inbox_reply_placeholder)) },
+                placeholder = stringResource(Res.string.inbox_reply_placeholder),
                 minLines = 4,
                 enabled = !sending,
                 modifier = Modifier.fillMaxWidth(),
