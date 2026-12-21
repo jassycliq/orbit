@@ -1,23 +1,45 @@
 package com.jassycliq.orbit.feature.composer
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -28,8 +50,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.addPathNodes
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -41,11 +69,17 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import coil3.compose.AsyncImage
 import com.jassycliq.orbit.core.designsystem.components.MarkdownText
 import com.jassycliq.orbit.core.designsystem.theme.Dimens
+import com.jassycliq.orbit.core.model.FlairTemplate
 import com.jassycliq.orbit.core.model.MarkdownAction
+import com.jassycliq.orbit.core.model.MentionKind
+import com.jassycliq.orbit.core.model.PostFlair
 import com.jassycliq.orbit.core.model.PostKind
 
 /** The parent comment or post, collapsed to a few blocks until tapped. */
@@ -72,26 +106,40 @@ fun ReplyContext(author: String, context: String, modifier: Modifier = Modifier)
 }
 
 @Composable
-fun PostFieldsEditor(fields: PostFields, enabled: Boolean, onEvent: (ComposerEvent) -> Unit, modifier: Modifier = Modifier) {
+fun PostFieldsEditor(
+    fields: PostFields,
+    enabled: Boolean,
+    onPickImage: () -> Unit,
+    onEvent: (ComposerEvent) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     Column(modifier.fillMaxWidth().padding(bottom = Dimens.space12), verticalArrangement = Arrangement.spacedBy(Dimens.space8)) {
+        fields.crosspost?.let { source ->
+            ReplyContext(author = "Crossposting from r/${source.subreddit} · u/${source.author}", context = source.title)
+        }
         OutlinedTextField(
             value = fields.subreddit,
             onValueChange = { onEvent(ComposerEvent.SubredditChanged(it)) },
-            label = { Text("Subreddit") },
+            label = { Text(if (fields.crosspost != null) "Crosspost to" else "Subreddit") },
             prefix = { Text("r/") },
             singleLine = true,
             enabled = enabled,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
             modifier = Modifier.fillMaxWidth(),
         )
-        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-            PostKind.entries.forEachIndexed { index, kind ->
-                SegmentedButton(
-                    selected = fields.kind == kind,
-                    onClick = { onEvent(ComposerEvent.KindChanged(kind)) },
-                    shape = SegmentedButtonDefaults.itemShape(index, PostKind.entries.size),
-                    enabled = enabled,
-                ) { Text(kind.name) }
+        if (fields.subredditSuggestions.isNotEmpty()) {
+            SubredditSuggestions(fields.subredditSuggestions) { onEvent(ComposerEvent.PickSubreddit(it)) }
+        }
+        if (fields.crosspost == null) {
+            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                PostKind.selectable.forEachIndexed { index, kind ->
+                    SegmentedButton(
+                        selected = fields.kind == kind,
+                        onClick = { onEvent(ComposerEvent.KindChanged(kind)) },
+                        shape = SegmentedButtonDefaults.itemShape(index, PostKind.selectable.size),
+                        enabled = enabled,
+                    ) { Text(kind.name) }
+                }
             }
         }
         OutlinedTextField(
@@ -103,8 +151,8 @@ fun PostFieldsEditor(fields: PostFields, enabled: Boolean, onEvent: (ComposerEve
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
             modifier = Modifier.fillMaxWidth(),
         )
-        if (fields.kind == PostKind.Link) {
-            OutlinedTextField(
+        when (fields.kind) {
+            PostKind.Link -> OutlinedTextField(
                 value = fields.url,
                 onValueChange = { onEvent(ComposerEvent.UrlChanged(it)) },
                 label = { Text("Link") },
@@ -114,8 +162,14 @@ fun PostFieldsEditor(fields: PostFields, enabled: Boolean, onEvent: (ComposerEve
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
                 modifier = Modifier.fillMaxWidth(),
             )
+            PostKind.Image -> ImagePostField(fields.image, enabled, onPickImage, onEvent)
+            PostKind.Text, PostKind.Crosspost -> Unit
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(Dimens.space8)) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(Dimens.space8),
+            modifier = Modifier.horizontalScroll(rememberScrollState()),
+        ) {
+            FlairChip(fields.flair, enabled) { onEvent(ComposerEvent.SelectFlair(it)) }
             FilterChip(
                 selected = fields.isNsfw,
                 onClick = { onEvent(ComposerEvent.ToggleNsfw) },
@@ -135,10 +189,237 @@ fun PostFieldsEditor(fields: PostFields, enabled: Boolean, onEvent: (ComposerEve
     }
 }
 
+/** Subreddit autocomplete under the field: icon, name and member count. */
+@Composable
+fun SubredditSuggestions(items: List<Suggestion>, modifier: Modifier = Modifier, onPick: (String) -> Unit) {
+    Surface(
+        shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.padding(vertical = Dimens.space4)) {
+            items.forEach { item ->
+                ListItem(
+                    headlineContent = { Text("r/${item.name}") },
+                    supportingContent = item.detail?.let { { Text(it) } },
+                    leadingContent = { SuggestionIcon(item, MentionKind.Subreddit) },
+                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                    modifier = Modifier.clickable { onPick(item.name) },
+                )
+            }
+        }
+    }
+}
+
+/** Inline r/ u/ autocomplete, docked above the markdown bar while a mention is being typed. */
+@Composable
+fun MentionSuggestionRow(mentions: MentionSuggestions, modifier: Modifier = Modifier, onPick: (String) -> Unit) {
+    LazyRow(
+        modifier = modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(horizontal = Dimens.space8, vertical = Dimens.space4),
+        horizontalArrangement = Arrangement.spacedBy(Dimens.space8),
+    ) {
+        items(mentions.items, key = { it.name }) { item ->
+            SuggestionChip(
+                onClick = { onPick(item.name) },
+                label = { Text(mentions.kind.prefix + item.name, maxLines = 1) },
+                icon = { SuggestionIcon(item, mentions.kind, size = 18.dp) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun SuggestionIcon(item: Suggestion, kind: MentionKind, size: Dp = 32.dp) {
+    if (item.iconUrl != null) {
+        AsyncImage(
+            model = item.iconUrl,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.size(size).clip(CircleShape),
+        )
+    } else {
+        Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.size(size)) {
+            Box(contentAlignment = Alignment.Center) {
+                Text(
+                    kind.prefix.first().toString(),
+                    style = if (size < 24.dp) MaterialTheme.typography.labelSmall else MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                )
+            }
+        }
+    }
+}
+
+/** Image posts: pick from the device, preview, and the Imgur upload's progress or error. */
+@Composable
+fun ImagePostField(
+    image: ImageAttachment?,
+    enabled: Boolean,
+    onPickImage: () -> Unit,
+    onEvent: (ComposerEvent) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    if (image == null) {
+        OutlinedButton(onClick = onPickImage, enabled = enabled, modifier = modifier.fillMaxWidth().heightIn(min = 120.dp)) {
+            Icon(PhotoIcon, null)
+            Spacer(Modifier.width(Dimens.space8))
+            Text("Choose an image")
+        }
+        return
+    }
+    Surface(
+        shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        Column {
+            Box(contentAlignment = Alignment.Center) {
+                AsyncImage(
+                    model = image.preview,
+                    contentDescription = "Selected image",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(MaterialTheme.shapes.large),
+                )
+                if (image.status == UploadStatus.Uploading) {
+                    Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.85f)) {
+                        LoadingIndicator(Modifier.padding(Dimens.space8).size(48.dp))
+                    }
+                }
+            }
+            Row(
+                Modifier.fillMaxWidth().padding(start = Dimens.space12, end = Dimens.space4),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f).padding(vertical = Dimens.space8)) {
+                    Text(image.label, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    val (status, color) = when (val s = image.status) {
+                        UploadStatus.Uploading -> "Uploading to Imgur…" to MaterialTheme.colorScheme.onSurfaceVariant
+                        is UploadStatus.Uploaded -> "Uploaded" to MaterialTheme.colorScheme.primary
+                        is UploadStatus.Failed -> s.message to MaterialTheme.colorScheme.error
+                    }
+                    Text(status, style = MaterialTheme.typography.bodySmall, color = color)
+                }
+                if (image.status is UploadStatus.Failed) {
+                    TextButton(onClick = { onEvent(ComposerEvent.RetryImageUpload) }, enabled = enabled) { Text("Retry") }
+                }
+                TextButton(onClick = onPickImage, enabled = enabled) { Text("Change") }
+                IconButton(onClick = { onEvent(ComposerEvent.RemoveImage) }, enabled = enabled) { Icon(Icons.Filled.Close, "Remove image") }
+            }
+        }
+    }
+}
+
+/** "Flair" chip that opens the subreddit's templates. Hidden when the subreddit has no flair. */
+@Composable
+fun FlairChip(picker: FlairPicker, enabled: Boolean, modifier: Modifier = Modifier, onSelect: (PostFlair?) -> Unit) {
+    if (picker.templates.isEmpty()) return
+    var open by remember { mutableStateOf(false) }
+    FilterChip(
+        selected = picker.selected != null,
+        onClick = { open = true },
+        label = { Text(picker.selected?.text?.ifBlank { null } ?: if (picker.isRequired) "Flair (required)" else "Flair", maxLines = 1) },
+        trailingIcon = { Icon(Icons.Filled.ArrowDropDown, null) },
+        enabled = enabled,
+        modifier = modifier,
+    )
+    if (open) {
+        FlairSheet(picker, onDismiss = { open = false }) {
+            onSelect(it)
+            open = false
+        }
+    }
+}
+
+@Composable
+private fun FlairSheet(picker: FlairPicker, onDismiss: () -> Unit, onSelect: (PostFlair?) -> Unit) {
+    // An editable template is picked first, then its text can be changed before confirming.
+    var editing by remember { mutableStateOf<FlairTemplate?>(null) }
+    var editText by remember { mutableStateOf("") }
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Text(
+            "Post flair",
+            style = MaterialTheme.typography.titleLarge,
+            modifier = Modifier.padding(horizontal = Dimens.pagePadding, vertical = Dimens.space8),
+        )
+        val current = editing
+        if (current != null) {
+            Column(Modifier.padding(Dimens.pagePadding), verticalArrangement = Arrangement.spacedBy(Dimens.space12)) {
+                FlairLabel(current, current.text)
+                OutlinedTextField(
+                    value = editText,
+                    onValueChange = { editText = it.take(MAX_FLAIR_TEXT) },
+                    label = { Text("Flair text") },
+                    supportingText = { Text("${editText.length}/$MAX_FLAIR_TEXT") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    TextButton(onClick = { editing = null }) { Text("Back") }
+                    Button(onClick = { onSelect(PostFlair(current.id, editText.ifBlank { current.text })) }) { Text("Use flair") }
+                }
+            }
+        } else {
+            LazyColumn(Modifier.fillMaxWidth()) {
+                if (!picker.isRequired) {
+                    item(key = "none") {
+                        ListItem(
+                            headlineContent = { Text("No flair") },
+                            trailingContent = if (picker.selected == null) ({ Icon(Icons.Filled.Check, "Selected") }) else null,
+                            modifier = Modifier.clickable { onSelect(null) },
+                        )
+                    }
+                }
+                items(picker.templates, key = { it.id }) { template ->
+                    val selected = picker.selected?.templateId == template.id
+                    ListItem(
+                        headlineContent = { FlairLabel(template, if (selected) picker.selected!!.text else template.text) },
+                        supportingContent = if (template.isEditable) ({ Text("Editable") }) else null,
+                        trailingContent = if (selected) ({ Icon(Icons.Filled.Check, "Selected") }) else null,
+                        modifier = Modifier.clickable {
+                            if (template.isEditable) {
+                                editText = if (selected) picker.selected!!.text else template.text
+                                editing = template
+                            } else {
+                                onSelect(PostFlair(template.id, template.text))
+                            }
+                        },
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.height(Dimens.space24))
+    }
+}
+
+/** A flair rendered as the subreddit styles it: its background color, light or dark text. */
+@Composable
+private fun FlairLabel(template: FlairTemplate, text: String) {
+    val background = template.backgroundRgb?.let { Color(0xFF000000 or it.toLong()) }
+    val content = when {
+        background == null -> MaterialTheme.colorScheme.onSecondaryContainer
+        template.darkText -> Color.Black
+        else -> Color.White
+    }
+    Surface(
+        shape = MaterialTheme.shapes.small,
+        color = background ?: MaterialTheme.colorScheme.secondaryContainer,
+        contentColor = content,
+    ) {
+        Text(
+            text.ifBlank { "(no text)" },
+            style = MaterialTheme.typography.labelLarge,
+            modifier = Modifier.padding(horizontal = Dimens.space8, vertical = Dimens.space4),
+        )
+    }
+}
+
+private const val MAX_FLAIR_TEXT = 64
+
 /** The markdown body with a Write / Preview switch. Link posts have no body. */
 @Composable
 fun BodyEditor(state: ComposerState, modifier: Modifier = Modifier) {
-    if (state.post?.kind == PostKind.Link) return
+    if (!state.hasBody) return
     val uriHandler = LocalUriHandler.current
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Dimens.space8)) {
         SingleChoiceSegmentedButtonRow {
@@ -188,12 +469,27 @@ fun BodyEditor(state: ComposerState, modifier: Modifier = Modifier) {
     }
 }
 
-/** Apollo's formatting bar: the common actions first, the rest a scroll away. */
+/**
+ * Apollo's formatting bar: photo (uploaded to Imgur and linked at the caret) first, then the common
+ * actions, the rest a scroll away.
+ */
 @Composable
-fun MarkdownBar(enabled: Boolean, modifier: Modifier = Modifier, onAction: (MarkdownAction) -> Unit) {
+fun MarkdownBar(
+    enabled: Boolean,
+    isUploadingPhoto: Boolean,
+    onPhoto: () -> Unit,
+    modifier: Modifier = Modifier,
+    onAction: (MarkdownAction) -> Unit,
+) {
     Row(
         modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = Dimens.space4),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
+        if (isUploadingPhoto) {
+            LoadingIndicator(Modifier.padding(horizontal = Dimens.space8).size(32.dp))
+        } else {
+            IconButton(onClick = onPhoto, enabled = enabled) { Icon(PhotoIcon, "Add photo") }
+        }
         MarkdownAction.entries.forEach { action ->
             TextButton(
                 onClick = { onAction(action) },
@@ -204,6 +500,19 @@ fun MarkdownBar(enabled: Boolean, modifier: Modifier = Modifier, onAction: (Mark
             }
         }
     }
+}
+
+/** Material's "image" glyph; material-icons-core doesn't ship it. */
+private val PhotoIcon: ImageVector by lazy {
+    ImageVector.Builder(name = "Photo", defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f)
+        .addPath(
+            pathData = addPathNodes(
+                "M21,19V5c0,-1.1 -0.9,-2 -2,-2H5c-1.1,0 -2,0.9 -2,2v14c0,1.1 0.9,2 2,2h14c1.1,0 2,-0.9 2,-2z" +
+                    "M8.5,13.5l2.5,3.01L14.5,12l4.5,6H5l3.5,-4.5z",
+            ),
+            fill = SolidColor(Color.Black),
+        )
+        .build()
 }
 
 private fun barLabel(action: MarkdownAction) = buildAnnotatedString {

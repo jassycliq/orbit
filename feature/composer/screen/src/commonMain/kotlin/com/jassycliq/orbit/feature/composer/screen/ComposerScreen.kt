@@ -6,7 +6,7 @@ import com.slack.circuit.runtime.screen.PopResult
 import com.slack.circuit.runtime.screen.Screen
 
 /**
- * The markdown composer: replies, edits and new posts. It submits on its own and pops with a [Result],
+ * The markdown composer: replies, edits, new posts and crossposts. It submits on its own and pops with a [Result],
  * so open it with `rememberAnsweringNavigator<ComposerScreen.Result>` to update the screen underneath.
  */
 @CommonParcelize
@@ -25,6 +25,19 @@ data class ComposerScreen(val mode: Mode) : Screen, CommonParcelable {
     /** Submit a post; [subreddit] may be blank (picked in the composer). */
     @CommonParcelize
     data class NewPost(val subreddit: String) : Mode
+
+    /**
+     * Crosspost [postFullname] (a `t3_`) to a subreddit picked in the composer. The title starts as the
+     * original's; [isNsfw] carries over so a NSFW post isn't crossposted unmarked.
+     */
+    @CommonParcelize
+    data class Crosspost(
+        val postFullname: String,
+        val title: String,
+        val subreddit: String,
+        val author: String,
+        val isNsfw: Boolean,
+    ) : Mode
 
     sealed interface Result : PopResult, CommonParcelable
 
