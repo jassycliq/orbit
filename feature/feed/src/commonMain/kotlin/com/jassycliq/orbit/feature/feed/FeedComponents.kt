@@ -221,7 +221,7 @@ import com.jassycliq.orbit.core.model.aspectRatio
 import com.jassycliq.orbit.core.model.compactCount
 import com.jassycliq.orbit.core.model.peekImageUrl
 import com.jassycliq.orbit.core.model.playsInline
-import com.jassycliq.orbit.core.model.posterlessVideoUrl
+import com.jassycliq.orbit.core.model.posterlessStill
 import com.jassycliq.orbit.core.model.previewImageUrl
 import com.jassycliq.orbit.core.model.rowThumbnailUrl
 import com.jassycliq.orbit.core.model.relativeAge
@@ -736,10 +736,10 @@ private fun CompactPost(
     // Apollo's Compact Posts options: thumbnail size and side, a text icon for self posts, and vote buttons.
     val thumbSize = compactThumbnailSize(appearance.compactThumbnailSize)
     val thumb = post.media.rowThumbnailUrl(post.thumbnailUrl)
-    // A video with no poster (common on Lemmy/PieFed) shows a frame from the video instead of no thumbnail.
-    val frame = post.media.posterlessVideoUrl()
+    // Media with no poster (common on Lemmy/PieFed) shows a frame from the video or its host's cover instead of no thumbnail.
+    val still = post.media.posterlessStill()
     val thumbnail: (@Composable () -> Unit)? = when {
-        thumb != null || frame != null -> {
+        thumb != null || still != null -> {
             {
                 val hold = rememberMediaHold(post, onEvent)
                 if (preloadVideo && !blur.blurred) PreloadVideo(post.media)
@@ -754,7 +754,7 @@ private fun CompactPost(
                         detailShowsThis = detailShowsThis,
                         shape = MaterialTheme.shapes.medium,
                         modifier = Modifier.size(thumbSize).clip(MaterialTheme.shapes.medium),
-                        content = { RemoteImage(url = thumb, contentDescription = null, blurred = blur.blurred, videoFrameUrl = frame, modifier = Modifier.fillMaxSize().videoInFlight(post.media.takeIf { !blur.blurred })) },
+                        content = { RemoteImage(url = thumb, contentDescription = null, blurred = blur.blurred, still = still, modifier = Modifier.fillMaxSize().videoInFlight(post.media.takeIf { !blur.blurred })) },
                     )
                 }
             }
@@ -859,7 +859,7 @@ private fun PostMediaPreview(
             val poster = @Composable { posterModifier: Modifier ->
                 RemoteImage(
                     url = media.previewImageUrl(),
-                    videoFrameUrl = media.posterlessVideoUrl(),
+                    still = media.posterlessStill(),
                     contentDescription = post.title,
                     contentScale = ContentScale.Crop,
                     blurred = blurred,

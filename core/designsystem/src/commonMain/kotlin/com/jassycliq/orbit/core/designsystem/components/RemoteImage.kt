@@ -12,11 +12,13 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
+import com.jassycliq.orbit.core.model.MediaStill
 
 /**
  * Network image with a tonal placeholder; [blurred] hides NSFW/spoiler previews until tapped. [animate] plays
- * an animated image (GIF) instead of showing its first frame. With no [url], [videoFrameUrl] (a video that came
- * without a poster) shows a frame from that video where the platform can read one. [onLoaded] gets the image's
+ * an animated image (GIF) instead of showing its first frame. With no [url], [still] (for media that came
+ * without a picture) shows a frame from its video or its host's cover; the app's image loader knows how to get
+ * them (`:core:media`), and the tile stays blank where it can't. [onLoaded] gets the image's
  * own size once it loads.
  */
 @Composable
@@ -27,18 +29,17 @@ fun RemoteImage(
     contentScale: ContentScale = ContentScale.Crop,
     blurred: Boolean = false,
     animate: Boolean = false,
-    videoFrameUrl: String? = null,
+    still: MediaStill? = null,
     onLoaded: ((Size) -> Unit)? = null,
 ) {
     val context = LocalPlatformContext.current
-    val model = remember(url, animate, videoFrameUrl, context) {
+    val model = remember(url, animate, still, context) {
         when {
-            url == null && videoFrameUrl != null -> VideoFrame(videoFrameUrl)
+            url == null -> still
             animate -> ImageRequest.Builder(context).data(url).animate(true).build()
             // The same image already in memory at another size (a thumbnail opening full screen) shows at once,
             // while the bigger one decodes, instead of an empty tile.
-            url != null -> ImageRequest.Builder(context).data(url).placeholderMemoryCacheKey(url).build()
-            else -> null
+            else -> ImageRequest.Builder(context).data(url).placeholderMemoryCacheKey(url).build()
         }
     }
     AsyncImage(
