@@ -63,7 +63,7 @@ internal class LemmyJson(private val baseUrl: String) {
             vote = vote(view),
             isSaved = view.bool("saved") == true,
             thumbnailUrl = thumbnail,
-            media = media(url, post.str("url_content_type") ?: contentTypeOf(post.str("post_type")), thumbnail),
+            media = media(url, post.str("url_content_type") ?: contentTypeOf(post.str("post_type")), thumbnail, post.obj("image_details")),
             upvoteRatio = upvoteRatio(counts?.long("upvotes"), counts?.long("downvotes")),
             editedUtcSeconds = post.str("updated")?.let(::epochSeconds)?.takeIf { it > 0 },
         )
@@ -293,20 +293,24 @@ internal class LemmyJson(private val baseUrl: String) {
 
     /**
      * Lemmy gives a link, its content type when the server fetched it, and a thumbnail; there are no
-     * galleries or transcodes. Hosts Orbit's viewer knows (Imgur, RedGIFs, Streamable, Giphy) go through
-     * [MediaLinks] like on Reddit.
+     * galleries or transcodes, so a GIF stays a GIF file and plays as an animated image. Hosts Orbit's viewer
+     * knows (Imgur, RedGIFs, Streamable, Giphy) go through [MediaLinks] like on Reddit.
      */
-    private fun media(url: String?, contentType: String?, thumbnail: String?): Media {
+    private fun media(url: String?, contentType: String?, thumbnail: String?, size: JsonObject?): Media {
         if (url == null) return Media.None
+        // PieFed sends the image's size (`image_details`), so the row gets its real aspect ratio.
+        val width = size?.long("width")?.toInt() ?: 0
+        val height = size?.long("height")?.toInt() ?: 0
         MediaLinks.hosted(url)?.let { return Media.Hosted(url, it.host, it.id, thumbnail, 0, 0) }
+        val animated = MediaLinks.isAnimatedImage(url, contentType)
         when (val direct = MediaLinks.direct(url)) {
-            is LinkTarget.Image -> return Media.Image(direct.url, 0, 0, thumbnail)
+            is LinkTarget.Image -> return Media.Image(direct.url, width, height, thumbnail, animated)
             is LinkTarget.Video -> return Media.Video(direct.url, null, 0, 0, thumbnail, direct.isGif)
             else -> Unit
         }
         val path = url.substringBefore('?').lowercase()
         return when {
-            contentType?.startsWith("image/") == true || IMAGE_EXT.any(path::endsWith) -> Media.Image(url, 0, 0, thumbnail)
+            contentType?.startsWith("image/") == true || IMAGE_EXT.any(path::endsWith) -> Media.Image(url, width, height, thumbnail, animated)
             contentType?.startsWith("video/") == true || VIDEO_EXT.any(path::endsWith) ->
                 Media.Video(url, null, 0, 0, thumbnail, isGif = false)
             else -> Media.Link(url, thumbnail)

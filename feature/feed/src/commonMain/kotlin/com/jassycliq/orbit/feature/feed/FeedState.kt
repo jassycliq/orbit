@@ -26,6 +26,10 @@ data class FeedState(
     val isAppending: Boolean,
     val endReached: Boolean,
     val error: String?,
+    /** Why [posts] is empty, once it is; null while it has posts. */
+    val emptyReason: FeedEmptyReason? = null,
+    /** Home has no subscriptions to show (Lemmy, PieFed), so it shows All; the feed says why. */
+    val homeShowsAll: Boolean = false,
     /** Set when the feed can't load until this data source's keys are added (Settings › API keys). */
     val missingKeyFor: String? = null,
     /** What that source is missing: a key, or which server to use. */
@@ -90,3 +94,15 @@ data class FeedSearch(
     val timeRange: TimeRange?,
     val canClose: Boolean = true,
 )
+
+/** Why a feed shows no posts, so its empty state can say the real reason. */
+enum class FeedEmptyReason {
+    /** The source returned nothing. */
+    NoPosts,
+
+    /** What loaded was all hidden or filtered; the next pages are loading. */
+    LookingFurther,
+
+    /** What loaded was all hidden or filtered, and there's nothing more to try. */
+    Filtered,
+}

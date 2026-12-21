@@ -2,7 +2,6 @@ package com.jassycliq.orbit.core.media
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
 
@@ -11,8 +10,9 @@ import androidx.compose.ui.layout.ContentScale
 actual val inlineVideoSupported: Boolean = false
 
 @Composable
-internal actual fun rememberPlatformVideoPlayer(source: VideoSource, loop: Boolean, muted: Boolean, startPositionMs: Long): VideoPlayer =
-    remember(source) { UnsupportedVideoPlayer(muted) }
+internal actual fun rememberPlatformPlayerFactory(): PlatformPlayerFactory = UnsupportedPlayerFactory
+
+private val UnsupportedPlayerFactory = PlatformPlayerFactory { _, _, muted, _ -> UnsupportedVideoPlayer(muted) }
 
 @Composable
 actual fun VideoSurface(player: VideoPlayer, modifier: Modifier, contentScale: ContentScale, shutter: @Composable () -> Unit) {
@@ -33,6 +33,7 @@ private class UnsupportedVideoPlayer(muted: Boolean) : VideoPlayer() {
     }
     override fun seekTo(positionMs: Long) = Unit
     override fun updateSpeed(speed: Float) = Unit
+    override fun updateLoop(loop: Boolean) = Unit
     override fun refresh() = Unit
     override fun release() = Unit
 }

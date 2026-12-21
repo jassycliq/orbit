@@ -23,15 +23,16 @@ import coil3.request.crossfade
 import com.jassycliq.orbit.core.coroutines.LocalOrbitDispatchers
 import com.jassycliq.orbit.core.coroutines.OrbitDispatchers
 import com.jassycliq.orbit.core.designsystem.components.LocalLongSwipeTrigger
+import com.jassycliq.orbit.core.designsystem.components.animatedImages
 import com.jassycliq.orbit.core.designsystem.components.LocalSwipeSides
 import com.jassycliq.orbit.core.designsystem.components.SwipeSides
 import com.jassycliq.orbit.core.navigation.LocalNavigationGestures
 import com.jassycliq.orbit.core.designsystem.components.LocalWindowAdaptiveInfo
 import com.jassycliq.orbit.core.designsystem.components.windowSizeClassFor
 import com.jassycliq.orbit.core.designsystem.theme.OrbitTheme
-import com.jassycliq.orbit.core.media.LocalPlaybackMemory
+import com.jassycliq.orbit.core.media.LocalSharedVideoPlayers
 import com.jassycliq.orbit.core.media.LocalRotationRequests
-import com.jassycliq.orbit.core.media.PlaybackMemory
+import com.jassycliq.orbit.core.media.SharedVideoPlayers
 import com.jassycliq.orbit.core.media.RotationRequests
 import com.jassycliq.orbit.core.media.SmartRotationLock
 import com.jassycliq.orbit.core.media.rememberLinkHandoff
@@ -60,7 +61,7 @@ class OrbitApp(
     private val settings: SettingsRepository,
     private val navHost: OrbitNavHost,
     private val dispatchers: OrbitDispatchers,
-    private val playbackMemory: PlaybackMemory,
+    private val videoPlayers: SharedVideoPlayers,
     private val rotationRequests: RotationRequests,
     private val updater: AppUpdater,
     private val crashes: CrashReports,
@@ -69,7 +70,7 @@ class OrbitApp(
 ) {
     @Composable
     operator fun invoke(root: Screen = HomeScreen, onRootPop: () -> Unit = {}) {
-        setSingletonImageLoaderFactory { context -> ImageLoader.Builder(context).crossfade(true).build() }
+        setSingletonImageLoaderFactory { context -> ImageLoader.Builder(context).crossfade(true).animatedImages().build() }
         val appearance by settings.appearance.collectAsState(AppearanceSettings())
         val dark = when (appearance.themeMode) {
             ThemeMode.System -> isSystemInDarkTheme()
@@ -77,8 +78,8 @@ class OrbitApp(
             ThemeMode.Dark -> true
         }
         // App-scoped media state from the graph: the rotation lock and the screens that lift it share one
-        // RotationRequests, and every player shares one PlaybackMemory.
-        CompositionLocalProvider(LocalPlaybackMemory provides playbackMemory, LocalRotationRequests provides rotationRequests) {
+        // RotationRequests, and every view of a video borrows its player from one SharedVideoPlayers.
+        CompositionLocalProvider(LocalSharedVideoPlayers provides videoPlayers, LocalRotationRequests provides rotationRequests) {
             SmartRotationLock(appearance.smartRotationLock)
             OrbitTheme(
                 darkTheme = dark,

@@ -19,6 +19,12 @@ fun Media.peekImageUrl(): String? = when (this) {
     is Media.Link, Media.None -> null
 }
 
+/**
+ * True for media that plays inline in a feed row or post header when autoplay allows it: videos, and
+ * animated images (GIF files).
+ */
+fun Media.playsInline(): Boolean = this is Media.Video || (this is Media.Image && animated)
+
 /** Width over height for laying out inline media, or 16:9 when the size is unknown. */
 fun Media.aspectRatio(): Float {
     val (w, h) = when (this) {

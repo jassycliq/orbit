@@ -20,8 +20,10 @@ kotlin {
         // Keyboard list cursors (KeyboardList.kt) take commands from the shared shortcut plumbing.
         api(project(":core:keyboard"))
     }
+    // Animated GIF/WebP decoding (AnimatedImages.kt); Android-only artifact.
     // SystemBarIcons re-runs the activity's enableEdgeToEdge with Orbit's theme instead of the system's.
     sourceSets.androidMain.dependencies {
+        implementation(libs.coil.gif)
         implementation(libs.androidx.activity)
     }
 }

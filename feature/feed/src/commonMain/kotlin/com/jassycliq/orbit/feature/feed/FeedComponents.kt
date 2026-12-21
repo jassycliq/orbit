@@ -214,6 +214,7 @@ import com.jassycliq.orbit.core.model.VoteDirection
 import com.jassycliq.orbit.core.model.aspectRatio
 import com.jassycliq.orbit.core.model.compactCount
 import com.jassycliq.orbit.core.model.peekImageUrl
+import com.jassycliq.orbit.core.model.playsInline
 import com.jassycliq.orbit.core.model.previewImageUrl
 import com.jassycliq.orbit.core.model.relativeAge
 import com.jassycliq.orbit.core.navigation.PostMediaKey
@@ -228,6 +229,9 @@ import com.jassycliq.orbit.feature.feed.resources.feed_badge_album
 import com.jassycliq.orbit.feature.feed.resources.feed_badge_gif
 import com.jassycliq.orbit.feature.feed.resources.feed_empty_message
 import com.jassycliq.orbit.feature.feed.resources.feed_empty_title
+import com.jassycliq.orbit.feature.feed.resources.feed_home_shows_all
+import com.jassycliq.orbit.feature.feed.resources.feed_no_posts_message
+import com.jassycliq.orbit.feature.feed.resources.feed_no_posts_title
 import com.jassycliq.orbit.feature.feed.resources.feed_hide_read
 import com.jassycliq.orbit.feature.feed.resources.feed_image_count
 import com.jassycliq.orbit.feature.feed.resources.feed_options
@@ -306,8 +310,8 @@ fun FeedListPane(state: FeedState, listState: LazyListState, twoPane: Boolean, m
     // exactly one list item, so item indexes are post indexes.
     if (state.feedSettings.markReadOnScroll) {
         val sink by rememberUpdatedState(state.eventSink)
-        // The community header, when shown, is item 0, so post indexes start one later.
-        val headerRows by rememberUpdatedState(if (state.community != null) 1 else 0)
+        // The community header or the Home-shows-All note, when shown, come before the posts.
+        val headerRows by rememberUpdatedState(state.leadingRows())
         LaunchedEffect(listState) {
             var last = listState.firstVisibleItemIndex
             snapshotFlow { listState.firstVisibleItemIndex }.collect { now ->
@@ -334,7 +338,7 @@ fun FeedListPane(state: FeedState, listState: LazyListState, twoPane: Boolean, m
     val onToggleMute = remember { { id: String -> unmutedVideoId = if (unmutedVideoId == id) null else id } }
     val playback = FeedPlayback(activeVideoId, unmutedVideoId, state.appearance.showMediaProgress, onToggleMute)
     // Hardware keyboard: ↓/↑ walk the posts, Return opens one (in the detail pane on wide windows), M its media.
-    val postRows = if (state.community != null) 1 else 0
+    val postRows = state.leadingRows()
     val keyboard = rememberKeyboardList(
         listState = listState,
         rows = postRows until postRows + state.posts.size,
@@ -477,6 +481,19 @@ fun FeedListPane(state: FeedState, listState: LazyListState, twoPane: Boolean, m
                                     }
                                 }
                             }
+                            if (state.homeShowsAll) {
+                                item(key = "home-shows-all") {
+                                    Column {
+                                        Text(
+                                            text = stringResource(Res.string.feed_home_shows_all),
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.padding(horizontal = Dimens.space16, vertical = Dimens.space12),
+                                        )
+                                        OrbitDivider(style = OrbitDividerStyle.ListRow)
+                                    }
+                                }
+                            }
                             val searched = state.search?.query
                             if (state.posts.isEmpty() && searched != null) {
                                 item(key = "empty") {
@@ -486,12 +503,16 @@ fun FeedListPane(state: FeedState, listState: LazyListState, twoPane: Boolean, m
                                         modifier = Modifier.fillParentMaxSize(),
                                     )
                                 }
+                            } else if (state.emptyReason == FeedEmptyReason.LookingFurther) {
+                                // Everything so far was hidden or filtered; the next pages are on their way.
+                                item(key = "empty", content = { LoadingState(Modifier.fillParentMaxSize()) })
                             } else if (state.posts.isEmpty()) {
+                                val filtered = state.emptyReason == FeedEmptyReason.Filtered
                                 // Inside the list so pull to refresh still works.
                                 item(key = "empty") {
                                     EmptyState(
-                                        title = stringResource(Res.string.feed_empty_title),
-                                        message = stringResource(Res.string.feed_empty_message),
+                                        title = stringResource(if (filtered) Res.string.feed_empty_title else Res.string.feed_no_posts_title),
+                                        message = stringResource(if (filtered) Res.string.feed_empty_message else Res.string.feed_no_posts_message),
                                         actionLabel = stringResource(DsRes.string.action_refresh),
                                         onAction = { state.eventSink(FeedEvent.Refresh) },
                                         modifier = Modifier.fillParentMaxSize(),
@@ -599,7 +620,7 @@ fun PostRow(
 @Composable
 private fun rememberMediaHold(post: Post, onEvent: (FeedEvent) -> Unit): (() -> Unit)? {
     val media = post.media
-    val isVideo = media is Media.Video || (media is Media.Hosted && media.host != MediaHost.ImgurAlbum)
+    val isVideo = media.playsInline() || (media is Media.Hosted && media.host != MediaHost.ImgurAlbum)
     val link = media.mediaLink()
     val kind = media.saveKind()
     if (!isVideo || link == null || kind == null) return null
@@ -812,7 +833,7 @@ private fun PostMediaPreview(
             val aspect = media.aspectRatio().coerceIn(0.6f, 2.2f)
             val blurred = blur.blurred
             // Blurred (NSFW/spoiler) media never autoplays: it stays hidden until revealed.
-            val playing = media is Media.Video && playback.activeId == post.id && !blurred
+            val playing = media.playsInline() && playback.activeId == post.id && !blurred
             val poster = @Composable { posterModifier: Modifier ->
                 RemoteImage(
                     url = media.previewImageUrl(),
@@ -855,7 +876,10 @@ private fun PostMediaPreview(
             ) {
                 Box(Modifier.fillMaxWidth().heightIn(max = 520.dp).aspectRatio(aspect).clip(MaterialTheme.shapes.large)) {
                     sharedPoster(Modifier.fillMaxSize())
-                    if (playing) {
+                    if (playing && media is Media.Image) {
+                        // A GIF file plays as an animated image over its still poster.
+                        RemoteImage(media.url, post.title, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, animate = true)
+                    } else if (playing && media is Media.Video) {
                         InlineVideo(
                             source = media.toVideoSource(),
                             muted = playback.unmutedId != post.id,
@@ -878,6 +902,7 @@ private fun MediaBadge(media: Media, playing: Boolean, modifier: Modifier = Modi
     val label = when (media) {
         is Media.Gallery -> pluralStringResource(Res.plurals.feed_image_count, media.images.size, media.images.size)
         is Media.Video -> if (media.isGif) stringResource(Res.string.feed_badge_gif) else null
+        is Media.Image -> if (media.animated) stringResource(Res.string.feed_badge_gif) else null
         is Media.Hosted -> if (media.host == MediaHost.ImgurAlbum) stringResource(Res.string.feed_badge_album) else null
         else -> null
     }
@@ -1229,14 +1254,14 @@ data class FeedPlayback(
 )
 
 /**
- * The id of the video post that plays inline: the one whose row is closest to the middle of the list viewport,
+ * The id of the video or GIF post that plays inline: the one whose row is closest to the middle of the list viewport,
  * once it has stayed there for a moment ([settledAutoplay]), so a fling past many videos never builds a player
  * per row. Null when autoplay is off (or set to Wi-Fi only while on a metered network) or the feed uses compact
  * rows (thumbnails only). Blurred posts are skipped by the row itself.
  */
 @Composable
 private fun rememberActiveVideoId(state: FeedState, listState: LazyListState): State<String?> {
-    val videoIds = remember(state.posts) { state.posts.filter { it.media is Media.Video }.mapTo(HashSet<Any>()) { it.id } }
+    val videoIds = remember(state.posts) { state.posts.filter { it.media.playsInline() }.mapTo(HashSet<Any>()) { it.id } }
     val enabled = state.appearance.autoplayMedia.allows(rememberOnUnmeteredNetwork()) && state.layout == PostLayout.Large
     val nearestMiddle = remember(videoIds, enabled) {
         derivedStateOf {
@@ -1255,6 +1280,9 @@ private fun rememberActiveVideoId(state: FeedState, listState: LazyListState): S
 private fun Media.Video.toVideoSource() = VideoSource(url = url, hlsUrl = hlsUrl, isGif = isGif)
 
 /** The feed's whole-body states, which [OrbitCrossfade] fades between. */
+/** List rows above the first post: the community header, or the note that Home is showing All. */
+private fun FeedState.leadingRows(): Int = (if (community != null) 1 else 0) + (if (homeShowsAll) 1 else 0)
+
 private enum class FeedBody { Loading, MissingKey, Error, Posts }
 
 private fun FeedState.bodyKind(): FeedBody = when {
