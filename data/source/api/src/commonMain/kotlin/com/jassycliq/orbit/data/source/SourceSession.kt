@@ -16,9 +16,15 @@ data class SourceSession(
     val kind: SourceKind,
     /** [ApiCredentials.storageScope]: null for Reddit (the app's original store), `lemmy@host` for Lemmy. */
     val storageScope: String?,
+    /** The Lemmy instance's base URL ([ApiCredentials.lemmyBaseUrl]); null for Reddit or before one is picked. */
+    val instanceUrl: String? = null,
 ) {
     companion object {
-        fun of(credentials: ApiCredentials): SourceSession = SourceSession(credentials.source, credentials.storageScope)
+        fun of(credentials: ApiCredentials): SourceSession = SourceSession(
+            kind = credentials.source,
+            storageScope = credentials.storageScope,
+            instanceUrl = credentials.lemmyBaseUrl.takeIf { credentials.source == SourceKind.Lemmy },
+        )
     }
 }
 

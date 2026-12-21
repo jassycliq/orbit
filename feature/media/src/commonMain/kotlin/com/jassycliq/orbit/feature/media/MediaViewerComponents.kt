@@ -81,7 +81,7 @@ import com.jassycliq.orbit.core.designsystem.resources.unmute
 import com.jassycliq.orbit.core.designsystem.theme.Dimens
 import com.jassycliq.orbit.core.designsystem.theme.OrbitMotion
 import com.jassycliq.orbit.core.media.MediaIcons
-import com.jassycliq.orbit.core.media.PlaybackMemory
+import com.jassycliq.orbit.core.media.LocalPlaybackMemory
 import com.jassycliq.orbit.core.media.PlaybackSpeeds
 import com.jassycliq.orbit.core.media.VideoPlayer
 import com.jassycliq.orbit.core.media.VideoSource
@@ -187,11 +187,12 @@ fun MediaPage(
     val player = if (item.isVideo && inlineVideoSupported) rememberViewerPlayer(item, active, speed) else null
     var menuOpen by remember { mutableStateOf(false) }
     var scrubbing by remember { mutableStateOf(false) }
+    val playbackMemory = LocalPlaybackMemory.current
     // Apollo: the volume buttons unmute a fullscreen video (and that choice is remembered for the viewer).
     LaunchedEffect(unmuteRequests) {
         if (unmuteRequests > 0 && active && player != null && !item.isGif && player.isMuted) {
             player.updateMuted(false)
-            PlaybackMemory.viewerMuted = false
+            playbackMemory.viewerMuted = false
         }
     }
 
@@ -290,7 +291,7 @@ fun MediaPage(
                         hasAudio = !item.isGif,
                         onToggleMute = {
                             player.updateMuted(!player.isMuted)
-                            PlaybackMemory.viewerMuted = player.isMuted
+                            playbackMemory.viewerMuted = player.isMuted
                         },
                     )
                 }
@@ -328,7 +329,7 @@ fun MediaPage(
 @Composable
 private fun rememberViewerPlayer(item: MediaItem, active: Boolean, speed: Float): VideoPlayer {
     val source = remember(item) { VideoSource(item.url, item.hlsUrl, item.isGif) }
-    val player = rememberVideoPlayer(source, loop = true, muted = item.isGif || PlaybackMemory.viewerMuted)
+    val player = rememberVideoPlayer(source, loop = true, muted = item.isGif || LocalPlaybackMemory.current.viewerMuted)
     LaunchedEffect(player, active) { if (active) player.play() else player.pause() }
     LaunchedEffect(player, speed) { player.updateSpeed(speed) }
     return player

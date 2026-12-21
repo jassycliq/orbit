@@ -7,9 +7,12 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.ComponentActivity
+import com.jassycliq.orbit.OrbitApplication
 
 /** Minimal WebView host for Reddit's OAuth consent page. Finishes as soon as the redirect URI is hit. */
 class OAuthActivity : ComponentActivity() {
+
+    private val launcher get() = (application as OrbitApplication).oauthLauncher
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -17,7 +20,7 @@ class OAuthActivity : ComponentActivity() {
         val url = intent.getStringExtra(EXTRA_URL)
         val redirect = intent.getStringExtra(EXTRA_REDIRECT)
         if (url == null || redirect == null) {
-            OAuthBroker.finish(null)
+            launcher.finish(null)
             finish()
             return
         }
@@ -30,7 +33,7 @@ class OAuthActivity : ComponentActivity() {
                 override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                     val target = request.url.toString()
                     if (target.startsWith(redirect)) {
-                        OAuthBroker.finish(target)
+                        launcher.finish(target)
                         finish()
                         return true
                     }
@@ -44,7 +47,7 @@ class OAuthActivity : ComponentActivity() {
 
     override fun onDestroy() {
         // Back out of the page without finishing = cancelled (no-op if already completed).
-        if (isFinishing) OAuthBroker.finish(null)
+        if (isFinishing) launcher.finish(null)
         super.onDestroy()
     }
 

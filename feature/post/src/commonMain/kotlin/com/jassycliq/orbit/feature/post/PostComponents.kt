@@ -73,7 +73,7 @@ import com.jassycliq.orbit.core.designsystem.components.OrbitLoadingSize
 import com.jassycliq.orbit.core.designsystem.components.OrbitTextButton
 import com.jassycliq.orbit.core.designsystem.components.PeekableMedia
 import com.jassycliq.orbit.core.designsystem.components.RemoteImage
-import com.jassycliq.orbit.core.designsystem.components.SharedElementSources
+import com.jassycliq.orbit.core.designsystem.components.LocalSharedElementSources
 import com.jassycliq.orbit.core.designsystem.components.SheetAction
 import com.jassycliq.orbit.core.designsystem.components.SwipeAction
 import com.jassycliq.orbit.core.designsystem.components.SwipeActions
@@ -166,13 +166,14 @@ fun PostHeader(
         FlowRow(Modifier.offset(x = -Dimens.space8), itemVerticalAlignment = Alignment.CenterVertically) {
             // The r/ and u/ links fly into the title of the feed or profile they open.
             val source = "post:${post.id}"
+            val sources = LocalSharedElementSources.current
             OrbitTextLink(
                 text = "r/${post.subreddit}",
                 reach = LinkReach.Slot,
                 style = MaterialTheme.typography.labelLarge,
                 textModifier = Modifier.orbitSharedBounds(SubredditNameKey(post.subreddit), source = source),
                 onClick = {
-                    SharedElementSources.claim(SubredditNameKey(post.subreddit), source)
+                    sources.claim(SubredditNameKey(post.subreddit), source)
                     onEvent(PostEvent.OpenSubreddit(post.subreddit))
                 },
             )
@@ -188,7 +189,7 @@ fun PostHeader(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textModifier = Modifier.orbitSharedBounds(UserNameKey(post.author), source = source),
                 onClick = {
-                    SharedElementSources.claim(UserNameKey(post.author), source)
+                    sources.claim(UserNameKey(post.author), source)
                     onEvent(PostEvent.OpenUser(post.author))
                 },
             )
@@ -361,6 +362,7 @@ fun CommentItem(
                     verticalArrangement = Arrangement.spacedBy(Dimens.space4),
                 ) {
                     Row(horizontalArrangement = Arrangement.spacedBy(Dimens.space4), verticalAlignment = Alignment.CenterVertically) {
+                        val sources = LocalSharedElementSources.current
                         // Inline reach (AUDIT T2): a tap beside the name collapses the comment instead.
                         OrbitTextLink(
                             text = comment.author,
@@ -369,7 +371,7 @@ fun CommentItem(
                             fontWeight = FontWeight.SemiBold,
                             textModifier = Modifier.orbitSharedBounds(UserNameKey(comment.author), source = "comment:${comment.id}"),
                             onClick = {
-                                SharedElementSources.claim(UserNameKey(comment.author), "comment:${comment.id}")
+                                sources.claim(UserNameKey(comment.author), "comment:${comment.id}")
                                 onEvent(PostEvent.OpenUser(comment.author))
                             },
                         )

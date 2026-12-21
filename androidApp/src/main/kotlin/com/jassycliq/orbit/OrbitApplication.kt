@@ -9,8 +9,13 @@ class OrbitApplication : Application() {
     lateinit var graph: OrbitRoot
         private set
 
+    /** The graph's OAuth launcher; [com.jassycliq.orbit.auth.OAuthActivity] hands its result back here. */
+    lateinit var oauthLauncher: AndroidOAuthLauncher
+        private set
+
     override fun onCreate() {
         super.onCreate()
-        graph = createAppGraph(context = this, oauthLauncher = AndroidOAuthLauncher(this))
+        oauthLauncher = AndroidOAuthLauncher(this)
+        graph = createAppGraph(context = this, oauthLauncher = oauthLauncher)
     }
 }

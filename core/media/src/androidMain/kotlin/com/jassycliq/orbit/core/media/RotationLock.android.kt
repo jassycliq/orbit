@@ -14,7 +14,7 @@ actual fun SmartRotationLock(enabled: Boolean) {
     val activity = LocalContext.current.findActivity() ?: return
     // Phones only: tablets and unfolded foldables keep their adaptive layouts in every orientation.
     val isPhone = LocalConfiguration.current.smallestScreenWidthDp < TABLET_SMALLEST_WIDTH_DP
-    val policy = rotationPolicy(enabled, isPhone, RotationRequests.count > 0)
+    val policy = rotationPolicy(enabled, isPhone, LocalRotationRequests.current.count > 0)
     LaunchedEffect(activity, policy) {
         activity.requestedOrientation = when (policy) {
             RotationPolicy.System -> ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED

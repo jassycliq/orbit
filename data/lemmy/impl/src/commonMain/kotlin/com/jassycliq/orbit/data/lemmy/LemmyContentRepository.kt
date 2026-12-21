@@ -6,8 +6,8 @@ import com.jassycliq.orbit.core.model.CommentNode
 import com.jassycliq.orbit.core.model.CommentSort
 import com.jassycliq.orbit.core.model.ContentRef
 import com.jassycliq.orbit.core.model.FeedSort
-import com.jassycliq.orbit.core.model.LinkTarget
 import com.jassycliq.orbit.core.model.Friend
+import com.jassycliq.orbit.core.model.LinkTarget
 import com.jassycliq.orbit.core.model.Page
 import com.jassycliq.orbit.core.model.Post
 import com.jassycliq.orbit.core.model.PostKind
@@ -25,27 +25,24 @@ import com.jassycliq.orbit.core.model.Subreddit
 import com.jassycliq.orbit.core.model.TimeRange
 import com.jassycliq.orbit.core.model.UserProfile
 import com.jassycliq.orbit.core.model.VoteDirection
-import com.jassycliq.orbit.data.settings.SettingsRepository
 import com.jassycliq.orbit.data.source.ContentRepository
 import com.jassycliq.orbit.data.source.NotSignedInException
 import com.jassycliq.orbit.data.source.SourceKey
+import com.jassycliq.orbit.data.source.SourceSessionScope
 import com.jassycliq.orbit.data.source.UnsupportedBySourceException
-import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import dev.zacsweers.metro.binding
 import io.ktor.http.HttpMethod
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.add
@@ -54,34 +51,28 @@ import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 
 @Inject
-@SingleIn(AppScope::class)
-@ContributesIntoMap(AppScope::class, binding = binding<ContentRepository>())
+@SingleIn(SourceSessionScope::class)
+@ContributesIntoMap(SourceSessionScope::class, binding = binding<ContentRepository>())
 @SourceKey(SourceKind.Lemmy)
 internal class LemmyContentRepository(
     private val api: LemmyApiClient,
-    settings: SettingsRepository,
+    session: LemmySession,
     @AppCoroutineScope appScope: CoroutineScope,
 ) : ContentRepository {
 
-    /** The instance (`https://lemmy.world`), kept current for the link calls that can't suspend. */
-    private val baseUrl: StateFlow<String?> = settings.credentials
-        .map { it.lemmyBaseUrl }
-        .distinctUntilChanged()
-        .stateIn(appScope, SharingStarted.Eagerly, null)
+    /** The session's instance (`https://lemmy.world`), or null before one is picked. */
+    private val baseUrl: String? = session.baseUrl
 
-    override val status: StateFlow<SourceStatus> = baseUrl
-        .map { SourceStatus(SourceKind.Lemmy, lemmySetup(it)) }
-        .stateIn(appScope, SharingStarted.Eagerly, SourceStatus(SourceKind.Lemmy, lemmySetup(null)))
+    override val status: StateFlow<SourceStatus> = MutableStateFlow(SourceStatus(SourceKind.Lemmy, lemmySetup(baseUrl)))
 
     // Instances can turn downvotes off; the site settings say so. Until they load (or if they can't), assume on.
-    @OptIn(ExperimentalCoroutinesApi::class)
-    override val capabilities: StateFlow<SourceCapabilities> = baseUrl
-        .mapLatest { base -> lemmyCapabilities(base?.let { runSuspendCatching { api.getOrNull("/site") }.getOrNull() }) }
-        .stateIn(appScope, SharingStarted.Eagerly, LemmyCapabilities)
+    override val capabilities: StateFlow<SourceCapabilities> =
+        flow { emit(lemmyCapabilities(baseUrl?.let { runSuspendCatching { api.getOrNull("/site") }.getOrNull() })) }
+            .stateIn(appScope, SharingStarted.Eagerly, LemmyCapabilities)
 
-    override fun route(url: String): LinkTarget = LemmyLinks.route(url, baseUrl.value)
+    override fun route(url: String): LinkTarget = LemmyLinks.route(url, baseUrl)
 
-    override fun userWebUrl(username: String): String = LemmyLinks.userUrl(baseUrl.value.orEmpty(), username)
+    override fun userWebUrl(username: String): String = LemmyLinks.userUrl(baseUrl.orEmpty(), username)
 
     override suspend fun feed(community: String?, sort: FeedSort, time: TimeRange?, after: String?): Page<Post> {
         val listing = when (community?.lowercase()) {

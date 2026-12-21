@@ -1,9 +1,9 @@
 package com.jassycliq.orbit.data.source.active
 
-import com.jassycliq.orbit.core.model.SourceKind
 import com.jassycliq.orbit.core.model.SubmitOptions
 import com.jassycliq.orbit.core.model.Subreddit
 import com.jassycliq.orbit.data.source.SubmitRepository
+import com.jassycliq.orbit.data.source.session.SourceSessions
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
@@ -13,12 +13,9 @@ import dev.zacsweers.metro.SingleIn
 @Inject
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)
-internal class ActiveSubmitRepository(
-    private val sources: Map<SourceKind, SubmitRepository>,
-    private val active: ActiveSource,
-) : SubmitRepository {
+internal class ActiveSubmitRepository(private val sessions: SourceSessions) : SubmitRepository {
 
-    private suspend fun source(): SubmitRepository = sources.pick(active.current())
+    private suspend fun source(): SubmitRepository = sessions.active().submit
 
     override suspend fun submitOptions(community: String): SubmitOptions = source().submitOptions(community)
 

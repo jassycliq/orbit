@@ -5,8 +5,8 @@ import com.jassycliq.orbit.core.model.InboxBox
 import com.jassycliq.orbit.core.model.InboxItem
 import com.jassycliq.orbit.core.model.MessageThread
 import com.jassycliq.orbit.core.model.Page
-import com.jassycliq.orbit.core.model.SourceKind
 import com.jassycliq.orbit.data.source.InboxRepository
+import com.jassycliq.orbit.data.source.session.SourceSessions
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
@@ -17,14 +17,11 @@ import kotlinx.coroutines.flow.StateFlow
 @Inject
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)
-internal class ActiveInboxRepository(
-    private val sources: Map<SourceKind, InboxRepository>,
-    private val active: ActiveSource,
-) : InboxRepository {
+internal class ActiveInboxRepository(private val sessions: SourceSessions) : InboxRepository {
 
-    private suspend fun source(): InboxRepository = sources.pick(active.current())
+    private suspend fun source(): InboxRepository = sessions.active().inbox
 
-    override val unreadCount: StateFlow<Int> = active.follow(sources, 0) { it.unreadCount }
+    override val unreadCount: StateFlow<Int> = sessions.follow(0) { it.inbox.unreadCount }
 
     override suspend fun refreshUnreadCount() = source().refreshUnreadCount()
 

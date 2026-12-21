@@ -1,11 +1,15 @@
 package com.jassycliq.orbit.data.source.session
 
+import com.jassycliq.orbit.data.auth.AuthRepository
 import com.jassycliq.orbit.data.settings.PostVisitRepository
 import com.jassycliq.orbit.data.settings.ReadHistoryRepository
 import com.jassycliq.orbit.data.settings.SavedCategoryRepository
+import com.jassycliq.orbit.data.source.ContentRepository
+import com.jassycliq.orbit.data.source.InboxRepository
 import com.jassycliq.orbit.data.source.SessionScoped
 import com.jassycliq.orbit.data.source.SourceSession
 import com.jassycliq.orbit.data.source.SourceSessionScope
+import com.jassycliq.orbit.data.source.SubmitRepository
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesTo
 import dev.zacsweers.metro.GraphExtension
@@ -14,7 +18,8 @@ import dev.zacsweers.metro.Provides
 /**
  * One source session's graph (Metro graph extension of the app graph): what's bound in
  * [SourceSessionScope] for that [SourceSession]. [SourceSessions] makes one per session; the app-scoped routers
- * in this package hand features the active session's instances.
+ * hand features the active session's instances. The source's own repositories come from [SessionSourceBindings],
+ * which picks the session's kind out of what each source module contributes.
  */
 @GraphExtension(SourceSessionScope::class)
 interface SourceSessionGraph {
@@ -23,6 +28,14 @@ interface SourceSessionGraph {
     @SessionScoped val savedCategories: SavedCategoryRepository
 
     @SessionScoped val postVisits: PostVisitRepository
+
+    @SessionScoped val content: ContentRepository
+
+    @SessionScoped val inbox: InboxRepository
+
+    @SessionScoped val submit: SubmitRepository
+
+    @SessionScoped val auth: AuthRepository
 
     @ContributesTo(AppScope::class)
     @GraphExtension.Factory

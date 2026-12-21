@@ -80,7 +80,7 @@ import com.jassycliq.orbit.core.designsystem.components.OrbitTopBarSize
 import com.jassycliq.orbit.core.designsystem.components.PeekableMedia
 import com.jassycliq.orbit.core.designsystem.components.RemoteImage
 import com.jassycliq.orbit.core.designsystem.components.SavedCategoryDialog
-import com.jassycliq.orbit.core.designsystem.components.SharedElementSources
+import com.jassycliq.orbit.core.designsystem.components.LocalSharedElementSources
 import com.jassycliq.orbit.core.designsystem.components.SharedRowElement
 import com.jassycliq.orbit.core.designsystem.components.SheetAction
 import com.jassycliq.orbit.core.designsystem.components.SortSheetButton
@@ -572,9 +572,10 @@ private fun PostFooter(post: Post, menu: PostMenuOptions, onEvent: (FeedEvent) -
     Row(verticalAlignment = Alignment.CenterVertically) {
         // Several rows show the same r/ name: only the tapped one flies into the subreddit's title.
         val source = rememberSaveable { Random.nextLong() }
+        val sources = LocalSharedElementSources.current
         Column(Modifier.weight(1f)) {
             PostMeta(post, showSubreddit = true, subredditSource = source) {
-                SharedElementSources.claim(SubredditNameKey(post.subreddit), source)
+                sources.claim(SubredditNameKey(post.subreddit), source)
                 onEvent(FeedEvent.OpenSubreddit(post.subreddit))
             }
         }

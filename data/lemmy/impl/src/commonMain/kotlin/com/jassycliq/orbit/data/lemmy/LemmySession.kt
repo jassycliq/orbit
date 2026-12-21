@@ -8,62 +8,60 @@ import com.jassycliq.orbit.core.coroutines.AppCoroutineScope
 import com.jassycliq.orbit.core.model.Accounts
 import com.jassycliq.orbit.data.platform.SecretCipher
 import com.jassycliq.orbit.data.platform.open
-import com.jassycliq.orbit.data.settings.SettingsRepository
-import dev.zacsweers.metro.AppScope
+import com.jassycliq.orbit.data.source.SessionScoped
+import com.jassycliq.orbit.data.source.SourceSession
+import com.jassycliq.orbit.data.source.SourceSessionScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
 /**
- * Signed-in Lemmy accounts and their tokens (JWTs), kept per instance so switching servers never sends a
- * token to the wrong one. Stored as one JSON blob in the app DataStore, encrypted with [SecretCipher].
- * [accounts] is the list for the instance currently in settings.
+ * Signed-in accounts and their tokens (JWTs) on this session's Lemmy instance. A session graph exists per
+ * instance, so a token can never go to another server. Stored as one JSON blob, encrypted with [SecretCipher],
+ * in the session's own DataStore (each instance has its own file).
  */
 @Inject
-@SingleIn(AppScope::class)
+@SingleIn(SourceSessionScope::class)
 internal class LemmySession(
-    private val dataStore: DataStore<Preferences>,
+    session: SourceSession,
+    @SessionScoped private val dataStore: DataStore<Preferences>,
+    private val appStore: DataStore<Preferences>,
     private val cipher: SecretCipher,
-    private val settings: SettingsRepository,
     private val json: Json,
     @AppCoroutineScope appScope: CoroutineScope,
 ) {
+    /** The instance's base URL (`https://lemmy.world`), or null when none is set. */
+    val baseUrl: String? = session.instanceUrl
+
     private val mutex = Mutex()
     private var loaded = false
-    private val store = MutableStateFlow<Map<String, StoredInstance>>(emptyMap())
+    private var stored = StoredInstance()
 
-    val accounts: StateFlow<Accounts> = combine(store, settings.credentials.map { it.lemmyBaseUrl }) { all, base ->
-        base?.let { all[it]?.toAccounts() } ?: Accounts()
-    }.stateIn(appScope, SharingStarted.Eagerly, Accounts())
+    private val _accounts = MutableStateFlow(Accounts())
 
-    /** The instance's base URL, or null when none is set. */
-    suspend fun baseUrl(): String? = settings.credentials.first().lemmyBaseUrl
+    /** This instance's accounts, loaded as soon as the session starts. */
+    val accounts: StateFlow<Accounts> = _accounts.asStateFlow()
 
-    /** The active account's token on the current instance. */
-    suspend fun token(): String? = withStore { all ->
-        val base = baseUrl() ?: return@withStore null
-        val instance = all[base] ?: return@withStore null
-        instance.active?.let { instance.tokens[it.lowercase()] }
+    init {
+        appScope.launch { mutex.withLock { ensureLoaded() } }
     }
+
+    /** The active account's token. */
+    suspend fun token(): String? = read { it.active?.let { name -> it.tokens[name.lowercase()] } }
 
     /** The active account's person id (to tell sent messages apart), cached when it signed in. */
-    suspend fun personId(): Long? = withStore { all ->
-        val instance = baseUrl()?.let { all[it] } ?: return@withStore null
-        instance.active?.let { instance.personIds[it.lowercase()] }
-    }
+    suspend fun personId(): Long? = read { it.active?.let { name -> it.personIds[name.lowercase()] } }
 
-    suspend fun add(base: String, username: String, personId: Long?, token: String) = update(base) { instance ->
+    suspend fun add(username: String, personId: Long?, token: String) = update { instance ->
         val accounts = instance.toAccounts().add(username)
         instance.copy(
             usernames = accounts.usernames,
@@ -73,44 +71,60 @@ internal class LemmySession(
         )
     }
 
-    suspend fun switchTo(username: String) = updateCurrent { it.with(it.toAccounts().switchTo(username)) }
+    suspend fun switchTo(username: String) = update { it.with(it.toAccounts().switchTo(username)) }
 
-    suspend fun remove(username: String) = updateCurrent { instance ->
+    suspend fun remove(username: String) = update { instance ->
         instance.with(instance.toAccounts().remove(username)).copy(
             tokens = instance.tokens - username.lowercase(),
             personIds = instance.personIds - username.lowercase(),
         )
     }
 
-    suspend fun move(from: Int, to: Int) = updateCurrent { it.with(it.toAccounts().move(from, to)) }
+    suspend fun move(from: Int, to: Int) = update { it.with(it.toAccounts().move(from, to)) }
 
-    private suspend fun updateCurrent(transform: (StoredInstance) -> StoredInstance) {
-        val base = baseUrl() ?: return
-        update(base, transform)
-    }
-
-    private suspend fun update(base: String, transform: (StoredInstance) -> StoredInstance) = mutex.withLock {
+    private suspend fun update(transform: (StoredInstance) -> StoredInstance) = mutex.withLock {
         ensureLoaded()
-        val updated = store.value + (base to transform(store.value[base] ?: StoredInstance()))
-        val encoded = cipher.encrypt(json.encodeToString(Stored.serializer(), Stored(updated)))
-        dataStore.edit { it[KEY] = encoded }
-        store.value = updated
+        val updated = transform(stored)
+        dataStore.edit { it[KEY] = cipher.encrypt(json.encodeToString(StoredInstance.serializer(), updated)) }
+        publish(updated)
     }
 
-    private suspend fun <T> withStore(block: suspend (Map<String, StoredInstance>) -> T): T {
+    private suspend fun <T> read(block: (StoredInstance) -> T): T {
         mutex.withLock { ensureLoaded() }
-        return block(store.value)
+        return block(stored)
     }
 
     private suspend fun ensureLoaded() {
         if (loaded) return
-        val raw = cipher.open(dataStore.data.first()[KEY])
-        store.value = raw?.let { runCatching { json.decodeFromString(Stored.serializer(), it).instances }.getOrNull() }.orEmpty()
+        val own = cipher.open(dataStore.data.first()[KEY])
+        val instance = if (own != null) {
+            runCatching { json.decodeFromString(StoredInstance.serializer(), own) }.getOrNull()
+        } else {
+            migrateLegacy()
+        }
+        publish(instance ?: StoredInstance())
         loaded = true
     }
 
+    /**
+     * Before sessions, every instance's accounts sat in one blob in the app store, keyed by base URL. Copies
+     * this instance's entry into the session's store the first time it loads.
+     */
+    private suspend fun migrateLegacy(): StoredInstance? {
+        val base = baseUrl ?: return null
+        val raw = cipher.open(appStore.data.first()[KEY]) ?: return null
+        val instance = runCatching { json.decodeFromString(Legacy.serializer(), raw).instances[base] }.getOrNull() ?: return null
+        dataStore.edit { it[KEY] = cipher.encrypt(json.encodeToString(StoredInstance.serializer(), instance)) }
+        return instance
+    }
+
+    private fun publish(instance: StoredInstance) {
+        stored = instance
+        _accounts.value = instance.toAccounts()
+    }
+
     @Serializable
-    private data class Stored(val instances: Map<String, StoredInstance> = emptyMap())
+    private data class Legacy(val instances: Map<String, StoredInstance> = emptyMap())
 
     @Serializable
     data class StoredInstance(
