@@ -15,7 +15,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import com.jassycliq.orbit.core.keyboard.KeyCommand
+import com.jassycliq.orbit.core.keyboard.KeyCommandDispatcher
+import com.jassycliq.orbit.core.keyboard.KeyCommandHandler
+import com.jassycliq.orbit.core.keyboard.LocalKeyCommands
+import com.jassycliq.orbit.core.keyboard.NestedKeyCommands
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.captureToImage
@@ -38,6 +45,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.jassycliq.orbit.core.designsystem.components.orbitSharedElement
+import com.jassycliq.orbit.core.navigation.OrbitBackHandler
 import com.jassycliq.orbit.core.navigation.ProvideNavigationBackDispatcher
 import com.jassycliq.orbit.core.screenshots.OrbitSurface
 import com.jassycliq.orbit.core.screenshots.ScreenshotTest
@@ -47,8 +55,10 @@ import com.jassycliq.orbit.feature.media.screen.MediaItem
 import com.jassycliq.orbit.feature.media.screen.MediaViewerScreen
 import com.slack.circuit.foundation.Circuit
 import com.slack.circuit.foundation.CircuitCompositionLocals
+import com.slack.circuit.foundation.LocalRecordLifecycle
 import com.slack.circuit.foundation.NavigableCircuitContent
 import com.slack.circuit.foundation.NavigatorDefaults
+import com.slack.circuit.foundation.RecordLifecycle
 import com.slack.circuit.foundation.animation.AnimatedNavDecoration
 import com.slack.circuit.foundation.navstack.rememberSaveableNavStack
 import com.slack.circuit.foundation.rememberCircuitNavigator
@@ -79,6 +89,14 @@ class OverlayNavigationScreenshots : ScreenshotTest() {
     private val drag = mutableFloatStateOf(0f)
 
     private var listSwipes = 0
+
+    /** Back presses the screen underneath handled; [listBackHandler] composes its handler (a tab's, late). */
+    private var listBacks = 0
+    private val listBackHandler = mutableStateOf(false)
+
+    private val keys = KeyCommandDispatcher()
+    private var listKeys = 0
+    private var viewerKeys = 0
 
     /** The list sits above a bottom bar, its thumbnail cut off by the bar's top edge. */
     private var withBar = false
@@ -147,11 +165,11 @@ class OverlayNavigationScreenshots : ScreenshotTest() {
     }
 
     /**
-     * Back swipe held half way, the media on its way home: a swipe on the screen underneath (a tab's back
-     * swipe) reaches it instead of dying on the leaving viewer.
+     * Back swipe held half way, the media on its way home: the viewer is still on top and still takes the
+     * swipe (Jose: the overlay respects every input while it settles); the screen underneath doesn't get it.
      */
     @Test
-    fun screenUnderneathTakesSwipeWhileViewerCloses() {
+    fun viewerTakesSwipeWhileClosing() {
         start()
         open()
         val back = compose.activity.onBackPressedDispatcher
@@ -164,8 +182,8 @@ class OverlayNavigationScreenshots : ScreenshotTest() {
         compose.waitForIdle()
         compose.mainClock.autoAdvance = true
         compose.onRoot().performTouchInput { swipeRight() }
-        assertEquals(1, listSwipes)
-        assertEquals(0, viewerSwipes)
+        assertEquals(0, listSwipes)
+        assertEquals(1, viewerSwipes)
     }
 
     /** While the viewer shows, it keeps its touches from the screen underneath. */
@@ -177,6 +195,52 @@ class OverlayNavigationScreenshots : ScreenshotTest() {
         compose.onRoot().performTouchInput { swipeRight() }
         assertEquals(0, listSwipes)
         assertEquals(1, viewerSwipes)
+    }
+
+    /**
+     * Back while the media is still flying into the viewer closes the viewer, even though the screen
+     * underneath registered a back handler of its own after the viewer opened (a tab composed later).
+     */
+    @Test
+    fun backWhileOpeningClosesViewer() {
+        start()
+        compose.runOnIdle { navigator.goTo(VIEWER) }
+        compose.mainClock.advanceTimeByFrame()
+        compose.waitForIdle()
+        compose.runOnIdle { listBackHandler.value = true }
+        compose.mainClock.advanceTimeBy(FRAMES_MS)
+        compose.waitForIdle()
+        compose.runOnIdle { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        compose.mainClock.advanceTimeBy(SETTLE_MS)
+        compose.waitForIdle()
+        assertEquals(0, listBacks)
+        compose.onNodeWithText(VIEWER_LABEL).assertDoesNotExist()
+    }
+
+    /** Once the viewer has closed, the screen underneath takes back again. */
+    @Test
+    fun screenUnderneathTakesBackAfterViewerCloses() {
+        start()
+        compose.runOnIdle { listBackHandler.value = true }
+        open()
+        compose.runOnIdle { navigator.pop() }
+        compose.mainClock.advanceTimeBy(SETTLE_MS)
+        compose.waitForIdle()
+        compose.runOnIdle { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        compose.waitForIdle()
+        assertEquals(1, listBacks)
+    }
+
+    /** Escape (and every key command) goes to the viewer, not the deeper screen underneath it. */
+    @Test
+    fun viewerTakesKeysFromScreenUnderneath() {
+        start()
+        compose.runOnIdle { keys.dispatch(KeyCommand.Back) }
+        assertEquals(1, listKeys)
+        open()
+        compose.runOnIdle { keys.dispatch(KeyCommand.Back) }
+        assertEquals(1, listKeys)
+        assertEquals(1, viewerKeys)
     }
 
     /**
@@ -230,11 +294,13 @@ class OverlayNavigationScreenshots : ScreenshotTest() {
             OrbitSurface(dark = false, pureBlack = false) {
                 ProvideNavigationBackDispatcher {
                     CircuitCompositionLocals(circuit) {
-                        OrbitSharedElementLayout {
-                            val stack = rememberSaveableNavStack(HomeScreen)
-                            navigator = rememberCircuitNavigator(stack, onRootPop = {}, enableBackHandler = false)
-                            val decoration = OverlayNavDecoration(AnimatedNavDecoration(emptyMap(), NavigatorDefaults.DefaultDecoratorFactory))
-                            NavigableCircuitContent(navigator = navigator, navStack = stack, decoration = decoration)
+                        CompositionLocalProvider(LocalKeyCommands provides keys) {
+                            OrbitSharedElementLayout {
+                                val stack = rememberSaveableNavStack(HomeScreen)
+                                navigator = rememberCircuitNavigator(stack, onRootPop = {}, enableBackHandler = false)
+                                val decoration = OverlayNavDecoration(AnimatedNavDecoration(emptyMap(), NavigatorDefaults.DefaultDecoratorFactory))
+                                NavigableCircuitContent(navigator = navigator, navStack = stack, decoration = decoration)
+                            }
                         }
                     }
                 }
@@ -245,6 +311,11 @@ class OverlayNavigationScreenshots : ScreenshotTest() {
     }
 
     private data object Ui : CircuitUiState
+
+    private object TabTopLifecycle : RecordLifecycle {
+        override val isActive = true
+        override val isVisible = true
+    }
 
     @Composable
     private fun ListScreen(modifier: Modifier) {
@@ -269,6 +340,12 @@ class OverlayNavigationScreenshots : ScreenshotTest() {
         }
         // The drag stands in for a tab's back swipe.
         val swipe = Modifier.pointerInput(Unit) { detectHorizontalDragGestures(onDragEnd = { listSwipes++ }) { _, _ -> } }
+        if (listBackHandler.value) OrbitBackHandler(enabled = true) { listBacks++ }
+        // Like a tab's top screen: nested deeper than the viewer's handler, with its own (active) record lifecycle.
+        CompositionLocalProvider(
+            LocalRecordLifecycle provides TabTopLifecycle,
+            content = { NestedKeyCommands(content = { KeyCommandHandler { listKeys++; true } }) },
+        )
         Column(modifier.fillMaxSize().then(swipe).background(MaterialTheme.colorScheme.background).padding(16.dp)) {
             Text(LIST_TITLE, style = MaterialTheme.typography.displaySmall)
             Box(
@@ -286,6 +363,7 @@ class OverlayNavigationScreenshots : ScreenshotTest() {
     /** The viewer's shape: a backdrop that fades with the drag and media that follows it. */
     @Composable
     private fun ViewerScreen(modifier: Modifier) {
+        KeyCommandHandler { viewerKeys++; true }
         Box(
             modifier.fillMaxSize().pointerInput(Unit) { detectHorizontalDragGestures(onDragEnd = { viewerSwipes++ }) { _, _ -> } }.drawBehind { drawRect(Color.Black, alpha = 1f - drag.floatValue * 1.5f) },
             contentAlignment = Alignment.Center,

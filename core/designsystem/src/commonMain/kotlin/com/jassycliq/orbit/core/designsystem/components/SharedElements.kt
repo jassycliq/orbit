@@ -326,6 +326,15 @@ private fun SharedElementTransitionScope.navigationScope(withCover: Boolean = tr
     return findAnimatedScope(Navigation) ?: outer
 }
 
+/**
+ * True once this screen has finished arriving and isn't leaving: its navigation transition (a push, the tab
+ * slide, an overlay opening or closing, a back swipe) is at rest. Input keeps flowing while it's false; use it
+ * for what shouldn't start mid-transition, like opening a sheet over a viewer that is still flying home.
+ * True where there's no navigation scope (a sheet, a test without one).
+ */
+val isScreenSettled: Boolean
+    @Composable get() = currentSharedScope()?.findAnimatedScope(Navigation)?.transition?.isSettled ?: true
+
 private val Transition<EnterExitState>.isSettled: Boolean
     get() = currentState == EnterExitState.Visible && targetState == EnterExitState.Visible
 
