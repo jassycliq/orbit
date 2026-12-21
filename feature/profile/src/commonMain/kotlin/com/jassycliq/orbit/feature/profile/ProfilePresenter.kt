@@ -63,6 +63,7 @@ import com.slack.circuit.codegen.annotations.CircuitInject
 import com.slack.circuit.foundation.NavEvent
 import com.slack.circuit.foundation.onNavEvent
 import com.slack.circuit.retained.collectAsRetainedState
+import com.slack.circuit.retained.rememberRetained
 import com.slack.circuit.runtime.Navigator
 import com.slack.circuit.runtime.presenter.Presenter
 import com.slack.circuit.runtime.rememberAnsweringNavigator
@@ -102,30 +103,30 @@ class ProfilePresenter(
         val section = requestedSection.takeIf { it in sections } ?: ProfileSection.Overview
         var sort by rememberSaveable { mutableStateOf(ProfileSort.New) }
         var timeRange by rememberSaveable { mutableStateOf<TimeRange?>(null) }
-        var reloadKey by remember { mutableIntStateOf(0) }
-        var profile by remember { mutableStateOf<UserProfile?>(null) }
-        var items by remember { mutableStateOf(emptyList<ProfileItem>()) }
-        var after by remember { mutableStateOf<String?>(null) }
-        var endReached by remember { mutableStateOf(false) }
-        var loading by remember { mutableStateOf(true) }
-        var refreshing by remember { mutableStateOf(false) }
-        var appending by remember { mutableStateOf(false) }
-        var error by remember { mutableStateOf<String?>(null) }
-        var message by remember { mutableStateOf<String?>(null) }
+        var reloadKey by rememberRetained { mutableIntStateOf(0) }
+        var profile by rememberRetained { mutableStateOf<UserProfile?>(null) }
+        var items by rememberRetained { mutableStateOf(emptyList<ProfileItem>()) }
+        var after by rememberRetained { mutableStateOf<String?>(null) }
+        var endReached by rememberRetained { mutableStateOf(false) }
+        var loading by rememberRetained { mutableStateOf(true) }
+        var refreshing by remember { mutableStateOf(false) } // presenter-state-ok: in flight, cancelled with the screen
+        var appending by remember { mutableStateOf(false) } // presenter-state-ok: in flight, cancelled with the screen
+        var error by rememberRetained { mutableStateOf<String?>(null) }
+        var message by rememberRetained { mutableStateOf<String?>(null) }
         val scope = scopes.rememberScope { message = it.userMessage() }
         var selected by rememberSaveable { mutableStateOf<String?>(null) }
         // Set when the pane shows a comment's thread (Apollo's isolated context view) instead of the whole post.
         var selectedComment by rememberSaveable { mutableStateOf<String?>(null) }
-        var friends by remember { mutableStateOf(emptyList<Friend>()) }
+        var friends by rememberRetained { mutableStateOf(emptyList<Friend>()) }
         var categoryFilter by rememberSaveable { mutableStateOf<String?>(null) }
-        var savedPrompt by remember { mutableStateOf<String?>(null) }
-        var dialog by remember { mutableStateOf<ProfileDialog?>(null) }
+        var savedPrompt by rememberRetained { mutableStateOf<String?>(null) }
+        var dialog by rememberRetained { mutableStateOf<ProfileDialog?>(null) }
         // Optimistic vote/save/hide edits layered over the loaded pages, by item id.
-        val overrides = remember { mutableStateMapOf<ContentRef, ProfileItem>() }
-        val removed = remember { mutableStateMapOf<ContentRef, Boolean>() }
+        val overrides = rememberRetained { mutableStateMapOf<ContentRef, ProfileItem>() }
+        val removed = rememberRetained { mutableStateMapOf<ContentRef, Boolean>() }
 
         // No header is fine (deleted or suspended users): the listing below says what went wrong.
-        scope.LaunchedEffect(screen.username, reloadKey, activeAccount, onError = { profile = null }) {
+        scope.LaunchedRetainedEffect(screen.username, reloadKey, activeAccount, onError = { profile = null }) {
             profile = source.user(screen.username)
         }
 
@@ -139,7 +140,7 @@ class ProfilePresenter(
             else -> source.userListing(screen.username, section, sort, timeRange, after = cursor)
         }
 
-        scope.LaunchedEffect(
+        scope.LaunchedRetainedEffect(
             section,
             sort,
             timeRange,

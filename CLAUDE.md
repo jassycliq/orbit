@@ -37,6 +37,16 @@ and fast tests. Read README.md for the module map.
   The `coroutine-scopes` compile check fails on self-made scopes, raw `Dispatchers`, `rememberCoroutineScope`
   in a presenter and `catch (CancellationException)` (escape: `// coroutines-ok: <why>`); UI code may keep
   `rememberCoroutineScope` for animations.
+- Presenter state survives the back stack: a screen leaves composition while something covers it (the composer
+  opens over the whole tab shell; tab switches swap stacks out), so presenters keep state in
+  `rememberRetained`/`rememberSaveable` and collect flows with `collectAsRetainedState` (a `StateFlow`'s
+  `collectAsState()` is fine). Loads and once-per-screen work use `scope.LaunchedRetainedEffect(keys)`, which skips
+  keys it already finished (put a reload counter in the keys to refresh); live polls stay `LaunchedEffect`. An
+  in-flight flag whose job dies with the screen (`appending`, `sending`) stays `remember` with
+  `// presenter-state-ok: in flight, cancelled with the screen`. The `presenter-state` compile check
+  (`checks-presenters`, `orbit.feature`) fails on `remember { mutableStateOf/...StateOf/mutableStateListOf }`,
+  `collectAsState(initial)` and `produceState` in `*Presenter.kt`. Composable helpers a presenter calls live in a
+  `*Presenter.kt` file too, so the check covers them.
 - Permissions: check and request them through the injected `Permissions` (`:core:permissions`; Android impl in
   `:data:permissions:impl`), never the platform APIs (`checkSelfPermission`, `RequestPermission`,
   `BiometricManager.canAuthenticate`, `canRequestPackageInstalls`, ...). `request` suspends, shows Orbit's
@@ -56,7 +66,7 @@ and fast tests. Read README.md for the module map.
 - Compile checks: repo rules that need types belong in `build-logic/compile-checks`, a Kotlin compiler plugin
   (FIR checkers) so a break fails `compileKotlin*` in the IDE and CI. `checks-core` (the plugin, no rules) is on
   every module via `orbit.kmp.library`; each rule set is its own module that a convention adds with
-  `orbitChecks { ruleSet("<name>") }`: `checks-coroutines` (`orbit.kmp.library`, all but `:core:coroutines`), `checks-permissions` (`orbit.kmp.library`),
+  `orbitChecks { ruleSet("<name>") }`: `checks-coroutines` (`orbit.kmp.library`, all but `:core:coroutines`), `checks-permissions` (`orbit.kmp.library`), `checks-presenters` (`orbit.feature`),
   `checks-compose`, `checks-strings` and `checks-designsystem` (`orbit.compose`; the app shells add `compose`).
   Rules about shipped code set `checksTests = false` and skip test compilations. A line-comment escape
   (`// not-ui-text`) uses `hasMarker` from `checks-core`. New rule: a `CompileCheck`
@@ -86,6 +96,10 @@ and fast tests. Read README.md for the module map.
   purpose: `MaterialTheme`, `Text`, `Icon`, `Surface`, snackbar state types and the adaptive pane/navigation scaffolds.
   Need something new? Add a wrapper to designsystem, ban the raw API in `DesignSystemWrappers.BANNED`, and mark the wrapper's own import
   `// ds-wrapper`. One-line lambdas go in named parameters (`content = { Text(x) }`); trailing lambdas are for blocks.
+- Overlays: a screen that opens over the one it came from instead of replacing it (the media viewer) implements
+  `OverlayScreen` (`:core:navigation`). `OverlayNavDecoration` (`:feature:app`) keeps the screen underneath composed
+  (its record isn't current, so `isScreenShowing` is false and inline video pauses), and shared elements fly between
+  them through `OverlayCoverScope`/`OverlayUnderlay` (designsystem `SharedElements.kt`); back seeks that flight.
 - Adaptive: read `LocalWindowAdaptiveInfo` (provided in `OrbitApp`) and feed `calculatePaneScaffoldDirective`.
 - Behavior target: Apollo's UX, catalogued in the project's apollo-behaviors checklist (gestures, media viewer,
   comments). Don't copy Apollo's assets or visual design.

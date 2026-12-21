@@ -21,6 +21,7 @@ import com.jassycliq.orbit.feature.inbox.resources.inbox_marked_unread
 import com.jassycliq.orbit.feature.inbox.resources.inbox_send_message_failed
 import com.jassycliq.orbit.feature.inbox.screen.MessageThreadScreen
 import com.slack.circuit.codegen.annotations.CircuitInject
+import com.slack.circuit.retained.rememberRetained
 import com.slack.circuit.runtime.Navigator
 import com.slack.circuit.runtime.presenter.Presenter
 import dev.zacsweers.metro.AppScope
@@ -40,15 +41,15 @@ class MessageThreadPresenter(
     override fun present(): MessageThreadState {
         val authState by auth.authState.collectAsState()
         val me = (authState as? AuthState.SignedIn)?.username
-        var reloadKey by remember { mutableIntStateOf(0) }
-        var thread by remember { mutableStateOf<MessageThread?>(null) }
-        var loading by remember { mutableStateOf(true) }
-        var sending by remember { mutableStateOf(false) }
-        var error by remember { mutableStateOf<String?>(null) }
-        var message by remember { mutableStateOf<String?>(null) }
+        var reloadKey by rememberRetained { mutableIntStateOf(0) }
+        var thread by rememberRetained { mutableStateOf<MessageThread?>(null) }
+        var loading by rememberRetained { mutableStateOf(true) }
+        var sending by remember { mutableStateOf(false) } // presenter-state-ok: in flight, cancelled with the screen
+        var error by rememberRetained { mutableStateOf<String?>(null) }
+        var message by rememberRetained { mutableStateOf<String?>(null) }
         val scope = scopes.rememberScope { message = it.userMessage() }
 
-        scope.LaunchedEffect(
+        scope.LaunchedRetainedEffect(
             reloadKey,
             onError = {
                 // A failed refresh keeps the conversation on screen and says so.

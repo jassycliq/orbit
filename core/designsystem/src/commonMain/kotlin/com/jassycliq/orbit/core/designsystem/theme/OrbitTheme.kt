@@ -14,6 +14,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextMotion
 import com.jassycliq.orbit.core.designsystem.tokens.OrbitColorSchemeTokens
 import com.jassycliq.orbit.core.designsystem.tokens.OrbitTokens
 import com.jassycliq.orbit.core.designsystem.tokens.OrbitTypeStyleTokens
@@ -149,9 +150,16 @@ private fun TextStyle.scaledTo(tokens: OrbitTypeStyleTokens) = copy(
     lineHeight = tokens.lineHeight,
     letterSpacing = tokens.tracking,
     fontWeight = tokens.weight,
-)
+).animated()
 
-/** The token type scale over Material's defaults, which keep the platform font and the emphasized styles. */
+/**
+ * Every style lays text out for motion: glyphs keep sub-pixel positions and linear metrics, so text that a
+ * shared element scales, a collapsing bar shrinks or predictive back moves glides instead of snapping to the
+ * pixel grid frame by frame (Compose's default, [TextMotion.Static], is tuned for text that never moves).
+ */
+private fun TextStyle.animated() = copy(textMotion = TextMotion.Animated)
+
+/** The token type scale over Material's defaults, which keep the platform font and the emphasized styles (made animated too). */
 private val OrbitTypography = with(OrbitTokens.Typescale) {
     val base = Typography()
     base.copy(
@@ -170,5 +178,20 @@ private val OrbitTypography = with(OrbitTokens.Typescale) {
         labelLarge = base.labelLarge.scaledTo(labelLarge),
         labelMedium = base.labelMedium.scaledTo(labelMedium),
         labelSmall = base.labelSmall.scaledTo(labelSmall),
+        displayLargeEmphasized = base.displayLargeEmphasized.animated(),
+        displayMediumEmphasized = base.displayMediumEmphasized.animated(),
+        displaySmallEmphasized = base.displaySmallEmphasized.animated(),
+        headlineLargeEmphasized = base.headlineLargeEmphasized.animated(),
+        headlineMediumEmphasized = base.headlineMediumEmphasized.animated(),
+        headlineSmallEmphasized = base.headlineSmallEmphasized.animated(),
+        titleLargeEmphasized = base.titleLargeEmphasized.animated(),
+        titleMediumEmphasized = base.titleMediumEmphasized.animated(),
+        titleSmallEmphasized = base.titleSmallEmphasized.animated(),
+        bodyLargeEmphasized = base.bodyLargeEmphasized.animated(),
+        bodyMediumEmphasized = base.bodyMediumEmphasized.animated(),
+        bodySmallEmphasized = base.bodySmallEmphasized.animated(),
+        labelLargeEmphasized = base.labelLargeEmphasized.animated(),
+        labelMediumEmphasized = base.labelMediumEmphasized.animated(),
+        labelSmallEmphasized = base.labelSmallEmphasized.animated(),
     )
 }

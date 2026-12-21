@@ -3,7 +3,6 @@ package com.jassycliq.orbit.feature.settings
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import com.jassycliq.orbit.core.coroutines.AppCoroutineScope
 import com.jassycliq.orbit.core.coroutines.PresenterScopes
@@ -14,6 +13,7 @@ import com.jassycliq.orbit.feature.settings.resources.Res
 import com.jassycliq.orbit.feature.settings.resources.api_keys_saved
 import com.jassycliq.orbit.feature.settings.screen.ApiKeysScreen
 import com.slack.circuit.codegen.annotations.CircuitInject
+import com.slack.circuit.retained.rememberRetained
 import com.slack.circuit.runtime.Navigator
 import com.slack.circuit.runtime.presenter.Presenter
 import dev.zacsweers.metro.AppScope
@@ -34,11 +34,11 @@ class ApiKeysPresenter(
 ) : Presenter<ApiKeysState> {
     @Composable
     override fun present(): ApiKeysState {
-        var saved by remember { mutableStateOf<ApiCredentials?>(null) }
-        var draft by remember { mutableStateOf(ApiCredentials()) }
-        var message by remember { mutableStateOf<String?>(null) }
+        var saved by rememberRetained { mutableStateOf<ApiCredentials?>(null) }
+        var draft by rememberRetained { mutableStateOf(ApiCredentials()) }
+        var message by rememberRetained { mutableStateOf<String?>(null) }
         val scope = scopes.rememberScope { message = it.userMessage() }
-        scope.LaunchedEffect(Unit) {
+        scope.LaunchedRetainedEffect(Unit) {
             val current = settings.credentials.first()
             // Draft first: `saved` is what marks the screen loaded, so the form never shows the empty default.
             draft = current

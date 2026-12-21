@@ -1,14 +1,22 @@
 package com.jassycliq.orbit.feature.settings
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import com.jassycliq.orbit.core.coroutines.PresenterScopes
+import com.jassycliq.orbit.core.designsystem.theme.isDynamicColorAvailable
 import com.jassycliq.orbit.core.model.ApiCredentials
 import com.jassycliq.orbit.data.applock.AppLock
+import com.jassycliq.orbit.data.applock.AppLockSettings
+import com.jassycliq.orbit.data.settings.AppearanceSettings
+import com.jassycliq.orbit.data.settings.CommentSettings
 import com.jassycliq.orbit.data.settings.CommunityPrefsRepository
+import com.jassycliq.orbit.data.settings.DefaultFeed
+import com.jassycliq.orbit.data.settings.FeedSettings
 import com.jassycliq.orbit.data.source.ContentRepository
 import com.jassycliq.orbit.feature.settings.screen.BlockedUsersScreen
 import com.jassycliq.orbit.data.settings.SettingsRepository
@@ -63,4 +71,40 @@ class SettingsPresenter(
             }
         }
     }
+}
+
+/**
+ * The stored settings, as presenters read them. Retained, so a settings page that comes back from the back stack
+ * shows the stored values from its first frame instead of the defaults.
+ */
+@Composable
+internal fun collectSettingsValues(
+    settings: SettingsRepository,
+    communityPrefs: CommunityPrefsRepository,
+    updates: UpdateCheckStatus?,
+    appLock: AppLock,
+    content: ContentRepository,
+): SettingsValues {
+    val appearance by settings.appearance.collectAsRetainedState(AppearanceSettings())
+    val comments by settings.comments.collectAsRetainedState(CommentSettings())
+    val feed by settings.feed.collectAsRetainedState(FeedSettings())
+    val defaultFeed by communityPrefs.defaultFeed.collectAsRetainedState(DefaultFeed())
+    val favorites by communityPrefs.favorites.collectAsRetainedState(emptyList())
+    val lock by appLock.settings.collectAsRetainedState(AppLockSettings())
+    // Asked again whenever the lock's settings change; a screen lock set up meanwhile shows on the next visit.
+    val availability = remember(lock) { appLock.availability() }
+    val capabilities by content.capabilities.collectAsState()
+    return SettingsValues(
+        appearance = appearance,
+        comments = comments,
+        feed = feed,
+        dynamicColorAvailable = isDynamicColorAvailable,
+        defaultFeed = defaultFeed,
+        favorites = favorites,
+        updates = updates,
+        appLock = lock,
+        appLockAvailability = availability,
+        hasBlockedUsersList = capabilities.hasBlockedUsersList,
+        inAppBrowserAvailable = inAppBrowserAvailable,
+    )
 }

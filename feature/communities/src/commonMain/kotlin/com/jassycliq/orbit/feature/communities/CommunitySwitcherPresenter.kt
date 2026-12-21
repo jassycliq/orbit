@@ -16,6 +16,7 @@ import com.jassycliq.orbit.feature.communities.screen.CommunitySwitcherScreen
 import com.jassycliq.orbit.feature.feed.screen.FeedScreen
 import com.slack.circuit.codegen.annotations.CircuitInject
 import com.slack.circuit.retained.collectAsRetainedState
+import com.slack.circuit.retained.rememberRetained
 import com.slack.circuit.runtime.Navigator
 import com.slack.circuit.runtime.presenter.Presenter
 import dev.zacsweers.metro.AppScope
@@ -38,19 +39,19 @@ class CommunitySwitcherPresenter(
     override fun present(): CommunitySwitcherState {
         val favoriteNames by prefs.favorites.collectAsRetainedState(emptyList())
         var query by rememberSaveable { mutableStateOf("") }
-        var subscriptions by remember { mutableStateOf(emptyList<Subreddit>()) }
-        var results by remember { mutableStateOf(emptyList<Subreddit>()) }
-        var searching by remember { mutableStateOf(false) }
+        var subscriptions by rememberRetained { mutableStateOf(emptyList<Subreddit>()) }
+        var results by rememberRetained { mutableStateOf(emptyList<Subreddit>()) }
+        var searching by remember { mutableStateOf(false) } // presenter-state-ok: in flight, cancelled with the screen
         // Suggestions are a convenience: a failed lookup just leaves them out.
         val scope = scopes.rememberScope { searching = false }
 
-        scope.LaunchedEffect(Unit) { subscriptions = source.subscriptions() }
-        scope.LaunchedEffect(query) {
+        scope.LaunchedRetainedEffect(Unit) { subscriptions = source.subscriptions() }
+        scope.LaunchedRetainedEffect(query) {
             results = emptyList()
             val q = FeedTarget.normalize(query)
             if (q == null) {
                 searching = false
-                return@LaunchedEffect
+                return@LaunchedRetainedEffect
             }
             searching = true
             delay(SEARCH_DEBOUNCE_MS)

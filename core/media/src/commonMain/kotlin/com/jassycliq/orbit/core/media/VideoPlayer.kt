@@ -14,6 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import com.jassycliq.orbit.core.designsystem.components.isScreenShowing
 import kotlinx.coroutines.delay
 
 /** Observable playback state plus the commands the UI needs. Platform players fill in the state. */
@@ -56,14 +57,6 @@ abstract class VideoPlayer {
 /** False where there's no inline player (desktop for now): callers show the poster and open the browser. */
 expect val inlineVideoSupported: Boolean
 
-/** Builds this platform's player for a stream; [SharedVideoPlayers] calls it the first time a stream is leased. */
-internal fun interface PlatformPlayerFactory {
-    fun create(source: VideoSource, loop: Boolean, muted: Boolean, startPositionMs: Long): VideoPlayer
-}
-
-@Composable
-internal expect fun rememberPlatformPlayerFactory(): PlatformPlayerFactory
-
 /** The video frame. [shutter] (usually the poster) shows until the first frame renders. */
 @Composable
 expect fun VideoSurface(
@@ -100,7 +93,8 @@ fun VideoSurface(
  * is released, and its position remembered, when the last view of the stream goes away.
  *
  * It starts paused (callers decide when to play with [active]), pauses while the app is in the background
- * and resumes after if it was playing. [muted] and [speed] are applied whenever they change or this view
+ * and resumes after if it was playing, and while its screen is covered (a feed video under the media
+ * viewer keeps its place but stops playing). [muted] and [speed] are applied whenever they change or this view
  * takes ownership; callers may still change mute or speed on the player directly in between.
  */
 @Composable
@@ -112,14 +106,12 @@ fun rememberSharedVideoPlayer(
     speed: Float = 1f,
 ): SharedVideo {
     val players = LocalSharedVideoPlayers.current
-    val factory = rememberPlatformPlayerFactory()
-    val video = remember(source, players) {
-        players.lease(source.key) { start -> factory.create(source, loop, muted, start) }
-    }
+    val video = remember(source, players) { players.lease(source, loop, muted) }
     val owner = video.isOwner
     val player = video.player
-    LaunchedEffect(video, owner, active) {
-        if (owner) if (active) player.play() else player.pause()
+    val playing = active && isScreenShowing
+    LaunchedEffect(video, owner, playing) {
+        if (owner) if (playing) player.play() else player.pause()
     }
     LaunchedEffect(video, owner, loop) { if (owner) player.updateLoop(loop) }
     LaunchedEffect(video, owner, muted) { if (owner) player.updateMuted(muted) }

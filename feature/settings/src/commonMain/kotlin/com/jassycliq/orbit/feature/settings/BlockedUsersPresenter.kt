@@ -16,6 +16,7 @@ import com.jassycliq.orbit.feature.settings.resources.blocked_unblock_failed
 import com.jassycliq.orbit.feature.settings.resources.blocked_unblocked
 import com.jassycliq.orbit.feature.settings.screen.BlockedUsersScreen
 import com.slack.circuit.codegen.annotations.CircuitInject
+import com.slack.circuit.retained.rememberRetained
 import com.slack.circuit.runtime.Navigator
 import com.slack.circuit.runtime.presenter.Presenter
 import dev.zacsweers.metro.AppScope
@@ -32,14 +33,14 @@ class BlockedUsersPresenter(
 ) : Presenter<BlockedUsersState> {
     @Composable
     override fun present(): BlockedUsersState {
-        var users by remember { mutableStateOf<List<BlockedUser>?>(null) }
-        var refreshing by remember { mutableStateOf(false) }
-        var error by remember { mutableStateOf<String?>(null) }
-        var message by remember { mutableStateOf<String?>(null) }
-        var reloadKey by remember { mutableIntStateOf(0) }
+        var users by rememberRetained { mutableStateOf<List<BlockedUser>?>(null) }
+        var refreshing by remember { mutableStateOf(false) } // presenter-state-ok: in flight, cancelled with the screen
+        var error by rememberRetained { mutableStateOf<String?>(null) }
+        var message by rememberRetained { mutableStateOf<String?>(null) }
+        var reloadKey by rememberRetained { mutableIntStateOf(0) }
         val scope = scopes.rememberScope { message = it.userMessage() }
 
-        scope.LaunchedEffect(
+        scope.LaunchedRetainedEffect(
             reloadKey,
             onError = {
                 error = it.userMessage()

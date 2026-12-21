@@ -3,7 +3,8 @@
 // hands YouTube links to the YouTube app and other web links to an in-app Custom Tab, and applies
 // Apollo's Smart Rotation Lock. SharedVideoPlayers (one live player per stream, shared by every view) and
 // RotationRequests are app-scoped singletons from the graph, provided to composables by OrbitApp.
-// Android plays through Media3 ExoPlayer (progressive mp4 + v.redd.it HLS with audio). Desktop has no
+// Android plays through Media3 ExoPlayer (progressive mp4 + v.redd.it HLS with audio), reading through one disk
+// cache that AndroidVideoEngine also fills ahead of playback (PreloadVideo). Desktop has no
 // player yet and falls back to the poster + "open in browser".
 import com.android.build.api.dsl.KotlinMultiplatformAndroidLibraryTarget
 

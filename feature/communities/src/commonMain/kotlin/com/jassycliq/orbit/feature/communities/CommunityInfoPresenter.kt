@@ -29,6 +29,7 @@ import com.jassycliq.orbit.feature.post.screen.PostScreen
 import com.jassycliq.orbit.feature.profile.screen.ProfileScreen
 import com.slack.circuit.codegen.annotations.CircuitInject
 import com.slack.circuit.retained.collectAsRetainedState
+import com.slack.circuit.retained.rememberRetained
 import com.slack.circuit.runtime.Navigator
 import com.slack.circuit.runtime.presenter.Presenter
 import dev.zacsweers.metro.AppScope
@@ -57,18 +58,18 @@ class CommunityInfoPresenter(
             if (capabilities.hasModerators) add(Section.Moderators)
         }
         var section by rememberSaveable { mutableStateOf(screen.section) }
-        var info by remember { mutableStateOf<CommunityInfo?>(null) }
-        var rules by remember { mutableStateOf<List<CommunityRule>?>(null) }
-        var moderators by remember { mutableStateOf<List<String>?>(null) }
-        var loading by remember { mutableStateOf(true) }
-        var error by remember { mutableStateOf<String?>(null) }
-        var subscribing by remember { mutableStateOf(false) }
-        var externalUrl by remember { mutableStateOf<String?>(null) }
-        var message by remember { mutableStateOf<String?>(null) }
-        var reloadKey by remember { mutableIntStateOf(0) }
+        var info by rememberRetained { mutableStateOf<CommunityInfo?>(null) }
+        var rules by rememberRetained { mutableStateOf<List<CommunityRule>?>(null) }
+        var moderators by rememberRetained { mutableStateOf<List<String>?>(null) }
+        var loading by rememberRetained { mutableStateOf(true) }
+        var error by rememberRetained { mutableStateOf<String?>(null) }
+        var subscribing by remember { mutableStateOf(false) } // presenter-state-ok: in flight, cancelled with the screen
+        var externalUrl by rememberRetained { mutableStateOf<String?>(null) }
+        var message by rememberRetained { mutableStateOf<String?>(null) }
+        var reloadKey by rememberRetained { mutableIntStateOf(0) }
         val scope = scopes.rememberScope { message = it.userMessage() }
 
-        scope.LaunchedEffect(
+        scope.LaunchedRetainedEffect(
             accounts.active,
             reloadKey,
             onError = {
@@ -81,10 +82,10 @@ class CommunityInfoPresenter(
             loading = false
         }
         // Rules and moderators are extras: if one fails the tab just says there's nothing listed.
-        scope.LaunchedEffect(capabilities.hasCommunityRules, reloadKey, onError = { rules = emptyList() }) {
+        scope.LaunchedRetainedEffect(capabilities.hasCommunityRules, reloadKey, onError = { rules = emptyList() }) {
             if (capabilities.hasCommunityRules) rules = source.communityRules(screen.name)
         }
-        scope.LaunchedEffect(capabilities.hasModerators, reloadKey, onError = { moderators = emptyList() }) {
+        scope.LaunchedRetainedEffect(capabilities.hasModerators, reloadKey, onError = { moderators = emptyList() }) {
             if (capabilities.hasModerators) moderators = source.communityModerators(screen.name)
         }
 
