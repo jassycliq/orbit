@@ -26,15 +26,12 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.WindowInfo
-import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.LayoutDirection
 import com.jassycliq.orbit.core.designsystem.theme.OrbitMotion
 import com.slack.circuit.sharedelements.ProvideAnimatedTransitionScope
 import com.slack.circuit.sharedelements.SharedElementTransitionLayout // ds-wrapper
@@ -58,11 +55,16 @@ import com.slack.circuit.sharedelements.SharedElementTransitionScope.AnimatedSco
  * "layouts are not part of the same hierarchy" mid-frame (the media viewer's comments sheet running the post
  * screen over an open post). [currentSharedScope] compares windows, and [NoSharedElements] marks the
  * designsystem's sheets and dialogs too, for platforms whose popups share a window object.
+ *
+ * Flights draw above everything in the host, bars included, so each one is clipped the way its ends are
+ * (FlightClip.kt): media flying home to a row cut off by the bottom bar slides under the bar.
  */
 @Composable
 fun OrbitSharedElementLayout(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    val ends = remember { FlightEnds() }
     CompositionLocalProvider(
         LocalSharedElementWindow provides LocalWindowInfo.current,
+        LocalFlightEnds provides ends,
         content = { SharedElementTransitionLayout(modifier, content = { content() }) },
     )
 }
@@ -165,14 +167,16 @@ fun Modifier.orbitSharedElement(key: Any, shape: Shape? = RectangleShape, source
     if (shared.leavingUnderOverlay()) return this
     val animated = shared.activeScope() ?: return this
     val bounds = orbitBoundsTransform()
+    val end = rememberFlightEnd(key)
     return with(shared) {
         val state = rememberSharedContentState(key)
         this@orbitSharedElement
+            .flightEnd(shared, end)
             .sharedElement(
                 sharedContentState = state,
                 animatedVisibilityScope = animated,
                 boundsTransform = bounds,
-                clipInOverlayDuringTransition = overlayClip(shape),
+                clipInOverlayDuringTransition = flightClip(end, shape),
             )
             .hiddenWhileCovered(animated, state)
     }
@@ -201,15 +205,16 @@ fun Modifier.orbitSharedBounds(
     val gesture = LocalNavigationGesture.current.value
     val enter = fadeIn(if (gesture) OrbitMotion.seekLinked() else OrbitMotion.defaultEffects())
     val exit = fadeOut(if (gesture) OrbitMotion.seekLinked() else OrbitMotion.fastEffects())
+    val end = rememberFlightEnd(key)
     return with(shared) {
-        this@orbitSharedBounds.sharedBounds(
+        this@orbitSharedBounds.flightEnd(shared, end).sharedBounds(
             sharedContentState = rememberSharedContentState(key),
             animatedVisibilityScope = animated,
             enter = enter,
             exit = exit,
             boundsTransform = bounds,
             resizeMode = if (remeasure) SharedTransitionScope.ResizeMode.RemeasureToBounds else scaleToBounds(ContentScale.Fit, Alignment.CenterStart),
-            clipInOverlayDuringTransition = OverlayClip(shape),
+            clipInOverlayDuringTransition = flightClip(end, shape),
         )
     }
 }
@@ -244,16 +249,17 @@ fun SharedRowElement(
     val screenShown = navigation == null || navigation.targetState == EnterExitState.Visible
     val bounds = orbitBoundsTransform()
     val state = with(shared) { rememberSharedContentState(key) }
+    val end = rememberFlightEnd(key)
     // Covered by an overlay showing this row's media: the row hides its copy too (see [OverlayUnderlay]).
     val covered = navigation != null && navigation.isCovered && state.isMatchFound
     Box(modifier) {
         Box(Modifier.graphicsLayer { alpha = if (covered) 0f else 1f }, content = { content() })
         val ghost = with(shared) {
-            Modifier.matchParentSize().sharedElementWithCallerManagedVisibility(
+            Modifier.matchParentSize().flightEnd(shared, end).sharedElementWithCallerManagedVisibility(
                 sharedContentState = state,
                 visible = !detailShowsThis && screenShown,
                 boundsTransform = bounds,
-                clipInOverlayDuringTransition = overlayClip(shape),
+                clipInOverlayDuringTransition = flightClip(end, shape),
             )
         }
         Box(ghost, content = { content() })
@@ -283,17 +289,6 @@ fun <T> DetailPaneContent(
     )
 }
 
-private fun SharedTransitionScope.overlayClip(shape: Shape?): SharedTransitionScope.OverlayClip =
-    if (shape == null) NoClip else OverlayClip(shape)
-
-private object NoClip : SharedTransitionScope.OverlayClip {
-    override fun getClipPath(
-        sharedContentState: SharedTransitionScope.SharedContentState,
-        bounds: Rect,
-        layoutDirection: LayoutDirection,
-        density: Density,
-    ): Path? = null
-}
 
 @Composable
 private fun orbitBoundsTransform(): BoundsTransform {
