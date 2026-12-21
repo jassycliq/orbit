@@ -15,6 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.jassycliq.orbit.core.designsystem.components.DetailPaneContent
 import com.jassycliq.orbit.core.designsystem.components.LocalWindowAdaptiveInfo
 import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
 import com.jassycliq.orbit.core.designsystem.resources.pick_a_post
@@ -58,15 +59,17 @@ fun FeedUi(state: FeedState, modifier: Modifier = Modifier) {
             },
             detailPane = {
                 AnimatedPane {
-                    val selected = state.selectedPost
-                    if (selected != null) {
-                        CircuitContent(
-                            screen = selected,
-                            onNavEvent = { state.eventSink(FeedEvent.PaneNavigation(it)) },
-                        )
-                    } else {
-                        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainerLow), contentAlignment = Alignment.Center) {
-                            Text(stringResource(DsRes.string.pick_a_post), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    // Each newly picked post crossfades in, and its media flies in from its row (M35-M37).
+                    DetailPaneContent(state.selectedPost, contentKey = { it?.postId }) { selected ->
+                        if (selected != null) {
+                            CircuitContent(
+                                screen = selected,
+                                onNavEvent = { state.eventSink(FeedEvent.PaneNavigation(it)) },
+                            )
+                        } else {
+                            Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainerLow), contentAlignment = Alignment.Center) {
+                                Text(stringResource(DsRes.string.pick_a_post), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
                         }
                     }
                 }

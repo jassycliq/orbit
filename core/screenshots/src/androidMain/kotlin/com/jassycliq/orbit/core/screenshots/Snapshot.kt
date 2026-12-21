@@ -31,7 +31,7 @@ object Devices {
  * constraints) and records or verifies `src/androidHostTest/screenshots/<name>.png`, depending on the Gradle task.
  */
 fun snapshot(name: String, dark: Boolean = false, pureBlack: Boolean = false, content: @Composable () -> Unit) {
-    captureRoboImage(filePath = "src/androidHostTest/screenshots/$name.png") {
+    captureRoboImage(filePath = goldenPath(name)) {
         OrbitSurface(dark, pureBlack, content)
     }
 }
@@ -45,14 +45,18 @@ fun screenSnapshot(name: String, dark: Boolean = false, content: @Composable () 
         scenario.setRoborazziContent(root)
         // Let the sheet's enter animation settle before the capture.
         ShadowLooper.idleMainLooper(SETTLE_MS, TimeUnit.MILLISECONDS)
-        captureScreenRoboImage("src/androidHostTest/screenshots/$name.png")
+        captureScreenRoboImage(goldenPath(name))
     }
 }
 
 private const val SETTLE_MS = 2_000L
 
+/** Where a module's golden for [name] lives (relative to the module, which is the test working directory). */
+fun goldenPath(name: String): String = "src/androidHostTest/screenshots/$name.png"
+
 @Composable
-private fun OrbitSurface(dark: Boolean, pureBlack: Boolean, content: @Composable () -> Unit) {
+/** The app's theme, background and window size class around [content], for tests that set content themselves. */
+fun OrbitSurface(dark: Boolean, pureBlack: Boolean, content: @Composable () -> Unit) {
     // Orbit's own palette (design/orbit.tokens.json), not Robolectric's stock Material You colors,
     // so the goldens catch token changes.
     OrbitTheme(darkTheme = dark, dynamicColor = false, pureBlack = pureBlack) {

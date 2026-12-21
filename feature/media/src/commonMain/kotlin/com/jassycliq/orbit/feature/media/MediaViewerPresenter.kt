@@ -88,7 +88,7 @@ class MediaViewerPresenter(
             hasComments = screen.postId != null,
             isSaving = saving,
             message = message,
-            origin = screen.origin,
+            sharedPostId = screen.postId?.takeIf { screen.fromPostMedia },
             hosted = hosted,
             hostedLoading = hosted != null && items.isEmpty() && hostedFailure == null,
             hostedFailure = hostedFailure,
