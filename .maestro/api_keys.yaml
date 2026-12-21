@@ -17,6 +17,10 @@ tags:
     index: 0
 - inputText: "maestro-client-id"
 - hideKeyboard
+# The Save button appears once the draft differs from what's stored.
+- extendedWaitUntil:
+    visible: "Save"
+    timeout: 10000
 - tapOn: "Save"
 - extendedWaitUntil:
     visible: "Saved.*"

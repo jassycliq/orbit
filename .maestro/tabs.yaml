@@ -19,5 +19,7 @@ tags:
 - tapOn: "Settings"
 - assertVisible: "API keys"
 - assertVisible: "Add your Reddit client ID to sign in"
-- tapOn: "Posts"
+# "Posts" is also a Settings section header, so leave through another tab.
+- tapOn: "Inbox"
+- assertVisible: "Your inbox"
 - assertNotVisible: "Add your Reddit client ID to sign in"
