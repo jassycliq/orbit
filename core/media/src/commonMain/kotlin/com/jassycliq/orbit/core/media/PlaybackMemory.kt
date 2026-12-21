@@ -1,17 +1,14 @@
 package com.jassycliq.orbit.core.media
 
-import androidx.compose.runtime.staticCompositionLocalOf
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 
 /**
- * Playback memory for the app's lifetime, touched from the main thread only. The app graph holds the one
- * instance and OrbitApp provides it as [LocalPlaybackMemory].
- *
- * Positions let the fullscreen viewer pick up a feed video where it was (Apollo hands the same player
- * over) and let the feed continue from where the viewer left off. (The viewer's last mute choice is a
- * setting, `AppearanceSettings.viewerMuted`, so it survives a restart.)
+ * Playback positions for the app's lifetime, touched from the main thread only. [SharedVideoPlayers] saves
+ * a stream's position when its last view lets the player go, so scrolling back to a video (or reopening it)
+ * continues from there; views that are on screen together share the live player instead. (The viewer's last
+ * mute choice is a setting, `AppearanceSettings.viewerMuted`, so it survives a restart.)
  */
 @Inject
 @SingleIn(AppScope::class)
@@ -31,5 +28,3 @@ class PlaybackMemory {
     }
 }
 
-/** The app's [PlaybackMemory]. Without OrbitApp around it (tests, previews) each read gets an empty one. */
-val LocalPlaybackMemory = staticCompositionLocalOf { PlaybackMemory() }
