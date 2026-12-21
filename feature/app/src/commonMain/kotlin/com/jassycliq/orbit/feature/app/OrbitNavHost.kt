@@ -1,17 +1,23 @@
-package com.jassycliq.orbit
+package com.jassycliq.orbit.feature.app
 
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.runtime.CompositionLocalProvider
+import com.jassycliq.orbit.core.navigation.FullWindowScreen
+import com.jassycliq.orbit.core.navigation.LocalTabRouter
 import com.jassycliq.orbit.core.navigation.ProvideNavigationBackDispatcher
+import com.jassycliq.orbit.core.navigation.TabRouter
 import com.jassycliq.orbit.feature.home.screen.HomeScreen
 import com.slack.circuit.foundation.Circuit
 import com.slack.circuit.foundation.CircuitCompositionLocals
 import com.slack.circuit.foundation.NavigableCircuitContent
 import com.slack.circuit.foundation.navstack.rememberSaveableNavStack
 import com.slack.circuit.foundation.rememberCircuitNavigator
+import com.slack.circuit.runtime.Navigator
+import com.slack.circuit.runtime.navigation.NavStack
 import com.slack.circuit.sharedelements.SharedElementTransitionLayout
 import com.slack.circuit.runtime.screen.Screen
 import com.slack.circuitx.gesturenavigation.GestureNavigationDecorationFactory
@@ -25,6 +31,10 @@ import dev.zacsweers.metro.SingleIn
  * Android 14+), so the navigator's own back handler is off to avoid double pops. [onRootPop] runs when a
  * screen asks to pop the root (a deep link's toolbar back arrow), so the host can close.
  * The media viewer opens and closes over the current screen instead (see [MediaViewerNavDecoratorFactory]).
+ *
+ * The tab shell keeps a back stack per tab; this stack only holds what covers the tabs (the shell itself,
+ * [FullWindowScreen]s, or a deep link's screens). Anything else opened here while the shell is on top goes
+ * to the selected tab through [TabRouter].
  * Shared elements (designsystem `SharedElements.kt`) fly between screens on top of these transitions.
  */
 @Inject
@@ -43,14 +53,32 @@ class OrbitNavHost(private val circuit: Circuit) {
         // The saveable nav stack reads LocalCircuitSaver, so it must be remembered inside the locals.
         CircuitCompositionLocals(decorated) {
             val navStack = rememberSaveableNavStack(root = root)
-            val navigator = rememberCircuitNavigator(navStack = navStack, onRootPop = { onRootPop() }, enableBackHandler = false)
+            val circuitNavigator = rememberCircuitNavigator(navStack = navStack, onRootPop = { onRootPop() }, enableBackHandler = false)
+            val tabRouter = remember { TabRouter() }
+            val navigator = remember(circuitNavigator, tabRouter) { TabAwareNavigator(circuitNavigator, navStack, tabRouter) }
             ProvideNavigationBackDispatcher {
-                // One shared transition layout for the whole app: screen pushes (Navigation scope, from
-                // the animated decorator) and list-detail panes (DetailPaneScope) match keys inside it.
-                SharedElementTransitionLayout(modifier.fillMaxSize()) {
-                    NavigableCircuitContent(navigator = navigator, navStack = navStack, modifier = Modifier.fillMaxSize())
+                CompositionLocalProvider(LocalTabRouter provides tabRouter) {
+                    // One shared transition layout for the whole app: screen pushes (Navigation scope, from
+                    // the animated decorator) and list-detail panes (DetailPaneScope) match keys inside it.
+                    SharedElementTransitionLayout(modifier.fillMaxSize()) {
+                        NavigableCircuitContent(navigator = navigator, navStack = navStack, modifier = Modifier.fillMaxSize())
+                    }
                 }
             }
         }
     }
+}
+
+/** Sends ordinary screens opened over the tab shell into the selected tab (see [TabRouter]). */
+private class TabAwareNavigator(
+    private val delegate: Navigator,
+    private val navStack: NavStack<*>,
+    private val tabRouter: TabRouter,
+) : Navigator by delegate {
+    override fun goTo(screen: Screen): Boolean =
+        if (screen !is FullWindowScreen && navStack.currentRecord?.screen is HomeScreen) {
+            tabRouter.goTo(screen)
+        } else {
+            delegate.goTo(screen)
+        }
 }

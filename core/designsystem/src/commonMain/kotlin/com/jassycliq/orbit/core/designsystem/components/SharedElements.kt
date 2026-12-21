@@ -44,6 +44,22 @@ import com.slack.circuit.sharedelements.SharedElementTransitionScope.AnimatedSco
 data object DetailPaneScope : SharedElementTransitionScope.AnimatedScope
 
 /**
+ * The navigation scope of the stack that hosts a nested one (the app stack around a tab's stack). A screen
+ * pushed on the outer stack (the media viewer over a tab) animates in this scope, not the tab's.
+ */
+data object OuterNavigationScope : SharedElementTransitionScope.AnimatedScope
+
+/**
+ * Wrap a nested NavigableCircuitContent (per-tab back stacks) in this, so elements inside it still fly to
+ * screens pushed on the outer stack.
+ */
+@Composable
+fun NestedNavigation(content: @Composable () -> Unit) {
+    val outer = currentSharedScope()?.findAnimatedScope(Navigation)
+    if (outer == null) content() else ProvideAnimatedTransitionScope(OuterNavigationScope, outer) { content() }
+}
+
+/**
  * Which element is the one the user tapped, for keys that several elements on a screen carry at once
  * (every post in r/pics shows "r/pics"). Claim the key in the click handler, before navigating; only the
  * claimed element takes part in the flight there and back.
@@ -64,8 +80,8 @@ object SharedElementSources {
  */
 val isScreenTransitionRunning: Boolean
     @Composable get() {
-        val transition = currentSharedScope()?.findAnimatedScope(Navigation)?.transition ?: return false
-        return transition.currentState != EnterExitState.Visible || transition.targetState != EnterExitState.Visible
+        val transition = currentSharedScope()?.navigationScope()?.transition ?: return false
+        return !transition.isSettled
     }
 
 /**
@@ -143,7 +159,7 @@ fun SharedRowElement(
         Box(modifier.orbitSharedElement(key, shape)) { content() }
         return
     }
-    val navigation = shared.findAnimatedScope(Navigation)?.transition
+    val navigation = shared.navigationScope()?.transition
     val screenShown = navigation == null || navigation.targetState == EnterExitState.Visible
     val bounds = orbitBoundsTransform()
     Box(modifier) {
@@ -215,10 +231,18 @@ private fun currentSharedScope(): SharedElementTransitionScope? {
  * pushed, popped or covered, so a pane's media still flies into the media viewer and back.
  */
 private fun SharedElementTransitionScope.activeScope(): AnimatedVisibilityScope? {
-    val navigation = findAnimatedScope(Navigation)
+    val navigation = navigationScope()
     val pane = findAnimatedScope(DetailPaneScope) ?: return navigation
     if (navigation == null) return pane
-    val transition = navigation.transition
-    val settled = transition.currentState == EnterExitState.Visible && transition.targetState == EnterExitState.Visible
-    return if (settled) pane else navigation
+    return if (navigation.transition.isSettled) pane else navigation
 }
+
+/** The outer stack's scope while it pushes or pops (a viewer over a tab), else this stack's own. */
+private fun SharedElementTransitionScope.navigationScope(): AnimatedVisibilityScope? {
+    val outer = findAnimatedScope(OuterNavigationScope)
+    if (outer != null && !outer.transition.isSettled) return outer
+    return findAnimatedScope(Navigation) ?: outer
+}
+
+private val androidx.compose.animation.core.Transition<EnterExitState>.isSettled: Boolean
+    get() = currentState == EnterExitState.Visible && targetState == EnterExitState.Visible
