@@ -12,29 +12,37 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalUriHandler
 import com.jassycliq.orbit.core.designsystem.components.ErrorState
 import com.jassycliq.orbit.core.designsystem.components.LoadingState
 import com.jassycliq.orbit.core.designsystem.theme.Dimens
 import com.jassycliq.orbit.core.model.CommentNode
+import com.jassycliq.orbit.core.model.CommentRow
 import com.jassycliq.orbit.core.model.CommentTree
 import com.jassycliq.orbit.feature.post.screen.PostScreen
 import com.slack.circuit.codegen.annotations.CircuitInject
@@ -54,6 +62,17 @@ fun PostUi(state: PostState, modifier: Modifier = Modifier) {
             state.eventSink(PostEvent.MessageShown)
         }
     }
+    val uriHandler = LocalUriHandler.current
+    LaunchedEffect(state.externalUrl) {
+        state.externalUrl?.let { url ->
+            runCatching { uriHandler.openUri(url) }
+            state.eventSink(PostEvent.ExternalLinkOpened)
+        }
+    }
+    var actionsFor by remember { mutableStateOf<CommentRow?>(null) }
+    var confirmDeleteComment by remember { mutableStateOf<CommentNode.Comment?>(null) }
+    var confirmDeletePost by remember { mutableStateOf(false) }
+
     // The post header occupies list index 0; comment rows start at 1.
     val headerItems = 1
 
@@ -92,12 +111,23 @@ fun PostUi(state: PostState, modifier: Modifier = Modifier) {
                 ) {
                     LazyColumn(state = listState, modifier = Modifier.widthIn(max = Dimens.contentMaxWidth).fillMaxWidth().align(Alignment.TopCenter)) {
                         item(key = "header") {
-                            PostHeader(post, state.eventSink)
+                            PostHeader(
+                                post = post,
+                                isMine = state.isMine(post.author),
+                                onEvent = state.eventSink,
+                                onRequestDelete = { confirmDeletePost = true },
+                            )
                             HorizontalDivider()
                         }
                         items(state.rows, key = { it.node.id }) { row ->
                             when (val node = row.node) {
-                                is CommentNode.Comment -> CommentItem(row, node, state.eventSink, Modifier.animateItem())
+                                is CommentNode.Comment -> CommentItem(
+                                    row = row,
+                                    comment = node,
+                                    onEvent = state.eventSink,
+                                    onLongPress = { actionsFor = row },
+                                    modifier = Modifier.animateItem(),
+                                )
                                 is CommentNode.More -> MoreItem(node, loading = node.id in state.loadingMoreIds, Modifier.animateItem()) {
                                     state.eventSink(PostEvent.LoadMore(node))
                                 }
@@ -108,4 +138,51 @@ fun PostUi(state: PostState, modifier: Modifier = Modifier) {
             }
         }
     }
+
+    actionsFor?.let { row ->
+        val comment = row.node as? CommentNode.Comment
+        if (comment != null) {
+            ModalBottomSheet(onDismissRequest = { actionsFor = null }) {
+                CommentActions(
+                    comment = comment,
+                    topLevelId = row.topLevelId,
+                    isMine = state.isMine(comment.author),
+                    onEvent = state.eventSink,
+                    onRequestDelete = { confirmDeleteComment = comment },
+                    onDismiss = { actionsFor = null },
+                )
+            }
+        }
+    }
+    confirmDeleteComment?.let { comment ->
+        DeleteDialog(
+            what = "comment",
+            onConfirm = {
+                confirmDeleteComment = null
+                state.eventSink(PostEvent.DeleteComment(comment))
+            },
+            onDismiss = { confirmDeleteComment = null },
+        )
+    }
+    if (confirmDeletePost) {
+        DeleteDialog(
+            what = "post",
+            onConfirm = {
+                confirmDeletePost = false
+                state.eventSink(PostEvent.DeletePost)
+            },
+            onDismiss = { confirmDeletePost = false },
+        )
+    }
+}
+
+@Composable
+private fun DeleteDialog(what: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Delete this $what?") },
+        text = { Text("This can't be undone.") },
+        confirmButton = { TextButton(onClick = onConfirm) { Text("Delete") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
 }
