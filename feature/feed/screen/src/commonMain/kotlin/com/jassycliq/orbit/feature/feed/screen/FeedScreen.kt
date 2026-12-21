@@ -1,5 +1,6 @@
 package com.jassycliq.orbit.feature.feed.screen
 
+import com.jassycliq.orbit.core.navigation.CommonParcelable
 import com.jassycliq.orbit.core.navigation.CommonParcelize
 import com.slack.circuit.runtime.screen.Screen
 
@@ -9,4 +10,4 @@ data class FeedScreen(
     val subreddit: String? = null,
     /** True when hosted as the Posts tab (no back button). */
     val isTabRoot: Boolean = false,
-) : Screen
+) : Screen, CommonParcelable

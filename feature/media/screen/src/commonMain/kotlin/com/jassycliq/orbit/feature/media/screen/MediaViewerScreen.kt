@@ -12,7 +12,7 @@ data class MediaViewerScreen(
     val startIndex: Int = 0,
     /** When set, the viewer's comments action opens this post. */
     val postId: String? = null,
-) : Screen
+) : Screen, CommonParcelable
 
 @CommonParcelize
 data class MediaItem(
