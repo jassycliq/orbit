@@ -1,5 +1,6 @@
 package com.jassycliq.orbit.data.reddit
 
+import com.jassycliq.orbit.core.model.ApiKeyMissingException
 import com.jassycliq.orbit.core.model.CommentNode
 import com.jassycliq.orbit.core.model.CommentSort
 import com.jassycliq.orbit.core.model.FeedSort
@@ -17,8 +18,9 @@ import com.jassycliq.orbit.core.model.UserProfile
 import com.jassycliq.orbit.core.model.VoteDirection
 
 /**
- * Reddit read/write operations. Reads work signed out (app-only token, or keyless JSON when no client id
- * is configured); writes throw [NotSignedInException] unless a user is signed in.
+ * Reddit read/write operations. Everything throws [RedditClientIdMissingException] when no client id is
+ * configured. Reads work signed out (app-only token); writes throw [NotSignedInException] unless a user is
+ * signed in.
  */
 interface RedditRepository {
     /** [subreddit] null = the front page (subscriptions when signed in, popular otherwise). */
@@ -97,6 +99,13 @@ interface RedditRepository {
 }
 
 class NotSignedInException : IllegalStateException("Sign in to Reddit to do that.")
+
+/**
+ * No Reddit client id is configured. Reddit closed its keyless `.json` endpoints (May 2026) and RSS
+ * (November 2026), so nothing on Reddit works without one; screens show a pointer to Settings › API keys.
+ */
+class RedditClientIdMissingException :
+    ApiKeyMissingException("Reddit", "Add a Reddit client ID in Settings › API keys to use Reddit.")
 
 private const val HIDE_BATCH = 50
 
