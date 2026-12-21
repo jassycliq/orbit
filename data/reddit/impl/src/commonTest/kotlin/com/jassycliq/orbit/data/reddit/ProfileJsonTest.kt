@@ -21,6 +21,22 @@ class ProfileJsonTest {
         assertEquals("CEO", user.description)
         assertTrue(user.isFriend)
         assertFalse(user.isSuspended)
+        assertTrue(user.isFollowing)
+        assertFalse(user.isBlocked)
+    }
+
+    @Test
+    fun parsesFriendsList() {
+        val friends = RedditJson.friends(json.parseToJsonElement(FRIENDS))
+        assertEquals(listOf("alice", "Bob"), friends.map { it.name })
+        assertEquals(1700000000L, friends.first().sinceUtcSeconds)
+        // The array-wrapped shape parses the same.
+        assertEquals(friends, RedditJson.friends(json.parseToJsonElement("[$FRIENDS]")))
+    }
+
+    @Test
+    fun readsAccountFullname() {
+        assertEquals("t2_abc", RedditJson.accountFullname(json.parseToJsonElement("""{"id": "abc", "name": "me"}""")))
     }
 
     @Test
@@ -53,8 +69,15 @@ class ProfileJsonTest {
           "name": "spez", "link_karma": 1000, "comment_karma": 500, "created_utc": 1118030400.0,
           "icon_img": "https://styles.redditmedia.com/old.png?width=256&s=abc",
           "snoovatar_img": "https://styles.redditmedia.com/avatar.png",
-          "is_friend": true, "subreddit": {"public_description": "CEO"}
+          "is_friend": true, "subreddit": {"public_description": "CEO", "user_is_subscriber": true}
         }}
+        """
+
+        const val FRIENDS = """
+        {"kind": "UserList", "data": {"children": [
+          {"date": 1700000500.0, "rel_id": "r9_2", "name": "Bob", "id": "t2_b"},
+          {"date": 1700000000.0, "rel_id": "r9_1", "name": "alice", "id": "t2_a"}
+        ]}}
         """
 
         const val OVERVIEW = """

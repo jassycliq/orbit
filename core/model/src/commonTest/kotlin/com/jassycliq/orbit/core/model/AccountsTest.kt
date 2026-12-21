@@ -64,4 +64,12 @@ class AccountsTest {
         )
         assertEquals(ProfileSection.entries, ProfileSection.visibleFor(isSelf = true))
     }
+
+    @Test
+    fun friendsAndRecentlyReadAreNotUserListings() {
+        assertEquals(
+            listOf(ProfileSection.Friends, ProfileSection.RecentlyRead),
+            ProfileSection.entries.filterNot { it.isUserListing },
+        )
+    }
 }
