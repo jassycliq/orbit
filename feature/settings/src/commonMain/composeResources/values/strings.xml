@@ -75,8 +75,13 @@
     <!-- API keys screen -->
     <string name="api_keys_stored_locally">Stored only on this device</string>
     <string name="api_keys_saved">Saved. Sign in again from the Account tab if you changed the Reddit key.</string>
+    <string name="api_keys_source">Browse</string>
+    <string name="api_keys_source_help">Where Orbit gets posts, comments and your inbox. Each one keeps its own accounts.</string>
+    <string name="api_keys_lemmy_instance">Lemmy instance</string>
+    <string name="api_keys_lemmy_instance_example">lemmy.world</string>
+    <string name="api_keys_lemmy_help">The server your Lemmy account is on, or any server to browse without one. Lemmy needs no API key: sign in with your username and password from the Account tab.</string>
     <string name="api_keys_reddit">Reddit</string>
-    <string name="api_keys_reddit_help">Reddit no longer issues new API keys. Use an existing "installed app" client ID, or the one from an app you've authorized (the ID is in Reddit's "You've authorized a new app" email). The redirect URI must exactly match the one registered for that client ID. Without a client ID, Orbit can still browse read-only.</string>
+    <string name="api_keys_reddit_help">Reddit no longer issues new API keys. Use an existing "installed app" client ID, or the one from an app you've authorized (the ID is in Reddit's "You've authorized a new app" email). The redirect URI must exactly match the one registered for that client ID. Without one, Reddit doesn't load at all, since Reddit blocks apps without a key.</string>
     <string name="api_keys_client_id">Client ID</string>
     <string name="api_keys_redirect_uri">Redirect URI</string>
     <string name="api_keys_user_agent">User agent</string>

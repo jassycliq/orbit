@@ -20,7 +20,9 @@ kotlin {
             implementation(projects.data.settings.impl)
             implementation(projects.data.auth.impl)
             implementation(projects.data.source.api)
+            implementation(projects.data.source.impl)
             implementation(projects.data.reddit.impl)
+            implementation(projects.data.lemmy.impl)
             implementation(projects.data.imgur.impl)
             implementation(projects.data.media.impl)
             // Every feature: their @CircuitInject factories land in the graph's Set multibindings.

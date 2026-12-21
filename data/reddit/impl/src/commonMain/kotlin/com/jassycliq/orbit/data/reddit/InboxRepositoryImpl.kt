@@ -5,12 +5,15 @@ import com.jassycliq.orbit.core.model.InboxBox
 import com.jassycliq.orbit.core.model.InboxItem
 import com.jassycliq.orbit.core.model.MessageThread
 import com.jassycliq.orbit.core.model.Page
+import com.jassycliq.orbit.core.model.SourceKind
 import com.jassycliq.orbit.data.source.InboxRepository
 import com.jassycliq.orbit.data.source.NotSignedInException
+import com.jassycliq.orbit.data.source.SourceKey
 import dev.zacsweers.metro.AppScope
-import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
+import dev.zacsweers.metro.binding
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -18,7 +21,8 @@ import kotlinx.coroutines.flow.update
 
 @Inject
 @SingleIn(AppScope::class)
-@ContributesBinding(AppScope::class)
+@ContributesIntoMap(AppScope::class, binding = binding<InboxRepository>())
+@SourceKey(SourceKind.Reddit)
 internal class InboxRepositoryImpl(private val api: RedditApiClient) : InboxRepository {
 
     private val count = MutableStateFlow(0)

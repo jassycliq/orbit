@@ -5,8 +5,10 @@ import com.jassycliq.orbit.core.model.AuthState
 import kotlinx.coroutines.flow.StateFlow
 
 /**
- * Reddit sign-in (OAuth2 "installed app" code flow, using the user's own client id). Several accounts can
- * be signed in at once; [authState] follows the active one.
+ * Sign-in for the active data source. Reddit uses an OAuth2 consent page ([beginAuthorization] and
+ * [completeAuthorization], with the user's own client id); Lemmy takes a username and password
+ * ([signInWithPassword]). `SourceCapabilities.signIn` says which one the source wants. Several accounts can be
+ * signed in at once per source; [authState] follows the active one. Each source keeps its own accounts.
  */
 interface AuthRepository {
     val authState: StateFlow<AuthState>
@@ -22,6 +24,13 @@ interface AuthRepository {
      * is added (or its tokens replaced) and becomes active.
      */
     suspend fun completeAuthorization(redirectUrl: String): Result<AuthState.SignedIn>
+
+    /**
+     * Signs in with a username (or email) and password, plus [twoFactorCode] when the account has 2FA on. The
+     * account is added (or its token replaced) and becomes active. Only for password sources.
+     */
+    suspend fun signInWithPassword(username: String, password: String, twoFactorCode: String? = null): Result<AuthState.SignedIn> =
+        Result.failure(UnsupportedOperationException("This source signs in through its website."))
 
     /** Makes [username] the active account. Requests from then on use its token. */
     suspend fun switchAccount(username: String)

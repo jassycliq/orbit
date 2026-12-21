@@ -1,0 +1,22 @@
+# Switching the source to Lemmy without an instance: the Posts tab asks which server to use, and the
+# Account tab offers username and password sign-in. Needs no network: Lemmy fails fast with no instance.
+appId: com.jassycliq.orbit
+name: Lemmy without an instance asks for one
+tags:
+  - smoke
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "Reddit needs an API key"
+    timeout: 60000
+- tapOn: "Open API keys"
+- tapOn: "Lemmy"
+- tapOn: "Save"
+- back
+- extendedWaitUntil:
+    visible: "Pick a Lemmy instance"
+    timeout: 30000
+- tapOn: "Profile"
+- assertVisible: "Sign in to Lemmy"
+- assertVisible: "Username or email"

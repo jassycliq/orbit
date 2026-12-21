@@ -7,6 +7,7 @@ plugins {
 kotlin {
     sourceSets.commonMain.dependencies {
         implementation(project(":data:auth:api"))
+        implementation(project(":data:source:api"))
         implementation(project(":data:settings:api"))
         implementation(project(":data:platform"))
         implementation(libs.kotlinx.serializationJson)

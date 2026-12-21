@@ -12,6 +12,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
 import com.jassycliq.orbit.core.designsystem.resources.error_generic
 import com.jassycliq.orbit.core.designsystem.resources.toast_reply_posted
 import com.jassycliq.orbit.core.model.ContentRef
@@ -19,8 +20,10 @@ import com.jassycliq.orbit.core.model.FeedFilters
 import com.jassycliq.orbit.core.model.FeedSort
 import com.jassycliq.orbit.core.model.Post
 import com.jassycliq.orbit.core.model.ReadMarking
+import com.jassycliq.orbit.core.model.SourceRequirement
 import com.jassycliq.orbit.core.model.TimeRange
 import com.jassycliq.orbit.core.model.missingApiKeyService
+import com.jassycliq.orbit.core.model.missingSourceRequirement
 import com.jassycliq.orbit.data.auth.AuthRepository
 import com.jassycliq.orbit.data.settings.AppearanceSettings
 import com.jassycliq.orbit.data.settings.FeedSettings
@@ -60,7 +63,6 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getPluralString
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
-import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
 
 @AssistedInject
 class FeedPresenter(
@@ -107,6 +109,7 @@ class FeedPresenter(
         var appending by remember { mutableStateOf(false) }
         var error by remember { mutableStateOf<String?>(null) }
         var missingKeyFor by remember { mutableStateOf<String?>(null) }
+        var missingRequirement by remember { mutableStateOf(SourceRequirement.ClientId) }
         var message by remember { mutableStateOf<String?>(null) }
         var selected by rememberSaveable { mutableStateOf<String?>(null) }
         // Optimistic vote/save edits layered over the loaded pages.
@@ -160,6 +163,7 @@ class FeedPresenter(
                 throw e
             } catch (e: Exception) {
                 missingKeyFor = e.missingApiKeyService()
+                missingRequirement = e.missingSourceRequirement() ?: SourceRequirement.ClientId
                 error = e.message ?: getString(Res.string.feed_load_failed)
             } finally {
                 loading = false
@@ -247,6 +251,7 @@ class FeedPresenter(
             endReached = endReached,
             error = error,
             missingKeyFor = missingKeyFor,
+            missingRequirement = missingRequirement,
             appearance = appearance,
             layout = feedSettings.layoutFor(feedKey, appearance.postLayout),
             feedSettings = feedSettings,

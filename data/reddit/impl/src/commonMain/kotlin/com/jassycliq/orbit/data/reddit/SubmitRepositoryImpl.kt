@@ -1,20 +1,24 @@
 package com.jassycliq.orbit.data.reddit
 
 import com.jassycliq.orbit.core.model.PostSubmission
+import com.jassycliq.orbit.core.model.SourceKind
 import com.jassycliq.orbit.core.model.SubmitOptions
 import com.jassycliq.orbit.core.model.Subreddit
+import com.jassycliq.orbit.data.source.SourceKey
 import com.jassycliq.orbit.data.source.SubmitRepository
 import dev.zacsweers.metro.AppScope
-import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
+import dev.zacsweers.metro.binding
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 
 @Inject
 @SingleIn(AppScope::class)
-@ContributesBinding(AppScope::class)
+@ContributesIntoMap(AppScope::class, binding = binding<SubmitRepository>())
+@SourceKey(SourceKind.Reddit)
 internal class SubmitRepositoryImpl(private val api: RedditApiClient) : SubmitRepository {
 
     override suspend fun submitOptions(community: String): SubmitOptions = coroutineScope {

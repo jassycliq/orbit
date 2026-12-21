@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.List
@@ -38,31 +40,39 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.jassycliq.orbit.core.designsystem.components.label
+import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
 import com.jassycliq.orbit.core.designsystem.resources.accounts
 import com.jassycliq.orbit.core.designsystem.theme.Dimens
 import com.jassycliq.orbit.core.model.ProfileSection
 import com.jassycliq.orbit.feature.account.resources.Res
 import com.jassycliq.orbit.feature.account.resources.account_api_keys
+import com.jassycliq.orbit.feature.account.resources.account_cancel
 import com.jassycliq.orbit.feature.account.resources.account_finish
 import com.jassycliq.orbit.feature.account.resources.account_finish_message
 import com.jassycliq.orbit.feature.account.resources.account_finish_title
+import com.jassycliq.orbit.feature.account.resources.account_password
+import com.jassycliq.orbit.feature.account.resources.account_password_message
 import com.jassycliq.orbit.feature.account.resources.account_redirect_url
 import com.jassycliq.orbit.feature.account.resources.account_sign_in
 import com.jassycliq.orbit.feature.account.resources.account_sign_in_message
 import com.jassycliq.orbit.feature.account.resources.account_sign_in_title
 import com.jassycliq.orbit.feature.account.resources.account_signed_in
 import com.jassycliq.orbit.feature.account.resources.account_signed_in_count
+import com.jassycliq.orbit.feature.account.resources.account_two_factor
+import com.jassycliq.orbit.feature.account.resources.account_username
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
-import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
 
 @Composable
-fun SignedOutCard(working: Boolean, onSignIn: () -> Unit, modifier: Modifier = Modifier, onOpenKeys: () -> Unit) {
+fun SignedOutCard(sourceName: String, working: Boolean, onSignIn: () -> Unit, modifier: Modifier = Modifier, onOpenKeys: () -> Unit) {
     Card(modifier, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
         Column(Modifier.padding(Dimens.space24), verticalArrangement = Arrangement.spacedBy(Dimens.space12)) {
-            Text(stringResource(Res.string.account_sign_in_title), style = MaterialTheme.typography.headlineSmall)
+            Text(stringResource(Res.string.account_sign_in_title, sourceName), style = MaterialTheme.typography.headlineSmall)
             Text(
                 stringResource(Res.string.account_sign_in_message),
                 style = MaterialTheme.typography.bodyMedium,
@@ -138,6 +148,70 @@ fun PasteRedirectCard(working: Boolean, modifier: Modifier = Modifier, onSubmit:
             )
             OutlinedTextField(url, { url = it }, label = { Text(stringResource(Res.string.account_redirect_url)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
             Button(onClick = { onSubmit(url) }, enabled = url.isNotBlank() && !working) { Text(stringResource(Res.string.account_finish)) }
+        }
+    }
+}
+
+/**
+ * Sign-in for sources that take a username and password (Lemmy). [onCancel] is set when adding another
+ * account, so the form can be closed.
+ */
+@Composable
+fun PasswordSignInCard(
+    sourceName: String,
+    working: Boolean,
+    modifier: Modifier = Modifier,
+    onCancel: (() -> Unit)? = null,
+    onOpenKeys: () -> Unit,
+    onSubmit: (username: String, password: String, twoFactorCode: String) -> Unit,
+) {
+    var username by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var code by remember { mutableStateOf("") }
+    val canSubmit = username.isNotBlank() && password.isNotEmpty() && !working
+    Card(modifier.fillMaxWidth()) {
+        Column(Modifier.padding(Dimens.space16), verticalArrangement = Arrangement.spacedBy(Dimens.space12)) {
+            Text(stringResource(Res.string.account_sign_in_title, sourceName), style = MaterialTheme.typography.headlineSmall)
+            Text(
+                stringResource(Res.string.account_password_message),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            OutlinedTextField(
+                value = username,
+                onValueChange = { username = it },
+                label = { Text(stringResource(Res.string.account_username)) },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next, autoCorrectEnabled = false),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            OutlinedTextField(
+                value = password,
+                onValueChange = { password = it },
+                label = { Text(stringResource(Res.string.account_password)) },
+                singleLine = true,
+                visualTransformation = PasswordVisualTransformation(),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Next, autoCorrectEnabled = false),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            OutlinedTextField(
+                value = code,
+                onValueChange = { code = it.filter(Char::isDigit) },
+                label = { Text(stringResource(Res.string.account_two_factor)) },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword, imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { if (canSubmit) onSubmit(username, password, code) }),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(Dimens.space8), verticalAlignment = Alignment.CenterVertically) {
+                Button(onClick = { onSubmit(username, password, code) }, enabled = canSubmit) { Text(stringResource(Res.string.account_sign_in)) }
+                if (onCancel != null) {
+                    OutlinedButton(onClick = onCancel) { Text(stringResource(Res.string.account_cancel)) }
+                } else {
+                    OutlinedButton(onClick = onOpenKeys) { Text(stringResource(Res.string.account_api_keys)) }
+                }
+                if (working) LoadingIndicator(Modifier.size(Dimens.space32))
+            }
         }
     }
 }

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="account_sign_in_title">Sign in to Reddit</string>
+    <string name="account_sign_in_title">Sign in to %1$s</string>
     <string name="account_sign_in_message">Voting, saving, your subscriptions and inbox need a Reddit account. Orbit signs in with the client ID you set under API keys.</string>
     <string name="account_sign_in">Sign in</string>
     <string name="account_api_keys">API keys</string>
@@ -16,4 +16,9 @@
     <string name="account_sign_in_failed">Sign-in failed.</string>
     <string name="account_sign_in_start_failed">Couldn't start sign-in.</string>
     <string name="account_title">Account</string>
+    <string name="account_password_message">Voting, saving, commenting, your subscriptions and inbox need an account. Your password goes only to your instance; Orbit keeps the login token it gets back, encrypted on this device.</string>
+    <string name="account_username">Username or email</string>
+    <string name="account_password">Password</string>
+    <string name="account_two_factor">2FA code (if you use one)</string>
+    <string name="account_cancel">Cancel</string>
 </resources>

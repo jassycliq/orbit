@@ -301,7 +301,12 @@ fun FeedListPane(state: FeedState, listState: LazyListState, twoPane: Boolean, m
         when {
             state.isLoading -> LoadingState(Modifier.padding(padding))
             state.missingKeyFor != null && state.posts.isEmpty() ->
-                MissingApiKeyState(state.missingKeyFor, onOpenApiKeys = { state.eventSink(FeedEvent.OpenApiKeys) }, modifier = Modifier.padding(padding))
+                MissingApiKeyState(
+                    serviceName = state.missingKeyFor,
+                    onOpenApiKeys = { state.eventSink(FeedEvent.OpenApiKeys) },
+                    requirement = state.missingRequirement,
+                    modifier = Modifier.padding(padding),
+                )
             state.error != null && state.posts.isEmpty() ->
                 ErrorState(state.error, onRetry = { state.eventSink(FeedEvent.Refresh) }, modifier = Modifier.padding(padding))
             else -> PullToRefreshBox(
@@ -624,7 +629,7 @@ private fun PostOverflowMenu(post: Post, menu: PostMenuOptions, onEvent: (FeedEv
                 add(SheetAction(stringResource(Res.string.filter_named_subreddit, post.subreddit), Icons.Filled.Clear) { onEvent(FeedEvent.SetSubredditFiltered(post.subreddit, filtered = true)) })
             }
             add(SheetAction(stringResource(DsRes.string.action_go_to_subreddit, post.subreddit), Icons.AutoMirrored.Filled.ArrowForward) { onEvent(FeedEvent.OpenSubreddit(post.subreddit)) })
-            add(SheetAction(stringResource(DsRes.string.action_open_in_browser), Icons.AutoMirrored.Filled.ExitToApp) { uriHandler.openUri("https://www.reddit.com${post.permalink}") })
+            add(SheetAction(stringResource(DsRes.string.action_open_in_browser), Icons.AutoMirrored.Filled.ExitToApp) { uriHandler.openUri(post.webUrl) })
         }
     }
 }

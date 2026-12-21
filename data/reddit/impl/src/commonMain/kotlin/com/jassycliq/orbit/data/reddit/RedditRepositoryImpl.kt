@@ -27,10 +27,12 @@ import com.jassycliq.orbit.core.model.VoteDirection
 import com.jassycliq.orbit.data.settings.SettingsRepository
 import com.jassycliq.orbit.data.source.ContentRepository
 import com.jassycliq.orbit.data.source.NotSignedInException
+import com.jassycliq.orbit.data.source.SourceKey
 import dev.zacsweers.metro.AppScope
-import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
+import dev.zacsweers.metro.binding
 import io.ktor.http.HttpMethod
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -43,7 +45,8 @@ import kotlinx.serialization.json.put
 
 @Inject
 @SingleIn(AppScope::class)
-@ContributesBinding(AppScope::class)
+@ContributesIntoMap(AppScope::class, binding = binding<ContentRepository>())
+@SourceKey(SourceKind.Reddit)
 internal class RedditRepositoryImpl(
     private val api: RedditApiClient,
     settings: SettingsRepository,
