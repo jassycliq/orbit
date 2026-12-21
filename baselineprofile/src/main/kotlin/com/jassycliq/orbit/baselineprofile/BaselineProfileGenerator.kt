@@ -48,14 +48,17 @@ class BaselineProfileGenerator {
 
     /** Taps the view labelled [label] once it shows, closing the update dialog first if it's in the way. */
     private fun UiAutomatorTestScope.tap(label: String) {
+        val deadline = System.currentTimeMillis() + LAUNCH_TIMEOUT_MS
         while (true) {
             waitForTab(label)
-            try {
-                onElement { textAsString() == label }.click()
-                break
+            // The view can recompose or move (tab bar animation) between finding and tapping it: look again.
+            val tapped = try {
+                onElementOrNull(timeoutMs = POLL_MS) { textAsString() == label }?.click() != null
             } catch (_: StaleObjectException) {
-                // Recomposed between finding and tapping it: look it up again.
+                false
             }
+            if (tapped) break
+            check(System.currentTimeMillis() < deadline) { "Couldn't tap \"$label\"" }
         }
         waitForStableInActiveWindow()
     }
