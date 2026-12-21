@@ -1,0 +1,605 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Splash icon: the launcher foreground, shrunk so the rings stay inside the splash circle. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group android:pivotX="54" android:pivotY="54" android:scaleX="0.84" android:scaleY="0.84">
+
+    <!-- BACK ORBITAL ARCS (Behind Robot) -->
+    <group
+        android:pivotX="52"
+        android:pivotY="67"
+        android:rotation="16">
+        <path
+            android:pathData="M25.5,67 A26.5,8.5 0 0,1 78.5,67"
+            android:strokeWidth="1.2"
+            android:strokeColor="#8867E8F9" />
+    </group>
+    <group
+        android:pivotX="52"
+        android:pivotY="68"
+        android:rotation="24">
+        <path
+            android:pathData="M20,68 A32,9.5 0 0,1 84,68"
+            android:strokeWidth="3.2"
+            android:strokeColor="#33FBBF24" />
+        <path
+            android:pathData="M20,68 A32,9.5 0 0,1 84,68"
+            android:strokeWidth="1.5"
+            android:strokeColor="#CCF59E0B" />
+    </group>
+
+    <!-- MASCOT GROUP (Subtle playful tilt, centered in 66dp safe zone) -->
+    <group
+        android:pivotX="52"
+        android:pivotY="56"
+        android:rotation="-3">
+
+        <!-- Jetpack Behind Left Shoulder -->
+        <path
+            android:pathData="M35.5,64 C35.5,61 40.5,61 41.5,64 L41.5,76 C40.5,77.5 36.5,77.5 35.5,75.5 Z"
+            android:strokeWidth="0.7"
+            android:strokeColor="#1E293B">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:type="linear"
+                    android:startX="35.5"
+                    android:startY="62"
+                    android:endX="41.5"
+                    android:endY="76">
+                    <item android:offset="0.0" android:color="#F59E0B" />
+                    <item android:offset="0.35" android:color="#D97706" />
+                    <item android:offset="0.4" android:color="#E2E8F0" />
+                    <item android:offset="1.0" android:color="#64748B" />
+                </gradient>
+            </aapt:attr>
+        </path>
+
+        <!-- Left Arm (Lower-Left) -->
+        <path
+            android:pathData="M39.5,68.5 L33.5,74.5 C31.5,76.5 33.5,80.5 36.5,78.5 L42,73 Z"
+            android:strokeWidth="0.7"
+            android:strokeColor="#1E293B">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:type="linear"
+                    android:startX="33"
+                    android:startY="70"
+                    android:endX="41"
+                    android:endY="79">
+                    <item android:offset="0.0" android:color="#F8FAFC" />
+                    <item android:offset="1.0" android:color="#94A3B8" />
+                </gradient>
+            </aapt:attr>
+        </path>
+        <!-- Left Shoulder Cap -->
+        <path
+            android:pathData="M36.8,67.5 A3.1,3.1 0 1,0 43,67.5 A3.1,3.1 0 1,0 36.8,67.5 Z"
+            android:strokeWidth="0.7"
+            android:strokeColor="#1E293B">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:type="linear"
+                    android:startX="37"
+                    android:startY="64.5"
+                    android:endX="43"
+                    android:endY="70.5">
+                    <item android:offset="0.0" android:color="#FBBF24" />
+                    <item android:offset="1.0" android:color="#B45309" />
+                </gradient>
+            </aapt:attr>
+        </path>
+
+        <!-- Right Waving Arm & Hand -->
+        <!-- Dark Mechanical Upper Arm Joint -->
+        <path
+            android:pathData="M61.5,68 L68.5,63.5 L70,66.2 L63,70.5 Z"
+            android:fillColor="#334155"
+            android:strokeWidth="0.6"
+            android:strokeColor="#0F172A" />
+        <!-- Right Shoulder Cap -->
+        <path
+            android:pathData="M59.5,67.5 A2.9,2.9 0 1,0 65.3,67.5 A2.9,2.9 0 1,0 59.5,67.5 Z"
+            android:strokeWidth="0.7"
+            android:strokeColor="#1E293B">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:type="linear"
+                    android:startX="60"
+                    android:startY="64.5"
+                    android:endX="65"
+                    android:endY="70.5">
+                    <item android:offset="0.0" android:color="#FBBF24" />
+                    <item android:offset="1.0" android:color="#B45309" />
+                </gradient>
+            </aapt:attr>
+        </path>
+        <!-- White Forearm Cuff -->
+        <path
+            android:pathData="M67.2,63.2 C66.2,61.8 68.5,58.5 72.5,56.5 L76.2,60.2 C73.5,63.5 70.5,66.2 68.5,65.2 Z"
+            android:strokeWidth="0.7"
+            android:strokeColor="#1E293B">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:type="linear"
+                    android:startX="68"
+                    android:startY="57"
+                    android:endX="76"
+                    android:endY="65">
+                    <item android:offset="0.0" android:color="#FFFFFF" />
+                    <item android:offset="0.65" android:color="#CBD5E1" />
+                    <item android:offset="1.0" android:color="#64748B" />
+                </gradient>
+            </aapt:attr>
+        </path>
+        <!-- Waving Slate Hand (Palm + Thumb + 4 Fingers) -->
+        <path
+            android:pathData="M73.2,56.5 L72.2,52.8 C71.8,51.6 73.4,51.0 74.0,52.2 L75.0,54.2 L75.2,49.8 C75.2,48.6 76.8,48.6 76.8,49.8 L76.8,53.3 L77.8,49.3 C78.1,48.2 79.6,48.6 79.3,49.8 L78.3,53.8 L80.0,50.8 C80.6,49.8 81.9,50.6 81.3,51.6 L79.3,55.2 L81.2,53.4 C82.0,52.6 83.1,53.7 82.2,54.6 L78.8,58.0 C77.2,59.5 74.4,59.2 73.2,56.5 Z"
+            android:strokeWidth="0.65"
+            android:strokeColor="#0F172A">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:type="linear"
+                    android:startX="74"
+                    android:startY="49"
+                    android:endX="81"
+                    android:endY="59">
+                    <item android:offset="0.0" android:color="#64748B" />
+                    <item android:offset="1.0" android:color="#334155" />
+                </gradient>
+            </aapt:attr>
+        </path>
+
+        <!-- Neck Collar -->
+        <path
+            android:pathData="M43.5,62.5 H58.5 V66.5 H43.5 Z"
+            android:fillColor="#1E293B" />
+
+        <!-- Torso Chassis -->
+        <path
+            android:pathData="M40.5,65.5 C40.5,63.8 61.5,63.8 61.5,65.5 C63.2,71 62.5,79.5 59.2,83.5 L42.8,83.5 C39.5,79.5 38.8,71 40.5,65.5 Z"
+            android:strokeWidth="0.75"
+            android:strokeColor="#1E293B">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:type="linear"
+                    android:startX="40"
+                    android:startY="65"
+                    android:endX="62"
+                    android:endY="83">
+                    <item android:offset="0.0" android:color="#FFFFFF" />
+                    <item android:offset="0.52" android:color="#E2E8F0" />
+                    <item android:offset="0.62" android:color="#475569" />
+                    <item android:offset="1.0" android:color="#1E293B" />
+                </gradient>
+            </aapt:attr>
+        </path>
+        <!-- Dark Slate Lower Pelvis Plate -->
+        <path
+            android:pathData="M40.6,76.5 Q51,79.2 61.4,76.5 C61.2,79.8 60.2,82.2 59.2,83.5 L42.8,83.5 C41.8,82.2 40.8,79.8 40.6,76.5 Z"
+            android:fillColor="#334155" />
+
+        <!-- Chest Core (Copper Ring + Glowing Cyan Energy Core) -->
+        <path
+            android:pathData="M48.5,72.2 A4.3,4.3 0 1,0 57.1,72.2 A4.3,4.3 0 1,0 48.5,72.2 Z"
+            android:strokeWidth="0.6"
+            android:strokeColor="#1E293B">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:type="linear"
+                    android:startX="49"
+                    android:startY="68"
+                    android:endX="57"
+                    android:endY="76">
+                    <item android:offset="0.0" android:color="#FDE68A" />
+                    <item android:offset="0.5" android:color="#F59E0B" />
+                    <item android:offset="1.0" android:color="#92400E" />
+                </gradient>
+            </aapt:attr>
+        </path>
+        <path
+            android:pathData="M49.7,72.2 A3.1,3.1 0 1,0 55.9,72.2 A3.1,3.1 0 1,0 49.7,72.2 Z"
+            android:fillColor="#0F172A" />
+        <path android:pathData="M50.3,72.2 A2.5,2.5 0 1,0 55.3,72.2 A2.5,2.5 0 1,0 50.3,72.2 Z">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:type="radial"
+                    android:centerX="52.4"
+                    android:centerY="71.6"
+                    android:gradientRadius="2.8">
+                    <item android:offset="0.0" android:color="#FFFFFF" />
+                    <item android:offset="0.45" android:color="#67E8F9" />
+                    <item android:offset="1.0" android:color="#0284C7" />
+                </gradient>
+            </aapt:attr>
+        </path>
+
+        <!-- ANTENNAS (Left & Right) -->
+        <!-- Left Antenna Stalk -->
+        <path
+            android:pathData="M39.2,39.5 L34.2,31.8"
+            android:strokeWidth="1.5"
+            android:strokeColor="#64748B"
+            android:strokeLineCap="round" />
+        <path
+            android:pathData="M37.5,39.5 C37.5,37.8 40.8,37.8 40.8,39.5 Z"
+            android:fillColor="#475569" />
+        <!-- Left Antenna Glow & Orb -->
+        <path android:pathData="M29.4,31.0 A4.4,4.4 0 1,0 38.2,31.0 A4.4,4.4 0 1,0 29.4,31.0 Z">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:type="radial"
+                    android:centerX="33.8"
+                    android:centerY="31.0"
+                    android:gradientRadius="4.4">
+                    <item android:offset="0.0" android:color="#99FBBF24" />
+                    <item android:offset="1.0" android:color="#00FBBF24" />
+                </gradient>
+            </aapt:attr>
+        </path>
+        <path android:pathData="M31.6,31.0 A2.2,2.2 0 1,0 36.0,31.0 A2.2,2.2 0 1,0 31.6,31.0 Z">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:type="radial"
+                    android:centerX="33.2"
+                    android:centerY="30.2"
+                    android:gradientRadius="2.6">
+                    <item android:offset="0.0" android:color="#FEF9C3" />
+                    <item android:offset="0.55" android:color="#FBBF24" />
+                    <item android:offset="1.0" android:color="#D97706" />
+                </gradient>
+            </aapt:attr>
+        </path>
+
+        <!-- Right Antenna Stalk -->
+        <path
+            android:pathData="M62.8,39.5 L67.6,31.2"
+            android:strokeWidth="1.5"
+            android:strokeColor="#64748B"
+            android:strokeLineCap="round" />
+        <path
+            android:pathData="M61.2,39.5 C61.2,37.8 64.5,37.8 64.5,39.5 Z"
+            android:fillColor="#475569" />
+        <!-- Right Antenna Glow & Orb -->
+        <path android:pathData="M63.6,30.4 A4.4,4.4 0 1,0 72.4,30.4 A4.4,4.4 0 1,0 63.6,30.4 Z">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:type="radial"
+                    android:centerX="68.0"
+                    android:centerY="30.4"
+                    android:gradientRadius="4.4">
+                    <item android:offset="0.0" android:color="#99FBBF24" />
+                    <item android:offset="1.0" android:color="#00FBBF24" />
+                </gradient>
+            </aapt:attr>
+        </path>
+        <path android:pathData="M65.8,30.4 A2.2,2.2 0 1,0 70.2,30.4 A2.2,2.2 0 1,0 65.8,30.4 Z">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:type="radial"
+                    android:centerX="67.4"
+                    android:centerY="29.6"
+                    android:gradientRadius="2.6">
+                    <item android:offset="0.0" android:color="#FEF9C3" />
+                    <item android:offset="0.55" android:color="#FBBF24" />
+                    <item android:offset="1.0" android:color="#D97706" />
+                </gradient>
+            </aapt:attr>
+        </path>
+
+        <!-- EAR PODS -->
+        <!-- Left Ear Pod -->
+        <path
+            android:pathData="M34.5,43.8 C30.6,43.8 29.8,47.5 29.8,51.0 C29.8,54.5 30.6,58.2 34.5,58.2 Z"
+            android:fillColor="#334155"
+            android:strokeWidth="0.7"
+            android:strokeColor="#0F172A" />
+        <path
+            android:pathData="M33.2,45.2 C30.5,45.5 30.2,48.2 30.2,51.0 C30.2,53.8 30.5,56.5 33.2,56.8 C34.5,56.5 34.8,53.8 34.8,51.0 C34.8,48.2 34.5,45.5 33.2,45.2 Z"
+            android:strokeWidth="0.5"
+            android:strokeColor="#78350F">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:type="linear"
+                    android:startX="30"
+                    android:startY="45"
+                    android:endX="34.5"
+                    android:endY="57">
+                    <item android:offset="0.0" android:color="#FDE68A" />
+                    <item android:offset="0.5" android:color="#F59E0B" />
+                    <item android:offset="1.0" android:color="#B45309" />
+                </gradient>
+            </aapt:attr>
+        </path>
+        <path
+            android:pathData="M32.4,47.2 C31.2,47.6 31.1,49.4 31.1,51.0 C31.1,52.6 31.2,54.4 32.4,54.8 C33.4,54.4 33.5,52.6 33.5,51.0 C33.5,49.4 33.4,47.6 32.4,47.2 Z"
+            android:fillColor="#38BDF8" />
+
+        <!-- Right Ear Pod -->
+        <path
+            android:pathData="M67.5,45.2 C70.4,45.2 71.2,48.0 71.2,51.0 C71.2,54.0 70.4,56.8 67.5,56.8 Z"
+            android:fillColor="#D97706"
+            android:strokeWidth="0.7"
+            android:strokeColor="#0F172A" />
+
+        <!-- HELMET SHELL -->
+        <path
+            android:pathData="M51,35.8 C62.5,35.8 69.2,41.2 69.2,50.8 C69.2,60.2 62.2,65.2 51,65.2 C39.8,65.2 32.8,60.2 32.8,50.8 C32.8,41.2 39.5,35.8 51,35.8 Z"
+            android:strokeWidth="0.8"
+            android:strokeColor="#1E293B">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:type="radial"
+                    android:centerX="45"
+                    android:centerY="41"
+                    android:gradientRadius="29">
+                    <item android:offset="0.0" android:color="#FFFFFF" />
+                    <item android:offset="0.58" android:color="#E2E8F0" />
+                    <item android:offset="0.88" android:color="#94A3B8" />
+                    <item android:offset="1.0" android:color="#64748B" />
+                </gradient>
+            </aapt:attr>
+        </path>
+
+        <!-- Helmet Top Slate Crest Panel -->
+        <path
+            android:pathData="M44.5,36.2 Q51,35.4 57.5,36.2 L55.8,39.6 Q51,39.1 46.2,39.6 Z">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:type="linear"
+                    android:startX="51"
+                    android:startY="35.5"
+                    android:endX="51"
+                    android:endY="39.8">
+                    <item android:offset="0.0" android:color="#64748B" />
+                    <item android:offset="1.0" android:color="#334155" />
+                </gradient>
+            </aapt:attr>
+        </path>
+
+        <!-- RECESSED GLOSSY VISOR -->
+        <path
+            android:pathData="M42.2,41.8 Q51,43.8 59.8,41.8 C65.0,41.8 66.2,46.0 65.8,51.5 C65.3,58.2 61.2,61.6 51.0,61.6 C40.8,61.6 36.7,58.2 36.2,51.5 C35.8,46.0 37.0,41.8 42.2,41.8 Z"
+            android:strokeWidth="1.0"
+            android:strokeColor="#475569">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:type="radial"
+                    android:centerX="51"
+                    android:centerY="48"
+                    android:gradientRadius="18">
+                    <item android:offset="0.0" android:color="#23324A" />
+                    <item android:offset="0.65" android:color="#0F172A" />
+                    <item android:offset="1.0" android:color="#070B14" />
+                </gradient>
+            </aapt:attr>
+        </path>
+
+        <!-- Subtle Glass Visor Reflection -->
+        <path
+            android:pathData="M38.5,46.5 C39.5,43.8 42.8,43.2 46.5,44.0"
+            android:strokeWidth="0.9"
+            android:strokeColor="#28FFFFFF"
+            android:strokeLineCap="round" />
+
+        <!-- GLOWING CYAN EYES -->
+        <!-- Eye Glow Halos -->
+        <path android:pathData="M39.0,52.2 A6.0,6.0 0 1,0 51.0,52.2 A6.0,6.0 0 1,0 39.0,52.2 Z">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:type="radial"
+                    android:centerX="45.0"
+                    android:centerY="52.2"
+                    android:gradientRadius="6.0">
+                    <item android:offset="0.0" android:color="#6638BDF8" />
+                    <item android:offset="1.0" android:color="#0038BDF8" />
+                </gradient>
+            </aapt:attr>
+        </path>
+        <path android:pathData="M51.4,52.2 A6.0,6.0 0 1,0 63.4,52.2 A6.0,6.0 0 1,0 51.4,52.2 Z">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:type="radial"
+                    android:centerX="57.4"
+                    android:centerY="52.2"
+                    android:gradientRadius="6.0">
+                    <item android:offset="0.0" android:color="#6638BDF8" />
+                    <item android:offset="1.0" android:color="#0038BDF8" />
+                </gradient>
+            </aapt:attr>
+        </path>
+
+        <!-- Left Happy Arched Eye -->
+        <path android:pathData="M41.3,53.2 C41.3,48.6 48.7,48.6 48.7,53.2 C48.7,54.4 47.0,54.4 45.0,53.9 C43.0,54.4 41.3,54.4 41.3,53.2 Z">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:type="linear"
+                    android:startX="45"
+                    android:startY="49"
+                    android:endX="45"
+                    android:endY="54.5">
+                    <item android:offset="0.0" android:color="#E0F2FE" />
+                    <item android:offset="0.45" android:color="#38BDF8" />
+                    <item android:offset="1.0" android:color="#0284C7" />
+                </gradient>
+            </aapt:attr>
+        </path>
+        <!-- Right Happy Arched Eye -->
+        <path android:pathData="M53.7,53.2 C53.7,48.6 61.1,48.6 61.1,53.2 C61.1,54.4 59.4,54.4 57.4,53.9 C55.4,54.4 53.7,54.4 53.7,53.2 Z">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:type="linear"
+                    android:startX="57.4"
+                    android:startY="49"
+                    android:endX="57.4"
+                    android:endY="54.5">
+                    <item android:offset="0.0" android:color="#E0F2FE" />
+                    <item android:offset="0.45" android:color="#38BDF8" />
+                    <item android:offset="1.0" android:color="#0284C7" />
+                </gradient>
+            </aapt:attr>
+        </path>
+
+        <!-- Digital LCD Scanlines Across Eyes -->
+        <path
+            android:pathData="M41.5,51.2 H48.5 M41.4,52.5 H48.6 M53.9,51.2 H60.9 M53.8,52.5 H61.0"
+            android:strokeWidth="0.35"
+            android:strokeColor="#440F172A" />
+
+        <!-- Eye Catchlights -->
+        <path android:fillColor="#DDFFFFFF" android:pathData="M43.2,50.8 A1.0,0.8 0 1,0 45.2,50.8 A1.0,0.8 0 1,0 43.2,50.8 Z" />
+        <path android:fillColor="#DDFFFFFF" android:pathData="M55.6,50.8 A1.0,0.8 0 1,0 57.6,50.8 A1.0,0.8 0 1,0 55.6,50.8 Z" />
+
+        <!-- Curved Eyebrows -->
+        <path
+            android:pathData="M42.4,47.4 Q45.2,45.6 47.6,46.9"
+            android:strokeWidth="1.0"
+            android:strokeColor="#7DD3FC"
+            android:strokeLineCap="round" />
+        <path
+            android:pathData="M54.8,46.9 Q57.2,45.6 60.0,47.4"
+            android:strokeWidth="1.0"
+            android:strokeColor="#7DD3FC"
+            android:strokeLineCap="round" />
+
+        <!-- Glowing Smile -->
+        <path android:pathData="M47.9,56.3 Q51.2,57.4 54.5,56.3 Q54.1,59.5 51.2,59.5 Q48.3,59.5 47.9,56.3 Z">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:type="linear"
+                    android:startX="51.2"
+                    android:startY="56.3"
+                    android:endX="51.2"
+                    android:endY="59.5">
+                    <item android:offset="0.0" android:color="#BAE6FD" />
+                    <item android:offset="1.0" android:color="#0EA5E9" />
+                </gradient>
+            </aapt:attr>
+        </path>
+    </group>
+
+    <!-- FRONT ORBITAL RINGS & PLANET BEADS (In Front of Robot) -->
+    <!-- Secondary Cyan Ring Front -->
+    <group
+        android:pivotX="52"
+        android:pivotY="67"
+        android:rotation="16">
+        <path
+            android:pathData="M78.5,67 A26.5,8.5 0 0,1 25.5,67"
+            android:strokeWidth="2.4"
+            android:strokeColor="#4422D3EE"
+            android:strokeLineCap="round" />
+        <path
+            android:pathData="M78.5,67 A26.5,8.5 0 0,1 25.5,67"
+            android:strokeWidth="1.1"
+            android:strokeColor="#67E8F9"
+            android:strokeLineCap="round" />
+        <!-- Small Lavender Bead on Cyan Ring -->
+        <path android:pathData="M72.6,71.2 A1.5,1.5 0 1,0 75.6,71.2 A1.5,1.5 0 1,0 72.6,71.2 Z">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:type="radial"
+                    android:centerX="73.6"
+                    android:centerY="70.7"
+                    android:gradientRadius="1.8">
+                    <item android:offset="0.0" android:color="#F3E8FF" />
+                    <item android:offset="1.0" android:color="#A855F7" />
+                </gradient>
+            </aapt:attr>
+        </path>
+    </group>
+
+    <!-- Primary Gold Ring Front + Orbiting Planets -->
+    <group
+        android:pivotX="52"
+        android:pivotY="68"
+        android:rotation="24">
+        <!-- Outer Warm Glow -->
+        <path
+            android:pathData="M84,68 A32,9.5 0 0,1 20,68"
+            android:strokeWidth="3.8"
+            android:strokeColor="#55FBBF24"
+            android:strokeLineCap="round" />
+        <!-- Core Gold Ring -->
+        <path
+            android:pathData="M84,68 A32,9.5 0 0,1 20,68"
+            android:strokeWidth="1.8"
+            android:strokeLineCap="round">
+            <aapt:attr name="android:strokeColor">
+                <gradient
+                    android:type="linear"
+                    android:startX="20"
+                    android:startY="68"
+                    android:endX="84"
+                    android:endY="68">
+                    <item android:offset="0.0" android:color="#FDE68A" />
+                    <item android:offset="0.5" android:color="#F59E0B" />
+                    <item android:offset="1.0" android:color="#FDE68A" />
+                </gradient>
+            </aapt:attr>
+        </path>
+        <!-- Crisp Specular Highlight Thread -->
+        <path
+            android:pathData="M84,68 A32,9.5 0 0,1 20,68"
+            android:strokeWidth="0.55"
+            android:strokeColor="#DDFEF9C3" />
+
+        <!-- Front-Left Cyan Planet Bead (mathematically locked to ellipse) -->
+        <path android:pathData="M21.0,73.1 A4.0,4.0 0 1,0 29.0,73.1 A4.0,4.0 0 1,0 21.0,73.1 Z">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:type="radial"
+                    android:centerX="25.0"
+                    android:centerY="73.1"
+                    android:gradientRadius="4.0">
+                    <item android:offset="0.0" android:color="#7738BDF8" />
+                    <item android:offset="1.0" android:color="#0038BDF8" />
+                </gradient>
+            </aapt:attr>
+        </path>
+        <path android:pathData="M22.7,73.1 A2.3,2.3 0 1,0 27.3,73.1 A2.3,2.3 0 1,0 22.7,73.1 Z">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:type="radial"
+                    android:centerX="24.2"
+                    android:centerY="72.3"
+                    android:gradientRadius="2.8">
+                    <item android:offset="0.0" android:color="#E0F2FE" />
+                    <item android:offset="0.55" android:color="#38BDF8" />
+                    <item android:offset="1.0" android:color="#0369A1" />
+                </gradient>
+            </aapt:attr>
+        </path>
+
+        <!-- Front-Right Peach/Gold Planet Bead -->
+        <path android:pathData="M71.5,74.3 A4.5,4.5 0 1,0 80.5,74.3 A4.5,4.5 0 1,0 71.5,74.3 Z">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:type="radial"
+                    android:centerX="76.0"
+                    android:centerY="74.3"
+                    android:gradientRadius="4.5">
+                    <item android:offset="0.0" android:color="#88FBBF24" />
+                    <item android:offset="1.0" android:color="#00FBBF24" />
+                </gradient>
+            </aapt:attr>
+        </path>
+        <path android:pathData="M73.3,74.3 A2.7,2.7 0 1,0 78.7,74.3 A2.7,2.7 0 1,0 73.3,74.3 Z">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:type="radial"
+                    android:centerX="75.0"
+                    android:centerY="73.3"
+                    android:gradientRadius="3.2">
+                    <item android:offset="0.0" android:color="#FEF9C3" />
+                    <item android:offset="0.55" android:color="#FB923C" />
+                    <item android:offset="1.0" android:color="#C2410C" />
+                </gradient>
+            </aapt:attr>
+        </path>
+    </group>
+    </group>
+</vector>
