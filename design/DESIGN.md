@@ -463,7 +463,8 @@ The front matter's `components` block lists the token pairings. Shared component
 - **Thread rails**: `OrbitColors.rail(depth)`, `{size.rail}` wide; the set follows Settings › Comments theme.
 - **Choice groups** (`OrbitChoiceGroup`): one connected control, not separate pills. Segments meet, only
   the two outer ends are rounded (`{shape.corner.full}`), and every seam is a small squiggle
-  (`{size.squiggleAmplitude}` swing, `{size.squiggleWavelength}` wave, `{size.squiggleStroke}` line).
+  running the full height
+  of the control with just two waves (`{size.squiggleAmplitude}` swing, `{size.squiggleStroke}` line).
   The selected segment fills with `primary` up to squiggly edges. On a tap the fill stretches to the new
   segment (leading edge on the fast spatial spec, trailing edge on the slow one) while the squiggles swell
   and ripple, then settle on the default spatial spec.

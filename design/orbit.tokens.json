@@ -3847,17 +3847,10 @@
     },
     "squiggleAmplitude": {
       "$value": {
-        "value": 2,
+        "value": 3,
         "unit": "px"
       },
-      "$description": "How far the wavy seam between choice segments swings either side of center."
-    },
-    "squiggleWavelength": {
-      "$value": {
-        "value": 12,
-        "unit": "px"
-      },
-      "$description": "Length of one wave of the seam between choice segments."
+      "$description": "How far the wavy separator between choice segments swings either side of center (two waves per separator)."
     },
     "squiggleStroke": {
       "$value": {

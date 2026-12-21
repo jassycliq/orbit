@@ -184,13 +184,14 @@ private class ChoiceIndicator(count: Int) {
 }
 
 /** A tap makes the squiggles swing this much wider, then they settle back. */
-private const val WiggleSwing = 2.2f
+private const val WiggleSwing = 1.8f
+
+/** Waves per separator: a couple of gentle curves over the full height, not a zigzag. */
+private const val SquiggleWaves = 2
 
 /** Horizontal position of a squiggly edge at height [y], swinging around [centerX]. */
-private fun DrawScope.squiggleX(centerX: Float, y: Float, amplitude: Float, phase: Float): Float {
-    val wavelength = Dimens.squiggleWavelength.toPx()
-    return centerX + amplitude * sin(2 * PI * (y / wavelength + phase)).toFloat()
-}
+private fun DrawScope.squiggleX(centerX: Float, y: Float, amplitude: Float, phase: Float): Float =
+    centerX + amplitude * sin(2 * PI * (SquiggleWaves * y / size.height + phase)).toFloat()
 
 /** The selected fill: full height, its inner edges following the same squiggle as the separators. */
 private fun DrawScope.drawFill(indicator: ChoiceIndicator, wave: Float, color: Color) {
@@ -223,11 +224,11 @@ private fun DrawScope.drawFill(indicator: ChoiceIndicator, wave: Float, color: C
     drawPath(path, color)
 }
 
-/** A short squiggle down each seam, fading out where the fill reaches it. */
+/** A squiggle down the full height of each seam, fading out where the fill reaches it. */
 private fun DrawScope.drawSeparators(indicator: ChoiceIndicator, wave: Float, color: Color) {
     val amplitude = Dimens.squiggleAmplitude.toPx() * wave * indicator.swing.value
     val phase = indicator.phase.value
-    val inset = Dimens.space12.toPx().coerceAtMost(size.height / 4)
+    val inset = Dimens.squiggleStroke.toPx() / 2
     val fade = Dimens.space8.toPx()
     val step = density
     val stroke = Stroke(width = Dimens.squiggleStroke.toPx(), cap = StrokeCap.Round)

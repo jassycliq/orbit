@@ -23,7 +23,6 @@ object Dimens {
     val iconInline = OrbitTokens.Size.iconInline
     val threadRail = OrbitTokens.Size.rail
     val squiggleAmplitude = OrbitTokens.Size.squiggleAmplitude
-    val squiggleWavelength = OrbitTokens.Size.squiggleWavelength
     val squiggleStroke = OrbitTokens.Size.squiggleStroke
     val loadingIndicator = OrbitTokens.Size.loadingIndicator
     /** Indicator inside a busy button: the size of the icon or one line of label it covers. */
