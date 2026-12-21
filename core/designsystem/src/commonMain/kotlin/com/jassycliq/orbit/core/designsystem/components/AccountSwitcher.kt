@@ -11,11 +11,12 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
@@ -112,15 +113,13 @@ private fun AccountRowMenu(
     onMoveDown: () -> Unit,
     onRemove: () -> Unit,
 ) {
-    var open by remember { mutableStateOf(false) }
     Row(verticalAlignment = Alignment.CenterVertically) {
         if (active) Icon(Icons.Filled.Check, "Active", tint = MaterialTheme.colorScheme.primary)
-        Box {
-            IconButton(onClick = { open = true }) { Icon(Icons.Filled.MoreVert, "Account options") }
-            DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-                if (canMoveUp) DropdownMenuItem(text = { Text("Move up") }, onClick = { open = false; onMoveUp() })
-                if (canMoveDown) DropdownMenuItem(text = { Text("Move down") }, onClick = { open = false; onMoveDown() })
-                DropdownMenuItem(text = { Text("Sign out") }, onClick = { open = false; onRemove() })
+        ActionSheetButton(contentDescription = "Account options") {
+            buildList {
+                if (canMoveUp) add(SheetAction("Move up", Icons.Filled.KeyboardArrowUp, onClick = onMoveUp))
+                if (canMoveDown) add(SheetAction("Move down", Icons.Filled.KeyboardArrowDown, onClick = onMoveDown))
+                add(SheetAction("Sign out", Icons.AutoMirrored.Filled.ExitToApp, destructive = true, onClick = onRemove))
             }
         }
     }

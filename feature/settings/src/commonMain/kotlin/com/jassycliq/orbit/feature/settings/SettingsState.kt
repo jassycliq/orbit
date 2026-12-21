@@ -10,5 +10,7 @@ data class SettingsState(
     val comments: CommentSettings,
     val feed: FeedSettings,
     val redditKeyConfigured: Boolean,
+    /** Whether the platform has wallpaper (Material You) colors, so the switch is worth showing. */
+    val dynamicColorAvailable: Boolean = false,
     val eventSink: (SettingsEvent) -> Unit,
 ) : CircuitUiState

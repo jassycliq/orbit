@@ -13,8 +13,8 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Email
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LoadingIndicator
@@ -31,6 +31,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.jassycliq.orbit.core.designsystem.components.ActionSheet
+import com.jassycliq.orbit.core.designsystem.components.SheetAction
 import com.jassycliq.orbit.core.designsystem.theme.Dimens
 import com.jassycliq.orbit.core.model.InboxItem
 import com.jassycliq.orbit.core.model.relativeAge
@@ -64,23 +66,14 @@ fun MessageBubble(message: InboxItem, mine: Boolean, onMarkUnread: () -> Unit, m
                     )
                 }
                 if (selecting) SelectionContainer { body() } else body()
-                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                    DropdownMenuItem(
-                        text = { Text(if (selecting) "Done Selecting" else "Select Text") },
-                        onClick = {
-                            selecting = !selecting
-                            menuOpen = false
+                if (menuOpen) {
+                    ActionSheet(
+                        onDismiss = { menuOpen = false },
+                        actions = buildList {
+                            add(SheetAction(if (selecting) "Done selecting" else "Select text", Icons.Filled.Edit) { selecting = !selecting })
+                            if (!mine) add(SheetAction("Mark unread", Icons.Filled.Email, onClick = onMarkUnread))
                         },
                     )
-                    if (!mine) {
-                        DropdownMenuItem(
-                            text = { Text("Mark Unread") },
-                            onClick = {
-                                onMarkUnread()
-                                menuOpen = false
-                            },
-                        )
-                    }
                 }
             }
             Text(

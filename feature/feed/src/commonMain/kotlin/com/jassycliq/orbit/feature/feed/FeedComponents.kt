@@ -21,17 +21,20 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.filled.ExitToApp
+import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.AssistChip
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -72,7 +75,11 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.jassycliq.orbit.core.designsystem.components.ActionSheetButton
+import com.jassycliq.orbit.core.designsystem.components.EmptyState
 import com.jassycliq.orbit.core.designsystem.components.ErrorState
+import com.jassycliq.orbit.core.designsystem.components.SheetAction
+import com.jassycliq.orbit.core.designsystem.components.SortSheetButton
 import com.jassycliq.orbit.core.designsystem.components.LoadingState
 import com.jassycliq.orbit.core.designsystem.components.PeekableMedia
 import com.jassycliq.orbit.core.designsystem.components.RemoteImage
@@ -178,8 +185,14 @@ fun FeedListPane(state: FeedState, listState: LazyListState, twoPane: Boolean, m
                 }
             }
             val actions: @Composable RowScope.() -> Unit = {
-                IconButton(onClick = { state.eventSink(FeedEvent.NewPost) }) { Icon(Icons.Filled.Add, "New post") }
-                SortMenu(state.sort) { sort, time -> state.eventSink(FeedEvent.ChangeSort(sort, time)) }
+                SortSheetButton(
+                    options = FeedSort.entries,
+                    current = state.sort,
+                    label = { it.label },
+                    currentTimeRange = state.timeRange,
+                    needsTimeRange = { it.supportsTimeRange },
+                    onSelect = { sort, time -> state.eventSink(FeedEvent.ChangeSort(sort, time)) },
+                )
                 FeedMenu(state)
             }
             if (hideBars) {
@@ -246,6 +259,18 @@ fun FeedListPane(state: FeedState, listState: LazyListState, twoPane: Boolean, m
                     state = listState,
                     modifier = Modifier.fillMaxSize().then(if (twoPane) Modifier else Modifier.widthIn(max = Dimens.contentMaxWidth)),
                 ) {
+                    if (state.posts.isEmpty()) {
+                        // Inside the list so pull to refresh still works.
+                        item(key = "empty") {
+                            EmptyState(
+                                title = "Nothing left to read",
+                                message = "Posts you hid and filtered subreddits and keywords stay out of this feed.",
+                                actionLabel = "Refresh",
+                                onAction = { state.eventSink(FeedEvent.Refresh) },
+                                modifier = Modifier.fillParentMaxSize(),
+                            )
+                        }
+                    }
                     itemsIndexed(state.posts, key = { _, post -> post.id }) { _, post ->
                         PostRow(
                             post = post,
@@ -321,8 +346,8 @@ private fun LargePost(
     Column(Modifier.padding(horizontal = Dimens.pagePadding, vertical = Dimens.space12), verticalArrangement = Arrangement.spacedBy(Dimens.space8)) {
         Text(
             post.title,
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = if (isRead) FontWeight.Normal else FontWeight.SemiBold,
+            // Unread titles use the emphasized style; read ones drop back to the regular weight.
+            style = if (isRead) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleMediumEmphasized,
             color = titleColor(isRead),
         )
         PostFlags(post)
@@ -340,12 +365,10 @@ private fun LargePost(
     }
 }
 
-/** Read posts get a dimmed, regular-weight title, as in Apollo. */
+/** Read posts get a dimmed title (the `onSurfaceRead` role, which keeps 4.5:1 contrast), as in Apollo. */
 @Composable
 private fun titleColor(isRead: Boolean): Color =
-    if (isRead) MaterialTheme.colorScheme.onSurface.copy(alpha = READ_ALPHA) else MaterialTheme.colorScheme.onSurface
-
-private const val READ_ALPHA = 0.5f
+    if (isRead) OrbitColors.OnSurfaceRead else MaterialTheme.colorScheme.onSurface
 
 @Composable
 private fun CompactPost(post: Post, isRead: Boolean, appearance: AppearanceSettings, onEvent: (FeedEvent) -> Unit) {
@@ -496,34 +519,29 @@ private fun PostFlags(post: Post) {
 
 @Composable
 private fun PostOverflowMenu(post: Post, menu: PostMenuOptions, onEvent: (FeedEvent) -> Unit) {
-    var open by remember { mutableStateOf(false) }
     val uriHandler = LocalUriHandler.current
-    Box {
-        IconButton(onClick = { open = true }) { Icon(Icons.Filled.MoreVert, "More") }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            DropdownMenuItem(
-                text = { Text(if (post.vote == VoteDirection.Up) "Undo upvote" else "Upvote") },
-                onClick = { open = false; onEvent(FeedEvent.Vote(post, post.vote.toggled(VoteDirection.Up))) },
+    ActionSheetButton(contentDescription = "More", title = post.title) {
+        buildList {
+            add(
+                SheetAction(if (post.vote == VoteDirection.Up) "Undo upvote" else "Upvote", Icons.Filled.KeyboardArrowUp) {
+                    onEvent(FeedEvent.Vote(post, post.vote.toggled(VoteDirection.Up)))
+                },
             )
-            DropdownMenuItem(
-                text = { Text(if (post.vote == VoteDirection.Down) "Undo downvote" else "Downvote") },
-                onClick = { open = false; onEvent(FeedEvent.Vote(post, post.vote.toggled(VoteDirection.Down))) },
+            add(
+                SheetAction(if (post.vote == VoteDirection.Down) "Undo downvote" else "Downvote", Icons.Filled.KeyboardArrowDown) {
+                    onEvent(FeedEvent.Vote(post, post.vote.toggled(VoteDirection.Down)))
+                },
             )
-            DropdownMenuItem(
-                text = { Text(if (post.isSaved) "Unsave" else "Save") },
-                onClick = { open = false; onEvent(FeedEvent.ToggleSave(post)) },
-            )
-            DropdownMenuItem(text = { Text("Hide") }, onClick = { open = false; onEvent(FeedEvent.Hide(post)) })
-            DropdownMenuItem(text = { Text("Hide posts above") }, onClick = { open = false; onEvent(FeedEvent.HidePostsAbove(post)) })
-            DropdownMenuItem(text = { Text("Crosspost") }, onClick = { open = false; onEvent(FeedEvent.Crosspost(post)) })
+            add(SheetAction(if (post.isSaved) "Unsave" else "Save", Icons.Filled.Star) { onEvent(FeedEvent.ToggleSave(post)) })
+            add(SheetAction("Reply", Icons.Filled.Edit) { onEvent(FeedEvent.Reply(post)) })
+            add(SheetAction("Hide", Icons.Filled.Close) { onEvent(FeedEvent.Hide(post)) })
+            add(SheetAction("Hide posts above", Icons.Filled.KeyboardArrowUp) { onEvent(FeedEvent.HidePostsAbove(post)) })
+            add(SheetAction("Crosspost", Icons.Filled.Share) { onEvent(FeedEvent.Crosspost(post)) })
             if (menu.canFilterSubreddit) {
-                DropdownMenuItem(
-                    text = { Text("Filter r/${post.subreddit}") },
-                    onClick = { open = false; onEvent(FeedEvent.SetSubredditFiltered(post.subreddit, filtered = true)) },
-                )
+                add(SheetAction("Filter r/${post.subreddit}", Icons.Filled.Clear) { onEvent(FeedEvent.SetSubredditFiltered(post.subreddit, filtered = true)) })
             }
-            DropdownMenuItem(text = { Text("Go to r/${post.subreddit}") }, onClick = { open = false; onEvent(FeedEvent.OpenSubreddit(post.subreddit)) })
-            DropdownMenuItem(text = { Text("Open in browser") }, onClick = { open = false; uriHandler.openUri("https://www.reddit.com${post.permalink}") })
+            add(SheetAction("Go to r/${post.subreddit}", Icons.AutoMirrored.Filled.ArrowForward) { onEvent(FeedEvent.OpenSubreddit(post.subreddit)) })
+            add(SheetAction("Open in browser", Icons.AutoMirrored.Filled.ExitToApp) { uriHandler.openUri("https://www.reddit.com${post.permalink}") })
         }
     }
 }
@@ -532,55 +550,33 @@ private fun PostOverflowMenu(post: Post, menu: PostMenuOptions, onEvent: (FeedEv
 @Immutable
 data class PostMenuOptions(val canFilterSubreddit: Boolean)
 
-/** The feed's own ••• menu: Hide Read Posts, the per-subreddit Compact/Large toggle and Filter Subreddit. */
+/**
+ * The feed's own ••• sheet. New post comes first, as in Apollo (and keeps the top bar to two actions),
+ * then Hide Read Posts, the per-subreddit Compact/Large toggle and Filter Subreddit.
+ */
 @Composable
 private fun FeedMenu(state: FeedState) {
-    var open by remember { mutableStateOf(false) }
-    Box {
-        IconButton(onClick = { open = true }) { Icon(Icons.Filled.MoreVert, "Feed options") }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            DropdownMenuItem(
-                text = { Text("Hide read posts") },
-                enabled = state.hasReadPosts,
-                onClick = { open = false; state.eventSink(FeedEvent.HideRead) },
-            )
+    ActionSheetButton(contentDescription = "Feed options", title = state.title) {
+        buildList {
+            add(SheetAction("New post", Icons.Filled.Add) { state.eventSink(FeedEvent.NewPost) })
+            if (state.hasReadPosts) add(SheetAction("Hide read posts", Icons.Filled.Check) { state.eventSink(FeedEvent.HideRead) })
             val other = if (state.layout == PostLayout.Large) PostLayout.Compact else PostLayout.Large
-            DropdownMenuItem(
-                text = { Text(if (other == PostLayout.Compact) "Compact posts" else "Large posts") },
-                onClick = { open = false; state.eventSink(FeedEvent.SetLayout(other)) },
+            add(
+                SheetAction(
+                    label = if (other == PostLayout.Compact) "Compact posts" else "Large posts",
+                    icon = Icons.AutoMirrored.Filled.List,
+                    supportingText = state.subreddit?.let { "For r/$it" } ?: "For Home",
+                ) { state.eventSink(FeedEvent.SetLayout(other)) },
             )
             state.subreddit?.let { sub ->
                 val filtered = state.feedSettings.filters.isSubredditFiltered(sub)
-                DropdownMenuItem(
-                    text = { Text(if (filtered) "Unfilter subreddit" else "Filter subreddit") },
-                    onClick = { open = false; state.eventSink(FeedEvent.SetSubredditFiltered(sub, filtered = !filtered)) },
+                add(
+                    SheetAction(
+                        label = if (filtered) "Unfilter subreddit" else "Filter subreddit",
+                        icon = Icons.Filled.Clear,
+                        supportingText = "Leave r/$sub out of r/all and r/popular".takeUnless { filtered },
+                    ) { state.eventSink(FeedEvent.SetSubredditFiltered(sub, filtered = !filtered)) },
                 )
-            }
-        }
-    }
-}
-
-@Composable
-private fun SortMenu(current: FeedSort, onSelect: (FeedSort, TimeRange?) -> Unit) {
-    var open by remember { mutableStateOf(false) }
-    var timeFor by remember { mutableStateOf<FeedSort?>(null) }
-    Box {
-        IconButton(onClick = { open = true }) { Icon(Icons.Filled.KeyboardArrowDown, "Sort") }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false; timeFor = null }) {
-            val pending = timeFor
-            if (pending == null) {
-                FeedSort.entries.forEach { sort ->
-                    DropdownMenuItem(
-                        text = { Text(sort.label, fontWeight = if (sort == current) FontWeight.Bold else null) },
-                        onClick = {
-                            if (sort.supportsTimeRange) timeFor = sort else { open = false; onSelect(sort, null) }
-                        },
-                    )
-                }
-            } else {
-                TimeRange.entries.forEach { range ->
-                    DropdownMenuItem(text = { Text(range.label) }, onClick = { open = false; timeFor = null; onSelect(pending, range) })
-                }
             }
         }
     }

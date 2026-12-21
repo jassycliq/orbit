@@ -21,6 +21,7 @@ import com.jassycliq.orbit.core.model.AutoplayMode
 import com.jassycliq.orbit.core.model.JumpHorizontal
 import com.jassycliq.orbit.core.model.JumpMode
 import com.jassycliq.orbit.core.model.JumpVertical
+import com.jassycliq.orbit.core.model.LongSwipeTrigger
 import com.jassycliq.orbit.core.model.FeedFilters
 import com.jassycliq.orbit.data.settings.CommentSettings
 import com.jassycliq.orbit.data.settings.FeedSettings
@@ -58,6 +59,24 @@ fun SettingsUi(state: SettingsState, modifier: Modifier = Modifier) {
                         onSelect = { state.eventSink(SettingsEvent.SetTheme(it)) },
                     )
                 }
+                if (state.dynamicColorAvailable) {
+                    item {
+                        SwitchRow(
+                            title = "Wallpaper colors",
+                            subtitle = "Use Material You colors from your wallpaper instead of Orbit's",
+                            checked = state.appearance.dynamicColor,
+                        ) { state.eventSink(SettingsEvent.SetDynamicColor(it)) }
+                    }
+                }
+                if (state.appearance.themeMode != ThemeMode.Light) {
+                    item {
+                        SwitchRow(
+                            title = "Pure black",
+                            subtitle = "True black backgrounds in dark theme, for OLED screens",
+                            checked = state.appearance.pureBlack,
+                        ) { state.eventSink(SettingsEvent.SetPureBlack(it)) }
+                    }
+                }
                 item {
                     ChoiceRow(
                         title = "Post size",
@@ -82,6 +101,16 @@ fun SettingsUi(state: SettingsState, modifier: Modifier = Modifier) {
                     SwitchRow("Show GIF progress", state.appearance.showMediaProgress) { state.eventSink(SettingsEvent.SetShowMediaProgress(it)) }
                 }
                 commentSettings(state.comments) { state.eventSink(SettingsEvent.UpdateComments(it)) }
+                item { SectionHeader("Gestures") }
+                item {
+                    ChoiceRow(
+                        title = "Long swipe trigger point",
+                        options = LongSwipeTrigger.entries,
+                        selected = state.appearance.longSwipeTrigger,
+                        label = { it.label },
+                        onSelect = { state.eventSink(SettingsEvent.SetLongSwipeTrigger(it)) },
+                    )
+                }
                 item { SectionHeader("Filters") }
                 item {
                     SwitchRow("Blur NSFW previews", state.appearance.blurNsfw) { state.eventSink(SettingsEvent.SetBlurNsfw(it)) }

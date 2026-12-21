@@ -65,6 +65,7 @@ import com.jassycliq.orbit.core.designsystem.components.LoadingState
 import com.jassycliq.orbit.core.designsystem.components.SwipeAction
 import com.jassycliq.orbit.core.designsystem.components.SwipeActions
 import com.jassycliq.orbit.core.designsystem.components.tint
+import com.jassycliq.orbit.core.designsystem.components.EmptyState
 import com.jassycliq.orbit.core.designsystem.theme.Dimens
 import com.jassycliq.orbit.core.designsystem.theme.OrbitColors
 import com.jassycliq.orbit.core.model.InboxBox
@@ -284,12 +285,9 @@ private fun kindLabel(kind: InboxItem.Kind): String = when (kind) {
 
 @Composable
 private fun EmptyBox(box: InboxBox) {
-    Text(
-        text = if (box == InboxBox.Unread) "No unread messages." else "Nothing in ${box.label} yet.",
-        style = MaterialTheme.typography.bodyLarge,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        textAlign = TextAlign.Center,
-        modifier = Modifier.fillMaxWidth().padding(Dimens.space24),
+    EmptyState(
+        title = if (box == InboxBox.Unread) "No unread messages" else "Nothing in ${box.label} yet",
+        message = if (box == InboxBox.Unread) "You're all caught up." else null,
     )
 }
 

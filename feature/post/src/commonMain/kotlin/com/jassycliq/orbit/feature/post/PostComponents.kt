@@ -21,15 +21,18 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.filled.ExitToApp
+import androidx.compose.material.icons.filled.Create
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -59,7 +62,10 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.jassycliq.orbit.core.designsystem.components.ActionSheet
+import com.jassycliq.orbit.core.designsystem.components.ActionSheetButton
 import com.jassycliq.orbit.core.designsystem.components.MarkdownText
+import com.jassycliq.orbit.core.designsystem.components.SheetAction
 import com.jassycliq.orbit.core.designsystem.components.PeekableMedia
 import com.jassycliq.orbit.core.designsystem.components.RemoteImage
 import com.jassycliq.orbit.core.designsystem.components.SwipeAction
@@ -379,87 +385,67 @@ private fun ThreadRails(depth: Int) {
     }
 }
 
+/** The comment sort: a labeled button (the current sort stays visible) that opens the shared sort sheet. */
 @Composable
 fun CommentSortMenu(current: CommentSort, onSelect: (CommentSort) -> Unit) {
     var open by remember { mutableStateOf(false) }
-    Box {
-        TextButton(onClick = { open = true }) { Text(current.label) }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            CommentSort.entries.forEach { sort ->
-                DropdownMenuItem(
-                    text = { Text(sort.label, fontWeight = if (sort == current) FontWeight.Bold else null) },
-                    onClick = { open = false; onSelect(sort) },
-                )
-            }
-        }
+    TextButton(onClick = { open = true }) { Text(current.label) }
+    if (open) {
+        ActionSheet(
+            title = "Sort comments by",
+            onDismiss = { open = false },
+            actions = CommentSort.entries.map { sort -> SheetAction(sort.label, selected = sort == current) { onSelect(sort) } },
+        )
     }
 }
 
 @Composable
 private fun PostHeaderMenu(post: Post, isMine: Boolean, allCollapsed: Boolean, onEvent: (PostEvent) -> Unit, onRequestDelete: () -> Unit) {
-    var open by remember { mutableStateOf(false) }
     val uriHandler = LocalUriHandler.current
-    Box {
-        IconButton(onClick = { open = true }) { Icon(Icons.Filled.MoreVert, "More") }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            if (isMine && post.isSelf) {
-                DropdownMenuItem(text = { Text("Edit") }, onClick = { open = false; onEvent(PostEvent.EditPost) })
-            }
-            if (isMine) {
-                DropdownMenuItem(text = { Text("Delete") }, onClick = { open = false; onRequestDelete() })
-            }
-            DropdownMenuItem(
-                text = { Text(if (allCollapsed) "Expand child comments" else "Collapse child comments") },
-                onClick = { open = false; onEvent(PostEvent.ToggleCollapseAll) },
+    ActionSheetButton(contentDescription = "More", title = post.title) {
+        buildList {
+            if (isMine && post.isSelf) add(SheetAction("Edit", Icons.Filled.Edit) { onEvent(PostEvent.EditPost) })
+            if (isMine) add(SheetAction("Delete", Icons.Filled.Delete, destructive = true, onClick = onRequestDelete))
+            add(
+                SheetAction(
+                    if (allCollapsed) "Expand child comments" else "Collapse child comments",
+                    if (allCollapsed) Icons.Filled.KeyboardArrowDown else Icons.Filled.KeyboardArrowUp,
+                ) { onEvent(PostEvent.ToggleCollapseAll) },
             )
-            DropdownMenuItem(text = { Text("Crosspost") }, onClick = { open = false; onEvent(PostEvent.Crosspost) })
-            DropdownMenuItem(text = { Text("Go to r/${post.subreddit}") }, onClick = { open = false; onEvent(PostEvent.OpenSubreddit(post.subreddit)) })
-            DropdownMenuItem(text = { Text("Open in browser") }, onClick = { open = false; uriHandler.openUri("https://www.reddit.com${post.permalink}") })
+            add(SheetAction("Crosspost", Icons.Filled.Share) { onEvent(PostEvent.Crosspost) })
+            add(SheetAction("Go to r/${post.subreddit}", Icons.AutoMirrored.Filled.ArrowForward) { onEvent(PostEvent.OpenSubreddit(post.subreddit)) })
+            add(SheetAction("Open in browser", Icons.AutoMirrored.Filled.ExitToApp) { uriHandler.openUri("https://www.reddit.com${post.permalink}") })
         }
     }
 }
 
-/** The comment ••• sheet (long-press), in Apollo's order; Edit/Delete only on your own comments. */
-@Composable
-fun CommentActions(
+/**
+ * The comment ••• sheet (long-press), in Apollo's order; Edit/Delete only on your own comments. The same
+ * list backs the comment row's TalkBack actions.
+ */
+fun commentActions(
     comment: CommentNode.Comment,
     topLevelId: String,
     isMine: Boolean,
     onEvent: (PostEvent) -> Unit,
     onRequestDelete: () -> Unit,
-    onDismiss: () -> Unit,
-) {
-    fun act(event: PostEvent) {
-        onDismiss()
-        onEvent(event)
+): List<SheetAction> = buildList {
+    add(
+        SheetAction(if (comment.vote == VoteDirection.Up) "Undo upvote" else "Upvote", Icons.Filled.KeyboardArrowUp) {
+            onEvent(PostEvent.VoteComment(comment, comment.vote.toggled(VoteDirection.Up)))
+        },
+    )
+    add(
+        SheetAction(if (comment.vote == VoteDirection.Down) "Undo downvote" else "Downvote", Icons.Filled.KeyboardArrowDown) {
+            onEvent(PostEvent.VoteComment(comment, comment.vote.toggled(VoteDirection.Down)))
+        },
+    )
+    add(SheetAction(if (comment.isSaved) "Unsave" else "Save", Icons.Filled.Star) { onEvent(PostEvent.ToggleSaveComment(comment)) })
+    add(SheetAction("Reply", Icons.Filled.Edit) { onEvent(PostEvent.Reply(comment)) })
+    add(SheetAction("Collapse to top", Icons.Filled.KeyboardArrowUp) { onEvent(PostEvent.CollapseToTop(topLevelId)) })
+    if (isMine) {
+        add(SheetAction("Edit", Icons.Filled.Create) { onEvent(PostEvent.EditComment(comment)) })
+        add(SheetAction("Delete", Icons.Filled.Delete, destructive = true, onClick = onRequestDelete))
     }
-    Column(Modifier.padding(bottom = Dimens.space16)) {
-        Text(
-            "u/${comment.author}",
-            style = MaterialTheme.typography.titleSmall,
-            modifier = Modifier.padding(horizontal = Dimens.pagePadding, vertical = Dimens.space8),
-        )
-        ActionRow(if (comment.vote == VoteDirection.Up) "Undo upvote" else "Upvote") {
-            act(PostEvent.VoteComment(comment, comment.vote.toggled(VoteDirection.Up)))
-        }
-        ActionRow(if (comment.vote == VoteDirection.Down) "Undo downvote" else "Downvote") {
-            act(PostEvent.VoteComment(comment, comment.vote.toggled(VoteDirection.Down)))
-        }
-        ActionRow(if (comment.isSaved) "Unsave" else "Save") { act(PostEvent.ToggleSaveComment(comment)) }
-        ActionRow("Reply") { act(PostEvent.Reply(comment)) }
-        ActionRow("Collapse to top") { act(PostEvent.CollapseToTop(topLevelId)) }
-        if (isMine) {
-            ActionRow("Edit") { act(PostEvent.EditComment(comment)) }
-            ActionRow("Delete") {
-                onDismiss()
-                onRequestDelete()
-            }
-        }
-    }
-}
-
-@Composable
-private fun ActionRow(label: String, onClick: () -> Unit) {
-    ListItem(headlineContent = { Text(label) }, modifier = Modifier.fillMaxWidth().clickable(onClick = onClick))
 }
 
