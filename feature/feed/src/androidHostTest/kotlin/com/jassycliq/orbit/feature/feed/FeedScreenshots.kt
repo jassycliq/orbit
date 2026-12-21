@@ -2,8 +2,10 @@ package com.jassycliq.orbit.feature.feed
 
 import com.jassycliq.orbit.core.model.FeedSort
 import com.jassycliq.orbit.core.model.Post
+import com.jassycliq.orbit.core.model.SourceRequirement
 import com.jassycliq.orbit.core.screenshots.Devices
 import com.jassycliq.orbit.core.screenshots.Fixtures
+import com.jassycliq.orbit.core.screenshots.LARGEST_FONT_SCALE
 import com.jassycliq.orbit.core.screenshots.ScreenshotTest
 import com.jassycliq.orbit.core.screenshots.snapshot
 import com.jassycliq.orbit.data.settings.AppearanceSettings
@@ -19,6 +21,7 @@ class FeedScreenshots : ScreenshotTest() {
         isLoading: Boolean = false,
         error: String? = null,
         missingKeyFor: String? = null,
+        missingRequirement: SourceRequirement = SourceRequirement.ClientId,
     ) = FeedState(
         title = "Home",
         sort = FeedSort.Best,
@@ -30,6 +33,7 @@ class FeedScreenshots : ScreenshotTest() {
         endReached = false,
         error = error,
         missingKeyFor = missingKeyFor,
+        missingRequirement = missingRequirement,
         appearance = AppearanceSettings(postLayout = layout),
         layout = layout,
         feedSettings = FeedSettings(),
@@ -64,12 +68,26 @@ class FeedScreenshots : ScreenshotTest() {
         content = { FeedUi(feed(posts = emptyList(), missingKeyFor = "Reddit", error = "Add a Reddit client ID in Settings › API keys to use Reddit.")) },
     )
 
+    /** Lemmy picked but no instance entered yet: the same shared state, asking which server to use. */
+    @Test
+    fun missingInstance() = snapshot(
+        "feed_missing_instance",
+        content = { FeedUi(feed(posts = emptyList(), missingKeyFor = "Lemmy", missingRequirement = SourceRequirement.InstanceUrl, error = "Pick a Lemmy instance.")) },
+    )
+
     /** Everything hidden or filtered: the shared empty state, with Refresh. */
     @Test
     fun empty() = snapshot("feed_empty", content = { FeedUi(feed(posts = emptyList())) })
 
     @Test
     fun compact() = snapshot("feed_compact", content = { FeedUi(feed(layout = PostLayout.Compact)) })
+
+    /** 200% font size: titles and metadata wrap, and the vote and ••• buttons keep their size. */
+    @Test
+    fun largeLargestFont() = snapshot("feed_large_font_200", fontScale = LARGEST_FONT_SCALE, content = { FeedUi(feed()) })
+
+    @Test
+    fun compactLargestFont() = snapshot("feed_compact_font_200", fontScale = LARGEST_FONT_SCALE, content = { FeedUi(feed(layout = PostLayout.Compact)) })
 
     @Test
     fun error() = snapshot(

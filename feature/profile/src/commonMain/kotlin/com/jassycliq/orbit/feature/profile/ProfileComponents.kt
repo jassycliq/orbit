@@ -49,6 +49,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.jassycliq.orbit.core.designsystem.components.OrbitTextLink
 import com.jassycliq.orbit.core.designsystem.components.ActionSheetButton
 import com.jassycliq.orbit.core.designsystem.components.EmptyState
 import com.jassycliq.orbit.core.designsystem.components.ErrorState
@@ -118,6 +119,7 @@ import com.jassycliq.orbit.core.model.compactCount
 import com.jassycliq.orbit.core.model.peekImageUrl
 import com.jassycliq.orbit.core.model.previewImageUrl
 import com.jassycliq.orbit.core.model.relativeAge
+import com.jassycliq.orbit.core.model.webUrlOf
 import com.jassycliq.orbit.core.navigation.PostMediaKey
 import com.jassycliq.orbit.core.navigation.PostTitleKey
 import com.jassycliq.orbit.core.navigation.UserNameKey
@@ -462,12 +464,8 @@ fun ProfileCommentRow(
 private fun ItemMeta(subreddit: String, author: String, createdUtcSeconds: Long, onSubredditClick: () -> Unit) {
     val now = Clock.System.now().epochSeconds
     Row(horizontalArrangement = Arrangement.spacedBy(Dimens.space4), verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            "r/$subreddit",
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.throttledClickable(onClick = onSubredditClick),
-        )
+        // Inline reach (AUDIT T2): a tap beside the link opens the item, not the subreddit.
+        OrbitTextLink(text = "r/$subreddit", onClick = onSubredditClick)
         Text(
             "· u/$author · ${relativeAge(createdUtcSeconds, now)}",
             style = MaterialTheme.typography.labelMedium,
@@ -504,7 +502,7 @@ private fun ItemMenu(item: ProfileItem, onEvent: (ProfileEvent) -> Unit) {
                 add(SheetAction(if (item.isHidden) stringResource(DsRes.string.action_unhide) else stringResource(DsRes.string.action_hide), Icons.Filled.Close) { onEvent(ProfileEvent.ToggleHidden(item)) })
             }
             add(SheetAction(stringResource(DsRes.string.action_go_to_subreddit, subreddit), Icons.AutoMirrored.Filled.ArrowForward) { onEvent(ProfileEvent.OpenSubreddit(subreddit)) })
-            add(SheetAction(stringResource(DsRes.string.action_open_in_browser), Icons.AutoMirrored.Filled.ExitToApp) { uriHandler.openUri("https://www.reddit.com$permalink") })
+            add(SheetAction(stringResource(DsRes.string.action_open_in_browser), Icons.AutoMirrored.Filled.ExitToApp) { uriHandler.openUri(webUrlOf(permalink)) })
         }
     }
 }

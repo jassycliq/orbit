@@ -15,7 +15,9 @@ import com.jassycliq.orbit.core.model.FeedFilters
 import com.jassycliq.orbit.core.model.JumpHorizontal
 import com.jassycliq.orbit.core.model.JumpMode
 import com.jassycliq.orbit.core.model.JumpVertical
+import com.jassycliq.orbit.core.model.CommentsTheme
 import com.jassycliq.orbit.core.model.LongSwipeTrigger
+import com.jassycliq.orbit.core.model.SourceKind
 import com.jassycliq.orbit.data.platform.SecretCipher
 import com.jassycliq.orbit.data.platform.encryptLegacySecrets
 import com.jassycliq.orbit.data.platform.open
@@ -48,6 +50,8 @@ internal class DataStoreSettingsRepository(
 
     override val credentials: Flow<ApiCredentials> = dataStore.data.map { prefs ->
         ApiCredentials(
+            source = enumOrNull<SourceKind>(prefs[DATA_SOURCE]) ?: SourceKind.Reddit,
+            lemmyInstance = prefs[LEMMY_INSTANCE].orEmpty(),
             redditClientId = cipher.open(prefs[REDDIT_CLIENT_ID]).orEmpty(),
             redditRedirectUri = prefs[REDDIT_REDIRECT_URI] ?: ApiCredentials.DEFAULT_REDIRECT_URI,
             redditUserAgent = prefs[REDDIT_USER_AGENT].orEmpty(),
@@ -71,6 +75,7 @@ internal class DataStoreSettingsRepository(
             showMediaProgress = this[SHOW_MEDIA_PROGRESS] ?: d.showMediaProgress,
             dynamicColor = this[DYNAMIC_COLOR] ?: d.dynamicColor,
             pureBlack = this[PURE_BLACK] ?: d.pureBlack,
+            commentsTheme = enumOrNull<CommentsTheme>(this[COMMENTS_THEME]) ?: d.commentsTheme,
             longSwipeTrigger = enumOrNull<LongSwipeTrigger>(this[LONG_SWIPE_TRIGGER]) ?: d.longSwipeTrigger,
             openYouTubeInApp = this[OPEN_YOUTUBE_IN_APP] ?: d.openYouTubeInApp,
             smartRotationLock = this[SMART_ROTATION_LOCK] ?: d.smartRotationLock,
@@ -145,6 +150,8 @@ internal class DataStoreSettingsRepository(
 
     override suspend fun updateCredentials(credentials: ApiCredentials) {
         dataStore.edit { prefs ->
+            prefs[DATA_SOURCE] = credentials.source.name
+            prefs[LEMMY_INSTANCE] = credentials.lemmyInstance.trim()
             prefs.putSecret(REDDIT_CLIENT_ID, credentials.redditClientId.trim())
             prefs[REDDIT_REDIRECT_URI] = credentials.redditRedirectUri.trim().ifBlank { ApiCredentials.DEFAULT_REDIRECT_URI }
             prefs[REDDIT_USER_AGENT] = credentials.redditUserAgent.trim()
@@ -165,6 +172,7 @@ internal class DataStoreSettingsRepository(
             prefs[SHOW_MEDIA_PROGRESS] = next.showMediaProgress
             prefs[DYNAMIC_COLOR] = next.dynamicColor
             prefs[PURE_BLACK] = next.pureBlack
+            prefs[COMMENTS_THEME] = next.commentsTheme.name
             prefs[LONG_SWIPE_TRIGGER] = next.longSwipeTrigger.name
             prefs[OPEN_YOUTUBE_IN_APP] = next.openYouTubeInApp
             prefs[SMART_ROTATION_LOCK] = next.smartRotationLock
@@ -179,6 +187,8 @@ internal class DataStoreSettingsRepository(
         val REDDIT_CLIENT_ID = stringPreferencesKey("reddit_client_id")
         val REDDIT_REDIRECT_URI = stringPreferencesKey("reddit_redirect_uri")
         val REDDIT_USER_AGENT = stringPreferencesKey("reddit_user_agent")
+        val DATA_SOURCE = stringPreferencesKey("data_source")
+        val LEMMY_INSTANCE = stringPreferencesKey("lemmy_instance")
         val IMGUR_CLIENT_ID = stringPreferencesKey("imgur_client_id")
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val POST_LAYOUT = stringPreferencesKey("post_layout")
@@ -189,6 +199,7 @@ internal class DataStoreSettingsRepository(
         val AUTOPLAY_MODE = stringPreferencesKey("autoplay_mode")
         val DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color")
         val PURE_BLACK = booleanPreferencesKey("pure_black")
+        val COMMENTS_THEME = stringPreferencesKey("comments_theme")
         val LONG_SWIPE_TRIGGER = stringPreferencesKey("long_swipe_trigger")
         val SHOW_MEDIA_PROGRESS = booleanPreferencesKey("show_media_progress")
         val OPEN_YOUTUBE_IN_APP = booleanPreferencesKey("open_youtube_in_app")

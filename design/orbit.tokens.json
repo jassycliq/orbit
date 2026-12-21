@@ -998,6 +998,181 @@
             "hex": "#D792E7"
           }
         }
+      },
+      "ocean1": {
+        "$description": "Ocean comment rail, depth 1. OKLCH hue 165, chroma up to 0.12. Keys are HCT-style tones (CIELAB L*).",
+        "55": {
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [
+              0.5973,
+              0.12,
+              165
+            ],
+            "hex": "#18956D"
+          }
+        },
+        "70": {
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [
+              0.7266,
+              0.12,
+              165
+            ],
+            "hex": "#4FBE94"
+          }
+        }
+      },
+      "ocean2": {
+        "$description": "Ocean comment rail, depth 2. OKLCH hue 190, chroma up to 0.12. Keys are HCT-style tones (CIELAB L*).",
+        "55": {
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [
+              0.5998,
+              0.102,
+              190
+            ],
+            "hex": "#0A938E"
+          }
+        },
+        "70": {
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [
+              0.7269,
+              0.12,
+              190
+            ],
+            "hex": "#22BEB7"
+          }
+        }
+      },
+      "ocean3": {
+        "$description": "Ocean comment rail, depth 3. OKLCH hue 215, chroma up to 0.12. Keys are HCT-style tones (CIELAB L*).",
+        "55": {
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [
+              0.6027,
+              0.106,
+              215
+            ],
+            "hex": "#0390A8"
+          }
+        },
+        "70": {
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [
+              0.7307,
+              0.12,
+              215
+            ],
+            "hex": "#2CBAD7"
+          }
+        }
+      },
+      "ocean4": {
+        "$description": "Ocean comment rail, depth 4. OKLCH hue 240, chroma up to 0.12. Keys are HCT-style tones (CIELAB L*).",
+        "55": {
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [
+              0.6081,
+              0.12,
+              240
+            ],
+            "hex": "#2E8BC3"
+          }
+        },
+        "70": {
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [
+              0.737,
+              0.12,
+              240
+            ],
+            "hex": "#5BB3EE"
+          }
+        }
+      },
+      "ocean5": {
+        "$description": "Ocean comment rail, depth 5. OKLCH hue 265, chroma up to 0.12. Keys are HCT-style tones (CIELAB L*).",
+        "55": {
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [
+              0.6153,
+              0.12,
+              265
+            ],
+            "hex": "#6182CD"
+          }
+        },
+        "70": {
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [
+              0.744,
+              0.12,
+              265
+            ],
+            "hex": "#87AAF8"
+          }
+        }
+      },
+      "ocean6": {
+        "$description": "Ocean comment rail, depth 6. OKLCH hue 290, chroma up to 0.12. Keys are HCT-style tones (CIELAB L*).",
+        "55": {
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [
+              0.6214,
+              0.12,
+              290
+            ],
+            "hex": "#8679CA"
+          }
+        },
+        "70": {
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [
+              0.7502,
+              0.12,
+              290
+            ],
+            "hex": "#ADA0F5"
+          }
+        }
+      },
+      "ocean7": {
+        "$description": "Ocean comment rail, depth 7. OKLCH hue 315, chroma up to 0.12. Keys are HCT-style tones (CIELAB L*).",
+        "55": {
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [
+              0.6255,
+              0.12,
+              315
+            ],
+            "hex": "#A370B9"
+          }
+        },
+        "70": {
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [
+              0.7545,
+              0.12,
+              315
+            ],
+            "hex": "#CC98E4"
+          }
+        }
       }
     },
     "scheme": {
@@ -1725,6 +1900,104 @@
         "rail7": {
           "$value": "{color.palette.rail7.55}",
           "$description": "Thread rail for comment depth 7 (wraps after 7).",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.light.surface}",
+                  "min": 3.0
+                }
+              ]
+            }
+          }
+        },
+        "oceanRail1": {
+          "$value": "{color.palette.ocean1.55}",
+          "$description": "Thread rail for comment depth 1 in the Ocean comments theme (wraps after 7).",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.light.surface}",
+                  "min": 3.0
+                }
+              ]
+            }
+          }
+        },
+        "oceanRail2": {
+          "$value": "{color.palette.ocean2.55}",
+          "$description": "Thread rail for comment depth 2 in the Ocean comments theme (wraps after 7).",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.light.surface}",
+                  "min": 3.0
+                }
+              ]
+            }
+          }
+        },
+        "oceanRail3": {
+          "$value": "{color.palette.ocean3.55}",
+          "$description": "Thread rail for comment depth 3 in the Ocean comments theme (wraps after 7).",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.light.surface}",
+                  "min": 3.0
+                }
+              ]
+            }
+          }
+        },
+        "oceanRail4": {
+          "$value": "{color.palette.ocean4.55}",
+          "$description": "Thread rail for comment depth 4 in the Ocean comments theme (wraps after 7).",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.light.surface}",
+                  "min": 3.0
+                }
+              ]
+            }
+          }
+        },
+        "oceanRail5": {
+          "$value": "{color.palette.ocean5.55}",
+          "$description": "Thread rail for comment depth 5 in the Ocean comments theme (wraps after 7).",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.light.surface}",
+                  "min": 3.0
+                }
+              ]
+            }
+          }
+        },
+        "oceanRail6": {
+          "$value": "{color.palette.ocean6.55}",
+          "$description": "Thread rail for comment depth 6 in the Ocean comments theme (wraps after 7).",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.light.surface}",
+                  "min": 3.0
+                }
+              ]
+            }
+          }
+        },
+        "oceanRail7": {
+          "$value": "{color.palette.ocean7.55}",
+          "$description": "Thread rail for comment depth 7 in the Ocean comments theme (wraps after 7).",
           "$extensions": {
             "com.jassycliq.orbit": {
               "contrast": [
@@ -2490,6 +2763,104 @@
             }
           }
         },
+        "oceanRail1": {
+          "$value": "{color.palette.ocean1.70}",
+          "$description": "Thread rail for comment depth 1 in the Ocean comments theme (wraps after 7).",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.dark.surface}",
+                  "min": 3.0
+                }
+              ]
+            }
+          }
+        },
+        "oceanRail2": {
+          "$value": "{color.palette.ocean2.70}",
+          "$description": "Thread rail for comment depth 2 in the Ocean comments theme (wraps after 7).",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.dark.surface}",
+                  "min": 3.0
+                }
+              ]
+            }
+          }
+        },
+        "oceanRail3": {
+          "$value": "{color.palette.ocean3.70}",
+          "$description": "Thread rail for comment depth 3 in the Ocean comments theme (wraps after 7).",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.dark.surface}",
+                  "min": 3.0
+                }
+              ]
+            }
+          }
+        },
+        "oceanRail4": {
+          "$value": "{color.palette.ocean4.70}",
+          "$description": "Thread rail for comment depth 4 in the Ocean comments theme (wraps after 7).",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.dark.surface}",
+                  "min": 3.0
+                }
+              ]
+            }
+          }
+        },
+        "oceanRail5": {
+          "$value": "{color.palette.ocean5.70}",
+          "$description": "Thread rail for comment depth 5 in the Ocean comments theme (wraps after 7).",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.dark.surface}",
+                  "min": 3.0
+                }
+              ]
+            }
+          }
+        },
+        "oceanRail6": {
+          "$value": "{color.palette.ocean6.70}",
+          "$description": "Thread rail for comment depth 6 in the Ocean comments theme (wraps after 7).",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.dark.surface}",
+                  "min": 3.0
+                }
+              ]
+            }
+          }
+        },
+        "oceanRail7": {
+          "$value": "{color.palette.ocean7.70}",
+          "$description": "Thread rail for comment depth 7 in the Ocean comments theme (wraps after 7).",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.dark.surface}",
+                  "min": 3.0
+                }
+              ]
+            }
+          }
+        },
         "onSurfaceRead": {
           "$value": "{color.palette.neutral.65}",
           "$description": "Title of a post you have already read: dimmer than onSurface, still readable.",
@@ -3233,6 +3604,104 @@
         "rail7": {
           "$value": "{color.palette.rail7.70}",
           "$description": "Thread rail for comment depth 7 (wraps after 7).",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.darkPureBlack.surface}",
+                  "min": 3.0
+                }
+              ]
+            }
+          }
+        },
+        "oceanRail1": {
+          "$value": "{color.palette.ocean1.70}",
+          "$description": "Thread rail for comment depth 1 in the Ocean comments theme (wraps after 7).",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.darkPureBlack.surface}",
+                  "min": 3.0
+                }
+              ]
+            }
+          }
+        },
+        "oceanRail2": {
+          "$value": "{color.palette.ocean2.70}",
+          "$description": "Thread rail for comment depth 2 in the Ocean comments theme (wraps after 7).",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.darkPureBlack.surface}",
+                  "min": 3.0
+                }
+              ]
+            }
+          }
+        },
+        "oceanRail3": {
+          "$value": "{color.palette.ocean3.70}",
+          "$description": "Thread rail for comment depth 3 in the Ocean comments theme (wraps after 7).",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.darkPureBlack.surface}",
+                  "min": 3.0
+                }
+              ]
+            }
+          }
+        },
+        "oceanRail4": {
+          "$value": "{color.palette.ocean4.70}",
+          "$description": "Thread rail for comment depth 4 in the Ocean comments theme (wraps after 7).",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.darkPureBlack.surface}",
+                  "min": 3.0
+                }
+              ]
+            }
+          }
+        },
+        "oceanRail5": {
+          "$value": "{color.palette.ocean5.70}",
+          "$description": "Thread rail for comment depth 5 in the Ocean comments theme (wraps after 7).",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.darkPureBlack.surface}",
+                  "min": 3.0
+                }
+              ]
+            }
+          }
+        },
+        "oceanRail6": {
+          "$value": "{color.palette.ocean6.70}",
+          "$description": "Thread rail for comment depth 6 in the Ocean comments theme (wraps after 7).",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.darkPureBlack.surface}",
+                  "min": 3.0
+                }
+              ]
+            }
+          }
+        },
+        "oceanRail7": {
+          "$value": "{color.palette.ocean7.70}",
+          "$description": "Thread rail for comment depth 7 in the Ocean comments theme (wraps after 7).",
           "$extensions": {
             "com.jassycliq.orbit": {
               "contrast": [

@@ -3,6 +3,7 @@ package com.jassycliq.orbit.feature.feed
 import com.jassycliq.orbit.core.model.FeedSort
 import com.jassycliq.orbit.core.model.Post
 import com.jassycliq.orbit.core.model.SourceCapabilities
+import com.jassycliq.orbit.core.model.SourceRequirement
 import com.jassycliq.orbit.core.model.TimeRange
 import com.jassycliq.orbit.data.settings.AppearanceSettings
 import com.jassycliq.orbit.data.settings.FeedSettings
@@ -23,6 +24,8 @@ data class FeedState(
     val error: String?,
     /** Set when the feed can't load until this data source's keys are added (Settings › API keys). */
     val missingKeyFor: String? = null,
+    /** What that source is missing: a key, or which server to use. */
+    val missingRequirement: SourceRequirement = SourceRequirement.ClientId,
     val appearance: AppearanceSettings,
     /** This feed's post size ("Post Size Per Subreddit", falling back to the app-wide default). */
     val layout: PostLayout,

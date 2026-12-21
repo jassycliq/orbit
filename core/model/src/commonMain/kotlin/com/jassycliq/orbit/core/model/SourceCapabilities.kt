@@ -17,6 +17,8 @@ data class SourceCapabilities(
     val timeRanges: List<TimeRange>,
     val profileSections: List<ProfileSection>,
     val inboxBoxes: List<InboxBox>,
+    /** How a user signs in to this source. */
+    val signIn: SignInMethod = SignInMethod.OAuth,
 ) {
     operator fun contains(feature: SourceFeature): Boolean = feature in features
 
@@ -35,6 +37,15 @@ data class SourceCapabilities(
             inboxBoxes = InboxBox.entries,
         )
     }
+}
+
+/** How a source signs users in. */
+enum class SignInMethod {
+    /** A consent page in a browser (Reddit). */
+    OAuth,
+
+    /** Username and password (plus a 2FA code when the account has one), sent to the source (Lemmy). */
+    Password,
 }
 
 /** One thing a data source may or may not support. See [SourceCapabilities]. */

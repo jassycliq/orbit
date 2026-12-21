@@ -16,6 +16,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.input.VisualTransformation
 
 /** The looks an [OrbitTextField] comes in. */
 enum class OrbitTextFieldStyle {
@@ -31,7 +32,8 @@ enum class OrbitTextFieldStyle {
 
 /**
  * Orbit's one text field. Label, placeholder, prefix and supporting text are plain strings so the type
- * scale stays consistent; [trailing] is a slot for an inline action such as Add.
+ * scale stays consistent; [trailing] is a slot for an inline action such as Add. Pass a
+ * [visualTransformation] to mask a password.
  */
 @Composable
 fun OrbitTextField(
@@ -52,6 +54,7 @@ fun OrbitTextField(
     maxLines: Int = if (singleLine) 1 else Int.MAX_VALUE,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
+    visualTransformation: VisualTransformation = VisualTransformation.None,
 ) {
     val slots = Slots(label, placeholder, prefix, supportingText, leadingIcon)
     if (style == OrbitTextFieldStyle.Borderless) {
@@ -60,6 +63,7 @@ fun OrbitTextField(
             textStyle = MaterialTheme.typography.bodyLarge, label = slots.label, placeholder = slots.placeholder,
             leadingIcon = slots.leading, trailingIcon = trailing, prefix = slots.prefix, supportingText = slots.supporting,
             isError = isError, keyboardOptions = keyboardOptions, keyboardActions = keyboardActions,
+            visualTransformation = visualTransformation,
             singleLine = singleLine, maxLines = maxLines, minLines = minLines, colors = borderlessColors(),
         )
     } else {
@@ -68,6 +72,7 @@ fun OrbitTextField(
             textStyle = MaterialTheme.typography.bodyLarge, label = slots.label, placeholder = slots.placeholder,
             leadingIcon = slots.leading, trailingIcon = trailing, prefix = slots.prefix, supportingText = slots.supporting,
             isError = isError, keyboardOptions = keyboardOptions, keyboardActions = keyboardActions,
+            visualTransformation = visualTransformation,
             singleLine = singleLine, maxLines = maxLines, minLines = minLines, shape = style.shape(),
         )
     }
@@ -93,6 +98,7 @@ fun OrbitTextField(
     maxLines: Int = if (singleLine) 1 else Int.MAX_VALUE,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
+    visualTransformation: VisualTransformation = VisualTransformation.None,
 ) {
     val slots = Slots(label, placeholder, prefix, supportingText, leadingIcon)
     if (style == OrbitTextFieldStyle.Borderless) {
@@ -101,6 +107,7 @@ fun OrbitTextField(
             textStyle = MaterialTheme.typography.bodyLarge, label = slots.label, placeholder = slots.placeholder,
             leadingIcon = slots.leading, trailingIcon = trailing, prefix = slots.prefix, supportingText = slots.supporting,
             isError = isError, keyboardOptions = keyboardOptions, keyboardActions = keyboardActions,
+            visualTransformation = visualTransformation,
             singleLine = singleLine, maxLines = maxLines, minLines = minLines, colors = borderlessColors(),
         )
     } else {
@@ -109,6 +116,7 @@ fun OrbitTextField(
             textStyle = MaterialTheme.typography.bodyLarge, label = slots.label, placeholder = slots.placeholder,
             leadingIcon = slots.leading, trailingIcon = trailing, prefix = slots.prefix, supportingText = slots.supporting,
             isError = isError, keyboardOptions = keyboardOptions, keyboardActions = keyboardActions,
+            visualTransformation = visualTransformation,
             singleLine = singleLine, maxLines = maxLines, minLines = minLines, shape = style.shape(),
         )
     }

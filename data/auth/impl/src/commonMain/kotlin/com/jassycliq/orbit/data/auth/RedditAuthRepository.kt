@@ -8,12 +8,15 @@ import com.jassycliq.orbit.core.coroutines.AppCoroutineScope
 import com.jassycliq.orbit.core.model.Accounts
 import com.jassycliq.orbit.core.model.ApiCredentials
 import com.jassycliq.orbit.core.model.AuthState
+import com.jassycliq.orbit.core.model.SourceKind
 import com.jassycliq.orbit.data.platform.SecretCipher
 import com.jassycliq.orbit.data.platform.isEncryptedSecret
 import com.jassycliq.orbit.data.platform.open
 import com.jassycliq.orbit.data.settings.SettingsRepository
+import com.jassycliq.orbit.data.source.SourceKey
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import io.ktor.client.HttpClient
@@ -48,7 +51,8 @@ import kotlinx.serialization.json.Json
 @OptIn(ExperimentalTime::class)
 @Inject
 @SingleIn(AppScope::class)
-@ContributesBinding(AppScope::class, binding = dev.zacsweers.metro.binding<AuthRepository>())
+@ContributesIntoMap(AppScope::class, binding = dev.zacsweers.metro.binding<AuthRepository>())
+@SourceKey(SourceKind.Reddit)
 @ContributesBinding(AppScope::class, binding = dev.zacsweers.metro.binding<AccessTokenProvider>())
 internal class RedditAuthRepository(
     private val httpClient: HttpClient,

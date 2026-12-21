@@ -2,6 +2,7 @@ package com.jassycliq.orbit.feature.settings
 
 import androidx.compose.runtime.Composable
 import com.jassycliq.orbit.core.model.AutoplayMode
+import com.jassycliq.orbit.core.model.CommentsTheme
 import com.jassycliq.orbit.core.model.JumpHorizontal
 import com.jassycliq.orbit.core.model.JumpMode
 import com.jassycliq.orbit.core.model.JumpVertical
@@ -11,6 +12,8 @@ import com.jassycliq.orbit.feature.settings.resources.Res
 import com.jassycliq.orbit.feature.settings.resources.autoplay_always
 import com.jassycliq.orbit.feature.settings.resources.autoplay_never
 import com.jassycliq.orbit.feature.settings.resources.autoplay_wifi_only
+import com.jassycliq.orbit.feature.settings.resources.comments_theme_ocean
+import com.jassycliq.orbit.feature.settings.resources.comments_theme_spectrum
 import com.jassycliq.orbit.feature.settings.resources.jump_bottom
 import com.jassycliq.orbit.feature.settings.resources.jump_center
 import com.jassycliq.orbit.feature.settings.resources.jump_left
@@ -78,5 +81,13 @@ fun JumpVertical.label(): String = stringResource(
         JumpVertical.Top -> Res.string.jump_top
         JumpVertical.Middle -> Res.string.jump_middle
         JumpVertical.Bottom -> Res.string.jump_bottom
+    },
+)
+
+@Composable
+fun CommentsTheme.label(): String = stringResource(
+    when (this) {
+        CommentsTheme.Spectrum -> Res.string.comments_theme_spectrum
+        CommentsTheme.Ocean -> Res.string.comments_theme_ocean
     },
 )

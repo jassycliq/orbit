@@ -19,6 +19,8 @@ import com.jassycliq.orbit.core.designsystem.resources.sort_hot
 import com.jassycliq.orbit.core.designsystem.resources.sort_new
 import com.jassycliq.orbit.core.designsystem.resources.sort_rising
 import com.jassycliq.orbit.core.designsystem.resources.sort_top
+import com.jassycliq.orbit.core.designsystem.resources.source_lemmy
+import com.jassycliq.orbit.core.designsystem.resources.source_reddit
 import com.jassycliq.orbit.core.designsystem.resources.time_range_all
 import com.jassycliq.orbit.core.designsystem.resources.time_range_day
 import com.jassycliq.orbit.core.designsystem.resources.time_range_hour
@@ -29,6 +31,7 @@ import com.jassycliq.orbit.core.model.CommentSort
 import com.jassycliq.orbit.core.model.FeedSort
 import com.jassycliq.orbit.core.model.ProfileSection
 import com.jassycliq.orbit.core.model.ProfileSort
+import com.jassycliq.orbit.core.model.SourceKind
 import com.jassycliq.orbit.core.model.TimeRange
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
@@ -85,6 +88,14 @@ val ProfileSection.labelRes: StringResource
         ProfileSection.Friends -> Res.string.profile_section_friends
         ProfileSection.RecentlyRead -> Res.string.profile_section_recently_read
     }
+
+val SourceKind.labelRes: StringResource
+    get() = when (this) {
+        SourceKind.Reddit -> Res.string.source_reddit
+        SourceKind.Lemmy -> Res.string.source_lemmy
+    }
+
+@Composable fun SourceKind.label(): String = stringResource(labelRes)
 
 @Composable fun FeedSort.label(): String = stringResource(labelRes)
 

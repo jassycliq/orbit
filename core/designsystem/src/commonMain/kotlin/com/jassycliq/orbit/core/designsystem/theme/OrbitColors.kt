@@ -7,6 +7,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import com.jassycliq.orbit.core.designsystem.tokens.OrbitColorSchemeTokens
 import com.jassycliq.orbit.core.designsystem.tokens.OrbitTokens
+import com.jassycliq.orbit.core.model.CommentsTheme
 
 /**
  * Orbit's semantic colors that Material's scheme doesn't have: vote states, swipe actions, comment thread
@@ -27,7 +28,7 @@ class OrbitExtendedColors(
     val onCollapse: Color,
     /** Title of a post that has been read: dimmer than `onSurface` but still 4.5:1 on `surface`. */
     val onSurfaceRead: Color,
-    /** Colored indentation rails, one per depth (wraps), like Apollo's threaded comments. */
+    /** Colored indentation rails, one per depth (wraps), like Apollo's threaded comments; set by the [CommentsTheme]. */
     val threadRails: List<Color>,
 ) {
     fun rail(depth: Int): Color = threadRails[(depth - 1).coerceAtLeast(0) % threadRails.size]
@@ -43,7 +44,7 @@ class OrbitExtendedColors(
     }
 }
 
-internal fun OrbitColorSchemeTokens.toExtendedColors() = OrbitExtendedColors(
+internal fun OrbitColorSchemeTokens.toExtendedColors(commentsTheme: CommentsTheme = CommentsTheme.Spectrum) = OrbitExtendedColors(
     upvote = upvote,
     onUpvote = onUpvote,
     downvote = downvote,
@@ -55,7 +56,10 @@ internal fun OrbitColorSchemeTokens.toExtendedColors() = OrbitExtendedColors(
     collapse = collapse,
     onCollapse = onCollapse,
     onSurfaceRead = onSurfaceRead,
-    threadRails = listOf(rail1, rail2, rail3, rail4, rail5, rail6, rail7),
+    threadRails = when (commentsTheme) {
+        CommentsTheme.Spectrum -> listOf(rail1, rail2, rail3, rail4, rail5, rail6, rail7)
+        CommentsTheme.Ocean -> listOf(oceanRail1, oceanRail2, oceanRail3, oceanRail4, oceanRail5, oceanRail6, oceanRail7)
+    },
 )
 
 /** Light-theme colors, used outside an [OrbitTheme] (previews, tests). */

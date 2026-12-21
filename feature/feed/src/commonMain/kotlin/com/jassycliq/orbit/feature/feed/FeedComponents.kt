@@ -60,6 +60,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.jassycliq.orbit.core.designsystem.components.OrbitTextLink
 import com.jassycliq.orbit.core.designsystem.components.ActionSheetButton
 import com.jassycliq.orbit.core.designsystem.components.EmptyState
 import com.jassycliq.orbit.core.designsystem.components.ErrorState
@@ -288,7 +289,12 @@ fun FeedListPane(state: FeedState, listState: LazyListState, twoPane: Boolean, m
             when (kind) {
                 FeedBody.Loading -> LoadingState(Modifier.padding(padding))
                 FeedBody.MissingKey ->
-                    MissingApiKeyState(state.missingKeyFor.orEmpty(), onOpenApiKeys = { state.eventSink(FeedEvent.OpenApiKeys) }, modifier = Modifier.padding(padding))
+                    MissingApiKeyState(
+                        serviceName = state.missingKeyFor.orEmpty(),
+                        onOpenApiKeys = { state.eventSink(FeedEvent.OpenApiKeys) },
+                        requirement = state.missingRequirement,
+                        modifier = Modifier.padding(padding),
+                    )
                 FeedBody.Error ->
                     ErrorState(state.error.orEmpty(), onRetry = { state.eventSink(FeedEvent.Refresh) }, modifier = Modifier.padding(padding))
                 FeedBody.Posts -> OrbitPullToRefresh(
@@ -579,19 +585,15 @@ private fun PostFooter(post: Post, menu: PostMenuOptions, onEvent: (FeedEvent) -
 private fun PostMeta(post: Post, showSubreddit: Boolean = true, subredditSource: Any? = null, onSubredditClick: (() -> Unit)? = null) {
     val now = Clock.System.now().epochSeconds
     Row(horizontalArrangement = Arrangement.spacedBy(Dimens.space4), verticalAlignment = Alignment.CenterVertically) {
-        if (showSubreddit) {
-            Text(
-                "r/${post.subreddit}",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = if (onSubredditClick != null) {
-                    Modifier
-                        .orbitSharedBounds(SubredditNameKey(post.subreddit), source = subredditSource)
-                        .throttledClickable(onClick = onSubredditClick)
-                } else {
-                    Modifier
-                },
+        if (showSubreddit && onSubredditClick != null) {
+            // Inline reach (AUDIT T2): a tap beside the link opens the post, not the subreddit.
+            OrbitTextLink(
+                text = "r/${post.subreddit}",
+                textModifier = Modifier.orbitSharedBounds(SubredditNameKey(post.subreddit), source = subredditSource),
+                onClick = onSubredditClick,
             )
+        } else if (showSubreddit) {
+            Text("r/${post.subreddit}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
         }
         Text(
             "· ${post.author} · ${relativeAge(post.createdUtcSeconds, now)} · ${compactCount(post.commentCount)} 💬",
@@ -645,7 +647,7 @@ private fun PostOverflowMenu(post: Post, menu: PostMenuOptions, onEvent: (FeedEv
                 add(SheetAction(stringResource(Res.string.filter_named_subreddit, post.subreddit), Icons.Filled.Clear) { onEvent(FeedEvent.SetSubredditFiltered(post.subreddit, filtered = true)) })
             }
             add(SheetAction(stringResource(DsRes.string.action_go_to_subreddit, post.subreddit), Icons.AutoMirrored.Filled.ArrowForward) { onEvent(FeedEvent.OpenSubreddit(post.subreddit)) })
-            add(SheetAction(stringResource(DsRes.string.action_open_in_browser), Icons.AutoMirrored.Filled.ExitToApp) { uriHandler.openUri("https://www.reddit.com${post.permalink}") })
+            add(SheetAction(stringResource(DsRes.string.action_open_in_browser), Icons.AutoMirrored.Filled.ExitToApp) { uriHandler.openUri(post.webUrl) })
         }
     }
 }

@@ -1,5 +1,6 @@
 plugins {
     id("orbit.feature")
+    id("orbit.screenshots")
 }
 
 kotlin {

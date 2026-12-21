@@ -18,8 +18,14 @@ tags:
 # Switching tabs and back keeps the Settings stack.
 - tapOn: "Search"
 - assertVisible: "Search or go to a subreddit"
-- tapOn: "Settings"
-- assertVisible: "Stored only on this device"
+# The Settings tab was tapped moments ago and tabs throttle repeat taps (throttleFirst, 400 ms), so this tap can
+# land inside that window on a fast run: retry it, tapping the bar item by position (Settings is the last item).
+- retry:
+    maxRetries: 3
+    commands:
+      - tapOn:
+          point: "90%,98%"
+      - assertVisible: "Stored only on this device"
 # Back pops inside the tab first...
 - back
 - assertVisible: "Add your Reddit client ID to sign in"

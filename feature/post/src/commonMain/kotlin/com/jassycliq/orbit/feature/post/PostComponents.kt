@@ -8,6 +8,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -55,6 +57,8 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.jassycliq.orbit.core.designsystem.components.LinkReach
+import com.jassycliq.orbit.core.designsystem.components.OrbitTextLink
 import com.jassycliq.orbit.core.designsystem.components.ActionSheet
 import com.jassycliq.orbit.core.designsystem.components.ActionSheetButton
 import com.jassycliq.orbit.core.designsystem.components.LocalClickThrottleWindow
@@ -155,35 +159,36 @@ fun PostHeader(
             fontWeight = FontWeight.SemiBold,
             modifier = Modifier.orbitSharedBounds(PostTitleKey(post.id)),
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(Dimens.space4)) {
+        // Each link has its own 48dp slot (AUDIT T1). The row moves left by a slot's inner padding so the
+        // r/ text still lines up with the title. It wraps at large font sizes.
+        FlowRow(Modifier.offset(x = -Dimens.space8), itemVerticalAlignment = Alignment.CenterVertically) {
             // The r/ and u/ links fly into the title of the feed or profile they open.
             val source = "post:${post.id}"
-            Text(
-                "r/${post.subreddit}",
+            OrbitTextLink(
+                text = "r/${post.subreddit}",
+                reach = LinkReach.Slot,
                 style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier
-                    .orbitSharedBounds(SubredditNameKey(post.subreddit), source = source)
-                    .throttledClickable {
-                        SharedElementSources.claim(SubredditNameKey(post.subreddit), source)
-                        onEvent(PostEvent.OpenSubreddit(post.subreddit))
-                    },
+                textModifier = Modifier.orbitSharedBounds(SubredditNameKey(post.subreddit), source = source),
+                onClick = {
+                    SharedElementSources.claim(SubredditNameKey(post.subreddit), source)
+                    onEvent(PostEvent.OpenSubreddit(post.subreddit))
+                },
             )
             Text(
                 "·",
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Text(
-                "u/${post.author}",
+            OrbitTextLink(
+                text = "u/${post.author}",
+                reach = LinkReach.Slot,
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier
-                    .orbitSharedBounds(UserNameKey(post.author), source = source)
-                    .throttledClickable {
-                        SharedElementSources.claim(UserNameKey(post.author), source)
-                        onEvent(PostEvent.OpenUser(post.author))
-                    },
+                textModifier = Modifier.orbitSharedBounds(UserNameKey(post.author), source = source),
+                onClick = {
+                    SharedElementSources.claim(UserNameKey(post.author), source)
+                    onEvent(PostEvent.OpenUser(post.author))
+                },
             )
             Text(
                 "· ${relativeAge(post.createdUtcSeconds, now)}",
@@ -343,17 +348,17 @@ fun CommentItem(
                     verticalArrangement = Arrangement.spacedBy(Dimens.space4),
                 ) {
                     Row(horizontalArrangement = Arrangement.spacedBy(Dimens.space4), verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            comment.author,
+                        // Inline reach (AUDIT T2): a tap beside the name collapses the comment instead.
+                        OrbitTextLink(
+                            text = comment.author,
                             style = MaterialTheme.typography.labelLarge,
                             color = if (comment.isSubmitter) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                             fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier
-                                .orbitSharedBounds(UserNameKey(comment.author), source = "comment:${comment.id}")
-                                .throttledClickable {
-                                    SharedElementSources.claim(UserNameKey(comment.author), "comment:${comment.id}")
-                                    onEvent(PostEvent.OpenUser(comment.author))
-                                },
+                            textModifier = Modifier.orbitSharedBounds(UserNameKey(comment.author), source = "comment:${comment.id}"),
+                            onClick = {
+                                SharedElementSources.claim(UserNameKey(comment.author), "comment:${comment.id}")
+                                onEvent(PostEvent.OpenUser(comment.author))
+                            },
                         )
                         Text(
                             "· ${compactCount(comment.score)} · ${relativeAge(comment.createdUtcSeconds, now)}",
@@ -514,7 +519,7 @@ private fun PostHeaderMenu(post: Post, isMine: Boolean, allCollapsed: Boolean, o
             )
             add(SheetAction(stringResource(DsRes.string.action_crosspost), Icons.Filled.Share) { onEvent(PostEvent.Crosspost) })
             add(SheetAction(stringResource(DsRes.string.action_go_to_subreddit, post.subreddit), Icons.AutoMirrored.Filled.ArrowForward) { onEvent(PostEvent.OpenSubreddit(post.subreddit)) })
-            add(SheetAction(stringResource(DsRes.string.action_open_in_browser), Icons.AutoMirrored.Filled.ExitToApp) { uriHandler.openUri("https://www.reddit.com${post.permalink}") })
+            add(SheetAction(stringResource(DsRes.string.action_open_in_browser), Icons.AutoMirrored.Filled.ExitToApp) { uriHandler.openUri(post.webUrl) })
         }
     }
 }

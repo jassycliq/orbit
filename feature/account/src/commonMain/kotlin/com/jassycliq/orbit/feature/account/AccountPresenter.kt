@@ -8,7 +8,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import com.jassycliq.orbit.core.coroutines.PresenterScopes
 import com.jassycliq.orbit.core.designsystem.userMessage
+import com.jassycliq.orbit.core.model.AuthState
 import com.jassycliq.orbit.core.model.ProfileSection
+import com.jassycliq.orbit.core.model.SignInMethod
 import com.jassycliq.orbit.data.auth.AuthRepository
 import com.jassycliq.orbit.data.auth.OAuthLaunchResult
 import com.jassycliq.orbit.data.auth.OAuthLauncher
@@ -50,6 +52,7 @@ class AccountPresenter(
         var working by remember { mutableStateOf(false) }
         var awaitingPaste by remember { mutableStateOf(false) }
         var showSwitcher by remember { mutableStateOf(false) }
+        var addingAccount by remember { mutableStateOf(false) }
         var error by remember { mutableStateOf<String?>(null) }
         val scope = scopes.rememberScope { error = it.userMessage() }
 
@@ -60,10 +63,26 @@ class AccountPresenter(
         }
 
         val capabilities by source.capabilities.collectAsState()
+        val status by source.status.collectAsState()
         val sections = ProfileSection.visibleFor(isSelf = true, available = capabilities.profileSections)
-        return AccountState(authState, accounts, working, awaitingPaste, showSwitcher, error, sections = sections) { event ->
+        val usesPassword = capabilities.signIn == SignInMethod.Password
+        return AccountState(
+            auth = authState,
+            accounts = accounts,
+            isWorking = working,
+            awaitingPastedUrl = awaitingPaste,
+            showSwitcher = showSwitcher,
+            error = error,
+            sections = sections,
+            source = status.kind,
+            signInMethod = capabilities.signIn,
+            showPasswordForm = usesPassword && (authState is AuthState.SignedOut || addingAccount),
+        ) { event ->
             when (event) {
-                AccountEvent.SignIn -> scope.launch(
+                AccountEvent.SignIn -> if (usesPassword) {
+                    showSwitcher = false
+                    addingAccount = true
+                } else scope.launch(
                     onError = {
                         error = it.userMessage(Res.string.account_sign_in_start_failed)
                         working = false
@@ -84,6 +103,14 @@ class AccountPresenter(
                     complete(event.url.trim())
                     working = false
                 }
+                is AccountEvent.SubmitPassword -> scope.launch(onError = { error = it.userMessage(Res.string.account_sign_in_failed); working = false }) {
+                    working = true
+                    auth.signInWithPassword(event.username, event.password, event.twoFactorCode.ifBlank { null })
+                        .onSuccess { addingAccount = false }
+                        .onFailure { error = it.message ?: getString(Res.string.account_sign_in_failed) }
+                    working = false
+                }
+                AccountEvent.CancelPasswordForm -> addingAccount = false
                 AccountEvent.SignOut -> scope.launch { auth.signOut() }
                 AccountEvent.OpenApiKeys -> navigator.goTo(ApiKeysScreen)
                 AccountEvent.DismissError -> error = null
