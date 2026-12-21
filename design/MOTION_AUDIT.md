@@ -81,11 +81,51 @@ Coordinate with the media viewer extras thread, which owns the zoom-from-thumbna
 | --- | --- | --- | --- | --- |
 | M24 | P1 | No code reads `MaterialTheme.motionScheme`. Every animation uses library defaults (`fadeIn()`, `animateColorAsState`, `Animatable.animateTo`) | Pass motion-scheme specs everywhere; add a small `OrbitMotion` helper in `:core:designsystem` if the calls get long | `DESIGN.md` makes the expressive scheme the source of timing; today it isn't used. |
 | M25 | P2 | Reduced motion is unverified | Check with Developer options › Animator duration scale off: springs should settle at once, and hand-driven motion (drags) still follows the finger. Add a Roborazzi run with `MotionDurationScale` 0 for the viewer and feed | The skill's rule: fewer moves, not zero. Fades can stay. |
-| M26 | P3 | Screen pushes use Circuit's gesture decoration | Keep. Feed → post could later use a shared element for the post card, but only after M16 and M17 | Predictive back already works; a shared element is a large change with a small gain. |
+| M26 | P3 | Screen pushes use Circuit's gesture decoration | Keep it as the base transition, with shared elements layered on top (next section) | Predictive back already works and shared elements ride on the same animated scope. |
+
+## Shared element transitions
+
+A Reddit client is mostly "tap a thing, see more of the same thing", so shared elements give the most
+continuity per line of code. The skill's test still applies: an element is shared only when it really is
+the same object on both screens (the same image, the same avatar), and the transition is spatial
+consistency, not decoration.
+
+### Setup (once)
+
+| # | P | Before | After | Why |
+| --- | --- | --- | --- | --- |
+| M27 | P1 | No shared element support | Add `com.slack.circuit:circuit-sharedelements` (same version as Circuit). Wrap `NavigableCircuitContent` in `SharedElementTransitionLayout` in `OrbitNavHost`, so every pushed screen gets the `Navigation` animated scope from the existing gesture decoration | Circuit's shared element API works with its nav decorators, including predictive back, so the back gesture scrubs the shared element. |
+| M28 | P1 | n/a | Put the keys in one small, Compose-free place both sides can see, e.g. `:core:navigation` (`PostMediaKey(postId, index)`, `PostTitleKey(postId)`, `AvatarKey(name)`, `SubredditIconKey(name)`). Features keep depending only on `:screen` and core modules | Keys must match exactly on both screens; defining them in one feature would make the other depend on it and break the module rules. |
+| M29 | P1 | n/a | A `Modifier.orbitSharedElement(key)` helper in `:core:designsystem` that reads `SharedElementTransitionScope` and is a no-op when there's no scope, the window is two-pane (M35), or animations are off | Screens in tests, previews, nested `CircuitContent` and desktop keep working without scopes; one switch covers all the rough edges below. |
+
+### Where to use them
+
+| # | P | From → to | Shared element | Notes |
+| --- | --- | --- | --- | --- |
+| M30 | P1 | Feed / profile / post header thumbnail → media viewer | The image (`sharedElement`, poster frame for videos) | This is Apollo's zoom-from-thumbnail. The media viewer extras thread owns it; it should build on M27–M29 rather than a one-off. Dismissing (M16) should fly back into the thumbnail when the source is still on screen, and fall back to the fly-out when it scrolled away. |
+| M31 | P2 | Feed row → post page (single pane) | Post media preview, and the title with `sharedBounds` | The card "opens" into the post. Keep the title on `sharedBounds` + `resizeMode = ScaleToBounds` so the type size change doesn't reflow mid-flight. |
+| M32 | P2 | Author name / avatar → profile; subreddit chip / icon → subreddit feed; search result → subreddit | Icon or avatar (`sharedElement`); the name text with `sharedBounds` | Ties the header of the new screen to what you tapped. |
+| M33 | P3 | Inbox row → message thread | The row's container (`sharedBounds`) into the thread | Container transform; fine on phones, skipped on tablets where the inbox is two-pane. |
+| M34 | — | Comment → context view, feed → feed (sort change), tab switches | None | Content differs on each side or it's too frequent; a shared element would morph unrelated things. |
+
+### Rough edges (adaptive and otherwise)
+
+| # | P | Problem | Rule |
+| --- | --- | --- | --- |
+| M35 | P1 | Two-pane (tablets, unfolded foldables, desktop): Feed, Profile and Inbox open the detail in a `ListDetailPaneScaffold` pane through `CircuitContent`, not a navigator push. The source row stays visible, so there is nothing to travel from, and the nested content has no `Navigation` scope | No shared element between list and detail panes; `AnimatedPane`'s own motion covers it. Shared elements stay for screens pushed on the root navigator (media viewer, profiles, subreddits), which cover the whole window even on tablets. |
+| M36 | P1 | Fold, unfold or rotate during a transition: the window class flips between one and two panes mid-flight, and the source bounds are stale | Key the `orbitSharedElement` switch on the current pane count, and let the transition finish as a plain crossfade when the posture changes (the source is gone anyway). Test on the foldable and tablet emulator profiles. |
+| M37 | P1 | Post opened in the detail pane opens the media viewer: the source thumbnail lives in the nested pane | Supported if the root `SharedElementTransitionLayout` scope reaches into the nested `CircuitContent`; verify, and fall back to no shared element if it doesn't. |
+| M38 | P2 | Coming back to a feed that scrolled or reloaded: the source row may be off screen or gone | Restore the list position before the return transition starts (the list state is already saved); if the key isn't laid out, there's no match and Compose just fades. Never force-scroll to find it. |
+| M39 | P2 | Inline video: a `SurfaceView` can't be drawn in the transition overlay | Share the poster image, not the video surface; start the viewer's player after the transition settles (it already resumes from the feed position). |
+| M40 | P2 | Blurred NSFW/spoiler thumbnails | Share the blurred image only into screens that show it blurred; when the viewer reveals it, crossfade instead. |
+| M41 | P2 | Text between different styles (title in feed vs. post page) | `sharedBounds` with `ScaleToBounds`, never `sharedElement` on text, or it reflows each frame. |
+| M42 | P3 | Screenshot tests | Roborazzi renders the resting states, which don't change. Add one test per transition that pauses the clock mid-transition, on phone and tablet sizes. |
 
 ## Suggested order
 
 1. M24, then M1, M8, M16, M17 (the P1s), which need one pass over `:core:designsystem`, `:feature:feed`
    and `:feature:media`.
 2. The swipe and comment P2s (M3 to M6, M12, M13).
-3. The rest as polish, each with an updated Roborazzi screenshot where the resting state changes.
+3. Shared elements: M27–M29 setup with the two-pane switch (M35, M36), then the media viewer (M30, with
+   the media thread), then post, profile and subreddit (M31, M32).
+4. The rest as polish, each with an updated Roborazzi screenshot where the resting state changes.
