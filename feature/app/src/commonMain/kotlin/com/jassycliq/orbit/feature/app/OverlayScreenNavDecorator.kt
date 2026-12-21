@@ -11,36 +11,35 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.material3.MotionScheme
 import androidx.compose.runtime.Composable
 import com.jassycliq.orbit.core.designsystem.components.LeavingScreenGuard
-import com.jassycliq.orbit.feature.media.screen.MediaViewerScreen
+import com.jassycliq.orbit.core.navigation.OverlayScreen
 import com.slack.circuit.foundation.animation.AnimatedNavDecorator
 import com.slack.circuit.foundation.animation.AnimatedNavEvent
 import com.slack.circuit.foundation.animation.AnimatedNavState
 import com.slack.circuit.runtime.navigation.NavArgument
 
 /**
- * Wraps the app's navigation decorator so the media viewer opens over the screen it came from instead of
- * sliding in: its black backdrop fades in while the tapped thumbnail flies into place as a shared element
- * (`PostMediaKey`), and the screen underneath stays put until the flight lands. Closing fades the backdrop
- * away and flies the media back. Everything else navigates as [delegate] does. Every screen on the app stack
- * also sits in a [LeavingScreenGuard], so it takes no input while it's on its way out.
+ * Wraps the app's navigation decorator so an [OverlayScreen] that the stack itself shows (one opened over
+ * another overlay; [OverlayNavDecoration] handles the usual case) fades in and out instead of sliding,
+ * with its shared elements flying. Everything else navigates as [delegate] does. Every screen on the app
+ * stack also sits in a [LeavingScreenGuard], so it takes no input while it's on its way out.
  */
-internal class MediaViewerNavDecoratorFactory(private val delegate: AnimatedNavDecorator.Factory) : AnimatedNavDecorator.Factory {
+internal class OverlayScreenNavDecoratorFactory(private val delegate: AnimatedNavDecorator.Factory) : AnimatedNavDecorator.Factory {
     override fun <T : NavArgument> create(): AnimatedNavDecorator<T, *> {
         @Suppress("UNCHECKED_CAST")
-        return MediaViewerNavDecorator(delegate.create<T>() as AnimatedNavDecorator<T, AnimatedNavState>)
+        return OverlayScreenNavDecorator(delegate.create<T>() as AnimatedNavDecorator<T, AnimatedNavState>)
     }
 }
 
-private class MediaViewerNavDecorator<T : NavArgument>(
+private class OverlayScreenNavDecorator<T : NavArgument>(
     private val delegate: AnimatedNavDecorator<T, AnimatedNavState>,
 ) : AnimatedNavDecorator<T, AnimatedNavState> by delegate {
     override fun AnimatedContentTransitionScope<AnimatedNavState>.transitionSpec(animatedNavEvent: AnimatedNavEvent): ContentTransform {
-        val toViewer = targetState.active is MediaViewerScreen
-        val fromViewer = initialState.active is MediaViewerScreen
+        val toOverlay = targetState.active is OverlayScreen
+        val fromOverlay = initialState.active is OverlayScreen
         return when {
             // The screen below never visibly changes; it only has to outlast the flight.
-            toViewer && !fromViewer -> fadeIn(motion.defaultEffectsSpec()) togetherWith ExitTransition.KeepUntilTransitionsFinished
-            fromViewer && !toViewer -> (EnterTransition.None togetherWith fadeOut(motion.fastEffectsSpec())).apply { targetContentZIndex = -1f }
+            toOverlay && !fromOverlay -> fadeIn(motion.defaultEffectsSpec()) togetherWith ExitTransition.KeepUntilTransitionsFinished
+            fromOverlay && !toOverlay -> (EnterTransition.None togetherWith fadeOut(motion.fastEffectsSpec())).apply { targetContentZIndex = -1f }
             else -> with(delegate) { transitionSpec(animatedNavEvent) }
         }
     }

@@ -37,8 +37,8 @@ and fast tests. Read README.md for the module map.
   The `coroutine-scopes` compile check fails on self-made scopes, raw `Dispatchers`, `rememberCoroutineScope`
   in a presenter and `catch (CancellationException)` (escape: `// coroutines-ok: <why>`); UI code may keep
   `rememberCoroutineScope` for animations.
-- Presenter state survives the back stack: a screen leaves composition while something covers it (the media viewer
-  and composer open over the whole tab shell; tab switches swap stacks out), so presenters keep state in
+- Presenter state survives the back stack: a screen leaves composition while something covers it (the composer
+  opens over the whole tab shell; tab switches swap stacks out), so presenters keep state in
   `rememberRetained`/`rememberSaveable` and collect flows with `collectAsRetainedState` (a `StateFlow`'s
   `collectAsState()` is fine). Loads and once-per-screen work use `scope.LaunchedRetainedEffect(keys)`, which skips
   keys it already finished (put a reload counter in the keys to refresh); live polls stay `LaunchedEffect`. An
@@ -96,6 +96,10 @@ and fast tests. Read README.md for the module map.
   purpose: `MaterialTheme`, `Text`, `Icon`, `Surface`, snackbar state types and the adaptive pane/navigation scaffolds.
   Need something new? Add a wrapper to designsystem, ban the raw API in `DesignSystemWrappers.BANNED`, and mark the wrapper's own import
   `// ds-wrapper`. One-line lambdas go in named parameters (`content = { Text(x) }`); trailing lambdas are for blocks.
+- Overlays: a screen that opens over the one it came from instead of replacing it (the media viewer) implements
+  `OverlayScreen` (`:core:navigation`). `OverlayNavDecoration` (`:feature:app`) keeps the screen underneath composed
+  (its record isn't current, so `isScreenShowing` is false and inline video pauses), and shared elements fly between
+  them through `OverlayCoverScope`/`OverlayUnderlay` (designsystem `SharedElements.kt`); back seeks that flight.
 - Adaptive: read `LocalWindowAdaptiveInfo` (provided in `OrbitApp`) and feed `calculatePaneScaffoldDirective`.
 - Behavior target: Apollo's UX, catalogued in the project's apollo-behaviors checklist (gestures, media viewer,
   comments). Don't copy Apollo's assets or visual design.
