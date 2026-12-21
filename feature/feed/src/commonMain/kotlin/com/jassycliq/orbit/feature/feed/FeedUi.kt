@@ -15,6 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.jassycliq.orbit.core.designsystem.components.ScrollToTopEffect
 import com.jassycliq.orbit.core.designsystem.components.DetailPaneContent
 import com.jassycliq.orbit.core.designsystem.components.LocalWindowAdaptiveInfo
 import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
@@ -39,6 +40,8 @@ fun FeedUi(state: FeedState, modifier: Modifier = Modifier) {
     val twoPane = directive.maxHorizontalPartitions > 1
     val paneNavigator = rememberListDetailPaneScaffoldNavigator(scaffoldDirective = directive)
     val listState = rememberLazyListState()
+    // Re-tapping the tab or tapping the top bar scrolls this list to the top (and back).
+    ScrollToTopEffect(listState)
 
     LaunchedEffect(state.selectedPost, twoPane) {
         if (state.selectedPost != null && twoPane) {

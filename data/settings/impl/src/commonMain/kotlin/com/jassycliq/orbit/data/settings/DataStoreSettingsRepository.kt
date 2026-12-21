@@ -86,6 +86,9 @@ internal class DataStoreSettingsRepository(
             pureBlack = this[PURE_BLACK] ?: d.pureBlack,
             commentsTheme = enumOrNull<CommentsTheme>(this[COMMENTS_THEME]) ?: d.commentsTheme,
             longSwipeTrigger = enumOrNull<LongSwipeTrigger>(this[LONG_SWIPE_TRIGGER]) ?: d.longSwipeTrigger,
+            disableLeftSwipes = this[DISABLE_LEFT_SWIPES] ?: d.disableLeftSwipes,
+            disableRightSwipes = this[DISABLE_RIGHT_SWIPES] ?: d.disableRightSwipes,
+            disableNavigationGestures = this[DISABLE_NAV_GESTURES] ?: d.disableNavigationGestures,
             openYouTubeInApp = this[OPEN_YOUTUBE_IN_APP] ?: d.openYouTubeInApp,
             smartRotationLock = this[SMART_ROTATION_LOCK] ?: d.smartRotationLock,
             hapticFeedback = this[HAPTIC_FEEDBACK] ?: d.hapticFeedback,
@@ -209,6 +212,9 @@ internal class DataStoreSettingsRepository(
             prefs[PURE_BLACK] = next.pureBlack
             prefs[COMMENTS_THEME] = next.commentsTheme.name
             prefs[LONG_SWIPE_TRIGGER] = next.longSwipeTrigger.name
+            prefs[DISABLE_LEFT_SWIPES] = next.disableLeftSwipes
+            prefs[DISABLE_RIGHT_SWIPES] = next.disableRightSwipes
+            prefs[DISABLE_NAV_GESTURES] = next.disableNavigationGestures
             prefs[OPEN_YOUTUBE_IN_APP] = next.openYouTubeInApp
             prefs[SMART_ROTATION_LOCK] = next.smartRotationLock
             prefs[HAPTIC_FEEDBACK] = next.hapticFeedback
@@ -244,6 +250,9 @@ internal class DataStoreSettingsRepository(
         val PURE_BLACK = booleanPreferencesKey("pure_black")
         val COMMENTS_THEME = stringPreferencesKey("comments_theme")
         val LONG_SWIPE_TRIGGER = stringPreferencesKey("long_swipe_trigger")
+        val DISABLE_LEFT_SWIPES = booleanPreferencesKey("disable_left_swipes")
+        val DISABLE_RIGHT_SWIPES = booleanPreferencesKey("disable_right_swipes")
+        val DISABLE_NAV_GESTURES = booleanPreferencesKey("disable_navigation_gestures")
         val SHOW_MEDIA_PROGRESS = booleanPreferencesKey("show_media_progress")
         val OPEN_YOUTUBE_IN_APP = booleanPreferencesKey("open_youtube_in_app")
         val SMART_ROTATION_LOCK = booleanPreferencesKey("smart_rotation_lock")

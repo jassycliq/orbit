@@ -67,6 +67,8 @@ fun OrbitTopBar(
 ) {
     val titleText = @Composable { maxLines: Int -> TitleText(title, maxLines, titleModifier, onTitleClick, titleClickLabel) }
     val navigationIcon = @Composable { if (onNavigate != null) NavigationButton(navigation, onNavigate) }
+    // Tapping the bar itself (not its buttons or title link) scrolls to the top: Android's status-bar tap.
+    val barModifier = modifier.scrollToTopOnTap()
     when (size) {
         OrbitTopBarSize.Small -> TopAppBar(
             title = {
@@ -83,7 +85,7 @@ fun OrbitTopBar(
                     }
                 }
             },
-            modifier = modifier,
+            modifier = barModifier,
             navigationIcon = navigationIcon,
             actions = actions,
             scrollBehavior = scrollBehavior,
@@ -94,7 +96,7 @@ fun OrbitTopBar(
             titleModifier = titleModifier,
             onTitleClick = onTitleClick,
             titleClickLabel = titleClickLabel,
-            modifier = modifier,
+            modifier = barModifier,
             navigationIcon = navigationIcon,
             actions = actions,
             scrollBehavior = scrollBehavior,

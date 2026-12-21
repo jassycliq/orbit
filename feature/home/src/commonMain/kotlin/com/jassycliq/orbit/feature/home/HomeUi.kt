@@ -23,13 +23,17 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.style.TextOverflow
 import com.jassycliq.orbit.core.designsystem.components.AccountSwitcherSheet
 import com.jassycliq.orbit.core.designsystem.components.BarsVisibility
 import com.jassycliq.orbit.core.designsystem.components.LocalBarsVisibility
 import com.jassycliq.orbit.core.designsystem.components.LocalWindowAdaptiveInfo
 import com.jassycliq.orbit.core.designsystem.components.NestedNavigation
+import com.jassycliq.orbit.core.designsystem.components.LocalScrollToTopHost
 import com.jassycliq.orbit.core.designsystem.components.OrbitBadgedBox
+import com.jassycliq.orbit.core.designsystem.components.ScrollToTopHost
 import com.jassycliq.orbit.core.designsystem.components.rememberThrottleFirst
 import com.jassycliq.orbit.core.designsystem.components.throttledCombinedClickable
 import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
@@ -45,6 +49,7 @@ import com.slack.circuit.codegen.annotations.CircuitInject
 import com.slack.circuit.foundation.NavEvent
 import com.slack.circuit.foundation.NavigableCircuitContent
 import com.slack.circuit.retained.rememberRetainedStateHolder
+import com.slack.circuit.runtime.navigation.isAtRoot
 import dev.zacsweers.metro.AppScope
 import org.jetbrains.compose.resources.stringResource
 
@@ -52,7 +57,8 @@ import org.jetbrains.compose.resources.stringResource
  * Tab shell. Material 3 Expressive navigation suite: a short bottom bar on phones, a navigation rail on
  * tablets/unfolded foldables/desktop. Each tab keeps its own back stack (and saveable state) while you switch
  * tabs; back pops the selected tab's stack, back on another tab's first screen goes to Posts, and back on
- * Posts' first screen leaves the app.
+ * Posts' first screen leaves the app. Within a tab, full-width swipes go back and forward
+ * ([rememberTabNavDecoration]); sliding along the tab bar switches tabs.
  */
 @CircuitInject(HomeScreen::class, AppScope::class)
 @Composable
@@ -71,7 +77,12 @@ fun HomeUi(state: HomeState, modifier: Modifier = Modifier) {
     )
     // Screens opened from over the tabs (the media viewer's comments button) land in this tab.
     LocalTabRouter.current?.Attach(navigator)
-    OrbitBackHandler(enabled = tab != HomeTab.Posts && stack.size <= 1) { state.eventSink(HomeEvent.TabRootBack) }
+    OrbitBackHandler(enabled = tab != HomeTab.Posts && stack.isAtRoot) { state.eventSink(HomeEvent.TabRootBack) }
+    // One scroll-to-top target per tab: re-tapping the tab at its first screen, or tapping the top bar, scrolls.
+    val scrollHosts = remember { HomeTab.entries.associateWith { ScrollToTopHost() } }
+    val decoration = rememberTabNavDecoration()
+    val tabBarDrag = remember { TabBarDrag() }
+    val haptics = LocalHapticFeedback.current
     val topScreen = stack.currentRecord?.screen
     // Hide Bars on Scroll: feeds flip this while scrolling. Only the bottom bar hides; a rail has room.
     val bars = remember { BarsVisibility() }
@@ -92,7 +103,11 @@ fun HomeUi(state: HomeState, modifier: Modifier = Modifier) {
                 // throttleFirst: a double tap on a tab switches once instead of switching and then popping
                 // the tab to its root.
                 val select = rememberThrottleFirst {
-                    if (tab == state.selectedTab) stacks.getValue(tab).popToRoot()
+                    if (tab == state.selectedTab) {
+                        // Apollo: pushed screens pop back to the tab's first screen; there, the list scrolls to the top.
+                        val tabStack = stacks.getValue(tab)
+                        if (tabStack.isAtRoot) scrollHosts.getValue(tab).scrollToTop() else tabStack.popToRoot()
+                    }
                     state.eventSink(HomeEvent.SelectTab(tab))
                 }
                 // Apollo: long-press the Profile tab to switch accounts (the tab shows your username), and the
@@ -117,6 +132,11 @@ fun HomeUi(state: HomeState, modifier: Modifier = Modifier) {
                 NavigationSuiteItem(
                     selected = tab == state.selectedTab,
                     onClick = select,
+                    // Slide along the bar to switch tabs, with a tick for each one.
+                    modifier = Modifier.dragAcrossTabs(tab, tabBarDrag, horizontal = isBottomBar) { target ->
+                        haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                        state.eventSink(HomeEvent.SelectTab(target))
+                    },
                     icon = {
                         if (tab == HomeTab.Inbox && state.unreadCount > 0) {
                             OrbitBadgedBox(
@@ -161,12 +181,12 @@ fun HomeUi(state: HomeState, modifier: Modifier = Modifier) {
                 onDismiss = { state.eventSink(HomeEvent.FeedSwitcherClosed(opened = false)) },
             )
         }
-        CompositionLocalProvider(LocalBarsVisibility provides bars) {
+        CompositionLocalProvider(LocalBarsVisibility provides bars, LocalScrollToTopHost provides scrollHosts.getValue(tab)) {
             tabStates.SaveableStateProvider(tab.name) {
                 tabRetained.RetainedStateProvider(tab.name) {
                     key(
                         tab,
-                        block = { NestedNavigation(content = { NavigableCircuitContent(navigator = navigator, navStack = stack) }) },
+                        block = { NestedNavigation(content = { NavigableCircuitContent(navigator = navigator, navStack = stack, decoration = decoration) }) },
                     )
                 }
             }
