@@ -4,7 +4,9 @@ import com.jassycliq.orbit.buildlogic.ModuleGraph
 // checked too. Fails at configuration time with the offending edge; the rules are in ModuleGraph.
 val owner = path
 configurations.configureEach {
+    // commonTestImplementation, jvmTestImplementation, androidHostTestImplementation, testImplementation, ...
+    val forTests = name.startsWith("test") || name.contains("Test")
     dependencies.withType<ProjectDependency>().configureEach {
-        ModuleGraph.violation(owner, this.path)?.let { throw GradleException(it) }
+        ModuleGraph.violation(owner, this.path, forTests)?.let { throw GradleException(it) }
     }
 }

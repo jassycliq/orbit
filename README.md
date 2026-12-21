@@ -45,6 +45,7 @@ source, and each instance, keeps its own accounts.
 | `:data:reddit:impl` | Reddit's implementation of `:data:source:api` (fullnames, sort paths and JSON mapping stay in here). |
 | `:data:lemmy:impl` | Lemmy's and PieFed's implementation (Lemmy's `/api/v3`, served by Lemmy 0.19 and 1.0; PieFed's Lemmy-style `/api/alpha`, picked per session by `LemmyDialect`): browsing, voting, saving, commenting, posting, inbox and messages, with username/password sign-in and accounts kept per instance. |
 | `:data:{settings,auth}:{api,impl}` | Repositories. Features only see `api`. |
+| `:data:settings:testing` | In-memory versions of the settings repositories for other modules' tests, contributed to `AppScope` so a test graph (`FeedTestGraph`) picks them up. Test source sets only; never part of the app. |
 | `:data:diagnostics:{api,impl}` | Crash reports: an uncaught-exception handler writes the stack trace to a file, and the next launch offers it through the share sheet (`CrashReportPrompt` in `:feature:app`). |
 | `:data:update:{api,impl}` | Self-updates: reads the `latest.json` manifest each GitHub Release carries and installs the newer APK through a `PackageInstaller` session (SHA-256 checked first). Release builds on Android only; the prompt is `UpdatePrompt` in `:feature:app`. |
 | `:data:permissions:impl` | `Permissions` on Android: the only code that calls the platform's permission APIs (checkSelfPermission, the request contract on the resumed activity, BiometricManager, canRequestPackageInstalls), never throws (a missing declaration reads as `NotDeclared`). Desktop grants saving and reports the rest unsupported |
@@ -52,7 +53,7 @@ source, and each instance, keeps its own accounts.
 | `:data:imgur:{api,impl}` | Image uploads for posts and comments, with the user's own Imgur client id |
 | `:feature:<name>` + `:feature:<name>:screen` | One feature each; other features navigate via the `:screen` module only |
 | `:feature:app` | Root UI: `OrbitApp` (theme, window info, app-wide locals), the Circuit nav host, the `Circuit` built from every feature's factories |
-| `:shared` | Composition root: only the Metro `AppGraph`. `orbit.app-root` depends on every `:feature:*`/`:data:*` module that isn't `:api`/`:screen`, so new modules join the graph without editing it. The only module allowed to depend on feature and data implementations (`ModuleGraph` in build-logic fails the build otherwise) |
+| `:shared` | Composition root: only the Metro `AppGraph`. `orbit.app-root` depends on every `:feature:*`/`:data:*` module that isn't `:api`/`:screen`/`:testing`, so new modules join the graph without editing it. The only module allowed to depend on feature and data implementations (`ModuleGraph` in build-logic fails the build otherwise) |
 | `:androidApp`, `:desktopApp` | Entry points |
 | `:baselineprofile` | Records `:androidApp`'s baseline and startup profiles on a device (see "Release build"); depends on nothing but the APK it drives |
 | `:core:screenshots` | Shared helpers for screenshot tests (runner setup, `snapshot()`, sample data in `Fixtures.kt`); used from test sources only |

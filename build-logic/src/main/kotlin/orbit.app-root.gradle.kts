@@ -5,7 +5,8 @@ import org.gradle.api.artifacts.VersionCatalogsExtension
 // The composition root: the one module that sees every other, because Metro merges AppScope contributions
 // from the graph's compile classpath. Instead of a hand-kept list, it depends on every module that can
 // contribute: each :feature:* and :data:* module except :api and :screen ones (those hold types only, and
-// come in transitively). A new feature or data impl joins the graph by existing; nothing to edit here.
+// come in transitively) and :testing ones (stand-ins for tests, which must never reach the app). A new feature or
+// data impl joins the graph by existing; nothing to edit here.
 plugins {
     id("orbit.kmp.library")
     id("dev.zacsweers.metro")
@@ -18,7 +19,7 @@ val coreContributors = setOf(":core:coroutines", ":core:media", ":core:mediacach
 
 val contributors = rootProject.subprojects
     .filter { it.path.startsWith(":feature:") || it.path.startsWith(":data:") || it.path in coreContributors }
-    .filterNot { it.path.endsWith(":api") || it.path.endsWith(":screen") }
+    .filterNot { it.path.endsWith(":api") || it.path.endsWith(":screen") || it.path.endsWith(":testing") }
     // Folders like :data:settings are only parents of api/impl modules.
     .filter { it.projectDir.resolve("build.gradle.kts").isFile }
     .map { it.path }

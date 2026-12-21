@@ -18,4 +18,7 @@ kotlin {
         implementation(project(":data:settings:api"))
         implementation(project(":data:media:api"))
     }
+    sourceSets.commonTest.dependencies {
+        implementation(project(":data:settings:testing"))
+    }
 }

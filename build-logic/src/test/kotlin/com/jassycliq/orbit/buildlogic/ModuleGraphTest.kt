@@ -47,6 +47,23 @@ class ModuleGraphTest {
     }
 
     @Test
+    fun standInsAreForTestsOnly() {
+        val standIns = ":data:settings:testing"
+        assertNull(ModuleGraph.violation(":feature:feed", standIns, forTests = true))
+        assertNull(ModuleGraph.violation(":data:imgur:impl", standIns, forTests = true))
+        // Never in shipped code, and the root's tests use the real graph.
+        refused(":feature:feed", standIns)
+        refused(":data:imgur:impl", standIns)
+        refused(":shared", standIns)
+        assertNotNull(ModuleGraph.violation(":shared", standIns, forTests = true))
+        assertNotNull(ModuleGraph.violation(":feature:feed:screen", standIns, forTests = true))
+        allowed(standIns, ":data:settings:api")
+        refused(standIns, ":data:settings:impl")
+        // A test source set gets no other extra reach.
+        assertNotNull(ModuleGraph.violation(":feature:feed", ":data:settings:impl", forTests = true))
+    }
+
+    @Test
     fun leavesStayLeaves() {
         allowed(":feature:feed:screen", ":core:model")
         refused(":feature:feed:screen", ":data:reddit:api")
