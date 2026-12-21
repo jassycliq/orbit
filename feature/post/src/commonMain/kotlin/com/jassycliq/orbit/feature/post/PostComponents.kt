@@ -78,6 +78,7 @@ import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.FloatingActionButtonDefaults
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -127,6 +128,7 @@ import com.jassycliq.orbit.core.designsystem.components.SheetAction
 import com.jassycliq.orbit.core.designsystem.components.SwipeAction
 import com.jassycliq.orbit.core.designsystem.components.SwipeActions
 import com.jassycliq.orbit.core.designsystem.components.VoteControls
+import com.jassycliq.orbit.core.designsystem.components.icon
 import com.jassycliq.orbit.core.designsystem.components.label
 import com.jassycliq.orbit.core.designsystem.components.orbitSharedBounds
 import com.jassycliq.orbit.core.designsystem.components.orbitSharedElement
@@ -151,6 +153,7 @@ import com.jassycliq.orbit.core.designsystem.resources.action_upvote
 import com.jassycliq.orbit.core.designsystem.resources.saved
 import com.jassycliq.orbit.core.designsystem.theme.Dimens
 import com.jassycliq.orbit.core.designsystem.theme.OrbitColors
+import com.jassycliq.orbit.core.designsystem.theme.OrbitCrossfade
 import com.jassycliq.orbit.core.designsystem.theme.OrbitPopVisibility
 import com.jassycliq.orbit.core.designsystem.theme.pressScale
 import com.jassycliq.orbit.core.media.InlineVideo
@@ -727,16 +730,27 @@ private fun ThreadRails(depth: Int) {
     }
 }
 
-/** The comment sort: a labeled button (the current sort stays visible) that opens the shared sort sheet. */
+/**
+ * The comment sort: a button with the current sort's icon and name (both cross-fade when it changes) that opens
+ * the shared sort sheet.
+ */
 @Composable
 fun CommentSortMenu(current: CommentSort, options: List<CommentSort>, onSelect: (CommentSort) -> Unit) {
     var open by remember { mutableStateOf(false) }
-    OrbitTextButton(onClick = { open = true }, content = { Text(current.label()) })
+    OrbitTextButton(onClick = { open = true }) {
+        OrbitCrossfade(targetState = current, fast = true) { sort ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(sort.icon, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
+                Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+                Text(sort.label())
+            }
+        }
+    }
     if (open) {
         ActionSheet(
             title = stringResource(Res.string.sort_comments_by),
             onDismiss = { open = false },
-            actions = options.map { sort -> SheetAction(sort.label(), selected = sort == current) { onSelect(sort) } },
+            actions = options.map { sort -> SheetAction(sort.label(), sort.icon, selected = sort == current) { onSelect(sort) } },
         )
     }
 }

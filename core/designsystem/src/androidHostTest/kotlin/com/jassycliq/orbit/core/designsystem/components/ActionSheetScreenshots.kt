@@ -38,6 +38,7 @@ class ActionSheetScreenshots : ScreenshotTest() {
             actions = FeedSort.entries.map { sort ->
                 SheetAction(
                     sort.label(),
+                    sort.icon,
                     supportingText = if (sort.supportsTimeRange) "Choose a time range" else null,
                     selected = sort == FeedSort.Hot,
                 ) {}
