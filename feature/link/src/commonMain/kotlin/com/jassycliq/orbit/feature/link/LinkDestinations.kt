@@ -2,12 +2,16 @@ package com.jassycliq.orbit.feature.link
 
 import com.jassycliq.orbit.core.model.LinkRouter
 import com.jassycliq.orbit.core.model.LinkTarget
+import com.jassycliq.orbit.core.navigation.DeepLinkResolver
 import com.jassycliq.orbit.feature.feed.screen.FeedScreen
 import com.jassycliq.orbit.feature.link.screen.LinkScreen
 import com.jassycliq.orbit.feature.media.screen.mediaViewerScreenFor
 import com.jassycliq.orbit.feature.post.screen.PostScreen
 import com.jassycliq.orbit.feature.profile.screen.ProfileScreen
 import com.slack.circuit.runtime.screen.Screen
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.Inject
 
 /**
  * The screen a link opens in Orbit, or null when it belongs in the browser. Deep links use this to pick the
@@ -29,4 +33,11 @@ fun screenFor(target: LinkTarget): Screen? = when (target) {
     is LinkTarget.Hosted -> mediaViewerScreenFor(target.url)
     is LinkTarget.ShareLink -> LinkScreen(target.url)
     is LinkTarget.External -> null
+}
+
+/** [screenForLink] for the app graph, so the deep-link entry point needs no dependency on this module. */
+@Inject
+@ContributesBinding(AppScope::class)
+internal class LinkDeepLinkResolver : DeepLinkResolver {
+    override fun screenFor(url: String): Screen? = screenForLink(url)
 }
