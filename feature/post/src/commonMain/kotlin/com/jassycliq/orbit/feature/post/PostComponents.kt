@@ -1,8 +1,10 @@
 package com.jassycliq.orbit.feature.post
 
 import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,12 +23,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -45,6 +49,7 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.jassycliq.orbit.core.designsystem.components.MarkdownText
 import com.jassycliq.orbit.core.designsystem.components.PeekableMedia
 import com.jassycliq.orbit.core.designsystem.components.RemoteImage
 import com.jassycliq.orbit.core.designsystem.components.SwipeAction
@@ -66,7 +71,13 @@ import kotlin.time.ExperimentalTime
 
 @OptIn(ExperimentalTime::class)
 @Composable
-fun PostHeader(post: Post, onEvent: (PostEvent) -> Unit, modifier: Modifier = Modifier) {
+fun PostHeader(
+    post: Post,
+    isMine: Boolean,
+    onEvent: (PostEvent) -> Unit,
+    onRequestDelete: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val uriHandler = LocalUriHandler.current
     val now = Clock.System.now().epochSeconds
     Column(modifier.padding(Dimens.pagePadding), verticalArrangement = Arrangement.spacedBy(Dimens.space12)) {
@@ -79,7 +90,13 @@ fun PostHeader(post: Post, onEvent: (PostEvent) -> Unit, modifier: Modifier = Mo
                 modifier = Modifier.clickable { onEvent(PostEvent.OpenSubreddit(post.subreddit)) },
             )
             Text(
-                "· u/${post.author} · ${relativeAge(post.createdUtcSeconds, now)}",
+                "· u/${post.author}",
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.clickable { onEvent(PostEvent.OpenUser(post.author)) },
+            )
+            Text(
+                "· ${relativeAge(post.createdUtcSeconds, now)}",
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -113,7 +130,9 @@ fun PostHeader(post: Post, onEvent: (PostEvent) -> Unit, modifier: Modifier = Mo
                 }
             }
         }
-        if (post.selfText.isNotBlank()) Text(post.selfText, style = MaterialTheme.typography.bodyLarge)
+        if (post.selfText.isNotBlank()) {
+            MarkdownText(post.selfText, style = MaterialTheme.typography.bodyLarge, onLinkClick = { onEvent(PostEvent.OpenLink(it)) })
+        }
         Row(verticalAlignment = Alignment.CenterVertically) {
             VoteControls(post.score, post.vote, onVote = { onEvent(PostEvent.VotePost(it)) })
             Spacer(Modifier.weight(1f))
@@ -121,6 +140,7 @@ fun PostHeader(post: Post, onEvent: (PostEvent) -> Unit, modifier: Modifier = Mo
                 Icon(Icons.Filled.Star, if (post.isSaved) "Unsave" else "Save", tint = if (post.isSaved) OrbitColors.Save else MaterialTheme.colorScheme.onSurfaceVariant)
             }
             IconButton(onClick = { onEvent(PostEvent.Reply(null)) }) { Icon(Icons.Filled.Edit, "Reply") }
+            PostHeaderMenu(post, isMine, onEvent, onRequestDelete)
         }
     }
 }
@@ -129,9 +149,15 @@ fun PostHeader(post: Post, onEvent: (PostEvent) -> Unit, modifier: Modifier = Mo
  * A comment with colored thread rails per depth. Tap collapses the subtree (the row stays as a summary);
  * swipes follow Apollo's comment defaults: right = upvote (long: downvote), left = collapse thread (long: reply).
  */
-@OptIn(ExperimentalTime::class)
+@OptIn(ExperimentalTime::class, ExperimentalFoundationApi::class)
 @Composable
-fun CommentItem(row: CommentRow, comment: CommentNode.Comment, onEvent: (PostEvent) -> Unit, modifier: Modifier = Modifier) {
+fun CommentItem(
+    row: CommentRow,
+    comment: CommentNode.Comment,
+    onEvent: (PostEvent) -> Unit,
+    onLongPress: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val now = Clock.System.now().epochSeconds
     SwipeActions(
         modifier = modifier,
@@ -146,7 +172,12 @@ fun CommentItem(row: CommentRow, comment: CommentNode.Comment, onEvent: (PostEve
         },
         trailingLong = SwipeAction(Icons.Filled.Edit, "Reply", OrbitColors.Reply) { onEvent(PostEvent.Reply(comment)) },
     ) {
-        Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).clickable { onEvent(PostEvent.ToggleCollapse(comment.id)) }) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .background(MaterialTheme.colorScheme.surface)
+                .combinedClickable(onLongClick = onLongPress) { onEvent(PostEvent.ToggleCollapse(comment.id)) },
+        ) {
             Row(Modifier.height(IntrinsicSize.Min).padding(start = Dimens.space8)) {
                 ThreadRails(comment.depth)
                 Column(
@@ -159,6 +190,7 @@ fun CommentItem(row: CommentRow, comment: CommentNode.Comment, onEvent: (PostEve
                             style = MaterialTheme.typography.labelLarge,
                             color = if (comment.isSubmitter) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                             fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.clickable { onEvent(PostEvent.OpenUser(comment.author)) },
                         )
                         Text(
                             "· ${compactCount(comment.score)} · ${relativeAge(comment.createdUtcSeconds, now)}",
@@ -173,7 +205,9 @@ fun CommentItem(row: CommentRow, comment: CommentNode.Comment, onEvent: (PostEve
                             }
                         }
                     }
-                    if (!row.isCollapsed) Text(comment.body, style = MaterialTheme.typography.bodyMedium)
+                    if (!row.isCollapsed) {
+                        MarkdownText(comment.body, onLinkClick = { onEvent(PostEvent.OpenLink(it)) })
+                    }
                 }
             }
             HorizontalDivider(color = MaterialTheme.colorScheme.surfaceContainerHigh)
@@ -225,3 +259,68 @@ fun CommentSortMenu(current: CommentSort, onSelect: (CommentSort) -> Unit) {
         }
     }
 }
+
+@Composable
+private fun PostHeaderMenu(post: Post, isMine: Boolean, onEvent: (PostEvent) -> Unit, onRequestDelete: () -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    val uriHandler = LocalUriHandler.current
+    Box {
+        IconButton(onClick = { open = true }) { Icon(Icons.Filled.MoreVert, "More") }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            if (isMine && post.isSelf) {
+                DropdownMenuItem(text = { Text("Edit") }, onClick = { open = false; onEvent(PostEvent.EditPost) })
+            }
+            if (isMine) {
+                DropdownMenuItem(text = { Text("Delete") }, onClick = { open = false; onRequestDelete() })
+            }
+            DropdownMenuItem(text = { Text("Crosspost") }, onClick = { open = false; onEvent(PostEvent.Crosspost) })
+            DropdownMenuItem(text = { Text("Go to r/${post.subreddit}") }, onClick = { open = false; onEvent(PostEvent.OpenSubreddit(post.subreddit)) })
+            DropdownMenuItem(text = { Text("Open in browser") }, onClick = { open = false; uriHandler.openUri("https://www.reddit.com${post.permalink}") })
+        }
+    }
+}
+
+/** The comment ••• sheet (long-press), in Apollo's order; Edit/Delete only on your own comments. */
+@Composable
+fun CommentActions(
+    comment: CommentNode.Comment,
+    topLevelId: String,
+    isMine: Boolean,
+    onEvent: (PostEvent) -> Unit,
+    onRequestDelete: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    fun act(event: PostEvent) {
+        onDismiss()
+        onEvent(event)
+    }
+    Column(Modifier.padding(bottom = Dimens.space16)) {
+        Text(
+            "u/${comment.author}",
+            style = MaterialTheme.typography.titleSmall,
+            modifier = Modifier.padding(horizontal = Dimens.pagePadding, vertical = Dimens.space8),
+        )
+        ActionRow(if (comment.vote == VoteDirection.Up) "Undo upvote" else "Upvote") {
+            act(PostEvent.VoteComment(comment, comment.vote.toggled(VoteDirection.Up)))
+        }
+        ActionRow(if (comment.vote == VoteDirection.Down) "Undo downvote" else "Downvote") {
+            act(PostEvent.VoteComment(comment, comment.vote.toggled(VoteDirection.Down)))
+        }
+        ActionRow(if (comment.isSaved) "Unsave" else "Save") { act(PostEvent.ToggleSaveComment(comment)) }
+        ActionRow("Reply") { act(PostEvent.Reply(comment)) }
+        ActionRow("Collapse to top") { act(PostEvent.CollapseToTop(topLevelId)) }
+        if (isMine) {
+            ActionRow("Edit") { act(PostEvent.EditComment(comment)) }
+            ActionRow("Delete") {
+                onDismiss()
+                onRequestDelete()
+            }
+        }
+    }
+}
+
+@Composable
+private fun ActionRow(label: String, onClick: () -> Unit) {
+    ListItem(headlineContent = { Text(label) }, modifier = Modifier.fillMaxWidth().clickable(onClick = onClick))
+}
+

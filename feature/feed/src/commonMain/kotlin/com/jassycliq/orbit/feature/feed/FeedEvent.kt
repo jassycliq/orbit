@@ -17,9 +17,17 @@ sealed interface FeedEvent : CircuitUiEvent {
     data object ClosePostPane : FeedEvent
     data class OpenMedia(val post: Post, val index: Int = 0) : FeedEvent
     data class OpenSubreddit(val name: String) : FeedEvent
+    data class Crosspost(val post: Post) : FeedEvent
     data class Vote(val post: Post, val direction: VoteDirection) : FeedEvent
     data class ToggleSave(val post: Post) : FeedEvent
     data class Reply(val post: Post) : FeedEvent
+
+    /** Opens the composer for a new post in this feed's subreddit (blank on Home/All/Popular). */
+    data object NewPost : FeedEvent
+
+    /** "Posted!" banner: open the post that was just submitted, or dismiss the banner. */
+    data object OpenPosted : FeedEvent
+    data object PostedShown : FeedEvent
 
     /** Navigation emitted by the embedded post pane, forwarded to the app navigator. */
     data class PaneNavigation(val event: NavEvent) : FeedEvent

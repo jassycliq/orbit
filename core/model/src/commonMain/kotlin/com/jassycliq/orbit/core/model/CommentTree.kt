@@ -64,4 +64,45 @@ object CommentTree {
             else -> node
         }
     }
+
+    /**
+     * Inserts a freshly posted [reply] first under [parentId] (or first at the top level when
+     * [parentId] is null), fixing its depth to sit one level below the parent.
+     */
+    fun insertReply(roots: List<CommentNode>, parentId: String?, reply: CommentNode.Comment): List<CommentNode> {
+        if (parentId == null) return listOf(reply.copy(depth = 0)) + roots
+        return roots.map { node ->
+            when {
+                node is CommentNode.Comment && node.id == parentId ->
+                    node.copy(replies = listOf(reply.copy(depth = node.depth + 1)) + node.replies)
+                node is CommentNode.Comment -> node.copy(replies = insertReply(node.replies, parentId, reply))
+                else -> node
+            }
+        }
+    }
+
+    /**
+     * Removes a deleted comment. One with replies stays as a "[deleted]" placeholder, like Reddit
+     * shows it, so its replies keep their place.
+     */
+    fun delete(roots: List<CommentNode>, id: String): List<CommentNode> = roots.mapNotNull { node ->
+        when {
+            node is CommentNode.Comment && node.id == id ->
+                if (node.replies.isEmpty()) null else node.copy(author = DELETED, body = DELETED, isSubmitter = false, flair = null)
+            node is CommentNode.Comment -> node.copy(replies = delete(node.replies, id))
+            else -> node
+        }
+    }
+
+    /** Finds the comment with [id] anywhere in the tree. */
+    fun find(roots: List<CommentNode>, id: String): CommentNode.Comment? {
+        for (node in roots) {
+            if (node !is CommentNode.Comment) continue
+            if (node.id == id) return node
+            find(node.replies, id)?.let { return it }
+        }
+        return null
+    }
+
+    const val DELETED = "[deleted]"
 }

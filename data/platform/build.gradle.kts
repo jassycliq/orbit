@@ -15,4 +15,7 @@ kotlin {
     sourceSets.jvmMain.dependencies {
         implementation(libs.ktor.clientCio)
     }
+    sourceSets.jvmTest.dependencies {
+        implementation(libs.kotlinx.coroutinesTest)
+    }
 }

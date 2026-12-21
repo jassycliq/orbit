@@ -11,12 +11,17 @@ import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.forms.submitForm
 import io.ktor.client.request.get
 import io.ktor.client.request.header
+import io.ktor.client.request.request
+import io.ktor.client.request.setBody
 import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
+import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.encodeURLParameter
 import io.ktor.http.isSuccess
+import io.ktor.http.content.TextContent
 import io.ktor.http.parameters
 import kotlinx.coroutines.flow.first
 import kotlinx.serialization.json.Json
@@ -52,6 +57,19 @@ internal class RedditApiClient(
         }
         val body = response.bodyAsText()
         return if (body.isBlank()) json.parseToJsonElement("{}") else json.parseToJsonElement(body)
+    }
+
+    /** A signed-in request with a raw JSON body, for the `/api/v1/me/friends` style PUT/DELETE endpoints. */
+    suspend fun sendJson(method: HttpMethod, path: String, body: String): JsonElement {
+        val response = withToken(requireUser = true) { token, userAgent ->
+            httpClient.request(OAUTH_HOST + path) {
+                this.method = method
+                headers(token, userAgent)
+                setBody(TextContent(body, ContentType.Application.Json))
+            }
+        }
+        val text = response.bodyAsText()
+        return if (text.isBlank()) json.parseToJsonElement("{}") else json.parseToJsonElement(text)
     }
 
     suspend fun isSignedIn(): Boolean = tokens.currentToken()?.isUser == true

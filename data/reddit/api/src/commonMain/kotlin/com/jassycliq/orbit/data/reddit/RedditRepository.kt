@@ -3,11 +3,17 @@ package com.jassycliq.orbit.data.reddit
 import com.jassycliq.orbit.core.model.CommentNode
 import com.jassycliq.orbit.core.model.CommentSort
 import com.jassycliq.orbit.core.model.FeedSort
+import com.jassycliq.orbit.core.model.Friend
 import com.jassycliq.orbit.core.model.Page
 import com.jassycliq.orbit.core.model.Post
+import com.jassycliq.orbit.core.model.PostSubmission
 import com.jassycliq.orbit.core.model.PostWithComments
+import com.jassycliq.orbit.core.model.ProfileItem
+import com.jassycliq.orbit.core.model.ProfileSection
+import com.jassycliq.orbit.core.model.ProfileSort
 import com.jassycliq.orbit.core.model.Subreddit
 import com.jassycliq.orbit.core.model.TimeRange
+import com.jassycliq.orbit.core.model.UserProfile
 import com.jassycliq.orbit.core.model.VoteDirection
 
 /**
@@ -27,9 +33,52 @@ interface RedditRepository {
 
     suspend fun setSaved(fullname: String, saved: Boolean)
 
+    /** Hides a post from listings (Reddit-side, so it syncs), or unhides it. */
+    suspend fun setHidden(fullname: String, hidden: Boolean)
+
+    suspend fun user(username: String): UserProfile
+
+    /**
+     * One page of a user's [section]. [sort]/[time] apply to sortable sections only. Private sections
+     * (saved, upvoted, hidden) only work for the signed-in user.
+     */
+    suspend fun userListing(
+        username: String,
+        section: ProfileSection,
+        sort: ProfileSort,
+        time: TimeRange?,
+        after: String?,
+    ): Page<ProfileItem>
+
+    /** Posts by id (no `t3_` prefix), in the order given; ids Reddit no longer has are skipped. */
+    suspend fun postsByIds(ids: List<String>): List<Post>
+
+    /** Follows or unfollows [username] (subscribes to their `u_` profile). */
+    suspend fun setFollowing(username: String, following: Boolean)
+
+    suspend fun setFriend(username: String, friend: Boolean)
+
+    /** Blocks or unblocks [username]. Blocking needs the `account` scope (granted at sign-in). */
+    suspend fun setBlocked(username: String, blocked: Boolean)
+
+    /** Your Reddit friends list, A-Z. */
+    suspend fun friends(): List<Friend>
+
     suspend fun searchSubreddits(query: String): List<Subreddit>
 
     suspend fun subscriptions(): List<Subreddit>
+
+    /** Posts a comment under [parentFullname] (a `t3_` post or `t1_` comment) and returns it as Reddit stored it. */
+    suspend fun reply(parentFullname: String, markdown: String): CommentNode.Comment
+
+    /** Edits the text of your own comment or self post; returns the stored markdown. */
+    suspend fun editText(fullname: String, markdown: String): String
+
+    /** Deletes your own comment or post. */
+    suspend fun delete(fullname: String)
+
+    /** Submits a new post and returns its id (without the `t3_` prefix). */
+    suspend fun submitPost(submission: PostSubmission): String
 }
 
 class NotSignedInException : IllegalStateException("Sign in to Reddit to do that.")

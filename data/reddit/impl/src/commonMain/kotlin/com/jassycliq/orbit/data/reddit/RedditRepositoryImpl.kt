@@ -3,16 +3,26 @@ package com.jassycliq.orbit.data.reddit
 import com.jassycliq.orbit.core.model.CommentNode
 import com.jassycliq.orbit.core.model.CommentSort
 import com.jassycliq.orbit.core.model.FeedSort
+import com.jassycliq.orbit.core.model.Friend
 import com.jassycliq.orbit.core.model.Page
 import com.jassycliq.orbit.core.model.Post
+import com.jassycliq.orbit.core.model.PostKind
+import com.jassycliq.orbit.core.model.PostSubmission
 import com.jassycliq.orbit.core.model.PostWithComments
+import com.jassycliq.orbit.core.model.ProfileItem
+import com.jassycliq.orbit.core.model.ProfileSection
+import com.jassycliq.orbit.core.model.ProfileSort
 import com.jassycliq.orbit.core.model.Subreddit
 import com.jassycliq.orbit.core.model.TimeRange
+import com.jassycliq.orbit.core.model.UserProfile
 import com.jassycliq.orbit.core.model.VoteDirection
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
+import io.ktor.http.HttpMethod
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 
 @Inject
 @SingleIn(AppScope::class)
@@ -67,6 +77,34 @@ internal class RedditRepositoryImpl(private val api: RedditApiClient) : RedditRe
         api.post(if (saved) "/api/save" else "/api/unsave", mapOf("id" to fullname))
     }
 
+    override suspend fun setHidden(fullname: String, hidden: Boolean) {
+        api.post(if (hidden) "/api/hide" else "/api/unhide", mapOf("id" to fullname))
+    }
+
+    override suspend fun user(username: String): UserProfile =
+        RedditJson.userAbout(api.get("/user/$username/about"))
+
+    override suspend fun userListing(
+        username: String,
+        section: ProfileSection,
+        sort: ProfileSort,
+        time: TimeRange?,
+        after: String?,
+    ): Page<ProfileItem> {
+        require(section.isUserListing) { "${section.label} isn't a user listing" }
+        if (section.selfOnly && !api.isSignedIn()) throw NotSignedInException()
+        val root = api.get(
+            "/user/$username/${section.path}",
+            mapOf(
+                "after" to after,
+                "limit" to "50",
+                "sort" to sort.apiValue.takeIf { section.sortable },
+                "t" to time?.takeIf { section.sortable && sort.supportsTimeRange }?.apiValue,
+            ),
+        )
+        return RedditJson.profileListing(root, hidden = section == ProfileSection.Hidden)
+    }
+
     override suspend fun searchSubreddits(query: String): List<Subreddit> {
         if (query.isBlank()) return emptyList()
         val root = api.get("/subreddits/search", mapOf("q" to query, "limit" to "25", "include_over_18" to "on"))
@@ -85,6 +123,92 @@ internal class RedditRepositoryImpl(private val api: RedditApiClient) : RedditRe
         return all.sortedBy { it.name.lowercase() }
     }
 
+    override suspend fun reply(parentFullname: String, markdown: String): CommentNode.Comment {
+        val root = api.post("/api/comment", mapOf("api_type" to "json", "thing_id" to parentFullname, "text" to markdown))
+        return RedditJson.postedComment(root)
+    }
+
+    override suspend fun editText(fullname: String, markdown: String): String {
+        val root = api.post("/api/editusertext", mapOf("api_type" to "json", "thing_id" to fullname, "text" to markdown))
+        return RedditJson.editedText(root) ?: markdown
+    }
+
+    override suspend fun postsByIds(ids: List<String>): List<Post> {
+        if (ids.isEmpty()) return emptyList()
+        val posts = ids.chunked(INFO_BATCH).flatMap { batch ->
+            RedditJson.postListing(api.get("/api/info", mapOf("id" to batch.joinToString(",") { "t3_$it" }))).items
+        }.associateBy { it.id }
+        return ids.mapNotNull { posts[it] }
+    }
+
+    override suspend fun setFollowing(username: String, following: Boolean) {
+        api.post(
+            "/api/subscribe",
+            mapOf("action" to if (following) "sub" else "unsub", "sr_name" to "u_$username", "skip_initial_defaults" to "true"),
+        )
+    }
+
+    override suspend fun setFriend(username: String, friend: Boolean) {
+        val body = buildJsonObject { put(if (friend) "name" else "id", username) }.toString()
+        api.sendJson(if (friend) HttpMethod.Put else HttpMethod.Delete, "/api/v1/me/friends/$username", body)
+    }
+
+    override suspend fun setBlocked(username: String, blocked: Boolean) {
+        if (blocked) {
+            api.post("/api/block_user", mapOf("name" to username))
+        } else {
+            // Unblocking removes the "enemy" relation, which lives on your own account.
+            val me = RedditJson.accountFullname(api.get("/api/v1/me"))
+            api.post("/api/unfriend", mapOf("name" to username, "type" to "enemy", "container" to me))
+        }
+    }
+
+    override suspend fun friends(): List<Friend> {
+        if (!api.isSignedIn()) throw NotSignedInException()
+        return RedditJson.friends(api.get("/api/v1/me/friends"))
+    }
+
+    override suspend fun delete(fullname: String) {
+        api.post("/api/del", mapOf("id" to fullname))
+    }
+
+    override suspend fun submitPost(submission: PostSubmission): String {
+        submission.problem?.let { throw IllegalArgumentException(it) }
+        val form = buildMap {
+            put("api_type", "json")
+            put("sr", PostSubmission.normalizeSubreddit(submission.subreddit))
+            put("title", submission.title.trim())
+            put("nsfw", submission.isNsfw.toString())
+            put("spoiler", submission.isSpoiler.toString())
+            put("sendreplies", "true")
+            put("resubmit", "true")
+            when (submission.kind) {
+                PostKind.Text -> {
+                    put("kind", "self")
+                    put("text", submission.body)
+                }
+                PostKind.Link -> {
+                    put("kind", "link")
+                    put("url", submission.url.trim())
+                }
+                // Uploaded to Imgur first, so to Reddit it's a link to the direct image.
+                PostKind.Image -> {
+                    put("kind", "link")
+                    put("url", submission.imageUrl)
+                }
+                PostKind.Crosspost -> {
+                    put("kind", "crosspost")
+                    put("crosspost_fullname", submission.crosspostFullname)
+                }
+            }
+            submission.flair?.let {
+                put("flair_id", it.templateId)
+                put("flair_text", it.text)
+            }
+        }
+        return RedditJson.submittedPostId(api.post("/api/submit", form))
+    }
+
     private fun CommentNode.shiftDepth(delta: Int): CommentNode = when (this) {
         is CommentNode.More -> copy(depth = depth + delta)
         is CommentNode.Comment -> copy(depth = depth + delta, replies = replies.map { it.shiftDepth(delta) })
@@ -93,5 +217,6 @@ internal class RedditRepositoryImpl(private val api: RedditApiClient) : RedditRe
     private companion object {
         const val MAX_MORE_CHILDREN = 100
         const val MAX_SUBSCRIPTIONS = 1_000
+        const val INFO_BATCH = 100
     }
 }

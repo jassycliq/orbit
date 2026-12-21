@@ -18,6 +18,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
@@ -34,8 +35,10 @@ import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
@@ -96,6 +99,12 @@ fun FeedListPane(state: FeedState, listState: LazyListState, twoPane: Boolean, m
             state.eventSink(FeedEvent.MessageShown)
         }
     }
+    LaunchedEffect(state.posted) {
+        if (state.posted != null) {
+            val result = snackbar.showSnackbar("Posted!", actionLabel = "View", duration = SnackbarDuration.Long)
+            state.eventSink(if (result == SnackbarResult.ActionPerformed) FeedEvent.OpenPosted else FeedEvent.PostedShown)
+        }
+    }
     // Infinite scroll: ask for the next page when the last few rows come into view.
     val nearEnd by remember {
         derivedStateOf {
@@ -127,7 +136,10 @@ fun FeedListPane(state: FeedState, listState: LazyListState, twoPane: Boolean, m
                         }
                     }
                 },
-                actions = { SortMenu(state.sort) { sort, time -> state.eventSink(FeedEvent.ChangeSort(sort, time)) } },
+                actions = {
+                    IconButton(onClick = { state.eventSink(FeedEvent.NewPost) }) { Icon(Icons.Filled.Add, "New post") }
+                    SortMenu(state.sort) { sort, time -> state.eventSink(FeedEvent.ChangeSort(sort, time)) }
+                },
                 scrollBehavior = scrollBehavior,
             )
         },
@@ -396,6 +408,7 @@ private fun PostOverflowMenu(post: Post, onEvent: (FeedEvent) -> Unit) {
                 text = { Text(if (post.isSaved) "Unsave" else "Save") },
                 onClick = { open = false; onEvent(FeedEvent.ToggleSave(post)) },
             )
+            DropdownMenuItem(text = { Text("Crosspost") }, onClick = { open = false; onEvent(FeedEvent.Crosspost(post)) })
             DropdownMenuItem(text = { Text("Go to r/${post.subreddit}") }, onClick = { open = false; onEvent(FeedEvent.OpenSubreddit(post.subreddit)) })
             DropdownMenuItem(text = { Text("Open in browser") }, onClick = { open = false; uriHandler.openUri("https://www.reddit.com${post.permalink}") })
         }

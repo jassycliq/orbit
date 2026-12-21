@@ -1,10 +1,14 @@
 package com.jassycliq.orbit.data.reddit
 
 import com.jassycliq.orbit.core.model.CommentNode
+import com.jassycliq.orbit.core.model.Friend
 import com.jassycliq.orbit.core.model.Media
 import com.jassycliq.orbit.core.model.Page
 import com.jassycliq.orbit.core.model.Post
+import com.jassycliq.orbit.core.model.ProfileItem
 import com.jassycliq.orbit.core.model.Subreddit
+import com.jassycliq.orbit.core.model.UserComment
+import com.jassycliq.orbit.core.model.UserProfile
 import com.jassycliq.orbit.core.model.VoteDirection
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -46,6 +50,75 @@ internal object RedditJson {
         return Page(subs, data.str("after"))
     }
 
+    /** User listings (overview, saved…) mix posts (`t3`) and comments (`t1`). */
+    fun profileListing(root: JsonElement, hidden: Boolean = false): Page<ProfileItem> {
+        val data = root.obj("data") ?: return Page(emptyList(), null)
+        val items = data.arr("children").orEmpty().mapNotNull { child ->
+            val obj = child as? JsonObject ?: return@mapNotNull null
+            val thing = obj.obj("data") ?: return@mapNotNull null
+            when (obj.str("kind")) {
+                "t3" -> ProfileItem.PostItem(post(thing), isHidden = hidden || thing.bool("hidden") == true)
+                "t1" -> ProfileItem.CommentItem(userComment(thing))
+                else -> null
+            }
+        }
+        return Page(items, data.str("after"))
+    }
+
+    /** `/user/{name}/about` returns a `t2` thing. */
+    fun userAbout(root: JsonElement): UserProfile {
+        val data = root.obj("data") ?: error("User not found")
+        val suspended = data.bool("is_suspended") ?: false
+        return UserProfile(
+            name = data.str("name").orEmpty(),
+            postKarma = data.int("link_karma") ?: 0,
+            commentKarma = data.int("comment_karma") ?: 0,
+            createdUtcSeconds = data.long("created_utc") ?: 0,
+            iconUrl = (data.str("snoovatar_img")?.takeIf { it.isNotBlank() } ?: data.str("icon_img"))
+                ?.takeIf { it.startsWith("http") }
+                ?.substringBefore('?'),
+            description = data.obj("subreddit")?.str("public_description").orEmpty(),
+            isFriend = data.bool("is_friend") ?: false,
+            isSuspended = suspended,
+            isFollowing = data.obj("subreddit")?.bool("user_is_subscriber") ?: false,
+            isBlocked = data.bool("is_blocked") ?: false,
+        )
+    }
+
+    /** `/api/v1/me` → your account's `t2_` fullname. */
+    fun accountFullname(root: JsonElement): String {
+        val id = (root as? JsonObject)?.str("id") ?: error("Couldn't read your account id")
+        return if (id.startsWith("t2_")) id else "t2_$id"
+    }
+
+    /**
+     * `/api/v1/me/friends`: a `UserList` thing (`{"data": {"children": [{"name", "date"}]}}`). Older responses
+     * wrap it in an array, so take the first element then.
+     */
+    fun friends(root: JsonElement): List<Friend> {
+        val list = (root as? JsonArray)?.firstOrNull() ?: root
+        val children = list.obj("data")?.arr("children") ?: (list as? JsonObject)?.arr("children")
+        return children.orEmpty().mapNotNull { child ->
+            val obj = child as? JsonObject ?: return@mapNotNull null
+            val name = obj.str("name")?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+            Friend(name = name, sinceUtcSeconds = obj.long("date") ?: 0)
+        }.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name })
+    }
+
+    private fun userComment(data: JsonObject) = UserComment(
+        id = data.str("id").orEmpty(),
+        author = data.str("author") ?: "[deleted]",
+        body = data.str("body").orEmpty(),
+        score = data.int("score") ?: 0,
+        createdUtcSeconds = data.long("created_utc") ?: 0,
+        subreddit = data.str("subreddit").orEmpty(),
+        postId = data.str("link_id").orEmpty().removePrefix("t3_"),
+        postTitle = data.str("link_title").orEmpty(),
+        permalink = data.str("permalink").orEmpty(),
+        vote = vote(data),
+        isSaved = data.bool("saved") ?: false,
+    )
+
     /** `/comments/{id}` returns `[postListing, commentListing]`. */
     fun postWithComments(root: JsonElement): Pair<Post, List<CommentNode>> {
         val parts = root.jsonArray
@@ -72,6 +145,44 @@ internal object RedditJson {
         return things
             .filter { it.obj("data")?.str("parent_id") !in ids }
             .mapNotNull { build(it, baseDepth) }
+    }
+
+    /**
+     * `api_type=json` write responses: `{"json": {"errors": [[code, message, field]], "data": {...}}}`.
+     * Throws [RedditApiException] with Reddit's own message when there are errors.
+     */
+    fun checkErrors(root: JsonElement) {
+        val errors = root.obj("json")?.arr("errors").orEmpty()
+        val first = errors.firstOrNull() as? JsonArray ?: return
+        val parts = first.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }
+        val message = parts.getOrNull(1)?.takeIf { it.isNotBlank() } ?: parts.firstOrNull() ?: "Reddit rejected that."
+        throw RedditApiException(400, message.replaceFirstChar { it.uppercase() })
+    }
+
+    /** `/api/comment` returns the new comment in `json.data.things`. */
+    fun postedComment(root: JsonElement): CommentNode.Comment {
+        checkErrors(root)
+        val thing = root.obj("json")?.obj("data")?.arr("things")?.firstOrNull() as? JsonObject
+        val data = thing?.takeIf { it.str("kind") == "t1" }?.obj("data")
+            ?: throw RedditApiException(500, "Reddit didn't return the new comment.")
+        return comment(data, depth = 0, opAuthor = "", replies = emptyList())
+    }
+
+    /** `/api/editusertext` returns the edited thing; comments carry `body`, posts `selftext`. */
+    fun editedText(root: JsonElement): String? {
+        checkErrors(root)
+        val data = (root.obj("json")?.obj("data")?.arr("things")?.firstOrNull() as? JsonObject)?.obj("data") ?: return null
+        return data.str("body") ?: data.str("selftext")
+    }
+
+    /** `/api/submit` returns `json.data.id` (or only `name`/`url` for some post types). */
+    fun submittedPostId(root: JsonElement): String {
+        checkErrors(root)
+        val data = root.obj("json")?.obj("data")
+        return data?.str("id")
+            ?: data?.str("name")?.removePrefix("t3_")
+            ?: data?.str("url")?.let { Regex("/comments/([a-z0-9]+)").find(it)?.groupValues?.get(1) }
+            ?: throw RedditApiException(500, "Reddit didn't return the new post.")
     }
 
     private fun commentChildren(children: JsonArray?, depth: Int, opAuthor: String): List<CommentNode> =

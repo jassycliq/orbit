@@ -36,14 +36,18 @@ kotlin {
             implementation(projects.data.auth.impl)
             implementation(projects.data.reddit.api)
             implementation(projects.data.reddit.impl)
+            implementation(projects.data.imgur.impl)
             // Every feature: their @CircuitInject factories land in the graph's Set multibindings.
             implementation(projects.feature.home)
             implementation(projects.feature.home.screen)
             implementation(projects.feature.feed)
             implementation(projects.feature.post)
+            implementation(projects.feature.composer)
             implementation(projects.feature.media)
+            implementation(projects.feature.inbox)
             implementation(projects.feature.search)
             implementation(projects.feature.account)
+            implementation(projects.feature.profile)
             implementation(projects.feature.settings)
 
             implementation(libs.compose.runtime)
