@@ -87,7 +87,7 @@ and fast tests. Read README.md for the module map.
   "Baseline profiles" workflow, on an emulator); add a journey there when you add a main screen.
 
 ## Verify
-`./gradlew jvmTest :androidApp:assembleDebug :desktopApp:compileKotlin verifyRoborazziAndroidHostTest`
+`./gradlew jvmTest :androidApp:assembleDebug :desktopApp:compileKotlin verifyRoborazziAndroidHostTest :core:media:testAndroidHostTest`
 (same as CI). Screenshot tests live in the module they cover (`orbit.screenshots`; `<Thing>Screenshots` classes in
 `src/androidHostTest/kotlin`, helpers from `:core:screenshots`). A UI change that's intended:
 `:<module>:recordRoborazziAndroidHostTest` and commit the PNGs; new screens get a screenshot test. User-visible flows get a Maestro flow in `.maestro/` (CI runs them in apksim; see README).
