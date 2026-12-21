@@ -2,6 +2,7 @@ package com.jassycliq.orbit.feature.feed
 
 import com.jassycliq.orbit.core.model.CommunityInfo
 import com.jassycliq.orbit.core.model.FeedSort
+import com.jassycliq.orbit.core.model.Media
 import com.jassycliq.orbit.core.model.Post
 import com.jassycliq.orbit.core.model.SourceRequirement
 import com.jassycliq.orbit.core.screenshots.Devices
@@ -12,6 +13,8 @@ import com.jassycliq.orbit.core.screenshots.snapshot
 import com.jassycliq.orbit.data.settings.AppearanceSettings
 import com.jassycliq.orbit.data.settings.FeedSettings
 import com.jassycliq.orbit.data.settings.PostLayout
+import com.jassycliq.orbit.data.settings.RowSide
+import com.jassycliq.orbit.data.settings.ThumbnailSize
 import org.junit.Test
 import org.robolectric.annotation.Config
 
@@ -23,6 +26,7 @@ class FeedScreenshots : ScreenshotTest() {
         error: String? = null,
         missingKeyFor: String? = null,
         missingRequirement: SourceRequirement = SourceRequirement.ClientId,
+        appearance: AppearanceSettings = AppearanceSettings(postLayout = layout),
     ) = FeedState(
         title = "Home",
         sort = FeedSort.Best,
@@ -35,7 +39,7 @@ class FeedScreenshots : ScreenshotTest() {
         error = error,
         missingKeyFor = missingKeyFor,
         missingRequirement = missingRequirement,
-        appearance = AppearanceSettings(postLayout = layout),
+        appearance = appearance,
         layout = layout,
         feedSettings = FeedSettings(),
         readIds = setOf("a4"),
@@ -111,6 +115,42 @@ class FeedScreenshots : ScreenshotTest() {
     fun error() = snapshot(
         "feed_error",
         content = { FeedUi(feed(posts = emptyList(), error = "Couldn't reach Reddit. Check your connection.")) },
+    )
+
+    /**
+     * The info row's % upvoted and edited pencil, a three-image gallery mosaic, and a blurred NSFW image with its
+     * "tap to show" pill.
+     */
+    @Test
+    fun largeDetails() = snapshot("feed_large_details", content = { FeedUi(feed(posts = detailPosts)) })
+
+    /** Compact Posts options: large thumbnails on the right, a text icon for self posts, vote buttons on the left. */
+    @Test
+    fun compactOptions() = snapshot("feed_compact_options", content = { FeedUi(feed(posts = detailPosts + Fixtures.posts, layout = PostLayout.Compact, appearance = compactOptions)) })
+
+    @Test
+    @Config(qualifiers = Devices.TABLET)
+    fun compactOptionsTablet() = snapshot("feed_compact_options_tablet", content = { FeedUi(feed(posts = detailPosts + Fixtures.posts, layout = PostLayout.Compact, appearance = compactOptions)) })
+
+    private val compactOptions = AppearanceSettings(
+        postLayout = PostLayout.Compact,
+        compactThumbnailSize = ThumbnailSize.Large,
+        compactThumbnailSide = RowSide.Right,
+        compactSelfThumbnails = true,
+        compactVoteButtons = true,
+        compactVoteSide = RowSide.Left,
+    )
+
+    private val detailPosts = listOf(
+        Fixtures.post(id = "d1", title = "Three shots from this morning's launch", subreddit = "space", score = 15_204, comments = 431, hours = 2)
+            .copy(
+                upvoteRatio = 0.97f,
+                media = Media.Gallery(List(5) { Media.Image("https://example.com/$it.jpg", 1200, 900) }),
+            ),
+        Fixtures.post(id = "d2", title = "Edit: the fix was a missing keep rule", score = 88, comments = 12, hours = 6, selfText = "R8 stripped the serializer.")
+            .copy(upvoteRatio = 0.81f, editedUtcSeconds = Fixtures.post(id = "x", title = "", hours = 1).createdUtcSeconds),
+        Fixtures.post(id = "d3", title = "Marked NSFW: blurred until you tap it", subreddit = "pics", isNsfw = true, hours = 9)
+            .copy(media = Media.Image("https://example.com/n.jpg", 1200, 800), upvoteRatio = 0.64f),
     )
 
     /** Expanded width: list beside the empty detail pane, like Apollo's iPad split view. */

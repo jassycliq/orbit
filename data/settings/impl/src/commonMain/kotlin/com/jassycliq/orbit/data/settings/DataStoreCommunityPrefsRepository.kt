@@ -5,6 +5,8 @@ import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
+import com.jassycliq.orbit.core.model.FeedSortChoice
 import com.jassycliq.orbit.core.model.CommunityList
 import com.jassycliq.orbit.data.source.SessionScoped
 import com.jassycliq.orbit.data.source.SourceSessionScope
@@ -42,6 +44,20 @@ internal class DataStoreCommunityPrefsRepository(
         }
     }
 
+    override val sorts: Flow<Map<String, FeedSortChoice>> = dataStore.data.map { prefs ->
+        prefs[FEED_SORTS].orEmpty().mapNotNull { entry ->
+            val feed = entry.substringBeforeLast('=', "")
+            FeedSortChoice.decode(entry.substringAfterLast('=')).takeIf { feed.isNotEmpty() }?.let { feed to it }
+        }.toMap()
+    }.distinctUntilChanged()
+
+    override suspend fun rememberSort(feedKey: String, choice: FeedSortChoice) {
+        dataStore.edit { prefs ->
+            val others = prefs[FEED_SORTS].orEmpty().filterNot { it.substringBeforeLast('=', "") == feedKey }
+            prefs[FEED_SORTS] = others.toSet() + "$feedKey=${choice.encode()}"
+        }
+    }
+
     // An ordered list, so one newline-separated string (names never contain newlines) rather than a set.
     private fun Preferences.favorites(): List<String> = this[FAVORITES].orEmpty().split('\n').filter { it.isNotBlank() }
 
@@ -53,5 +69,6 @@ internal class DataStoreCommunityPrefsRepository(
         val FAVORITES = stringPreferencesKey("community_favorites")
         val DEFAULT_FEED = stringPreferencesKey("community_default_feed")
         val DEFAULT_FEED_TITLE = stringPreferencesKey("community_default_feed_title")
+        val FEED_SORTS = stringSetPreferencesKey("community_feed_sorts")
     }
 }

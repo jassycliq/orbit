@@ -43,6 +43,9 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
@@ -178,6 +181,18 @@ internal class RedditRepositoryImpl(
             after = page.after
         } while (after != null && all.size < MAX_SUBSCRIPTIONS)
         return all.sortedBy { it.name.lowercase() }
+    }
+
+    // `no_profanity`: "Don't show thumbnails or media previews for anything labeled NSFW". Every feed asks, so
+    // the answer is kept for the account's token (a new sign-in, a switch or the hourly refresh asks again).
+    private var nsfwBlur: Pair<String, Boolean?>? = null
+
+    override suspend fun accountBlursNsfw(): Boolean? {
+        val token = api.userToken() ?: return null
+        nsfwBlur?.let { (key, value) -> if (key == token) return value }
+        val value = ((api.get("/api/v1/me/prefs") as? JsonObject)?.get("no_profanity") as? JsonPrimitive)?.booleanOrNull
+        nsfwBlur = token to value
+        return value
     }
 
     override suspend fun community(name: String): CommunityInfo = RedditCommunityJson.about(api.get("/r/$name/about"))

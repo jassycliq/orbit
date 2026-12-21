@@ -1,5 +1,23 @@
 package com.jassycliq.orbit.feature.settings
 
+import com.jassycliq.orbit.core.designsystem.components.labelRes
+import com.jassycliq.orbit.core.model.FeedSort
+import com.jassycliq.orbit.core.model.FeedSortChoice
+import com.jassycliq.orbit.data.settings.RowSide
+import com.jassycliq.orbit.data.settings.ThumbnailSize
+import com.jassycliq.orbit.feature.settings.resources.settings_default_sort
+import com.jassycliq.orbit.feature.settings.resources.settings_remember_sort
+import com.jassycliq.orbit.feature.settings.resources.settings_remember_sort_summary
+import com.jassycliq.orbit.feature.settings.resources.settings_auto_hide_off_in_subreddits
+import com.jassycliq.orbit.feature.settings.resources.settings_auto_hide_off_in_subreddits_summary
+import com.jassycliq.orbit.feature.settings.resources.settings_compact_thumbnail_size
+import com.jassycliq.orbit.feature.settings.resources.settings_compact_thumbnail_side
+import com.jassycliq.orbit.feature.settings.resources.settings_compact_self_thumbnails
+import com.jassycliq.orbit.feature.settings.resources.settings_compact_self_thumbnails_summary
+import com.jassycliq.orbit.feature.settings.resources.settings_compact_vote_buttons
+import com.jassycliq.orbit.feature.settings.resources.settings_compact_vote_side
+import com.jassycliq.orbit.feature.settings.resources.settings_nsfw_follow_account
+import com.jassycliq.orbit.feature.settings.resources.settings_nsfw_follow_account_summary
 import androidx.compose.runtime.Composable
 import com.jassycliq.orbit.data.settings.AppearanceSettings
 import com.jassycliq.orbit.data.settings.CommentSettings
@@ -120,6 +138,24 @@ fun settingItems(
             },
             commentsThemeItem(appearance.commentsTheme) { theme -> editAppearance { it.copy(commentsTheme = theme) } },
             choiceItem(Res.string.settings_post_size, PostLayout.entries, appearance.postLayout, { it.label() }) { layout -> editAppearance { it.copy(postLayout = layout) } },
+            // Apollo's Appearance › Compact Posts.
+            choiceItem(Res.string.settings_compact_thumbnail_size, ThumbnailSize.entries, appearance.compactThumbnailSize, { it.label() }) { size ->
+                editAppearance { it.copy(compactThumbnailSize = size) }
+            },
+            choiceItem(Res.string.settings_compact_thumbnail_side, RowSide.entries, appearance.compactThumbnailSide, { it.label() }) { side ->
+                editAppearance { it.copy(compactThumbnailSide = side) }
+            },
+            switchItem(Res.string.settings_compact_self_thumbnails, appearance.compactSelfThumbnails, Res.string.settings_compact_self_thumbnails_summary) { on ->
+                editAppearance { it.copy(compactSelfThumbnails = on) }
+            },
+            switchItem(Res.string.settings_compact_vote_buttons, appearance.compactVoteButtons) { on -> editAppearance { it.copy(compactVoteButtons = on) } },
+            if (appearance.compactVoteButtons) {
+                choiceItem(Res.string.settings_compact_vote_side, RowSide.entries, appearance.compactVoteSide, { it.label() }) { side ->
+                    editAppearance { it.copy(compactVoteSide = side) }
+                }
+            } else {
+                null
+            },
             if (feed.layoutByFeed.isNotEmpty()) {
                 val home = stringResource(Res.string.settings_post_size_home)
                 val title = stringResource(Res.string.settings_reset_post_sizes)
@@ -136,12 +172,25 @@ fun settingItems(
             },
         )
         // Apollo's General › Posts and Mark Read / Hiding Posts.
-        SettingsCategory.Posts -> listOf(
+        SettingsCategory.Posts -> listOfNotNull(
             defaultFeedItem(values) { onChange(SettingsChange.SetDefaultFeed(it)) },
+            sheetChoiceItem(Res.string.settings_default_sort, FeedSort.entries, feed.defaultSort.sort, { stringResource(it.labelRes) }) { sort ->
+                editFeed { it.copy(defaultSort = FeedSortChoice(sort)) }
+            },
+            switchItem(Res.string.settings_remember_sort, feed.rememberSubredditSort, Res.string.settings_remember_sort_summary) { on ->
+                editFeed { it.copy(rememberSubredditSort = on) }
+            },
             switchItem(Res.string.settings_upvote_on_save, feed.upvoteOnSave) { on -> editFeed { it.copy(upvoteOnSave = on) } },
             switchItem(Res.string.settings_mark_read_on_scroll, feed.markReadOnScroll) { on -> editFeed { it.copy(markReadOnScroll = on) } },
             switchItem(Res.string.settings_show_hide_read_button, feed.showHideReadButton) { on -> editFeed { it.copy(showHideReadButton = on) } },
             switchItem(Res.string.settings_auto_hide_read, feed.autoHideRead) { on -> editFeed { it.copy(autoHideRead = on) } },
+            if (feed.autoHideRead) {
+                switchItem(Res.string.settings_auto_hide_off_in_subreddits, feed.autoHideReadOffInSubreddits, Res.string.settings_auto_hide_off_in_subreddits_summary) { on ->
+                    editFeed { it.copy(autoHideReadOffInSubreddits = on) }
+                }
+            } else {
+                null
+            },
             switchItem(Res.string.settings_exclude_subscriptions, feed.excludeSubscriptions, Res.string.settings_exclude_subscriptions_summary) { on ->
                 editFeed { it.copy(excludeSubscriptions = on) }
             },
@@ -179,6 +228,9 @@ fun settingItems(
             fun filters(transform: (FeedFilters) -> FeedFilters) = editFeed { it.copy(filters = transform(it.filters)) }
             listOf(
                 switchItem(Res.string.settings_blur_nsfw, appearance.blurNsfw) { on -> editAppearance { it.copy(blurNsfw = on) } },
+                switchItem(Res.string.settings_nsfw_follow_account, appearance.nsfwBlurFollowsAccount, Res.string.settings_nsfw_follow_account_summary) { on ->
+                    editAppearance { it.copy(nsfwBlurFollowsAccount = on) }
+                },
                 switchItem(Res.string.settings_blur_spoilers, appearance.blurSpoilers) { on -> editAppearance { it.copy(blurSpoilers = on) } },
                 filterItem(Res.string.settings_filtered_keywords, Res.string.settings_filtered_keywords_hint) { title, hint ->
                     FilterListEditor(
@@ -243,6 +295,17 @@ private fun <T> choiceItem(title: StringResource, options: List<T>, selected: T,
         key = title.key,
         terms = listOf(titleText) + labels.values,
         content = { ChoiceRow(titleText, options, selected, { labels.getValue(it) }, onSelect = onSelect) },
+    )
+}
+
+@Composable
+private fun <T> sheetChoiceItem(title: StringResource, options: List<T>, selected: T, label: @Composable (T) -> String, onSelect: (T) -> Unit): SettingItem {
+    val titleText = stringResource(title)
+    val labels = options.associateWith { label(it) }
+    return SettingItem(
+        key = title.key,
+        terms = listOf(titleText) + labels.values,
+        content = { SheetChoiceRow(titleText, options, selected, { labels.getValue(it) }, onSelect = onSelect) },
     )
 }
 

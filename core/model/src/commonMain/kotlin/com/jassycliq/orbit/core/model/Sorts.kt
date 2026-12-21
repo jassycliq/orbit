@@ -31,3 +31,31 @@ enum class CommentSort {
     Old,
     QA,
 }
+
+/** A feed sort and, for [FeedSort.supportsTimeRange] sorts, its time range (null = the source's default). */
+data class FeedSortChoice(val sort: FeedSort, val timeRange: TimeRange? = null) {
+    /** `Top:Week`, or just `Hot`: how a choice is stored on the device. */
+    fun encode(): String = if (timeRange == null) sort.name else "${sort.name}:${timeRange.name}"
+
+    companion object {
+        /** Apollo's default posts sort. */
+        val Default = FeedSortChoice(FeedSort.Best)
+
+        fun decode(raw: String?): FeedSortChoice? {
+            if (raw.isNullOrBlank()) return null
+            val sort = FeedSort.entries.firstOrNull { it.name == raw.substringBefore(':') } ?: return null
+            val range = raw.substringAfter(':', "").let { r -> TimeRange.entries.firstOrNull { it.name == r } }
+            return FeedSortChoice(sort, range?.takeIf { sort.supportsTimeRange })
+        }
+
+        /**
+         * The sort a feed opens on: the one remembered for it ("Remember Subreddit Sort"), else the default posts
+         * sort, as long as the source [offered] it; otherwise the source's first sort.
+         */
+        fun initial(remembered: FeedSortChoice?, default: FeedSortChoice, offered: List<FeedSort>): FeedSortChoice = when {
+            remembered != null && remembered.sort in offered -> remembered
+            default.sort in offered -> default
+            else -> FeedSortChoice(offered.firstOrNull() ?: FeedSort.Hot)
+        }
+    }
+}

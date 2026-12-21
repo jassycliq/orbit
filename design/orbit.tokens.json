@@ -3838,6 +3838,13 @@
       },
       "$description": "Compact-layout post thumbnail."
     },
+    "thumbnailLarge": {
+      "$value": {
+        "value": 96,
+        "unit": "px"
+      },
+      "$description": "Compact-layout post thumbnail at the Large thumbnail size."
+    },
     "rail": {
       "$value": {
         "value": 2,

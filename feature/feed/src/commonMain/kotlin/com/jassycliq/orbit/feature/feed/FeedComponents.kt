@@ -188,6 +188,7 @@ import com.jassycliq.orbit.core.navigation.PostTitleKey
 import com.jassycliq.orbit.core.navigation.SubredditNameKey
 import com.jassycliq.orbit.data.settings.AppearanceSettings
 import com.jassycliq.orbit.data.settings.PostLayout
+import com.jassycliq.orbit.data.settings.RowSide
 import com.jassycliq.orbit.feature.feed.resources.Res
 import com.jassycliq.orbit.feature.feed.resources.compact_posts
 import com.jassycliq.orbit.feature.feed.resources.feed_badge_album
@@ -452,6 +453,9 @@ fun PostRow(
         // The ••• sheet opens from the button and from a long-press anywhere on the row (media keeps its peek).
         var menuOpen by remember { mutableStateOf(false) }
         var followUp by remember { mutableStateOf<PostFollowUp?>(null) }
+        // Blurred NSFW/spoiler media: the first tap shows it in place, the next one opens it.
+        var revealed by rememberSaveable(post.id) { mutableStateOf(false) }
+        val blur = MediaBlur(blurred = shouldBlur(post, appearance) && !revealed, onReveal = { revealed = true })
         Surface(
             color = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface,
             modifier = Modifier.fillMaxWidth().throttledCombinedClickable(onLongClick = { menuOpen = true }) {
@@ -461,8 +465,8 @@ fun PostRow(
             // In a two-pane layout the row stays on screen beside the open post; see SharedRowElement.
             val detailShowsThis = if (twoPane) selected else null
             when (layout) {
-                PostLayout.Large -> LargePost(post, isRead, appearance, playback, menu, detailShowsThis, onEvent, onMenu = { menuOpen = true })
-                PostLayout.Compact -> CompactPost(post, isRead, appearance, detailShowsThis, onEvent)
+                PostLayout.Large -> LargePost(post, isRead, blur, playback, menu, detailShowsThis, onEvent, onMenu = { menuOpen = true })
+                PostLayout.Compact -> CompactPost(post, isRead, appearance, blur, menu, detailShowsThis, onEvent)
             }
         }
         if (menuOpen) {
@@ -504,7 +508,7 @@ private fun PostFollowUpSheet(post: Post, followUp: PostFollowUp?, onEvent: (Fee
 private fun LargePost(
     post: Post,
     isRead: Boolean,
-    appearance: AppearanceSettings,
+    blur: MediaBlur,
     playback: FeedPlayback,
     menu: PostMenuOptions,
     detailShowsThis: Boolean?,
@@ -520,7 +524,7 @@ private fun LargePost(
             modifier = sharedTitle(post, detailShowsThis),
         )
         PostFlags(post)
-        PostMediaPreview(post, appearance, playback, detailShowsThis, onEvent)
+        PostMediaPreview(post, blur, playback, detailShowsThis, onEvent)
         if (post.isSelf && post.selfText.isNotBlank()) {
             Text(
                 post.selfText,
@@ -540,8 +544,61 @@ private fun titleColor(isRead: Boolean): Color =
     if (isRead) OrbitColors.OnSurfaceRead else MaterialTheme.colorScheme.onSurface
 
 @Composable
-private fun CompactPost(post: Post, isRead: Boolean, appearance: AppearanceSettings, detailShowsThis: Boolean?, onEvent: (FeedEvent) -> Unit) {
-    Row(Modifier.padding(horizontal = Dimens.pagePadding, vertical = Dimens.space12), horizontalArrangement = Arrangement.spacedBy(Dimens.space12)) {
+private fun CompactPost(
+    post: Post,
+    isRead: Boolean,
+    appearance: AppearanceSettings,
+    blur: MediaBlur,
+    menu: PostMenuOptions,
+    detailShowsThis: Boolean?,
+    onEvent: (FeedEvent) -> Unit,
+) {
+    // Apollo's Compact Posts options: thumbnail size and side, a text icon for self posts, and vote buttons.
+    val thumbSize = compactThumbnailSize(appearance.compactThumbnailSize)
+    val thumb = post.thumbnailUrl ?: post.media.previewImageUrl()
+    val thumbnail: (@Composable () -> Unit)? = when {
+        thumb != null -> {
+            {
+                PeekableMedia(
+                    peekUrl = if (blur.blurred) null else post.media.peekImageUrl() ?: thumb,
+                    onOpen = { if (blur.blurred) blur.onReveal() else openMedia(post, onEvent) },
+                ) {
+                    SharedRowElement(
+                        key = PostMediaKey(post.id, blur.blurred),
+                        detailShowsThis = detailShowsThis,
+                        shape = MaterialTheme.shapes.medium,
+                        modifier = Modifier.size(thumbSize).clip(MaterialTheme.shapes.medium),
+                        content = { RemoteImage(url = thumb, contentDescription = null, blurred = blur.blurred, modifier = Modifier.fillMaxSize()) },
+                    )
+                }
+            }
+        }
+        post.isSelf && appearance.compactSelfThumbnails -> {
+            { SelfPostThumbnail(Modifier.size(thumbSize)) }
+        }
+        else -> null
+    }
+    val votes: (@Composable () -> Unit)? = if (appearance.compactVoteButtons && menu.capabilities.canVote) {
+        {
+            VoteControls(
+                post.score,
+                post.vote,
+                canVote = true,
+                canDownvote = menu.capabilities.canDownvote,
+                vertical = true,
+                onVote = { onEvent(FeedEvent.Vote(post, it)) },
+            )
+        }
+    } else {
+        null
+    }
+    Row(
+        Modifier.padding(horizontal = Dimens.pagePadding, vertical = Dimens.space12),
+        horizontalArrangement = Arrangement.spacedBy(Dimens.space12),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (appearance.compactVoteSide == RowSide.Left) votes?.invoke()
+        if (appearance.compactThumbnailSide == RowSide.Left) thumbnail?.invoke()
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Dimens.space4)) {
             Text(
                 post.title,
@@ -552,31 +609,26 @@ private fun CompactPost(post: Post, isRead: Boolean, appearance: AppearanceSetti
                 modifier = sharedTitle(post, detailShowsThis),
             )
             PostMeta(post)
-            Row(horizontalArrangement = Arrangement.spacedBy(Dimens.space12)) {
-                Text(compactCount(post.score), style = MaterialTheme.typography.labelMedium, color = post.vote.tint(MaterialTheme.colorScheme.onSurfaceVariant))
-                Text(pluralStringResource(DsRes.plurals.comment_count, post.commentCount, compactCount(post.commentCount)), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            // With vote buttons beside the row the score is already there.
+            if (votes == null) {
+                Row(horizontalArrangement = Arrangement.spacedBy(Dimens.space12)) {
+                    Text(compactCount(post.score), style = MaterialTheme.typography.labelMedium, color = post.vote.tint(MaterialTheme.colorScheme.onSurfaceVariant))
+                    Text(pluralStringResource(DsRes.plurals.comment_count, post.commentCount, compactCount(post.commentCount)), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
         }
-        val thumb = post.thumbnailUrl ?: post.media.previewImageUrl()
-        if (thumb != null) {
-            PeekableMedia(peekUrl = post.media.peekImageUrl() ?: thumb, onOpen = { openMedia(post, onEvent) }) {
-                val blurred = shouldBlur(post, appearance)
-                SharedRowElement(
-                    key = PostMediaKey(post.id, blurred),
-                    detailShowsThis = detailShowsThis,
-                    shape = MaterialTheme.shapes.medium,
-                    modifier = Modifier.size(Dimens.compactThumbnail).clip(MaterialTheme.shapes.medium),
-                    content = { RemoteImage(url = thumb, contentDescription = null, blurred = blurred, modifier = Modifier.fillMaxSize()) },
-                )
-            }
-        }
+        if (appearance.compactThumbnailSide == RowSide.Right) thumbnail?.invoke()
+        if (appearance.compactVoteSide == RowSide.Right) votes?.invoke()
     }
 }
+
+/** Whether a row's media is blurred right now, and how a tap shows it in place. */
+private class MediaBlur(val blurred: Boolean, val onReveal: () -> Unit)
 
 @Composable
 private fun PostMediaPreview(
     post: Post,
-    appearance: AppearanceSettings,
+    blur: MediaBlur,
     playback: FeedPlayback,
     detailShowsThis: Boolean?,
     onEvent: (FeedEvent) -> Unit,
@@ -592,7 +644,7 @@ private fun PostMediaPreview(
             Row(Modifier.padding(Dimens.space12), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Dimens.space12)) {
                 if (media.previewUrl != null) {
                     Box(contentAlignment = Alignment.Center) {
-                        RemoteImage(media.previewUrl, null, Modifier.size(56.dp).clip(MaterialTheme.shapes.medium), blurred = shouldBlur(post, appearance))
+                        RemoteImage(media.previewUrl, null, Modifier.size(56.dp).clip(MaterialTheme.shapes.medium), blurred = blur.blurred)
                         // YouTube links hand off to the YouTube app: mark them as playable.
                         if (MediaLinks.isYouTube(media.url)) {
                             Icon(
@@ -612,29 +664,48 @@ private fun PostMediaPreview(
         }
         else -> {
             val aspect = media.aspectRatio().coerceIn(0.6f, 2.2f)
-            val blurred = shouldBlur(post, appearance)
-            // Blurred (NSFW/spoiler) media never autoplays: it stays hidden until opened.
+            val blurred = blur.blurred
+            // Blurred (NSFW/spoiler) media never autoplays: it stays hidden until revealed.
             val playing = media is Media.Video && playback.activeId == post.id && !blurred
-            PeekableMedia(peekUrl = media.peekImageUrl(), onOpen = { openMedia(post, onEvent) }) {
-                Box(Modifier.fillMaxWidth().heightIn(max = 520.dp).aspectRatio(aspect).clip(MaterialTheme.shapes.large)) {
-                    val poster = @Composable {
-                        RemoteImage(
-                            url = media.previewImageUrl(),
-                            contentDescription = post.title,
-                            contentScale = ContentScale.Crop,
-                            blurred = blurred,
-                            modifier = Modifier.fillMaxSize(),
-                        )
-                    }
-                    // The poster is what flies to the post or the viewer: a playing video's surface can't be
-                    // drawn mid-flight, so the poster sits under it and goes in its place.
-                    SharedRowElement(
-                        key = PostMediaKey(post.id, blurred),
-                        detailShowsThis = detailShowsThis,
-                        shape = MaterialTheme.shapes.large,
-                        modifier = Modifier.fillMaxSize(),
-                        content = poster,
+            val poster = @Composable { posterModifier: Modifier ->
+                RemoteImage(
+                    url = media.previewImageUrl(),
+                    contentDescription = post.title,
+                    contentScale = ContentScale.Crop,
+                    blurred = blurred,
+                    modifier = posterModifier,
+                )
+            }
+            // The poster is what flies to the post or the viewer: a playing video's surface can't be drawn
+            // mid-flight, so the poster sits under it and goes in its place.
+            val sharedPoster = @Composable { sharedModifier: Modifier ->
+                SharedRowElement(
+                    key = PostMediaKey(post.id, blurred),
+                    detailShowsThis = detailShowsThis,
+                    shape = MaterialTheme.shapes.large,
+                    modifier = sharedModifier,
+                    content = { poster(Modifier.fillMaxSize()) },
+                )
+            }
+            if (media is Media.Gallery && media.images.size >= 2) {
+                // Apollo's 2–3 tile mosaic; each tile opens the viewer at its own image.
+                Box(Modifier.clip(MaterialTheme.shapes.large)) {
+                    GalleryMosaic(
+                        gallery = media,
+                        blurred = blurred,
+                        onOpen = { index -> if (blurred) blur.onReveal() else onEvent(FeedEvent.OpenMedia(post, index)) },
+                        first = sharedPoster,
                     )
+                    if (blurred) RevealPill(post, Modifier.align(Alignment.Center))
+                }
+                return
+            }
+            PeekableMedia(
+                peekUrl = if (blurred) null else media.peekImageUrl(),
+                onOpen = { if (blurred) blur.onReveal() else openMedia(post, onEvent) },
+            ) {
+                Box(Modifier.fillMaxWidth().heightIn(max = 520.dp).aspectRatio(aspect).clip(MaterialTheme.shapes.large)) {
+                    sharedPoster(Modifier.fillMaxSize())
                     if (playing) {
                         InlineVideo(
                             source = media.toVideoSource(),
@@ -642,9 +713,10 @@ private fun PostMediaPreview(
                             onToggleMute = { playback.onToggleMute(post.id) },
                             showProgress = playback.showProgress,
                             modifier = Modifier.fillMaxSize(),
-                            poster = poster,
+                            poster = { poster(Modifier.fillMaxSize()) },
                         )
                     }
+                    if (blurred) RevealPill(post, Modifier.align(Alignment.Center))
                     MediaBadge(media, playing, Modifier.align(Alignment.BottomEnd).padding(Dimens.space8))
                 }
             }
@@ -716,12 +788,27 @@ private fun PostMeta(post: Post, showSubreddit: Boolean = true, subredditSource:
         } else if (showSubreddit) {
             Text("r/${post.subreddit}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
         }
+        // A long username gives way first; the age, stats and comment count always show.
         Text(
-            "· ${post.author} · ${relativeAge(post.createdUtcSeconds, now)} · ${compactCount(post.commentCount)} 💬",
+            "· ${post.author}",
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f, fill = false),
+        )
+        Text(
+            "· ${relativeAge(post.createdUtcSeconds, now)}",
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+        )
+        PostStats(post, now)
+        Text(
+            "· ${compactCount(post.commentCount)} 💬",
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
         )
     }
 }

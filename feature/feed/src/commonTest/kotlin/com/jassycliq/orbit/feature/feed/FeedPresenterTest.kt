@@ -1,5 +1,6 @@
 package com.jassycliq.orbit.feature.feed
 
+import com.jassycliq.orbit.core.model.FeedSortChoice
 import app.cash.turbine.ReceiveTurbine
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
@@ -115,15 +116,85 @@ class FeedPresenterTest {
         return state
     }
 
-    private fun TestScope.presenter(source: ContentRepository) = FeedPresenter(
+    @Test
+    fun opensOnTheDefaultPostsSort() = runTest {
+        val source = FakeContent()
+        val settings = FakeSettings().apply { feed.value = FeedSettings(defaultSort = FeedSortChoice(FeedSort.Top, TimeRange.Week)) }
+        presenter(source, settings = settings).test(LocalDensity provides Density(1f)) {
+            val loaded = awaitLoaded()
+            assertEquals(FeedSort.Top, loaded.sort)
+            assertEquals(TimeRange.Week, loaded.timeRange)
+            cancelAndIgnoreRemainingEvents()
+        }
+        // One load, with the setting: never a first pass on a placeholder sort.
+        assertEquals(listOf(FeedSortChoice(FeedSort.Top, TimeRange.Week)), source.sorts)
+    }
+
+    @Test
+    fun rememberSubredditSortReopensOnThePickedSort() = runTest {
+        val source = FakeContent()
+        val settings = FakeSettings().apply { feed.value = FeedSettings(rememberSubredditSort = true) }
+        val prefs = FakeCommunityPrefs()
+        val pics = FeedScreen("pics")
+        presenter(source, pics, settings, prefs).test(LocalDensity provides Density(1f)) {
+            awaitLoaded().eventSink(FeedEvent.ChangeSort(FeedSort.New, null))
+            testScheduler.advanceUntilIdle()
+            cancelAndIgnoreRemainingEvents()
+        }
+        assertEquals(mapOf("pics" to FeedSortChoice(FeedSort.New)), prefs.sorts.value)
+        presenter(source, pics, settings, prefs).test(LocalDensity provides Density(1f)) {
+            assertEquals(FeedSort.New, awaitLoaded().sort)
+            cancelAndIgnoreRemainingEvents()
+        }
+        // With the setting off the default wins again.
+        settings.feed.value = FeedSettings(rememberSubredditSort = false)
+        presenter(source, pics, settings, prefs).test(LocalDensity provides Density(1f)) {
+            assertEquals(FeedSort.Best, awaitLoaded().sort)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun autoHideReadCanBeTurnedOffInSubreddits() = runTest {
+        val readHistory = FakeReadHistory().apply { readPostIds.value = listOf("a") }
+        val on = FakeSettings().apply { feed.value = FeedSettings(autoHideRead = true, autoHideReadOffInSubreddits = true) }
+        presenter(FakeContent(), FeedScreen("pics"), on, readHistory = readHistory).test(LocalDensity provides Density(1f)) {
+            assertEquals(listOf("a", "b"), awaitLoaded().posts.map { it.id })
+            cancelAndIgnoreRemainingEvents()
+        }
+        // Home still hides read posts.
+        presenter(FakeContent(), FeedScreen(null), on, readHistory = readHistory).test(LocalDensity provides Density(1f)) {
+            var state = awaitLoaded()
+            while (state.posts.size != 1) state = awaitItem()
+            assertEquals(listOf("b"), state.posts.map { it.id })
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun predictionsPostsNeverShow() = runTest {
+        val source = FakeContent(extra = listOf(post("p").copy(url = "https://www.reddit.com/r/pics/predictions?tournament=1")))
+        presenter(source).test(LocalDensity provides Density(1f)) {
+            assertEquals(listOf("a", "b"), awaitLoaded().posts.map { it.id })
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    private fun TestScope.presenter(
+        source: ContentRepository,
+        screen: FeedScreen = this@FeedPresenterTest.screen,
+        settings: SettingsRepository = FakeSettings(),
+        prefs: CommunityPrefsRepository = FakeCommunityPrefs(),
+        readHistory: ReadHistoryRepository = FakeReadHistory(),
+    ) = FeedPresenter(
         screen = screen,
         navigator = FakeNavigator(screen),
         source = source,
-        settings = FakeSettings(),
+        settings = settings,
         auth = FakeAuth(),
-        readHistory = FakeReadHistory(),
+        readHistory = readHistory,
         savedCategories = FakeSavedCategories(),
-        communityPrefs = FakeCommunityPrefs(),
+        communityPrefs = prefs,
         scopes = PresenterScopes.forTest(OrbitDispatchers.single(UnconfinedTestDispatcher(testScheduler))),
     )
 
@@ -150,13 +221,15 @@ class FeedPresenterTest {
         media = Media.None,
     )
 
-    private inner class FakeContent : ContentRepository {
+    private inner class FakeContent(private val extra: List<Post> = emptyList()) : ContentRepository {
         var feedRequests = 0
+        val sorts = mutableListOf<FeedSortChoice>()
         override val status = MutableStateFlow(SourceStatus(SourceKind.Reddit, SourceSetup.Ready))
         override val capabilities = MutableStateFlow(SourceCapabilities.All)
         override suspend fun feed(community: String?, sort: FeedSort, time: TimeRange?, after: String?): Page<Post> {
             feedRequests++
-            return Page(listOf(post("a"), post("b")), after = null)
+            sorts += FeedSortChoice(sort, time)
+            return Page(listOf(post("a"), post("b")) + extra, after = null)
         }
         override suspend fun postWithComments(postId: String, sort: CommentSort, commentId: String?, context: Int): PostWithComments = unused()
         override fun userWebUrl(username: String): String = unused()
@@ -219,6 +292,10 @@ class FeedPresenterTest {
     private class FakeCommunityPrefs : CommunityPrefsRepository {
         override val favorites = MutableStateFlow(emptyList<String>())
         override val defaultFeed = MutableStateFlow(DefaultFeed())
+        override val sorts = MutableStateFlow(emptyMap<String, FeedSortChoice>())
+        override suspend fun rememberSort(feedKey: String, choice: FeedSortChoice) {
+            sorts.value = sorts.value + (feedKey to choice)
+        }
         override suspend fun setFavorite(name: String, favorite: Boolean) = Unit
         override suspend fun moveFavorite(from: Int, to: Int) = Unit
         override suspend fun setDefaultFeed(feed: DefaultFeed) = Unit

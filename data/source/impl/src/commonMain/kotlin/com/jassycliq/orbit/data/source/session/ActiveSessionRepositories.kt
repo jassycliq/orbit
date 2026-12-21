@@ -1,5 +1,6 @@
 package com.jassycliq.orbit.data.source.session
 
+import com.jassycliq.orbit.core.model.FeedSortChoice
 import com.jassycliq.orbit.data.settings.CommunityPrefsRepository
 import com.jassycliq.orbit.data.settings.DefaultFeed
 import com.jassycliq.orbit.data.settings.PostVisitRepository
@@ -52,4 +53,8 @@ internal class ActiveCommunityPrefsRepository(private val sessions: SourceSessio
     override suspend fun moveFavorite(from: Int, to: Int) = sessions.active().communityPrefs.moveFavorite(from, to)
 
     override suspend fun setDefaultFeed(feed: DefaultFeed) = sessions.active().communityPrefs.setDefaultFeed(feed)
+
+    override val sorts: Flow<Map<String, FeedSortChoice>> = sessions.current.flatMapLatest { it.communityPrefs.sorts }
+
+    override suspend fun rememberSort(feedKey: String, choice: FeedSortChoice) = sessions.active().communityPrefs.rememberSort(feedKey, choice)
 }

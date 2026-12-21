@@ -120,4 +120,21 @@
     <string name="default_feed_popular">Popular</string>
     <string name="default_feed_all">All</string>
     <string name="default_feed_community">r/%1$s</string>
+    <string name="settings_default_sort">Default sort</string>
+    <string name="settings_remember_sort">Remember subreddit sort</string>
+    <string name="settings_remember_sort_summary">Each feed reopens on the sort you last picked there</string>
+    <string name="settings_auto_hide_off_in_subreddits">Disable auto hide in subreddits</string>
+    <string name="settings_auto_hide_off_in_subreddits_summary">Only Home, Popular, All and multireddits hide read posts</string>
+    <string name="settings_compact_thumbnail_size">Compact thumbnail size</string>
+    <string name="settings_compact_thumbnail_side">Compact thumbnail position</string>
+    <string name="settings_compact_self_thumbnails">Thumbnails on text posts</string>
+    <string name="settings_compact_self_thumbnails_summary">Compact rows show a text icon where a text post has no image</string>
+    <string name="settings_compact_vote_buttons">Compact vote buttons</string>
+    <string name="settings_compact_vote_side">Compact vote button position</string>
+    <string name="thumbnail_small">Small</string>
+    <string name="thumbnail_large">Large</string>
+    <string name="row_side_left">Left</string>
+    <string name="row_side_right">Right</string>
+    <string name="settings_nsfw_follow_account">Use my account’s NSFW blur</string>
+    <string name="settings_nsfw_follow_account_summary">Signed in, your account’s own setting decides whether NSFW previews blur</string>
 </resources>

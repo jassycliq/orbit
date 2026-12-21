@@ -334,6 +334,20 @@ fun FilterListEditor(
  * "Default Reddit to Load": the feed the Posts tab opens on. Offers Home, Popular, All and your favorites; any
  * feed (a multireddit too) can also be set from a long-press on the subreddit list.
  */
+/** A choice with too many options for a button group: the row shows the current one and opens a sheet. */
+@Composable
+fun <T> SheetChoiceRow(title: String, options: List<T>, selected: T, label: (T) -> String, modifier: Modifier = Modifier, onSelect: (T) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    NavigationRow(title = title, subtitle = label(selected), modifier = modifier, onClick = { open = true })
+    if (open) {
+        ActionSheet(
+            title = title,
+            actions = options.map { option -> SheetAction(label = label(option), selected = option == selected, onClick = { onSelect(option) }) },
+            onDismiss = { open = false },
+        )
+    }
+}
+
 @Composable
 fun DefaultFeedRow(current: DefaultFeed, favorites: List<String>, modifier: Modifier = Modifier, onSelect: (DefaultFeed) -> Unit) {
     var open by remember { mutableStateOf(false) }

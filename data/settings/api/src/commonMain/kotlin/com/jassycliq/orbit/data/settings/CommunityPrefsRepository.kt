@@ -1,5 +1,6 @@
 package com.jassycliq.orbit.data.settings
 
+import com.jassycliq.orbit.core.model.FeedSortChoice
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -19,6 +20,14 @@ interface CommunityPrefsRepository {
     suspend fun moveFavorite(from: Int, to: Int)
 
     suspend fun setDefaultFeed(feed: DefaultFeed)
+
+    /**
+     * "Remember Subreddit Sort": the sort last picked on each feed, by [FeedSettings.feedKey]. Per session, since
+     * a source's sorts and community names are its own.
+     */
+    val sorts: Flow<Map<String, FeedSortChoice>>
+
+    suspend fun rememberSort(feedKey: String, choice: FeedSortChoice)
 }
 
 /**

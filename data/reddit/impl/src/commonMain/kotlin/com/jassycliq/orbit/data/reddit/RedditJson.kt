@@ -258,6 +258,9 @@ internal object RedditJson {
             isSaved = data.bool("saved") ?: false,
             thumbnailUrl = data.str("thumbnail")?.takeIf { it.startsWith("http") },
             media = media(data, url, isSelf),
+            upvoteRatio = (data["upvote_ratio"] as? JsonPrimitive)?.doubleOrNull?.toFloat(),
+            // Reddit sends `false` for a post that was never edited and the edit time (seconds) otherwise.
+            editedUtcSeconds = data.long("edited")?.takeIf { it > 0 },
         )
     }
 

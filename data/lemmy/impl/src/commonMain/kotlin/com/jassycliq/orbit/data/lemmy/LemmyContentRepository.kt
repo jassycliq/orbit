@@ -52,7 +52,7 @@ import kotlinx.serialization.json.putJsonArray
 @SingleIn(SourceSessionScope::class)
 internal class LemmyContentRepository(
     private val api: LemmyApiClient,
-    session: LemmySession,
+    private val session: LemmySession,
     @SessionCoroutineScope sessionScope: CoroutineScope,
 ) : ContentRepository {
 
@@ -272,6 +272,18 @@ internal class LemmyContentRepository(
         val root = api.get("/search", mapOf("q" to query, "type_" to "Communities", "listing_type" to "All", "sort" to "TopAll", "limit" to LemmyPaging.LIMIT))
         val mapper = api.mapper()
         return root.arr("communities").map(mapper::community)
+    }
+
+    // Lemmy and PieFed keep "Blur NSFW" on the signed-in user's local settings, returned with the site. Every
+    // feed asks, so the answer is kept for the account's token.
+    private var nsfwBlur: Pair<String, Boolean?>? = null
+
+    override suspend fun accountBlursNsfw(): Boolean? {
+        val token = session.token() ?: return null
+        nsfwBlur?.let { (key, value) -> if (key == token) return value }
+        val value = api.get("/site").obj("my_user")?.obj("local_user_view")?.obj("local_user")?.bool("blur_nsfw")
+        nsfwBlur = token to value
+        return value
     }
 
     override suspend fun subscriptions(): List<Subreddit> {

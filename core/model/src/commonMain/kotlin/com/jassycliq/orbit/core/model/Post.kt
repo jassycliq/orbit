@@ -23,6 +23,10 @@ data class Post(
     val isSaved: Boolean,
     val thumbnailUrl: String?,
     val media: Media,
+    /** Share of votes that are upvotes (0–1), where the source reports it; shown as "% upvoted". */
+    val upvoteRatio: Float? = null,
+    /** When the post was last edited (epoch seconds), or null if never; shown as the edited pencil. */
+    val editedUtcSeconds: Long? = null,
 ) {
     val ref: ContentRef.Post get() = ContentRef.Post(id)
 

@@ -15,6 +15,7 @@ object Dimens {
     val pagePadding = OrbitTokens.Space.page
     val threadIndent = OrbitTokens.Space.threadIndent
     val compactThumbnail = OrbitTokens.Size.thumbnail
+    val compactThumbnailLarge = OrbitTokens.Size.thumbnailLarge
 
     /** Minimum size of anything tappable. */
     val touchTarget = OrbitTokens.Size.touchTarget
