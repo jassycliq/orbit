@@ -1,6 +1,10 @@
 package com.jassycliq.orbit.core.designsystem.theme
 
 import androidx.compose.animation.core.FiniteAnimationSpec
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -44,6 +48,21 @@ object OrbitMotion {
     @Composable
     @ReadOnlyComposable
     fun <T> slowEffects(): FiniteAnimationSpec<T> = MaterialTheme.motionScheme.slowEffectsSpec()
+
+    /**
+     * A screen sliding over another (a tab's back and forward navigation). It never overshoots, so the
+     * arriving screen doesn't uncover a gap at its edge as it lands.
+     */
+    fun <T> screenSlide(): FiniteAnimationSpec<T> = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow)
+
+    /**
+     * For everything a finger drives through a seekable transition (a swipe back or forward, predictive
+     * back). Seeking maps the finger's fraction to the same point of every animation, so they must all be
+     * linear and equally long, or a spring would race ahead of the finger.
+     */
+    fun <T> seekLinked(): FiniteAnimationSpec<T> = tween(SEEK_LINKED_MS, easing = LinearEasing)
+
+    private const val SEEK_LINKED_MS = 300
 }
 
 /**

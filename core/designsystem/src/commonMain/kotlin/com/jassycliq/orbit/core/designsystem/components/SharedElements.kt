@@ -15,8 +15,9 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.State
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
@@ -37,8 +38,7 @@ import com.slack.circuit.sharedelements.SharedElementTransitionScope.AnimatedSco
  * Orbit's shared element transitions (design/MOTION_AUDIT.md, M27 onward).
  *
  * One SharedElementTransitionLayout wraps the nav host, so every screen push gets Circuit's `Navigation`
- * animated scope (predictive back scrubs the flight). Pushes inside a tab's own stack are the exception:
- * those screens slide over each other with no flight (see [NestedNavigation]). List-detail layouts add a second scope for their
+ * animated scope (predictive back scrubs the flight). List-detail layouts add a second scope for their
  * detail pane ([DetailPaneContent]), because a pane swaps posts without any navigator push. Feature code
  * only calls the modifiers below; they pick the right scope and do nothing where there is none (tests,
  * previews), so the same code runs on phones, foldables and tablets.
@@ -56,24 +56,12 @@ data object OuterNavigationScope : SharedElementTransitionScope.AnimatedScope
 /**
  * Wrap a nested NavigableCircuitContent (per-tab back stacks) in this, so elements inside it still fly to
  * screens pushed on the outer stack.
- *
- * Screens pushed and popped on the tab's own stack slide with no shared element flight. The tab stacks use
- * CircuitX's slide-over decoration, and under it Compose reports each element's resting place wrong while
- * the slide runs (off by the distance between the two ends, growing every frame), so titles and media
- * jumped across the screen, hung there during a swipe and doubled up when they landed. Flights to the media
- * viewer (outer stack) and between a list and its detail pane are unaffected.
  */
 @Composable
 fun NestedNavigation(content: @Composable () -> Unit) {
     val outer = currentSharedScope()?.findAnimatedScope(Navigation)
-    CompositionLocalProvider(
-        LocalInSlideOverStack provides true,
-        content = { if (outer == null) content() else ProvideAnimatedTransitionScope(OuterNavigationScope, outer, content = { content() }) },
-    )
+    if (outer == null) content() else ProvideAnimatedTransitionScope(OuterNavigationScope, outer, content = { content() })
 }
-
-/** True inside a [NestedNavigation] stack, whose own pushes and pops don't fly elements (see there). */
-private val LocalInSlideOverStack = staticCompositionLocalOf { false }
 
 /**
  * Which element is the one the user tapped, for keys that several elements on a screen carry at once
@@ -91,6 +79,13 @@ class SharedElementSources {
 
     internal fun isClaimed(key: Any, source: Any): Boolean = claimed[key] == source
 }
+
+/**
+ * True while a finger (a swipe, predictive back) drives the navigation transition rather than time. The
+ * nav decoration that runs the gesture provides it; flights then use [OrbitMotion.seekLinked] so they stay
+ * under the finger along with the screens.
+ */
+val LocalNavigationGesture = staticCompositionLocalOf<State<Boolean>> { mutableStateOf(false) }
 
 /** The nav host's [SharedElementSources]. Without a nav host (tests, previews) each read gets an empty one. */
 val LocalSharedElementSources = staticCompositionLocalOf { SharedElementSources() }
@@ -114,7 +109,7 @@ val isScreenTransitionRunning: Boolean
 fun Modifier.orbitSharedElement(key: Any, shape: Shape? = RectangleShape, source: Any? = null): Modifier {
     val shared = currentSharedScope() ?: return this
     if (source != null && !LocalSharedElementSources.current.isClaimed(key, source)) return this
-    val animated = shared.activeScope(LocalInSlideOverStack.current) ?: return this
+    val animated = shared.activeScope() ?: return this
     val bounds = orbitBoundsTransform()
     return with(shared) {
         this@orbitSharedElement.sharedElement(
@@ -141,10 +136,11 @@ fun Modifier.orbitSharedBounds(
 ): Modifier {
     val shared = currentSharedScope() ?: return this
     if (source != null && !LocalSharedElementSources.current.isClaimed(key, source)) return this
-    val animated = shared.activeScope(LocalInSlideOverStack.current) ?: return this
+    val animated = shared.activeScope() ?: return this
     val bounds = orbitBoundsTransform()
-    val enter = fadeIn(OrbitMotion.defaultEffects())
-    val exit = fadeOut(OrbitMotion.fastEffects())
+    val gesture = LocalNavigationGesture.current.value
+    val enter = fadeIn(if (gesture) OrbitMotion.seekLinked() else OrbitMotion.defaultEffects())
+    val exit = fadeOut(if (gesture) OrbitMotion.seekLinked() else OrbitMotion.fastEffects())
     return with(shared) {
         this@orbitSharedBounds.sharedBounds(
             sharedContentState = rememberSharedContentState(key),
@@ -235,7 +231,10 @@ private object NoClip : SharedTransitionScope.OverlayClip {
 @Composable
 private fun orbitBoundsTransform(): BoundsTransform {
     val spec = OrbitMotion.defaultSpatial<Rect>()
-    return BoundsTransform { _, _ -> spec }
+    val linked = OrbitMotion.seekLinked<Rect>()
+    val gesture = LocalNavigationGesture.current
+    // Read when the flight starts: a swipe's flight follows the finger, a tap's springs.
+    return BoundsTransform { _, _ -> if (gesture.value) linked else spec }
 }
 
 @Composable
@@ -248,12 +247,10 @@ private fun currentSharedScope(): SharedElementTransitionScope? {
 
 /**
  * The detail pane's scope while the screen itself sits still; the screen's navigation scope while it's being
- * pushed, popped or covered, so a pane's media still flies into the media viewer and back. Null while a
- * [slideOver] tab stack slides its own screens: the element stays put on its screen.
+ * pushed, popped or covered, so a pane's media still flies into the media viewer and back.
  */
-private fun SharedElementTransitionScope.activeScope(slideOver: Boolean): AnimatedVisibilityScope? {
+private fun SharedElementTransitionScope.activeScope(): AnimatedVisibilityScope? {
     val navigation = navigationScope()
-    if (slideOver && navigation != null && !navigation.transition.isSettled && navigation === findAnimatedScope(Navigation)) return null
     val pane = findAnimatedScope(DetailPaneScope) ?: return navigation
     if (navigation == null) return pane
     return if (navigation.transition.isSettled) pane else navigation
