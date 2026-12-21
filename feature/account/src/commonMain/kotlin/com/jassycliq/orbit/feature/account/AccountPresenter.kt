@@ -112,7 +112,7 @@ class AccountPresenter(
                 }
                 AccountEvent.CancelPasswordForm -> addingAccount = false
                 AccountEvent.SignOut -> scope.launch { auth.signOut() }
-                AccountEvent.OpenApiKeys -> navigator.goTo(ApiKeysScreen)
+                AccountEvent.OpenApiKeys -> navigator.goTo(ApiKeysScreen())
                 AccountEvent.DismissError -> error = null
                 is AccountEvent.OpenSection -> accounts.active?.let { navigator.goTo(ProfileScreen(it, event.section)) }
                 AccountEvent.OpenSwitcher -> showSwitcher = true

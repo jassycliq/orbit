@@ -27,6 +27,7 @@ import org.jetbrains.compose.resources.getString
 
 @AssistedInject
 class ApiKeysPresenter(
+    @Assisted private val screen: ApiKeysScreen,
     @Assisted private val navigator: Navigator,
     private val settings: SettingsRepository,
     private val scopes: PresenterScopes,
@@ -36,7 +37,7 @@ class ApiKeysPresenter(
     @CircuitInject(ApiKeysScreen::class, AppScope::class)
     @AssistedFactory
     fun interface Factory {
-        fun create(navigator: Navigator): ApiKeysPresenter
+        fun create(screen: ApiKeysScreen, navigator: Navigator): ApiKeysPresenter
     }
 
     @Composable
@@ -50,7 +51,7 @@ class ApiKeysPresenter(
             saved = current
             draft = current
         }
-        return ApiKeysState(draft, isDirty = saved != null && draft != saved, savedMessage = message) { event ->
+        return ApiKeysState(draft, isDirty = saved != null && draft != saved, savedMessage = message, inPane = screen.inPane) { event ->
             when (event) {
                 is ApiKeysEvent.Edit -> draft = event.credentials
                 ApiKeysEvent.Save -> {
