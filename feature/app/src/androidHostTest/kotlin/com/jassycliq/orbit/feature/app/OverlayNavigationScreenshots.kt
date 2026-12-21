@@ -28,6 +28,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Spacer
@@ -68,9 +69,13 @@ import com.slack.circuit.runtime.Navigator
 import com.slack.circuit.runtime.presenter.presenterOf
 import com.slack.circuit.runtime.screen.Screen
 import com.jassycliq.orbit.core.designsystem.components.OrbitSharedElementLayout
+import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlin.math.sqrt
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
@@ -319,6 +324,60 @@ class OverlayNavigationScreenshots : ScreenshotTest() {
         compose.onNodeWithText(VIEWER_LABEL).assertDoesNotExist()
     }
 
+    /**
+     * The media's corners go from the thumbnail's radius to the viewer's square ones over the whole flight, and
+     * back on the way home (Jose: the corner cropping snapped; each end clipped the flight with its own shape).
+     */
+    @Test
+    fun cornersRoundGraduallyInFlight() {
+        start()
+        val thumbnail = cornerRadius()
+        compose.runOnIdle { navigator.goTo(VIEWER) }
+        val opening = radiiInFlight()
+        assertGradual("opening", from = thumbnail, to = 0f, radii = opening)
+        compose.runOnIdle { navigator.pop() }
+        val closing = radiiInFlight()
+        assertGradual("closing", from = 0f, to = thumbnail, radii = closing)
+    }
+
+    /** The same after a drag: the flight starts square from wherever the finger left the media. */
+    @Test
+    fun cornersRoundGraduallyAfterDrag() {
+        start()
+        val thumbnail = cornerRadius()
+        open()
+        compose.runOnIdle { drag.floatValue = 0.2f }
+        compose.mainClock.advanceTimeByFrame()
+        compose.runOnIdle { navigator.pop() }
+        assertGradual("closing", from = 0f, to = thumbnail, radii = radiiInFlight())
+    }
+
+    private fun radiiInFlight(): List<Float> = List(FLIGHT_FRAMES) {
+        compose.mainClock.advanceTimeByFrame()
+        compose.waitForIdle()
+        cornerRadius()
+    }
+
+    private fun assertGradual(flight: String, from: Float, to: Float, radii: List<Float>) {
+        val steps = (listOf(from) + radii).zipWithNext { a, b -> abs(b - a) }
+        val largest = abs(to - from) * MAX_CORNER_STEP
+        assertTrue("$flight jumped by ${steps.max()} px (at most $largest): $radii", steps.max() <= largest)
+        assertEquals("$flight ends: $radii", to, radii.last(), CORNER_NOISE_PX)
+    }
+
+    /** The top left corner radius of the media on screen in px, from the area its rounding leaves out. */
+    private fun cornerRadius(): Float {
+        val image = compose.onRoot().captureToImage().asAndroidBitmap()
+        val center = image.width / 2
+        val top = (0 until image.height).first { image.getPixel(center, it) == mediaColor }
+        val middle = (top until image.height).first { it == image.height - 1 || image.getPixel(center, it + 1) != mediaColor }.let { (top + it) / 2 }
+        val left = (0 until image.width).first { image.getPixel(it, middle) == mediaColor }
+        val side = minOf(center - left, middle - top)
+        var cut = 0
+        for (y in 0 until side) for (x in 0 until side) if (image.getPixel(left + x, top + y) != mediaColor) cut++
+        return sqrt(cut / (1f - PI.toFloat() / 4f))
+    }
+
     private fun open() {
         compose.runOnIdle { navigator.goTo(VIEWER) }
         compose.mainClock.advanceTimeByFrame()
@@ -366,8 +425,8 @@ class OverlayNavigationScreenshots : ScreenshotTest() {
 
     @Composable
     private fun ListScreen(modifier: Modifier) {
+        mediaColor = MaterialTheme.colorScheme.tertiary.toArgb()
         if (withBar) {
-            mediaColor = MaterialTheme.colorScheme.tertiary.toArgb()
             Column(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
                 // A list clips its rows at its edge; the bar sits below that edge.
                 Column(Modifier.weight(1f).fillMaxWidth().clipToBounds().padding(16.dp)) {
@@ -377,6 +436,7 @@ class OverlayNavigationScreenshots : ScreenshotTest() {
                             .offset(y = 120.dp)
                             .fillMaxWidth()
                             .aspectRatio(16f / 9f)
+                            .clip(MaterialTheme.shapes.large)
                             .orbitSharedElement(MEDIA_KEY, MaterialTheme.shapes.large)
                             .background(MaterialTheme.colorScheme.tertiary),
                     )
@@ -400,6 +460,7 @@ class OverlayNavigationScreenshots : ScreenshotTest() {
                     .padding(top = 24.dp)
                     .fillMaxWidth()
                     .aspectRatio(16f / 9f)
+                    .clip(MaterialTheme.shapes.large)
                     .orbitSharedElement(MEDIA_KEY, MaterialTheme.shapes.large)
                     .background(MaterialTheme.colorScheme.tertiary),
             )
@@ -416,6 +477,7 @@ class OverlayNavigationScreenshots : ScreenshotTest() {
                     .padding(top = 120.dp)
                     .fillMaxWidth()
                     .aspectRatio(4f / 3f)
+                    .clip(MaterialTheme.shapes.large)
                     .orbitSharedElement(MEDIA_KEY, MaterialTheme.shapes.large)
                     .background(MaterialTheme.colorScheme.tertiary),
             )
@@ -458,5 +520,11 @@ class OverlayNavigationScreenshots : ScreenshotTest() {
         const val DRAG_RANGE_PX = 2_000f
         const val BAR_TAG = "bar"
         const val FLIGHT_FRAMES = 30
+
+        /** The most a corner may change in one frame, as a share of its whole change. */
+        const val MAX_CORNER_STEP = 0.25f
+
+        /** How far off antialiased edges put [cornerRadius] (a still 63 px corner reads 60 to 65). */
+        const val CORNER_NOISE_PX = 6f
     }
 }
