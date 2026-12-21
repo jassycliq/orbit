@@ -37,6 +37,9 @@ kotlin {
         api(libs.roborazzi)
         api(libs.roborazzi.compose)
         api(libs.roborazzi.junitRule)
+        // Frame-by-frame tests (ReducedMotion.kt) drive the clock through the Compose test rule.
+        api(libs.androidx.compose.uiTestJunit4)
+        implementation(libs.androidx.compose.uiTestManifest)
         implementation(libs.androidx.activity.compose)
     }
 }

@@ -23,7 +23,9 @@ import com.jassycliq.orbit.core.designsystem.components.LoadingState
 import com.jassycliq.orbit.core.designsystem.components.OrbitScaffold
 import com.jassycliq.orbit.core.designsystem.components.OrbitTopBar
 import com.jassycliq.orbit.core.designsystem.components.orbitSharedElement
+import com.jassycliq.orbit.core.designsystem.theme.BodyPhase
 import com.jassycliq.orbit.core.designsystem.theme.Dimens
+import com.jassycliq.orbit.core.designsystem.theme.OrbitCrossfade
 import com.jassycliq.orbit.core.navigation.MessageSubjectKey
 import com.jassycliq.orbit.feature.inbox.resources.Res
 import com.jassycliq.orbit.feature.inbox.resources.inbox_message
@@ -45,8 +47,16 @@ fun MessageThreadUi(state: MessageThreadState, modifier: Modifier = Modifier) {
             state.eventSink(MessageThreadEvent.MessageShown)
         }
     }
+    // Opening a thread lands on the newest message at once; only a message added after that scrolls into view.
+    val shownCount = remember { intArrayOf(0) }
     LaunchedEffect(state.messages.size) {
-        if (state.messages.isNotEmpty()) listState.animateScrollToItem(state.messages.lastIndex)
+        val count = state.messages.size
+        when {
+            count == 0 -> Unit
+            shownCount[0] == 0 -> listState.scrollToItem(count - 1)
+            count > shownCount[0] -> listState.animateScrollToItem(count - 1)
+        }
+        shownCount[0] = count
     }
 
     OrbitScaffold(
@@ -71,23 +81,30 @@ fun MessageThreadUi(state: MessageThreadState, modifier: Modifier = Modifier) {
             }
         },
     ) { padding ->
-        when {
-            state.isLoading -> LoadingState(Modifier.padding(padding))
-            state.error != null ->
-                ErrorState(state.error, onRetry = { state.eventSink(MessageThreadEvent.Refresh) }, modifier = Modifier.padding(padding))
-            else -> LazyColumn(
-                state = listState,
-                modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(padding),
-                contentPadding = PaddingValues(Dimens.space16),
-                verticalArrangement = Arrangement.spacedBy(Dimens.space8),
-            ) {
-                items(state.messages, key = { it.ref.key }) { msg ->
-                    MessageBubble(
-                        message = msg,
-                        mine = state.me != null && msg.author.equals(state.me, ignoreCase = true),
-                        onMarkUnread = { state.eventSink(MessageThreadEvent.MarkUnread(msg)) },
-                        modifier = Modifier.fillMaxWidth().widthIn(max = Dimens.contentMaxWidth),
-                    )
+        val phase = when {
+            state.isLoading -> BodyPhase.Loading
+            state.error != null -> BodyPhase.Error
+            else -> BodyPhase.Content
+        }
+        OrbitCrossfade(phase) { shown ->
+            when (shown) {
+                BodyPhase.Loading -> LoadingState(Modifier.padding(padding))
+                BodyPhase.Error ->
+                    ErrorState(state.error.orEmpty(), onRetry = { state.eventSink(MessageThreadEvent.Refresh) }, modifier = Modifier.padding(padding))
+                BodyPhase.Content -> LazyColumn(
+                    state = listState,
+                    modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(padding),
+                    contentPadding = PaddingValues(Dimens.space16),
+                    verticalArrangement = Arrangement.spacedBy(Dimens.space8),
+                ) {
+                    items(state.messages, key = { it.ref.key }) { msg ->
+                        MessageBubble(
+                            message = msg,
+                            mine = state.me != null && msg.author.equals(state.me, ignoreCase = true),
+                            onMarkUnread = { state.eventSink(MessageThreadEvent.MarkUnread(msg)) },
+                            modifier = Modifier.fillMaxWidth().widthIn(max = Dimens.contentMaxWidth),
+                        )
+                    }
                 }
             }
         }

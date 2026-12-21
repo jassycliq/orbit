@@ -20,6 +20,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
@@ -31,6 +32,7 @@ import com.jassycliq.orbit.core.designsystem.components.NestedNavigation
 import com.jassycliq.orbit.core.designsystem.components.OrbitBadgedBox
 import com.jassycliq.orbit.core.designsystem.components.rememberThrottleFirst
 import com.jassycliq.orbit.core.designsystem.components.throttledCombinedClickable
+import com.jassycliq.orbit.core.designsystem.theme.OrbitCrossfade
 import com.jassycliq.orbit.core.navigation.FullWindowScreen
 import com.jassycliq.orbit.core.navigation.LocalTabRouter
 import com.jassycliq.orbit.core.navigation.OrbitBackHandler
@@ -114,7 +116,16 @@ fun HomeUi(state: HomeState, modifier: Modifier = Modifier) {
                             Icon(tab.icon(), contentDescription = null, modifier = gestures)
                         }
                     },
-                    label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = gestures) },
+                    label = {
+                        // Switching accounts crossfades the Profile tab's username instead of swapping it.
+                        OrbitCrossfade(
+                            targetState = label,
+                            modifier = gestures,
+                            contentAlignment = Alignment.Center,
+                            fast = true,
+                            content = { text -> Text(text, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        )
+                    },
                     navigationSuiteType = suiteType,
                 )
             }
