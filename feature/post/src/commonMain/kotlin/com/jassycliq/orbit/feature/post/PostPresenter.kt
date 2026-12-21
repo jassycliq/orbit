@@ -21,6 +21,7 @@ import com.jassycliq.orbit.core.model.Post
 import com.jassycliq.orbit.core.model.VoteDirection
 import com.jassycliq.orbit.data.auth.AuthRepository
 import com.jassycliq.orbit.data.reddit.RedditRepository
+import com.jassycliq.orbit.data.settings.AppearanceSettings
 import com.jassycliq.orbit.data.settings.CommentSettings
 import com.jassycliq.orbit.data.settings.PostVisitRepository
 import com.jassycliq.orbit.data.settings.ReadHistoryRepository
@@ -96,6 +97,7 @@ class PostPresenter(
         val authState by auth.authState.collectAsState()
         val username = (authState as? AuthState.SignedIn)?.username
         val commentSettings by settings.comments.collectAsState(null)
+        val appearance by settings.appearance.collectAsState(AppearanceSettings())
         val isContextView = screen.commentId != null
 
         // New Comments Highlightifier: snapshot the previous visit once per screen, then record this one.
@@ -232,6 +234,7 @@ class PostPresenter(
             categories = categories,
             categoryOf = categoryOf,
             commentSettings = cs,
+            appearance = appearance,
         ) { event ->
             when (event) {
                 PostEvent.Refresh -> {

@@ -153,6 +153,7 @@ fun PostUi(state: PostState, modifier: Modifier = Modifier) {
                                 post = post,
                                 isMine = state.isMine(post.author),
                                 allCollapsed = state.allCollapsed,
+                                appearance = state.appearance,
                                 onEvent = state.eventSink,
                                 onRequestDelete = { confirmDeletePost = true },
                             )

@@ -17,6 +17,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import com.jassycliq.orbit.core.designsystem.theme.Dimens
+import com.jassycliq.orbit.core.model.AutoplayMode
 import com.jassycliq.orbit.core.model.JumpHorizontal
 import com.jassycliq.orbit.core.model.JumpMode
 import com.jassycliq.orbit.core.model.JumpVertical
@@ -69,7 +70,13 @@ fun SettingsUi(state: SettingsState, modifier: Modifier = Modifier) {
                 feedSettings(state.feed) { state.eventSink(SettingsEvent.UpdateFeed(it)) }
                 item { SectionHeader("Media") }
                 item {
-                    SwitchRow("Autoplay GIFs & videos", state.appearance.autoplayMedia) { state.eventSink(SettingsEvent.SetAutoplayMedia(it)) }
+                    ChoiceRow(
+                        title = "Autoplay GIFs & videos",
+                        options = AutoplayMode.entries,
+                        selected = state.appearance.autoplayMedia,
+                        label = { it.label },
+                        onSelect = { state.eventSink(SettingsEvent.SetAutoplayMedia(it)) },
+                    )
                 }
                 item {
                     SwitchRow("Show GIF progress", state.appearance.showMediaProgress) { state.eventSink(SettingsEvent.SetShowMediaProgress(it)) }

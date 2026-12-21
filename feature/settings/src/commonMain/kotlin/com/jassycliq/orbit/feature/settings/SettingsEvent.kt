@@ -1,5 +1,6 @@
 package com.jassycliq.orbit.feature.settings
 
+import com.jassycliq.orbit.core.model.AutoplayMode
 import com.jassycliq.orbit.data.settings.CommentSettings
 import com.jassycliq.orbit.data.settings.FeedSettings
 import com.jassycliq.orbit.data.settings.PostLayout
@@ -12,7 +13,7 @@ sealed interface SettingsEvent : CircuitUiEvent {
     data class SetPostLayout(val layout: PostLayout) : SettingsEvent
     data class SetBlurNsfw(val enabled: Boolean) : SettingsEvent
     data class SetBlurSpoilers(val enabled: Boolean) : SettingsEvent
-    data class SetAutoplayMedia(val enabled: Boolean) : SettingsEvent
+    data class SetAutoplayMedia(val mode: AutoplayMode) : SettingsEvent
     data class SetShowMediaProgress(val enabled: Boolean) : SettingsEvent
     data class UpdateComments(val transform: (CommentSettings) -> CommentSettings) : SettingsEvent
     data class UpdateFeed(val transform: (FeedSettings) -> FeedSettings) : SettingsEvent

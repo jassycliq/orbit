@@ -83,6 +83,7 @@ import com.jassycliq.orbit.core.designsystem.components.tint
 import com.jassycliq.orbit.core.designsystem.theme.Dimens
 import com.jassycliq.orbit.core.designsystem.theme.OrbitColors
 import com.jassycliq.orbit.core.media.InlineVideo
+import com.jassycliq.orbit.core.media.rememberOnUnmeteredNetwork
 import com.jassycliq.orbit.core.media.VideoSource
 import com.jassycliq.orbit.core.model.FeedSort
 import com.jassycliq.orbit.core.model.Media
@@ -626,12 +627,12 @@ data class FeedPlayback(
 
 /**
  * The id of the video post whose row is closest to the middle of the list viewport, or null when autoplay
- * is off or the feed uses compact rows (thumbnails only). Blurred posts are skipped by the row itself.
+ * is off (or set to Wi-Fi only while on a metered network) or the feed uses compact rows (thumbnails only). Blurred posts are skipped by the row itself.
  */
 @Composable
 private fun rememberActiveVideoId(state: FeedState, listState: LazyListState): State<String?> {
     val videoIds = remember(state.posts) { state.posts.filter { it.media is Media.Video }.mapTo(HashSet<Any>()) { it.id } }
-    val enabled = state.appearance.autoplayMedia && state.layout == PostLayout.Large
+    val enabled = state.appearance.autoplayMedia.allows(rememberOnUnmeteredNetwork()) && state.layout == PostLayout.Large
     return remember(videoIds, enabled) {
         derivedStateOf {
             if (!enabled || videoIds.isEmpty()) return@derivedStateOf null

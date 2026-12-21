@@ -305,6 +305,21 @@ internal object RedditJson {
         if (url.contains("imgur.com") && url.endsWith(".gifv")) {
             return Media.Video(url.removeSuffix(".gifv") + ".mp4", null, 0, 0, previewUrl, isGif = true)
         }
+        // Off-site video hosts (RedGIFs, Gfycat, Streamable, Imgur...) come with Reddit's own transcode,
+        // so they play natively like v.redd.it instead of falling back to a link card.
+        data.obj("preview")?.obj("reddit_video_preview")?.let { transcode ->
+            val fallback = transcode.str("fallback_url")
+            if (!fallback.isNullOrBlank()) {
+                return Media.Video(
+                    url = fallback,
+                    hlsUrl = transcode.str("hls_url"),
+                    width = transcode.int("width") ?: 0,
+                    height = transcode.int("height") ?: 0,
+                    posterUrl = previewUrl,
+                    isGif = transcode.bool("is_gif") ?: false,
+                )
+            }
+        }
         if (data.str("post_hint") == "image" || IMAGE_EXT.any { url.substringBefore('?').endsWith(it, ignoreCase = true) }) {
             return Media.Image(
                 url = url,
