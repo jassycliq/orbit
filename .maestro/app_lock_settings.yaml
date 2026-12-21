@@ -11,8 +11,9 @@ tags:
     visible: "Settings"
     timeout: 60000
 - tapOn: "Settings"
-- scrollUntilVisible:
-    element: "App lock"
-    direction: DOWN
+- runFlow:
+    file: common/scroll_to.yaml
+    env:
+      TARGET: "App lock"
 - tapOn: "App lock"
 - assertVisible: "Lock Orbit"
