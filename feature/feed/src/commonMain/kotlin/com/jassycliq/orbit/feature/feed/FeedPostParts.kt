@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material3.Icon
@@ -20,6 +21,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -131,6 +133,17 @@ internal fun GalleryMosaic(
             }
         }
     }
+}
+
+/**
+ * How the first tile looks at rest, for its flight to the viewer: the mosaic's own corners on its outer side,
+ * a tile's on the side facing the others.
+ */
+@Composable
+internal fun mosaicFirstTileShape(): Shape {
+    val outer = MaterialTheme.shapes.large
+    val inner = MaterialTheme.shapes.small
+    return RoundedCornerShape(topStart = outer.topStart, topEnd = inner.topEnd, bottomEnd = inner.bottomEnd, bottomStart = outer.bottomStart)
 }
 
 private const val MOSAIC_TILES = 3

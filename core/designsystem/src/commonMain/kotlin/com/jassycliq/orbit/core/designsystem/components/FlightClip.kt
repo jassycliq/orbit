@@ -9,10 +9,14 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.lerp
+import androidx.compose.ui.geometry.toRect
+import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathOperation
 import androidx.compose.ui.graphics.Shape
@@ -34,6 +38,10 @@ import kotlin.math.abs
  * it. So each end of a flight records where it rests and which of its edges its containers cut ("its
  * viewport"), and the flight is clipped to a window that moves from one end's viewport to the other's as the
  * element travels: it leaves a row from under the bar, and slides back under it on the way home.
+ *
+ * The corners travel the same way. Compose clips a flight with one end's shape from its first frame to its last,
+ * so a rounded thumbnail would turn square the moment it takes off for the media viewer. Each end records its
+ * shape too, and the flight's corners go from one end's to the other's with the distance covered ([flightOutline]).
  */
 
 /** Every flight end the host knows, by shared element key. One per [OrbitSharedElementLayout]. */
@@ -43,6 +51,8 @@ internal class FlightEnds {
     fun add(end: FlightEnd) {
         byKey.getOrPut(end.key) { mutableListOf() }.add(end)
     }
+
+    fun of(key: Any): List<FlightEnd> = byKey[key].orEmpty()
 
     fun remove(end: FlightEnd) {
         val ends = byKey[end.key] ?: return
@@ -55,8 +65,11 @@ internal class FlightEnds {
         byKey[end.key]?.filter { it !== end && it.rest != null }?.minByOrNull { distance(it.rest!!, bounds) }
 }
 
-/** One element taking part in flights: where it rests and what its containers let show, in host coordinates. */
-internal class FlightEnd(val key: Any, val ends: FlightEnds) {
+/**
+ * One element taking part in flights: its [shape] at rest (null: unclipped), where it rests and what its
+ * containers let show, in host coordinates.
+ */
+internal class FlightEnd(val key: Any, val shape: Shape?, val ends: FlightEnds) {
     var host: LayoutCoordinates? = null
     var hostSize: Size = Size.Unspecified
     var restSize: Size = Size.Unspecified
@@ -72,9 +85,9 @@ private val Unbounded = Rect(Float.NEGATIVE_INFINITY, Float.NEGATIVE_INFINITY, F
 
 /** This element's [FlightEnd], registered with the host while it's composed; null outside a host. */
 @Composable
-internal fun rememberFlightEnd(key: Any): FlightEnd? {
+internal fun rememberFlightEnd(key: Any, shape: Shape?): FlightEnd? {
     val ends = LocalFlightEnds.current ?: return null
-    val end = remember(ends, key) { FlightEnd(key, ends) }
+    val end = remember(ends, key, shape) { FlightEnd(key, shape, ends) }
     DisposableEffect(end) {
         ends.add(end)
         onDispose { ends.remove(end) }
@@ -129,7 +142,7 @@ private const val CUT_SLOP = 0.5f
 private const val HELD = 0.5f
 
 /**
- * A flight's clip: [shape] around the flying bounds (null: none), cut to the window between both ends'
+ * A flight's clip: [shape] (null: none) around the flying bounds, its corners on their way to the other end's, cut to the window between both ends'
  * viewports at the point the flight has reached.
  */
 internal fun flightClip(end: FlightEnd?, shape: Shape?): SharedTransitionScope.OverlayClip = FlightClip(end, shape)
@@ -149,7 +162,7 @@ private class FlightClip(private val end: FlightEnd?, private val shape: Shape?)
         if (shape == null && visible == null) return null
         outline.reset()
         if (shape != null) {
-            outline.addOutline(shape.createOutline(bounds.size, layoutDirection, density))
+            outline.addOutline(flightOutline(end, shape, bounds, layoutDirection, density))
             outline.translate(bounds.topLeft)
         }
         if (visible == null) return outline
@@ -161,6 +174,57 @@ private class FlightClip(private val end: FlightEnd?, private val shape: Shape?)
         return clip
     }
 }
+
+/**
+ * The outline of a flight at [bounds] (placed at the origin): its corner radii are the average of its ends',
+ * each weighing more the nearer the flight is to it. Between two ends that's a straight blend from one to the
+ * other. With more (a row, the open post and the viewer all show the same media) the radii still never jump,
+ * whichever two the flight runs between. A [shape] that isn't a rounded rectangle has no radii to blend and is
+ * used as it is.
+ */
+internal fun flightOutline(end: FlightEnd?, shape: Shape, bounds: Rect, layoutDirection: LayoutDirection, density: Density): Outline {
+    val own = shape.createOutline(bounds.size, layoutDirection, density)
+    val ends = end?.ends?.of(end.key).orEmpty()
+    if (ends.all { it.shape == shape } || own.corners() == null) return own
+    var total = 0f
+    var topLeft = Offset.Zero
+    var topRight = Offset.Zero
+    var bottomRight = Offset.Zero
+    var bottomLeft = Offset.Zero
+    ends.forEach {
+        val rest = it.rest ?: return@forEach
+        val corners = it.shape?.createOutline(bounds.size, layoutDirection, density)?.corners() ?: return@forEach
+        val weight = 1f / (distance(rest, bounds) + AT_REST)
+        total += weight
+        topLeft += corners.topLeftCornerRadius.toOffset() * weight
+        topRight += corners.topRightCornerRadius.toOffset() * weight
+        bottomRight += corners.bottomRightCornerRadius.toOffset() * weight
+        bottomLeft += corners.bottomLeftCornerRadius.toOffset() * weight
+    }
+    if (total == 0f) return own
+    return Outline.Rounded(
+        RoundRect(
+            rect = bounds.size.toRect(),
+            topLeft = (topLeft / total).toCornerRadius(),
+            topRight = (topRight / total).toCornerRadius(),
+            bottomRight = (bottomRight / total).toCornerRadius(),
+            bottomLeft = (bottomLeft / total).toCornerRadius(),
+        ),
+    )
+}
+
+/** Keeps the weight of the end a flight sits exactly on finite, in px; too small to show in its corners. */
+private const val AT_REST = 0.1f
+
+private fun Outline.corners(): RoundRect? = when (this) {
+    is Outline.Rectangle -> RoundRect(rect)
+    is Outline.Rounded -> roundRect
+    is Outline.Generic -> null
+}
+
+private fun CornerRadius.toOffset() = Offset(x, y)
+
+private fun Offset.toCornerRadius() = CornerRadius(x, y)
 
 /**
  * The part of the host a flight at [bounds] may draw in: [end]'s viewport for the half of the way nearest
