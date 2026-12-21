@@ -49,6 +49,18 @@ class LeavingScreenGuardScreenshots : ScreenshotTest() {
         assertEquals(0, taps)
     }
 
+    /** A back drag let go of halfway: the screen comes back and takes taps again. */
+    @Test
+    fun cancelledExitTakesTapsAgain() {
+        start()
+        compose.runOnIdle { scope.launch { visibility.seekTo(HALF_WAY, targetState = false) } }
+        compose.waitForIdle()
+        compose.runOnIdle { scope.launch { visibility.snapTo(true) } }
+        compose.waitForIdle()
+        compose.onRoot().performTouchInput { click() }
+        assertEquals(1, taps)
+    }
+
     private fun start() {
         compose.setContent {
             scope = rememberCoroutineScope()
