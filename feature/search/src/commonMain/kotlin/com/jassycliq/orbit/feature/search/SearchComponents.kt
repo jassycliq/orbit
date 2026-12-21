@@ -49,7 +49,7 @@ fun SubredditSearchField(
 }
 
 @Composable
-fun ShortcutRows(onOpen: (String?) -> Unit, modifier: Modifier = Modifier) {
+fun ShortcutRows(modifier: Modifier = Modifier, onOpen: (String?) -> Unit) {
     Column(modifier) {
         Shortcut("Front page", Icons.Filled.Home) { onOpen(null) }
         Shortcut("Popular", Icons.Filled.Star) { onOpen("popular") }
