@@ -24,9 +24,17 @@ import com.jassycliq.orbit.core.keyboard.NestedKeyCommands
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeRight
@@ -61,6 +69,7 @@ import com.slack.circuit.runtime.presenter.presenterOf
 import com.jassycliq.orbit.core.designsystem.components.OrbitSharedElementLayout
 import kotlin.math.roundToInt
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Rule
 import org.junit.Test
 
@@ -88,6 +97,10 @@ class OverlayNavigationScreenshots : ScreenshotTest() {
     private val keys = KeyCommandDispatcher()
     private var listKeys = 0
     private var viewerKeys = 0
+
+    /** The list sits above a bottom bar, its thumbnail cut off by the bar's top edge. */
+    private var withBar = false
+    private var mediaColor = 0
     private var viewerSwipes = 0
 
     @Test
@@ -230,6 +243,37 @@ class OverlayNavigationScreenshots : ScreenshotTest() {
         assertEquals(1, viewerKeys)
     }
 
+    /**
+     * Closing onto a thumbnail half under the bottom bar: the media slides under the bar on its way home
+     * instead of flying over it and snapping behind it at the end.
+     */
+    @Test
+    fun flightHomeStaysUnderBottomBar() {
+        withBar = true
+        start()
+        open()
+        compose.runOnIdle { navigator.pop() }
+        var captured = false
+        repeat(FLIGHT_FRAMES) { frame ->
+            compose.mainClock.advanceTimeByFrame()
+            compose.waitForIdle()
+            // The viewer's backdrop fades over the bar, but the media never draws on it.
+            val image = compose.onNodeWithTag(BAR_TAG).captureToImage().asAndroidBitmap()
+            for (y in 0 until image.height step 4) {
+                for (x in 0 until image.width step 16) {
+                    assertNotEquals("frame $frame, bar pixel $x,$y", mediaColor, image.getPixel(x, y))
+                }
+            }
+            if (frame == FLIGHT_FRAMES / 3 && !captured) {
+                compose.onRoot().captureRoboImage(goldenPath("overlay_flight_under_bar"))
+                captured = true
+            }
+        }
+        compose.mainClock.advanceTimeBy(SETTLE_MS)
+        compose.waitForIdle()
+        compose.onNodeWithText(VIEWER_LABEL).assertDoesNotExist()
+    }
+
     private fun open() {
         compose.runOnIdle { navigator.goTo(VIEWER) }
         compose.mainClock.advanceTimeByFrame()
@@ -275,6 +319,25 @@ class OverlayNavigationScreenshots : ScreenshotTest() {
 
     @Composable
     private fun ListScreen(modifier: Modifier) {
+        if (withBar) {
+            mediaColor = MaterialTheme.colorScheme.tertiary.toArgb()
+            Column(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+                // A list clips its rows at its edge; the bar sits below that edge.
+                Column(Modifier.weight(1f).fillMaxWidth().clipToBounds().padding(16.dp)) {
+                    Spacer(Modifier.weight(1f))
+                    Box(
+                        Modifier
+                            .offset(y = 120.dp)
+                            .fillMaxWidth()
+                            .aspectRatio(16f / 9f)
+                            .orbitSharedElement(MEDIA_KEY, MaterialTheme.shapes.large)
+                            .background(MaterialTheme.colorScheme.tertiary),
+                    )
+                }
+                Box(Modifier.testTag(BAR_TAG).fillMaxWidth().height(80.dp).background(MaterialTheme.colorScheme.surfaceContainer))
+            }
+            return
+        }
         // The drag stands in for a tab's back swipe.
         val swipe = Modifier.pointerInput(Unit) { detectHorizontalDragGestures(onDragEnd = { listSwipes++ }) { _, _ -> } }
         if (listBackHandler.value) OrbitBackHandler(enabled = true) { listBacks++ }
@@ -327,5 +390,7 @@ class OverlayNavigationScreenshots : ScreenshotTest() {
         const val MID_FLIGHT_MS = 96L
         const val FRAMES_MS = 64L
         const val DRAG_RANGE_PX = 2_000f
+        const val BAR_TAG = "bar"
+        const val FLIGHT_FRAMES = 30
     }
 }
