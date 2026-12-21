@@ -60,7 +60,7 @@ fun ApiKeysUi(state: ApiKeysState, modifier: Modifier = Modifier) {
                 title = stringResource(Res.string.api_keys),
                 subtitle = stringResource(Res.string.api_keys_stored_locally),
                 size = OrbitTopBarSize.Large,
-                onNavigate = { state.eventSink(ApiKeysEvent.Back) },
+                onNavigate = { state.eventSink(ApiKeysEvent.Back) }.takeUnless { state.inPane },
                 scrollBehavior = scrollBehavior,
             )
         },

@@ -9,6 +9,7 @@ kotlin {
     sourceSets.commonMain.dependencies {
         implementation(project(":core:media"))
         implementation(project(":data:settings:api"))
+        implementation(project(":data:update:api"))
         implementation(project(":feature:home:screen"))
         implementation(project(":feature:media:screen"))
         implementation(libs.circuitx.gestureNavigation)

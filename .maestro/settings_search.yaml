@@ -1,0 +1,25 @@
+# Settings search finds a setting in any category and its row works right in the results.
+appId: com.jassycliq.orbit
+name: Search settings
+tags:
+  - smoke
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "Settings"
+    timeout: 60000
+- tapOn: "Settings"
+- tapOn: "Search settings"
+- inputText: "rotation"
+- hideKeyboard
+- assertVisible: "Media"
+- assertNotVisible: "Appearance"
+# Off by default; toggling it from the results saves it.
+- tapOn: "Smart rotation lock"
+- assertVisible:
+    checked: true
+    containsChild: "Smart rotation lock"
+# Clearing the search brings the categories back.
+- tapOn: "Clear search"
+- assertVisible: "Appearance"

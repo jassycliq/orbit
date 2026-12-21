@@ -1,0 +1,146 @@
+# Publishes every green build of main as a GitHub Release that the app updates itself from:
+#
+#   https://github.com/jassycliq/orbit/releases/latest/download/orbit.apk     the newest APK (stable link)
+#   https://github.com/jassycliq/orbit/releases/latest/download/latest.json   its manifest (data/update reads it)
+#
+# Runs after CI passes on a push to main, never for pull requests or forks. The APK is a release build signed
+# with the key in the ORBIT_KEYSTORE_BASE64 / ORBIT_KEYSTORE_PASSWORD secrets (alias "orbit", one password),
+# so each one installs over the last; versionCode is this workflow's run number, so it always rises.
+# A launch smoke test in apksim guards against R8 breaking the release build before anything is published.
+name: Release
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  ANDROID_CLI_ZIP: commandlinetools-linux-17093898_latest.zip   # same pin as ci.yml
+  KEEP_RELEASES: '10'
+
+jobs:
+  publish:
+    name: Build, smoke-test and publish APK
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_repository.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      VERSION_CODE: ${{ github.run_number }}
+      VERSION_NAME: 0.1.${{ github.run_number }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Accept Android SDK licenses
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          # Reads main's cache; release builds don't need to save their own.
+          cache-read-only: true
+          cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
+
+      - name: Decode signing key
+        env:
+          ORBIT_KEYSTORE_BASE64: ${{ secrets.ORBIT_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$ORBIT_KEYSTORE_BASE64" ]; then
+            echo "::error::ORBIT_KEYSTORE_BASE64 is not set; refusing to publish a debug-signed release."
+            exit 1
+          fi
+          echo "$ORBIT_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/orbit-release.jks"
+          echo "ORBIT_KEYSTORE_FILE=$RUNNER_TEMP/orbit-release.jks" >> "$GITHUB_ENV"
+
+      - name: Release APK
+        env:
+          ORBIT_KEYSTORE_PASSWORD: ${{ secrets.ORBIT_KEYSTORE_PASSWORD }}
+        run: |
+          ./gradlew :androidApp:assembleRelease \
+            -Porbit.versionCode="$VERSION_CODE" -Porbit.versionName="$VERSION_NAME"
+          cp androidApp/build/outputs/apk/release/androidApp-release.apk orbit.apk
+          rm -f "$ORBIT_KEYSTORE_FILE"
+
+      - name: Cache android CLI
+        id: clt
+        uses: actions/cache@v4
+        with:
+          path: ~/tools/clt
+          key: android-cli-${{ env.ANDROID_CLI_ZIP }}
+
+      - name: Install android CLI
+        if: steps.clt.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/tools
+          curl -fsSL -o /tmp/clt.zip "https://dl.google.com/android/repository/$ANDROID_CLI_ZIP"
+          unzip -q -o /tmp/clt.zip -d ~/tools/clt
+
+      # Same check as CI's smoke job, on the minified release APK. Exit 124 = still running at the timeout.
+      - name: Launch release APK for 20 seconds
+        env:
+          ANDROID_CLI_APKSIM: '1'
+        run: |
+          set +e
+          ~/tools/clt/cmdline-tools/bin/android --sdk="$ANDROID_HOME" --no-metrics apksim -- \
+            orbit.apk --headless --fresh --timeout 20 > apksim.log 2>&1
+          code=$?
+          set -e
+          grep -E "AndroidRuntime|ComposeInternal|FATAL" -A20 apksim.log | head -80 || true
+          if [ "$code" != "124" ]; then echo "apksim exited $code (1 = crash, 3 = ANR)"; exit 1; fi
+
+      - name: Write manifest
+        run: |
+          sha=$(git rev-parse HEAD)
+          jq -n \
+            --argjson versionCode "$VERSION_CODE" \
+            --arg versionName "$VERSION_NAME" \
+            --arg apkUrl "https://github.com/${{ github.repository }}/releases/download/v$VERSION_NAME/orbit.apk" \
+            --arg sha256 "$(sha256sum orbit.apk | cut -d' ' -f1)" \
+            --arg commit "$sha" \
+            --arg publishedAt "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+            --arg notes "$(git log -1 --format=%s)" \
+            '$ARGS.named' > latest.json
+          cat latest.json
+
+      - name: Publish release
+        run: |
+          gh release create "v$VERSION_NAME" orbit.apk latest.json \
+            --target "$(git rev-parse HEAD)" \
+            --title "Orbit $VERSION_NAME" \
+            --notes "$(git log -1 --format=%B)" \
+            --latest
+
+      # Keep the newest few; older APKs aren't needed once the app has updated past them.
+      - name: Prune old releases
+        run: |
+          gh release list --limit 100 --json tagName,createdAt --jq 'sort_by(.createdAt) | reverse | .[].tagName' \
+            | grep '^v' | tail -n +$((KEEP_RELEASES + 1)) \
+            | while read -r tag; do gh release delete "$tag" --yes --cleanup-tag; done
+
+      - name: Upload apksim log on failure
+        if: failure()
+        uses: actions/upload-artifact@v5
+        with:
+          name: release-apksim-log
+          path: apksim.log
+          retention-days: 7

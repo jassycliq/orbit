@@ -62,6 +62,8 @@ include(":data:imgur:api")
 include(":data:imgur:impl")
 include(":data:media:api")
 include(":data:media:impl")
+include(":data:update:api")
+include(":data:update:impl")
 
 include(":feature:home")
 include(":feature:home:screen")

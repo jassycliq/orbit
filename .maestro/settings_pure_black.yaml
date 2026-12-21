@@ -10,6 +10,7 @@ tags:
     visible: "Settings"
     timeout: 60000
 - tapOn: "Settings"
+- tapOn: "Appearance"
 - tapOn: "Pure black"
 - assertVisible:
     checked: true
@@ -20,6 +21,7 @@ tags:
     visible: "Settings"
     timeout: 60000
 - tapOn: "Settings"
+- tapOn: "Appearance"
 - assertVisible:
     checked: true
     containsChild: "Pure black"

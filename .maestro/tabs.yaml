@@ -19,7 +19,7 @@ tags:
 - tapOn: "Settings"
 - assertVisible: "API keys"
 - assertVisible: "Add your Reddit client ID to sign in"
-# "Posts" is also a Settings section header, so leave through another tab. Tabs throttle repeat taps
+# "Posts" is also a Settings category, so leave through another tab. Tabs throttle repeat taps
 # (throttleFirst, 400 ms) and this flow reaches Inbox again faster than a person would, so retry the tap.
 - retry:
     maxRetries: 3

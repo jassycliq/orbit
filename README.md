@@ -41,6 +41,7 @@ source, and each instance, keeps its own accounts.
 | `:data:reddit:impl` | Reddit's implementation of `:data:source:api` (fullnames, sort paths and JSON mapping stay in here). |
 | `:data:lemmy:impl` | Lemmy's and PieFed's implementation (Lemmy's `/api/v3`, served by Lemmy 0.19 and 1.0; PieFed's Lemmy-style `/api/alpha`, picked per session by `LemmyDialect`): browsing, voting, saving, commenting, posting, inbox and messages, with username/password sign-in and accounts kept per instance. |
 | `:data:{settings,auth}:{api,impl}` | Repositories. Features only see `api`. |
+| `:data:update:{api,impl}` | Self-updates: reads the `latest.json` manifest each GitHub Release carries and installs the newer APK through a `PackageInstaller` session (SHA-256 checked first). Release builds on Android only; the prompt is `UpdatePrompt` in `:feature:app`. |
 | `:data:imgur:{api,impl}` | Image uploads for posts and comments, with the user's own Imgur client id |
 | `:feature:<name>` + `:feature:<name>:screen` | One feature each; other features navigate via the `:screen` module only |
 | `:feature:app` | Root UI: `OrbitApp` (theme, window info, app-wide locals), the Circuit nav host, the `Circuit` built from every feature's factories |
@@ -69,6 +70,18 @@ default" page: Add link, select all).
 ```
 
 CI builds the debug APK on every push; grab it from the workflow run's artifacts.
+
+## Install and updates
+
+Every green push to main is published as a signed release build (`.github/workflows/release.yml`):
+
+- APK: https://github.com/jassycliq/orbit/releases/latest/download/orbit.apk
+- Manifest: https://github.com/jassycliq/orbit/releases/latest/download/latest.json
+
+Orbit checks the manifest on launch and offers newer builds in an Update dialog, which downloads the APK and
+hands it to Android's installer. The release job signs with the `ORBIT_KEYSTORE_BASE64` and
+`ORBIT_KEYSTORE_PASSWORD` repository secrets (a PKCS12 keystore, alias `orbit`, one password for store and key);
+versionCode is the release workflow's run number. Debug builds, local builds and desktop never offer updates.
 
 Build speed: the Gradle build cache, configuration cache (stored and loaded in parallel), parallel project
 execution and Kotlin incremental compilation (common sources included) are all on in `gradle.properties`.

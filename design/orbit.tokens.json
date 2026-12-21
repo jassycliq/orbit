@@ -3859,6 +3859,13 @@
       },
       "$description": "Line width of the wavy seam between two unselected choice segments."
     },
+    "tabIndicatorHeight": {
+      "$value": {
+        "value": 3,
+        "unit": "px"
+      },
+      "$description": "Thickness of the underline under the selected tab (top corners rounded)."
+    },
     "loadingIndicator": {
       "$value": {
         "value": 64,

@@ -1,28 +1,18 @@
 package com.jassycliq.orbit.feature.settings
 
-import com.jassycliq.orbit.core.model.AutoplayMode
-import com.jassycliq.orbit.data.settings.AppearanceSettings
-import com.jassycliq.orbit.core.model.LongSwipeTrigger
-import com.jassycliq.orbit.data.settings.CommentSettings
-import com.jassycliq.orbit.data.settings.FeedSettings
-import com.jassycliq.orbit.data.settings.PostLayout
-import com.jassycliq.orbit.data.settings.ThemeMode
-import com.jassycliq.orbit.data.settings.DefaultFeed
+import com.jassycliq.orbit.feature.settings.screen.SettingsCategory
+import com.slack.circuit.foundation.NavEvent
 import com.slack.circuit.runtime.CircuitUiEvent
 
 sealed interface SettingsEvent : CircuitUiEvent {
-    data object OpenApiKeys : SettingsEvent
-    data class SetTheme(val mode: ThemeMode) : SettingsEvent
-    data class SetPostLayout(val layout: PostLayout) : SettingsEvent
-    data class SetBlurNsfw(val enabled: Boolean) : SettingsEvent
-    data class SetBlurSpoilers(val enabled: Boolean) : SettingsEvent
-    data class SetAutoplayMedia(val mode: AutoplayMode) : SettingsEvent
-    data class SetShowMediaProgress(val enabled: Boolean) : SettingsEvent
-    data class SetDynamicColor(val enabled: Boolean) : SettingsEvent
-    data class SetPureBlack(val enabled: Boolean) : SettingsEvent
-    data class SetLongSwipeTrigger(val trigger: LongSwipeTrigger) : SettingsEvent
-    data class UpdateAppearance(val transform: (AppearanceSettings) -> AppearanceSettings) : SettingsEvent
-    data class UpdateComments(val transform: (CommentSettings) -> CommentSettings) : SettingsEvent
-    data class SetDefaultFeed(val feed: DefaultFeed) : SettingsEvent
-    data class UpdateFeed(val transform: (FeedSettings) -> FeedSettings) : SettingsEvent
+    /** [inline]: show it in the detail pane beside the list rather than pushing a page. */
+    data class OpenApiKeys(val inline: Boolean) : SettingsEvent
+    data class OpenCategory(val category: SettingsCategory, val inline: Boolean) : SettingsEvent
+
+    /** Navigation from the page in the detail pane: a pop closes it, anything else goes to the tab's stack. */
+    data class PaneNavigation(val event: NavEvent) : SettingsEvent
+    data class Search(val query: String) : SettingsEvent
+
+    /** A setting changed from the search results. */
+    data class Change(val change: SettingsChange) : SettingsEvent
 }

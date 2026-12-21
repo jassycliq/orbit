@@ -309,7 +309,7 @@ class FeedPresenter(
                     reloadKey++
                 }
                 FeedEvent.LoadMore -> loadMore()
-                FeedEvent.OpenApiKeys -> navigator.goTo(ApiKeysScreen)
+                FeedEvent.OpenApiKeys -> navigator.goTo(ApiKeysScreen())
                 is FeedEvent.ChangeSort -> {
                     loading = true
                     posts = emptyList()
