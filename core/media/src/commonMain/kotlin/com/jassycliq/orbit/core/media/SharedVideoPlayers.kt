@@ -8,6 +8,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.ImageBitmap
 import com.jassycliq.orbit.core.model.HostedMedia
@@ -110,7 +111,18 @@ class SharedVideoPlayers(private val memory: PlaybackMemory, private val engine:
     }
 
     internal fun endFlight(key: String, flight: VideoFlight) {
-        if (flights[key] === flight) flights.remove(key)
+        if (flights[key] === flight) redrawingPosters { flights.remove(key) }
+    }
+
+    /**
+     * Makes a [change] to what posters draw, in time for the frame being built. These changes come as views come and
+     * go (effects, a view's detach), and Compose only announces such writes once that frame has drawn. Until then a
+     * poster repeats its last drawing, which has neither the still nor (once a flight's layer is released) the video:
+     * the original picture, for one frame.
+     */
+    internal inline fun redrawingPosters(change: () -> Unit) {
+        change()
+        Snapshot.sendApplyNotifications()
     }
 
     /**
@@ -124,12 +136,13 @@ class SharedVideoPlayers(private val memory: PlaybackMemory, private val engine:
     /** Takes [still] from whichever view shows [key] now, unless this move already has one. */
     internal fun captureStill(key: String) {
         if (key in stills) return
-        streams[key]?.player?.captureFrame()?.let { stills[key] = it }
+        refreshStill(key)
     }
 
     /** A view of [key] is going away: the next view, or its thumbnail, shows the frame it ends on, not an older one. */
     private fun refreshStill(key: String) {
-        streams[key]?.player?.captureFrame()?.let { stills[key] = it }
+        val frame = streams[key]?.player?.captureFrame() ?: return
+        redrawingPosters { stills[key] = frame }
     }
 
     /** The video is playing in its new place, so the still has done its job. */
