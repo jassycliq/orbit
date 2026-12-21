@@ -5,7 +5,8 @@ plugins {
 
 kotlin {
     sourceSets.commonMain.dependencies {
-        implementation(project(":data:source:api"))
+        // api: the graph must see @SourceKey on the map contributions made here.
+        api(project(":data:source:api"))
         implementation(project(":data:auth:api"))
         implementation(project(":data:settings:api"))
         implementation(libs.kotlinx.serializationJson)

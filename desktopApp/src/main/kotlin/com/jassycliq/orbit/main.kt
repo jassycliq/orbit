@@ -27,7 +27,7 @@ fun main() {
             title = "Orbit",
             state = rememberWindowState(width = 1100.dp, height = 800.dp),
         ) {
-            OrbitApp(graph)
+            graph.app()
         }
     }
 }
