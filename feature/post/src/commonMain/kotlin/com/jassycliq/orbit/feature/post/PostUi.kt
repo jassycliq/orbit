@@ -1,5 +1,6 @@
 package com.jassycliq.orbit.feature.post
 
+import com.jassycliq.orbit.core.designsystem.theme.animateListItem
 import com.jassycliq.orbit.feature.post.resources.Res
 import com.jassycliq.orbit.feature.post.resources.comment_sheet_title
 import org.jetbrains.compose.resources.stringResource
@@ -172,9 +173,9 @@ fun PostUi(state: PostState, modifier: Modifier = Modifier) {
                                     comment = node,
                                     onEvent = state.eventSink,
                                     onLongPress = { actionsFor = row },
-                                    modifier = Modifier.animateItem(),
+                                    modifier = animateListItem(),
                                 )
-                                is CommentNode.More -> MoreItem(node, loading = node.id in state.loadingMoreIds, Modifier.animateItem()) {
+                                is CommentNode.More -> MoreItem(node, loading = node.id in state.loadingMoreIds, animateListItem()) {
                                     state.eventSink(PostEvent.LoadMore(node))
                                 }
                             }

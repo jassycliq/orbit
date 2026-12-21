@@ -1,6 +1,7 @@
 package com.jassycliq.orbit.core.designsystem.components
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.Orientation
@@ -39,11 +40,15 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 import com.jassycliq.orbit.core.designsystem.theme.Dimens
 import com.jassycliq.orbit.core.designsystem.theme.OrbitColors
+import com.jassycliq.orbit.core.designsystem.theme.OrbitMotion
 import com.jassycliq.orbit.core.model.LongSwipeTrigger
 import kotlinx.coroutines.launch
 
 /** Drag distance that arms the short action: 1.5 touch targets, reachable without re-gripping the phone. */
 private val ShortSwipe = 72.dp
+
+private const val IDLE_ICON_SCALE = 0.9f
+private const val ARMED_ICON_SCALE = 1.15f
 
 /** The user's "Long Swipe Trigger Point", provided at the app root so every swipeable row follows it. */
 val LocalLongSwipeTrigger = staticCompositionLocalOf { LongSwipeTrigger.Normal }
@@ -106,7 +111,13 @@ fun SwipeActions(
         x < 0 && stage == 1 -> trailingShort
         else -> null
     }
-    val background by animateColorAsState(action?.color ?: MaterialTheme.colorScheme.surfaceContainerHighest)
+    val background by animateColorAsState(
+        action?.color ?: MaterialTheme.colorScheme.surfaceContainerHighest,
+        OrbitMotion.fastEffects(),
+    )
+    // The icon grows when an action is armed and shrinks back when it isn't, on the same spring as the fill.
+    val iconScale by animateFloatAsState(if (stage > 0) ARMED_ICON_SCALE else IDLE_ICON_SCALE, OrbitMotion.fastSpatial())
+    val settle = OrbitMotion.defaultSpatial<Float>()
 
     val swipeActions = listOfNotNull(leadingShort, leadingLong, trailingShort, trailingLong).distinctBy { it.label }
     Box(
@@ -135,9 +146,8 @@ fun SwipeActions(
                         .align(if (x > 0) Alignment.CenterStart else Alignment.CenterEnd)
                         .padding(horizontal = Dimens.space24)
                         .graphicsLayer {
-                            val s = if (stage > 0) 1.15f else 0.85f
-                            scaleX = s
-                            scaleY = s
+                            scaleX = iconScale
+                            scaleY = iconScale
                         },
                 )
             }
@@ -164,10 +174,11 @@ fun SwipeActions(
                             lastStage[0] = newStage
                         }
                     },
-                    onDragStopped = {
+                    onDragStopped = { velocity ->
                         val fired = action
                         lastStage[0] = 0
-                        scope.launch { offset.animateTo(0f) }
+                        // The row keeps the finger's momentum as it settles back.
+                        scope.launch { offset.animateTo(0f, settle, initialVelocity = velocity) }
                         fired?.onTrigger?.invoke()
                     },
                 ),

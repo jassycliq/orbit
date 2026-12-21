@@ -44,6 +44,7 @@ import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.jassycliq.orbit.core.designsystem.components.rememberShareText
+import com.jassycliq.orbit.core.designsystem.theme.OrbitMotion
 import com.jassycliq.orbit.core.media.AllowRotation
 import com.jassycliq.orbit.core.media.shareableMediaUrl
 import com.jassycliq.orbit.feature.media.screen.MediaItem
@@ -52,12 +53,13 @@ import com.slack.circuit.codegen.annotations.CircuitInject
 import dev.zacsweers.metro.AppScope
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlin.math.sign
 import kotlinx.coroutines.launch
 
 /**
  * Apollo-style media viewer: swipe sideways through albums, pinch or double-tap to zoom, and flick up or
  * down to dismiss (the backdrop fades with the drag; a short flick springs back). Videos and GIFs play
- * inline, picking up where the feed left them.
+ * inline, picking up where the feed left them. A flick carries the media off screen before the viewer closes.
  */
 @CircuitInject(MediaViewerScreen::class, AppScope::class)
 @Composable
@@ -100,6 +102,28 @@ fun MediaViewerUi(state: MediaViewerState, modifier: Modifier = Modifier) {
         if (share(shareableMediaUrl(item.url))) scope.launch { snackbar.showSnackbar("Link copied") }
     }
     val progress = (abs(dismissOffset.value) / (heightPx * 0.5f)).coerceIn(0f, 1f)
+    // A flick past the threshold keeps the media moving off screen with the finger's velocity while the
+    // backdrop fades out, then the viewer closes. Releasing short of it springs back.
+    var exitFrom by remember { mutableStateOf<Float?>(null) }
+    val exitFade = exitFrom?.let { from ->
+        ((abs(dismissOffset.value) - abs(from)) / (heightPx - abs(from)).coerceAtLeast(1f)).coerceIn(0f, 1f)
+    } ?: 0f
+    val settle = OrbitMotion.defaultSpatial<Float>()
+    val flyOut = OrbitMotion.fastSpatial<Float>()
+    fun dismissWithFling(velocity: Float) {
+        val direction = when {
+            abs(velocity) > DISMISS_VELOCITY / 4 -> sign(velocity)
+            dismissOffset.value != 0f -> sign(dismissOffset.value)
+            else -> 1f
+        }
+        exitFrom = dismissOffset.value
+        scope.launch {
+            // Bounded at the screen edge, so the spring ends the moment the media has left the screen.
+            dismissOffset.updateBounds(-heightPx, heightPx)
+            dismissOffset.animateTo(direction * heightPx, flyOut, initialVelocity = velocity)
+            state.eventSink(MediaViewerEvent.Dismiss)
+        }
+    }
 
     Box(
         modifier
@@ -115,16 +139,16 @@ fun MediaViewerUi(state: MediaViewerState, modifier: Modifier = Modifier) {
             }
             .focusRequester(focus)
             .focusable()
-            .drawBehind { drawRect(Color.Black, alpha = (1f - progress * 0.85f) * opening.value) }
+            .drawBehind { drawRect(Color.Black, alpha = (1f - progress * 0.85f) * (1f - exitFade) * opening.value) }
             .draggable(
                 orientation = Orientation.Vertical,
-                enabled = !zoomed,
+                enabled = !zoomed && exitFrom == null,
                 state = rememberDraggableState { delta -> scope.launch { dismissOffset.snapTo(dismissOffset.value + delta) } },
                 onDragStopped = { velocity ->
                     if (abs(dismissOffset.value) > heightPx * DISMISS_FRACTION || abs(velocity) > DISMISS_VELOCITY) {
-                        state.eventSink(MediaViewerEvent.Dismiss)
+                        dismissWithFling(velocity)
                     } else {
-                        scope.launch { dismissOffset.animateTo(0f) }
+                        scope.launch { dismissOffset.animateTo(0f, settle, initialVelocity = velocity) }
                     }
                 },
             ),
