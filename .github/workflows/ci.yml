@@ -136,6 +136,7 @@ jobs:
       - name: Install android CLI
         if: steps.clt.outputs.cache-hit != 'true'
         run: |
+          mkdir -p ~/tools
           curl -fsSL -o /tmp/clt.zip "https://dl.google.com/android/repository/$ANDROID_CLI_ZIP"
           unzip -q -o /tmp/clt.zip -d ~/tools/clt
 
@@ -215,6 +216,7 @@ jobs:
       - name: Install android CLI and maestro-runner
         if: steps.tools.outputs.cache-hit != 'true'
         run: |
+          mkdir -p ~/tools
           curl -fsSL -o /tmp/clt.zip "https://dl.google.com/android/repository/$ANDROID_CLI_ZIP"
           unzip -q -o /tmp/clt.zip -d ~/tools/clt
           git init -q /tmp/runner && cd /tmp/runner
