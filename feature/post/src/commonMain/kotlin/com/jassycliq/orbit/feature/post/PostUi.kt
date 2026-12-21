@@ -150,7 +150,10 @@ fun PostUi(state: PostState, modifier: Modifier = Modifier) {
                     )
                 },
                 navigationIcon = {
-                    IconButton(onClick = { state.eventSink(PostEvent.Back) }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(DsRes.string.action_back)) }
+                    IconButton(
+                        onClick = { state.eventSink(PostEvent.Back) },
+                        content = { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(DsRes.string.action_back)) },
+                    )
                 },
                 actions = { CommentSortMenu(state.sort, state.capabilities.commentSorts) { state.eventSink(PostEvent.ChangeSort(it)) } },
                 scrollBehavior = scrollBehavior,
@@ -197,9 +200,10 @@ fun PostUi(state: PostState, modifier: Modifier = Modifier) {
                             }
                         }
                         if (state.isContextView) {
-                            item(key = "view-all") {
-                                ViewAllCommentsRow(post.commentCount) { state.eventSink(PostEvent.ViewAllComments) }
-                            }
+                            item(
+                                key = "view-all",
+                                content = { ViewAllCommentsRow(post.commentCount) { state.eventSink(PostEvent.ViewAllComments) } },
+                            )
                         }
                     }
                 }
@@ -276,7 +280,7 @@ private fun DeleteDialog(title: String, onConfirm: () -> Unit, onDismiss: () -> 
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = { Text(stringResource(Res.string.post_delete_message)) },
-        confirmButton = { TextButton(onClick = onConfirm) { Text(stringResource(DsRes.string.action_delete)) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(DsRes.string.action_cancel)) } },
+        confirmButton = { TextButton(onClick = onConfirm, content = { Text(stringResource(DsRes.string.action_delete)) }) },
+        dismissButton = { TextButton(onClick = onDismiss, content = { Text(stringResource(DsRes.string.action_cancel)) }) },
     )
 }

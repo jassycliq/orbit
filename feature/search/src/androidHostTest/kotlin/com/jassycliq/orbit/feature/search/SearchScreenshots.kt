@@ -7,17 +7,20 @@ import org.junit.Test
 
 class SearchScreenshots : ScreenshotTest() {
     @Test
-    fun subscriptions() = snapshot("search_subscriptions") {
-        SearchUi(SearchState(query = "", results = emptyList(), subscriptions = Fixtures.subreddits, isLoading = false, error = null, eventSink = {}))
-    }
+    fun subscriptions() = snapshot(
+        "search_subscriptions",
+        content = { SearchUi(SearchState(query = "", results = emptyList(), subscriptions = Fixtures.subreddits, isLoading = false, error = null, eventSink = {})) },
+    )
 
     @Test
-    fun noMatches() = snapshot("search_no_matches") {
-        SearchUi(SearchState(query = "zzqx", results = emptyList(), subscriptions = emptyList(), isLoading = false, error = null, eventSink = {}))
-    }
+    fun noMatches() = snapshot(
+        "search_no_matches",
+        content = { SearchUi(SearchState(query = "zzqx", results = emptyList(), subscriptions = emptyList(), isLoading = false, error = null, eventSink = {})) },
+    )
 
     @Test
-    fun results() = snapshot("search_results") {
-        SearchUi(SearchState(query = "android", results = Fixtures.subreddits.take(2), subscriptions = emptyList(), isLoading = false, error = null, eventSink = {}))
-    }
+    fun results() = snapshot(
+        "search_results",
+        content = { SearchUi(SearchState(query = "android", results = Fixtures.subreddits.take(2), subscriptions = emptyList(), isLoading = false, error = null, eventSink = {})) },
+    )
 }

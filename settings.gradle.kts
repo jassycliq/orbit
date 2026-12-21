@@ -2,6 +2,8 @@ rootProject.name = "Orbit"
 enableFeaturePreview("TYPESAFE_PROJECT_ACCESSORS")
 
 includeBuild("build-logic")
+// Kotlin compiler plugin with the repo's compile-time checks (orbit.compile-checks applies it).
+includeBuild("build-logic/compile-checks")
 
 pluginManagement {
     repositories {

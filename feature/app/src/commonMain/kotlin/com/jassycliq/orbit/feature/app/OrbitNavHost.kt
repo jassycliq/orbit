@@ -60,9 +60,10 @@ class OrbitNavHost(private val circuit: Circuit) {
                 CompositionLocalProvider(LocalTabRouter provides tabRouter) {
                     // One shared transition layout for the whole app: screen pushes (Navigation scope, from
                     // the animated decorator) and list-detail panes (DetailPaneScope) match keys inside it.
-                    SharedElementTransitionLayout(modifier.fillMaxSize()) {
-                        NavigableCircuitContent(navigator = navigator, navStack = navStack, modifier = Modifier.fillMaxSize())
-                    }
+                    SharedElementTransitionLayout(
+                        modifier.fillMaxSize(),
+                        content = { NavigableCircuitContent(navigator = navigator, navStack = navStack, modifier = Modifier.fillMaxSize()) },
+                    )
                 }
             }
         }

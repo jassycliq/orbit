@@ -82,9 +82,10 @@ fun MessageThreadUi(state: MessageThreadState, modifier: Modifier = Modifier) {
                     }
                 },
                 navigationIcon = {
-                    IconButton(onClick = { state.eventSink(MessageThreadEvent.Back) }) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(DsRes.string.action_back))
-                    }
+                    IconButton(
+                        onClick = { state.eventSink(MessageThreadEvent.Back) },
+                        content = { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(DsRes.string.action_back)) },
+                    )
                 },
             )
         },

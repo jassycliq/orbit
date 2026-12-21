@@ -43,15 +43,17 @@ fun SearchUi(state: SearchState, modifier: Modifier = Modifier) {
                     modifier = Modifier.padding(Dimens.pagePadding),
                 )
             }
-            if (state.isLoading) item { LinearWavyProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = Dimens.pagePadding)) }
-            state.error?.let { item { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(Dimens.pagePadding)) } }
+            if (state.isLoading) item(content = { LinearWavyProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = Dimens.pagePadding)) })
+            state.error?.let { item(content = { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(Dimens.pagePadding)) }) }
             if (state.query.isBlank()) {
-                item { ShortcutRows { state.eventSink(SearchEvent.Open(it)) } }
+                item(content = { ShortcutRows { state.eventSink(SearchEvent.Open(it)) } })
                 if (state.subscriptions.isNotEmpty()) {
-                    item { ListHeader(stringResource(Res.string.search_subscriptions)) }
-                    items(state.subscriptions, key = { "sub-" + it.name }) { sub ->
-                        SubredditRow(sub) { state.eventSink(SearchEvent.Open(sub.name)) }
-                    }
+                    item(content = { ListHeader(stringResource(Res.string.search_subscriptions)) })
+                    items(
+                        state.subscriptions,
+                        key = { "sub-" + it.name },
+                        itemContent = { sub -> SubredditRow(sub) { state.eventSink(SearchEvent.Open(sub.name)) } },
+                    )
                 }
             } else {
                 if (state.results.isEmpty() && !state.isLoading && state.error == null) {
@@ -65,9 +67,11 @@ fun SearchUi(state: SearchState, modifier: Modifier = Modifier) {
                         )
                     }
                 }
-                items(state.results, key = { "res-" + it.name }) { sub ->
-                    SubredditRow(sub) { state.eventSink(SearchEvent.Open(sub.name)) }
-                }
+                items(
+                    state.results,
+                    key = { "res-" + it.name },
+                    itemContent = { sub -> SubredditRow(sub) { state.eventSink(SearchEvent.Open(sub.name)) } },
+                )
             }
         }
     }

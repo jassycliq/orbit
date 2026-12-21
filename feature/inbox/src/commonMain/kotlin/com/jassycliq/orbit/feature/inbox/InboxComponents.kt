@@ -136,15 +136,15 @@ fun InboxListPane(state: InboxState, listState: LazyListState, twoPane: Boolean,
                 title = { Text(state.box.label()) },
                 subtitle = { Text(if (state.unreadCount > 0) stringResource(Res.string.inbox_unread_count, state.unreadCount) else stringResource(Res.string.inbox_all_caught_up)) },
                 actions = {
-                    IconButton(onClick = { state.eventSink(InboxEvent.Refresh) }) {
-                        Icon(Icons.Filled.Refresh, stringResource(DsRes.string.action_refresh))
-                    }
+                    IconButton(
+                        onClick = { state.eventSink(InboxEvent.Refresh) },
+                        content = { Icon(Icons.Filled.Refresh, stringResource(DsRes.string.action_refresh)) },
+                    )
                     IconButton(
                         onClick = { state.eventSink(InboxEvent.MarkAllRead) },
                         enabled = state.unreadCount > 0 || state.items.any { it.isUnread },
-                    ) {
-                        Icon(Icons.Filled.Done, stringResource(Res.string.inbox_mark_all_read))
-                    }
+                        content = { Icon(Icons.Filled.Done, stringResource(Res.string.inbox_mark_all_read)) },
+                    )
                 },
                 scrollBehavior = scrollBehavior,
             )
@@ -175,7 +175,7 @@ fun InboxListPane(state: InboxState, listState: LazyListState, twoPane: Boolean,
                         modifier = Modifier.fillMaxSize().then(if (twoPane) Modifier else Modifier.widthIn(max = Dimens.contentMaxWidth)),
                     ) {
                         if (state.items.isEmpty()) {
-                            item { EmptyBox(state.box) }
+                            item(content = { EmptyBox(state.box) })
                         }
                         items(state.items, key = { it.ref.key }) { item ->
                             Column(animateListItem()) {
@@ -191,9 +191,11 @@ fun InboxListPane(state: InboxState, listState: LazyListState, twoPane: Boolean,
                         }
                         if (state.isAppending) {
                             item {
-                                Box(Modifier.fillMaxWidth().padding(Dimens.space16), contentAlignment = Alignment.Center) {
-                                    LoadingIndicator()
-                                }
+                                Box(
+                                    Modifier.fillMaxWidth().padding(Dimens.space16),
+                                    contentAlignment = Alignment.Center,
+                                    content = { LoadingIndicator() },
+                                )
                             }
                         }
                     }
@@ -211,9 +213,10 @@ fun BoxChips(selected: InboxBox, boxes: List<InboxBox>, onSelect: (InboxBox) -> 
         contentPadding = PaddingValues(horizontal = Dimens.space16, vertical = Dimens.space4),
         horizontalArrangement = Arrangement.spacedBy(Dimens.space8),
     ) {
-        items(boxes) { box ->
-            FilterChip(selected = box == selected, onClick = { onSelect(box) }, label = { Text(box.label()) })
-        }
+        items(
+            boxes,
+            itemContent = { box -> FilterChip(selected = box == selected, onClick = { onSelect(box) }, label = { Text(box.label()) }) },
+        )
     }
 }
 
@@ -258,9 +261,8 @@ fun InboxRow(
                 else -> MaterialTheme.colorScheme.surface
             },
             modifier = Modifier.fillMaxWidth().clickable { onEvent(InboxEvent.Open(item, inline = twoPane)) },
-        ) {
-            InboxRowContent(item, sent, detailShowsThis = if (twoPane) selected else null)
-        }
+            content = { InboxRowContent(item, sent, detailShowsThis = if (twoPane) selected else null) },
+        )
     }
 }
 
@@ -367,8 +369,12 @@ fun ReplySheet(target: InboxItem, sending: Boolean, onSend: (String) -> Unit, on
             )
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
                 if (sending) LoadingIndicator(Modifier.size(40.dp))
-                TextButton(onClick = onDismiss, enabled = !sending) { Text(stringResource(DsRes.string.action_cancel)) }
-                Button(onClick = { onSend(text) }, enabled = text.isNotBlank() && !sending) { Text(stringResource(DsRes.string.action_send)) }
+                TextButton(onClick = onDismiss, enabled = !sending, content = { Text(stringResource(DsRes.string.action_cancel)) })
+                Button(
+                    onClick = { onSend(text) },
+                    enabled = text.isNotBlank() && !sending,
+                    content = { Text(stringResource(DsRes.string.action_send)) },
+                )
             }
         }
     }
@@ -390,6 +396,6 @@ fun SignedOutInbox(onSignIn: () -> Unit, modifier: Modifier = Modifier) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
         )
-        Button(onClick = onSignIn) { Text(stringResource(Res.string.inbox_sign_in)) }
+        Button(onClick = onSignIn, content = { Text(stringResource(Res.string.inbox_sign_in)) })
     }
 }

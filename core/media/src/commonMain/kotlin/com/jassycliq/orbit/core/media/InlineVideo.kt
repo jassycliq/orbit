@@ -45,7 +45,7 @@ fun InlineVideo(
     poster: @Composable () -> Unit,
 ) {
     if (!inlineVideoSupported) {
-        Box(modifier) { poster() }
+        Box(modifier, content = { poster() })
         return
     }
     val player = rememberVideoPlayer(source, loop = true, muted = muted)

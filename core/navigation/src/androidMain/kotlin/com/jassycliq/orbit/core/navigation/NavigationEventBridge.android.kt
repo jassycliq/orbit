@@ -47,9 +47,7 @@ actual fun ProvideNavigationBackDispatcher(content: @Composable () -> Unit) {
         }
     }
 
-    CompositionLocalProvider(LocalNavigationEventDispatcherOwner provides owner) {
-        content()
-    }
+    CompositionLocalProvider(LocalNavigationEventDispatcherOwner provides owner, content = { content() })
 }
 
 /**

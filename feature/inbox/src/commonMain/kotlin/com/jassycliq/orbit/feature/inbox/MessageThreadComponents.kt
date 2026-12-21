@@ -74,7 +74,7 @@ fun MessageBubble(message: InboxItem, mine: Boolean, onMarkUnread: () -> Unit, m
                         modifier = Modifier.padding(horizontal = Dimens.space16, vertical = Dimens.space12),
                     )
                 }
-                if (selecting) SelectionContainer { body() } else body()
+                if (selecting) SelectionContainer(content = { body() }) else body()
                 if (menuOpen) {
                     ActionSheet(
                         onDismiss = { menuOpen = false },
@@ -118,9 +118,11 @@ fun MessageReplyBar(sending: Boolean, onSend: (text: String, onSent: () -> Unit)
             if (sending) {
                 LoadingIndicator(Modifier.size(48.dp))
             } else {
-                IconButton(onClick = { onSend(text) { text = "" } }, enabled = text.isNotBlank()) {
-                    Icon(Icons.AutoMirrored.Filled.Send, stringResource(DsRes.string.action_send))
-                }
+                IconButton(
+                    onClick = { onSend(text) { text = "" } },
+                    enabled = text.isNotBlank(),
+                    content = { Icon(Icons.AutoMirrored.Filled.Send, stringResource(DsRes.string.action_send)) },
+                )
             }
         }
     }

@@ -63,9 +63,11 @@ fun MarkdownText(
     onLinkClick: (String) -> Unit,
 ) {
     val blocks = remember(markdown) { Markdown.parse(markdown) }
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(Dimens.space8)) {
-        blocks.take(maxBlocks).forEach { MarkdownBlock(it, style, onLinkClick) }
-    }
+    Column(
+        modifier,
+        verticalArrangement = Arrangement.spacedBy(Dimens.space8),
+        content = { blocks.take(maxBlocks).forEach { MarkdownBlock(it, style, onLinkClick) } },
+    )
 }
 
 @Composable
@@ -103,9 +105,11 @@ private fun MarkdownBlock(block: MdBlock, style: TextStyle, onLinkClick: (String
                         textAlign = TextAlign.End,
                         modifier = Modifier.widthIn(min = 20.dp).padding(end = Dimens.space8),
                     )
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Dimens.space4)) {
-                        item.forEach { MarkdownBlock(it, style, onLinkClick) }
-                    }
+                    Column(
+                        Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(Dimens.space4),
+                        content = { item.forEach { MarkdownBlock(it, style, onLinkClick) } },
+                    )
                 }
             }
         }

@@ -74,9 +74,13 @@ fun SavedCategoryDialog(
             }
         },
         confirmButton = {
-            TextButton(enabled = normalized != null, onClick = { onAssign(normalized) }) { Text(stringResource(Res.string.action_add)) }
+            TextButton(
+                enabled = normalized != null,
+                onClick = { onAssign(normalized) },
+                content = { Text(stringResource(Res.string.action_add)) },
+            )
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.action_cancel)) } },
+        dismissButton = { TextButton(onClick = onDismiss, content = { Text(stringResource(Res.string.action_cancel)) }) },
     )
 }
 
@@ -89,7 +93,7 @@ private fun CategoryOption(label: String, selected: Boolean, onDelete: (() -> Un
         RadioButton(selected = selected, onClick = onSelect)
         Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (onDelete != null) {
-            IconButton(onClick = onDelete) { Icon(Icons.Filled.Delete, stringResource(Res.string.saved_category_delete, label)) }
+            IconButton(onClick = onDelete, content = { Icon(Icons.Filled.Delete, stringResource(Res.string.saved_category_delete, label)) })
         }
     }
 }

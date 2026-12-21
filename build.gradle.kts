@@ -12,3 +12,10 @@ plugins {
     alias(libs.plugins.roborazzi) apply false
     id("orbit.module-graph") apply false
 }
+
+// The compile-checks plugin's own tests run with `./gradlew jvmTest`, like every other unit test (and in CI).
+tasks.register("jvmTest") {
+    group = "verification"
+    description = "Runs the tests of the compile-checks compiler plugin (build-logic/compile-checks)."
+    dependsOn(gradle.includedBuild("compile-checks").task(":checks-compose:test"))
+}
