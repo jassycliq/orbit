@@ -110,7 +110,7 @@ class OneLineSlotLambdaTest {
 
     /** The plugin's own classes and service files, as the build produced them for this test run. */
     private fun pluginPath(): String = System.getProperty("java.class.path").split(File.pathSeparator)
-        .filter { it.contains("compile-checks") && ("/main" in it) }
+        .filter { "/compile-checks/checks-" in it && "/test" !in it }
         .joinToString(",")
 
     private companion object {

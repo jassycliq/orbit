@@ -8,6 +8,7 @@ import org.jetbrains.kotlin.config.CompilerConfiguration
 import org.jetbrains.kotlin.config.CompilerConfigurationKey
 import org.jetbrains.kotlin.fir.extensions.FirExtensionRegistrar
 import org.jetbrains.kotlin.fir.extensions.FirExtensionRegistrarAdapter
+import java.util.ServiceLoader
 
 const val PLUGIN_ID = "com.jassycliq.orbit.compile-checks"
 
@@ -30,10 +31,13 @@ class CompileChecksRegistrar : CompilerPluginRegistrar() {
     override val supportsK2 = true
 
     override fun ExtensionStorage.registerExtensions(configuration: CompilerConfiguration) {
+        val loaded = ServiceLoader.load(CompileCheckSet::class.java, CompileCheckSet::class.java.classLoader)
+            .flatMap { it.checks }
         val disabled = configuration.getList(DISABLED_CHECKS).toSet()
-        val unknown = disabled - CompileChecks.all.map { it.name }.toSet()
-        require(unknown.isEmpty()) { "Unknown Orbit compile checks: $unknown" }
-        val checks = CompileChecks.all.filter { it.name !in disabled }
+        val unknown = disabled - loaded.map { it.name }.toSet()
+        require(unknown.isEmpty()) { "Unknown or not loaded Orbit compile checks: $unknown" }
+        val checks = loaded.filter { it.name !in disabled }
+        if (checks.isEmpty()) return
         FirExtensionRegistrarAdapter.registerExtension(ChecksFirRegistrar(checks))
     }
 }

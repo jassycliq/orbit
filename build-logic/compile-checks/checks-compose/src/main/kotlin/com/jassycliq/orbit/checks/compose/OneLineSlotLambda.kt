@@ -1,4 +1,4 @@
-package com.jassycliq.orbit.checks.rules
+package com.jassycliq.orbit.checks.compose
 
 import com.jassycliq.orbit.checks.CompileCheck
 import org.jetbrains.kotlin.KtFakeSourceElementKind

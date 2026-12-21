@@ -7,6 +7,8 @@ plugins {
     id("orbit.compile-checks")
 }
 
+orbitChecks { ruleSet("compose") }
+
 kotlin {
     compilerOptions {
         jvmTarget = JvmTarget.JVM_11

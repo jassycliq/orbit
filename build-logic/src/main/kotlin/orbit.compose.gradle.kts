@@ -47,3 +47,7 @@ val checkUiStrings = tasks.register<com.jassycliq.orbit.buildlogic.CheckUserFaci
     report.set(layout.buildDirectory.file("reports/checkUiStrings.txt"))
 }
 tasks.matching { it.name == "jvmTest" || it.name == "check" }.configureEach { dependsOn(checkUiStrings) }
+
+// Compose rules from build-logic/compile-checks (e.g. one-line slot lambdas go in as named arguments).
+apply(plugin = "orbit.compile-checks")
+extensions.configure<com.jassycliq.orbit.buildlogic.CompileChecksExtension> { ruleSet("compose") }

@@ -24,7 +24,7 @@ that opens Settings › API keys.
 | Module | What it holds |
 | --- | --- |
 | `build-logic` | Convention plugins: `orbit.kmp.library`, `orbit.compose`, `orbit.metro`, `orbit.feature`, `orbit.screen`, `orbit.app-root`, `orbit.design-tokens` (token lint + codegen), `orbit.compile-checks` (adds the compile-checks compiler plugin) |
-| `build-logic/compile-checks` | Kotlin compiler plugin (FIR checkers) that fails the compile on rule breaks; one class per rule in `rules/` |
+| `build-logic/compile-checks` | Kotlin compiler plugin (FIR checkers) that fails the compile on rule breaks: `checks-core` (plugin, on every module) + rule-set modules (`checks-compose`, added by `orbit.compose`) |
 | `:core:model` | Pure domain types + logic (posts, comment tree flattening, formatting). Unit tested. |
 | `design/` | `DESIGN.md` (design spec), `orbit.tokens.json` (W3C DTCG tokens, the source of truth), `AUDIT.md` |
 | `:core:designsystem` | M3 Expressive theme generated from the design tokens, swipe actions, vote controls, state views, peek-able media, window-size local |

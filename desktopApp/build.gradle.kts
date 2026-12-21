@@ -7,6 +7,8 @@ plugins {
     id("orbit.compile-checks")
 }
 
+orbitChecks { ruleSet("compose") }
+
 dependencies {
     implementation(projects.shared)
     implementation(compose.desktop.currentOs)

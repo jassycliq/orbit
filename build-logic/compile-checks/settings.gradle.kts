@@ -1,5 +1,5 @@
 // Compile-time checks for Orbit: a Kotlin compiler plugin whose FIR checkers fail the compile on code that
-// breaks the repo's rules. Included from the root build so modules resolve it by project substitution.
+// breaks the repo's rules, plus one module per rule set. Included from the root build so modules resolve it by project substitution.
 dependencyResolutionManagement {
     repositories { mavenCentral() }
     versionCatalogs { create("libs") { from(files("../../gradle/libs.versions.toml")) } }
@@ -12,3 +12,8 @@ pluginManagement {
 }
 
 rootProject.name = "compile-checks"
+
+// The plugin itself: rule plumbing, loaded into every Kotlin compilation by orbit.compile-checks.
+include(":checks-core")
+// Rule sets, one module each; conventions add them to the modules they apply to (orbit.compose adds Compose).
+include(":checks-compose")
