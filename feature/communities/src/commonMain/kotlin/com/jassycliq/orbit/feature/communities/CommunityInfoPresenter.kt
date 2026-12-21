@@ -28,6 +28,7 @@ import com.jassycliq.orbit.feature.feed.screen.FeedScreen
 import com.jassycliq.orbit.feature.post.screen.PostScreen
 import com.jassycliq.orbit.feature.profile.screen.ProfileScreen
 import com.slack.circuit.codegen.annotations.CircuitInject
+import com.slack.circuit.retained.collectAsRetainedState
 import com.slack.circuit.runtime.Navigator
 import com.slack.circuit.runtime.presenter.Presenter
 import dev.zacsweers.metro.AppScope
@@ -49,7 +50,7 @@ class CommunityInfoPresenter(
     override fun present(): CommunityInfoState {
         val capabilities by source.capabilities.collectAsState()
         val accounts by auth.accounts.collectAsState()
-        val favorites by prefs.favorites.collectAsState(emptyList())
+        val favorites by prefs.favorites.collectAsRetainedState(emptyList())
         val sections = buildList {
             add(Section.About)
             if (capabilities.hasCommunityRules) add(Section.Rules)

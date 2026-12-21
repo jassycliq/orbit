@@ -1,7 +1,6 @@
 package com.jassycliq.orbit.feature.settings
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -20,6 +19,7 @@ import com.jassycliq.orbit.feature.settings.screen.SettingsScreen
 import com.slack.circuit.codegen.annotations.CircuitInject
 import com.slack.circuit.foundation.NavEvent
 import com.slack.circuit.foundation.onNavEvent
+import com.slack.circuit.retained.collectAsRetainedState
 import com.slack.circuit.runtime.Navigator
 import com.slack.circuit.runtime.presenter.Presenter
 import com.slack.circuit.runtime.screen.Screen
@@ -41,7 +41,7 @@ class SettingsPresenter(
     override fun present(): SettingsState {
         val scope = scopes.rememberScope()
         val updates = rememberUpdateCheck(updater, scope)
-        val credentials by settings.credentials.collectAsState(ApiCredentials())
+        val credentials by settings.credentials.collectAsRetainedState(ApiCredentials())
         var selected by rememberSaveable { mutableStateOf<Screen?>(null) }
         var query by rememberSaveable { mutableStateOf("") }
         fun open(page: Screen, pane: Screen, inline: Boolean) {
