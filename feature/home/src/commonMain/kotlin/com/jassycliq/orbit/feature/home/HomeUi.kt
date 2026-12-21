@@ -36,11 +36,14 @@ import com.jassycliq.orbit.core.designsystem.components.LocalWindowAdaptiveInfo
 import com.jassycliq.orbit.core.navigation.FullWindowScreen
 import com.jassycliq.orbit.core.navigation.LocalTabRouter
 import com.jassycliq.orbit.core.navigation.OrbitBackHandler
+import com.jassycliq.orbit.feature.home.resources.Res
+import com.jassycliq.orbit.feature.home.resources.switch_account
 import com.jassycliq.orbit.feature.home.screen.HomeScreen
 import com.slack.circuit.codegen.annotations.CircuitInject
 import com.slack.circuit.foundation.NavEvent
 import com.slack.circuit.foundation.NavigableCircuitContent
 import dev.zacsweers.metro.AppScope
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * Tab shell. Material 3 Expressive navigation suite: a short bottom bar on phones, a navigation rail on
@@ -93,14 +96,14 @@ fun HomeUi(state: HomeState, modifier: Modifier = Modifier) {
                     Modifier.combinedClickable(
                         interactionSource = null,
                         indication = null,
-                        onLongClickLabel = "Switch account",
+                        onLongClickLabel = stringResource(Res.string.switch_account),
                         onLongClick = { state.eventSink(HomeEvent.OpenAccountSwitcher) },
                         onClick = select,
                     )
                 } else {
                     Modifier
                 }
-                val label = if (tab == HomeTab.Account) state.activeUsername ?: tab.label else tab.label
+                val label = (if (tab == HomeTab.Account) state.activeUsername else null) ?: stringResource(tab.label)
                 NavigationSuiteItem(
                     selected = tab == state.selectedTab,
                     onClick = select,

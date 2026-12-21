@@ -1,10 +1,5 @@
 package com.jassycliq.orbit.feature.search
 
-import com.jassycliq.orbit.feature.search.resources.Res
-import com.jassycliq.orbit.feature.search.resources.search_go_to_subreddit
-import com.jassycliq.orbit.feature.search.resources.search_no_matches_message
-import com.jassycliq.orbit.feature.search.resources.search_no_matches_title
-import org.jetbrains.compose.resources.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -22,9 +17,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import com.jassycliq.orbit.core.designsystem.components.EmptyState
 import com.jassycliq.orbit.core.designsystem.theme.Dimens
+import com.jassycliq.orbit.feature.search.resources.Res
+import com.jassycliq.orbit.feature.search.resources.search_go_to_subreddit
+import com.jassycliq.orbit.feature.search.resources.search_no_matches_message
+import com.jassycliq.orbit.feature.search.resources.search_no_matches_title
+import com.jassycliq.orbit.feature.search.resources.search_subscriptions
 import com.jassycliq.orbit.feature.search.screen.SearchScreen
 import com.slack.circuit.codegen.annotations.CircuitInject
 import dev.zacsweers.metro.AppScope
+import org.jetbrains.compose.resources.stringResource
 
 @CircuitInject(SearchScreen::class, AppScope::class)
 @Composable
@@ -47,7 +48,7 @@ fun SearchUi(state: SearchState, modifier: Modifier = Modifier) {
             if (state.query.isBlank()) {
                 item { ShortcutRows { state.eventSink(SearchEvent.Open(it)) } }
                 if (state.subscriptions.isNotEmpty()) {
-                    item { ListHeader("Subscriptions") }
+                    item { ListHeader(stringResource(Res.string.search_subscriptions)) }
                     items(state.subscriptions, key = { "sub-" + it.name }) { sub ->
                         SubredditRow(sub) { state.eventSink(SearchEvent.Open(sub.name)) }
                     }

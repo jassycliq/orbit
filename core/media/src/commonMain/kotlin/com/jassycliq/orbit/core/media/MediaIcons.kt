@@ -8,7 +8,7 @@ import androidx.compose.ui.unit.dp
 
 /** The few playback glyphs material-icons-core lacks (paths from Material Icons, Apache 2.0). */
 object MediaIcons {
-    val Pause: ImageVector by lazy { icon("Pause", "M6 19h4V5H6v14zm8-14v14h4V5h-4z") }
+    val Pause: ImageVector by lazy { icon("Pause", "M6 19h4V5H6v14zm8-14v14h4V5h-4z") } // not-ui-text: vector name
     val VolumeUp: ImageVector by lazy {
         icon(
             "VolumeUp",
@@ -27,6 +27,7 @@ object MediaIcons {
     }
 
     private fun icon(name: String, pathData: String): ImageVector =
+        // not-ui-text: vector name
         ImageVector.Builder(name = "Orbit.$name", defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f)
             .addPath(pathData = addPathNodes(pathData), fill = SolidColor(Color.Black))
             .build()

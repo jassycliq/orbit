@@ -16,35 +16,71 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import com.jassycliq.orbit.core.designsystem.components.labelRes
 import com.jassycliq.orbit.core.designsystem.theme.Dimens
 import com.jassycliq.orbit.core.model.AutoplayMode
+import com.jassycliq.orbit.core.model.FeedFilters
 import com.jassycliq.orbit.core.model.JumpHorizontal
 import com.jassycliq.orbit.core.model.JumpMode
 import com.jassycliq.orbit.core.model.JumpVertical
 import com.jassycliq.orbit.core.model.LongSwipeTrigger
-import com.jassycliq.orbit.core.model.FeedFilters
 import com.jassycliq.orbit.data.settings.CommentSettings
 import com.jassycliq.orbit.data.settings.FeedSettings
 import com.jassycliq.orbit.data.settings.PostLayout
 import com.jassycliq.orbit.data.settings.ThemeMode
-import com.jassycliq.orbit.feature.settings.screen.SettingsScreen
 import com.jassycliq.orbit.feature.settings.resources.Res
+import com.jassycliq.orbit.feature.settings.resources.api_keys
+import com.jassycliq.orbit.feature.settings.resources.api_keys_reddit_missing
+import com.jassycliq.orbit.feature.settings.resources.api_keys_reddit_set
 import com.jassycliq.orbit.feature.settings.resources.long_swipe_far
 import com.jassycliq.orbit.feature.settings.resources.long_swipe_normal
 import com.jassycliq.orbit.feature.settings.resources.long_swipe_short
 import com.jassycliq.orbit.feature.settings.resources.long_swipe_trigger
 import com.jassycliq.orbit.feature.settings.resources.pure_black
 import com.jassycliq.orbit.feature.settings.resources.pure_black_summary
+import com.jassycliq.orbit.feature.settings.resources.section_appearance
+import com.jassycliq.orbit.feature.settings.resources.section_comments
+import com.jassycliq.orbit.feature.settings.resources.section_filters
 import com.jassycliq.orbit.feature.settings.resources.section_gestures
-import com.jassycliq.orbit.feature.settings.resources.wallpaper_colors
-import com.jassycliq.orbit.feature.settings.resources.wallpaper_colors_summary
-import org.jetbrains.compose.resources.StringResource
-import org.jetbrains.compose.resources.stringResource
+import com.jassycliq.orbit.feature.settings.resources.section_media
+import com.jassycliq.orbit.feature.settings.resources.section_posts
+import com.jassycliq.orbit.feature.settings.resources.section_services
+import com.jassycliq.orbit.feature.settings.resources.settings_auto_hide_read
+import com.jassycliq.orbit.feature.settings.resources.settings_autoplay
+import com.jassycliq.orbit.feature.settings.resources.settings_blur_nsfw
+import com.jassycliq.orbit.feature.settings.resources.settings_blur_spoilers
+import com.jassycliq.orbit.feature.settings.resources.settings_collapse_automod
+import com.jassycliq.orbit.feature.settings.resources.settings_collapse_children
+import com.jassycliq.orbit.feature.settings.resources.settings_collapse_pinned
+import com.jassycliq.orbit.feature.settings.resources.settings_filtered_keywords
+import com.jassycliq.orbit.feature.settings.resources.settings_filtered_keywords_hint
+import com.jassycliq.orbit.feature.settings.resources.settings_filtered_subreddits
+import com.jassycliq.orbit.feature.settings.resources.settings_filtered_subreddits_hint
+import com.jassycliq.orbit.feature.settings.resources.settings_hide_bars_on_scroll
+import com.jassycliq.orbit.feature.settings.resources.settings_highlight_new_comments
+import com.jassycliq.orbit.feature.settings.resources.settings_jump_goes_to
+import com.jassycliq.orbit.feature.settings.resources.settings_jump_height
+import com.jassycliq.orbit.feature.settings.resources.settings_jump_side
+import com.jassycliq.orbit.feature.settings.resources.settings_mark_read_on_scroll
 import com.jassycliq.orbit.feature.settings.resources.settings_open_youtube_in_app
+import com.jassycliq.orbit.feature.settings.resources.settings_post_size
+import com.jassycliq.orbit.feature.settings.resources.settings_post_size_entry
+import com.jassycliq.orbit.feature.settings.resources.settings_post_size_home
+import com.jassycliq.orbit.feature.settings.resources.settings_reset_post_sizes
+import com.jassycliq.orbit.feature.settings.resources.settings_show_gif_progress
+import com.jassycliq.orbit.feature.settings.resources.settings_show_hide_read_button
+import com.jassycliq.orbit.feature.settings.resources.settings_show_jump_button
 import com.jassycliq.orbit.feature.settings.resources.settings_smart_rotation_lock
 import com.jassycliq.orbit.feature.settings.resources.settings_smart_rotation_lock_summary
+import com.jassycliq.orbit.feature.settings.resources.settings_theme
+import com.jassycliq.orbit.feature.settings.resources.settings_title
+import com.jassycliq.orbit.feature.settings.resources.wallpaper_colors
+import com.jassycliq.orbit.feature.settings.resources.wallpaper_colors_summary
+import com.jassycliq.orbit.feature.settings.screen.SettingsScreen
 import com.slack.circuit.codegen.annotations.CircuitInject
 import dev.zacsweers.metro.AppScope
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.stringResource
 
 @CircuitInject(SettingsScreen::class, AppScope::class)
 @Composable
@@ -53,26 +89,26 @@ fun SettingsUi(state: SettingsState, modifier: Modifier = Modifier) {
     val linkHandling = rememberLinkHandling()
     Scaffold(
         modifier = modifier.fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection),
-        topBar = { LargeFlexibleTopAppBar(title = { Text("Settings") }, scrollBehavior = scrollBehavior) },
+        topBar = { LargeFlexibleTopAppBar(title = { Text(stringResource(Res.string.settings_title)) }, scrollBehavior = scrollBehavior) },
     ) { padding ->
         Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background), contentAlignment = Alignment.TopCenter) {
             LazyColumn(Modifier.widthIn(max = Dimens.contentMaxWidth).fillMaxWidth(), contentPadding = padding) {
-                item { SectionHeader("Services") }
+                item { SectionHeader(stringResource(Res.string.section_services)) }
                 item {
                     NavigationRow(
-                        title = "API keys",
-                        subtitle = if (state.redditKeyConfigured) "Reddit client ID set" else "Add your Reddit client ID to sign in",
+                        title = stringResource(Res.string.api_keys),
+                        subtitle = stringResource(if (state.redditKeyConfigured) Res.string.api_keys_reddit_set else Res.string.api_keys_reddit_missing),
                         onClick = { state.eventSink(SettingsEvent.OpenApiKeys) },
                     )
                 }
                 linkHandling?.let { links -> item { LinkHandlingRow(links) } }
-                item { SectionHeader("Appearance") }
+                item { SectionHeader(stringResource(Res.string.section_appearance)) }
                 item {
                     ChoiceRow(
-                        title = "Theme",
+                        title = stringResource(Res.string.settings_theme),
                         options = ThemeMode.entries,
                         selected = state.appearance.themeMode,
-                        label = { it.name },
+                        label = { it.label() },
                         onSelect = { state.eventSink(SettingsEvent.SetTheme(it)) },
                     )
                 }
@@ -96,26 +132,26 @@ fun SettingsUi(state: SettingsState, modifier: Modifier = Modifier) {
                 }
                 item {
                     ChoiceRow(
-                        title = "Post size",
+                        title = stringResource(Res.string.settings_post_size),
                         options = PostLayout.entries,
                         selected = state.appearance.postLayout,
-                        label = { it.name },
+                        label = { it.label() },
                         onSelect = { state.eventSink(SettingsEvent.SetPostLayout(it)) },
                     )
                 }
                 feedSettings(state.feed) { state.eventSink(SettingsEvent.UpdateFeed(it)) }
-                item { SectionHeader("Media") }
+                item { SectionHeader(stringResource(Res.string.section_media)) }
                 item {
                     ChoiceRow(
-                        title = "Autoplay GIFs & videos",
+                        title = stringResource(Res.string.settings_autoplay),
                         options = AutoplayMode.entries,
                         selected = state.appearance.autoplayMedia,
-                        label = { it.label },
+                        label = { it.label() },
                         onSelect = { state.eventSink(SettingsEvent.SetAutoplayMedia(it)) },
                     )
                 }
                 item {
-                    SwitchRow("Show GIF progress", state.appearance.showMediaProgress) { state.eventSink(SettingsEvent.SetShowMediaProgress(it)) }
+                    SwitchRow(stringResource(Res.string.settings_show_gif_progress), state.appearance.showMediaProgress) { state.eventSink(SettingsEvent.SetShowMediaProgress(it)) }
                 }
                 item {
                     SwitchRow(stringResource(Res.string.settings_open_youtube_in_app), state.appearance.openYouTubeInApp) { on ->
@@ -143,12 +179,12 @@ fun SettingsUi(state: SettingsState, modifier: Modifier = Modifier) {
                         onSelect = { state.eventSink(SettingsEvent.SetLongSwipeTrigger(it)) },
                     )
                 }
-                item { SectionHeader("Filters") }
+                item { SectionHeader(stringResource(Res.string.section_filters)) }
                 item {
-                    SwitchRow("Blur NSFW previews", state.appearance.blurNsfw) { state.eventSink(SettingsEvent.SetBlurNsfw(it)) }
+                    SwitchRow(stringResource(Res.string.settings_blur_nsfw), state.appearance.blurNsfw) { state.eventSink(SettingsEvent.SetBlurNsfw(it)) }
                 }
                 item {
-                    SwitchRow("Blur spoiler previews", state.appearance.blurSpoilers) { state.eventSink(SettingsEvent.SetBlurSpoilers(it)) }
+                    SwitchRow(stringResource(Res.string.settings_blur_spoilers), state.appearance.blurSpoilers) { state.eventSink(SettingsEvent.SetBlurSpoilers(it)) }
                 }
                 filterSettings(state.feed.filters) { transform -> state.eventSink(SettingsEvent.UpdateFeed { it.copy(filters = transform(it.filters)) }) }
             }
@@ -158,17 +194,19 @@ fun SettingsUi(state: SettingsState, modifier: Modifier = Modifier) {
 
 /** Apollo's Mark Read / Hiding Posts and Hide Bars on Scroll, plus the per-subreddit post sizes you've set. */
 private fun LazyListScope.feedSettings(feed: FeedSettings, update: ((FeedSettings) -> FeedSettings) -> Unit) {
-    item { SectionHeader("Posts") }
-    item { SwitchRow("Hide bars on scroll", feed.hideBarsOnScroll) { on -> update { it.copy(hideBarsOnScroll = on) } } }
-    item { SwitchRow("Mark read on scroll", feed.markReadOnScroll) { on -> update { it.copy(markReadOnScroll = on) } } }
-    item { SwitchRow("Show hide read button", feed.showHideReadButton) { on -> update { it.copy(showHideReadButton = on) } } }
-    item { SwitchRow("Auto hide read posts", feed.autoHideRead) { on -> update { it.copy(autoHideRead = on) } } }
+    item { SectionHeader(stringResource(Res.string.section_posts)) }
+    item { SwitchRow(stringResource(Res.string.settings_hide_bars_on_scroll), feed.hideBarsOnScroll) { on -> update { it.copy(hideBarsOnScroll = on) } } }
+    item { SwitchRow(stringResource(Res.string.settings_mark_read_on_scroll), feed.markReadOnScroll) { on -> update { it.copy(markReadOnScroll = on) } } }
+    item { SwitchRow(stringResource(Res.string.settings_show_hide_read_button), feed.showHideReadButton) { on -> update { it.copy(showHideReadButton = on) } } }
+    item { SwitchRow(stringResource(Res.string.settings_auto_hide_read), feed.autoHideRead) { on -> update { it.copy(autoHideRead = on) } } }
     if (feed.layoutByFeed.isNotEmpty()) {
         item {
+            val home = stringResource(Res.string.settings_post_size_home)
             NavigationRow(
-                title = "Reset post size per subreddit",
+                title = stringResource(Res.string.settings_reset_post_sizes),
                 subtitle = feed.layoutByFeed.entries.sortedBy { it.key }
-                    .joinToString { (key, layout) -> "${if (key == "home") "Home" else "r/$key"}: ${layout.name}" },
+                    .map { (key, layout) -> stringResource(Res.string.settings_post_size_entry, if (key == "home") home else "r/$key", layout.label()) }
+                    .joinToString(),
                 onClick = { update { it.copy(layoutByFeed = emptyMap()) } },
             )
         }
@@ -179,8 +217,8 @@ private fun LazyListScope.feedSettings(feed: FeedSettings, update: ((FeedSetting
 private fun LazyListScope.filterSettings(filters: FeedFilters, update: ((FeedFilters) -> FeedFilters) -> Unit) {
     item {
         FilterListEditor(
-            title = "Filtered keywords",
-            hint = "Hides posts with this in the title, link or flair",
+            title = stringResource(Res.string.settings_filtered_keywords),
+            hint = stringResource(Res.string.settings_filtered_keywords_hint),
             items = filters.keywords,
             normalize = FeedFilters::normalizeKeyword,
             onAdd = { word -> update { it.withKeyword(word) } },
@@ -189,8 +227,8 @@ private fun LazyListScope.filterSettings(filters: FeedFilters, update: ((FeedFil
     }
     item {
         FilterListEditor(
-            title = "Filtered subreddits",
-            hint = "Left out of r/all and r/popular",
+            title = stringResource(Res.string.settings_filtered_subreddits),
+            hint = stringResource(Res.string.settings_filtered_subreddits_hint),
             items = filters.subreddits,
             normalize = FeedFilters::normalizeSubreddit,
             label = { "r/$it" },
@@ -202,29 +240,29 @@ private fun LazyListScope.filterSettings(filters: FeedFilters, update: ((FeedFil
 
 /** Apollo's General › Comments: the jump button, new-comment highlighting and auto-collapse. */
 private fun LazyListScope.commentSettings(comments: CommentSettings, update: ((CommentSettings) -> CommentSettings) -> Unit) {
-    item { SectionHeader("Comments") }
-    item { SwitchRow("Show jump button", comments.showJumpButton) { on -> update { it.copy(showJumpButton = on) } } }
+    item { SectionHeader(stringResource(Res.string.section_comments)) }
+    item { SwitchRow(stringResource(Res.string.settings_show_jump_button), comments.showJumpButton) { on -> update { it.copy(showJumpButton = on) } } }
     if (comments.showJumpButton) {
         item {
-            ChoiceRow("Jump button goes to", JumpMode.entries, comments.jumpMode, { it.label }) { mode ->
+            ChoiceRow(stringResource(Res.string.settings_jump_goes_to), JumpMode.entries, comments.jumpMode, { it.label() }) { mode ->
                 update { it.copy(jumpMode = mode) }
             }
         }
         item {
-            ChoiceRow("Jump button side", JumpHorizontal.entries, comments.jumpHorizontal, { it.name }) { side ->
+            ChoiceRow(stringResource(Res.string.settings_jump_side), JumpHorizontal.entries, comments.jumpHorizontal, { it.label() }) { side ->
                 update { it.copy(jumpHorizontal = side) }
             }
         }
         item {
-            ChoiceRow("Jump button height", JumpVertical.entries, comments.jumpVertical, { it.name }) { height ->
+            ChoiceRow(stringResource(Res.string.settings_jump_height), JumpVertical.entries, comments.jumpVertical, { it.label() }) { height ->
                 update { it.copy(jumpVertical = height) }
             }
         }
     }
-    item { SwitchRow("Highlight new comments", comments.highlightNewComments) { on -> update { it.copy(highlightNewComments = on) } } }
-    item { SwitchRow("Collapse child comments on open", comments.autoCollapseChildren) { on -> update { it.copy(autoCollapseChildren = on) } } }
-    item { SwitchRow("Collapse AutoModerator", comments.collapseAutoModerator) { on -> update { it.copy(collapseAutoModerator = on) } } }
-    item { SwitchRow("Collapse pinned comments", comments.collapseStickied) { on -> update { it.copy(collapseStickied = on) } } }
+    item { SwitchRow(stringResource(Res.string.settings_highlight_new_comments), comments.highlightNewComments) { on -> update { it.copy(highlightNewComments = on) } } }
+    item { SwitchRow(stringResource(Res.string.settings_collapse_children), comments.autoCollapseChildren) { on -> update { it.copy(autoCollapseChildren = on) } } }
+    item { SwitchRow(stringResource(Res.string.settings_collapse_automod), comments.collapseAutoModerator) { on -> update { it.copy(collapseAutoModerator = on) } } }
+    item { SwitchRow(stringResource(Res.string.settings_collapse_pinned), comments.collapseStickied) { on -> update { it.copy(collapseStickied = on) } } }
 }
 
 private val LongSwipeTrigger.labelRes: StringResource

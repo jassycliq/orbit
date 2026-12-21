@@ -36,3 +36,14 @@ kotlin {
 compose.resources {
     packageOfResClass = "com.jassycliq.orbit." + path.removePrefix(":").replace(':', '.').replace('-', '.') + ".resources"
 }
+
+// "Don't use hard-coded strings": user-facing text in main sources must come from those resources. The check
+// runs with the module's unit tests, so `./gradlew jvmTest` (and CI) catches new literals.
+val checkUiStrings = tasks.register<com.jassycliq.orbit.buildlogic.CheckUserFacingStringsTask>("checkUiStrings") {
+    group = "verification"
+    description = "Fails on hard-coded user-facing text in main Kotlin sources."
+    sources.from(fileTree("src") { include("*Main/kotlin/**/*.kt") })
+    projectDir.set(layout.projectDirectory)
+    report.set(layout.buildDirectory.file("reports/checkUiStrings.txt"))
+}
+tasks.matching { it.name == "jvmTest" || it.name == "check" }.configureEach { dependsOn(checkUiStrings) }

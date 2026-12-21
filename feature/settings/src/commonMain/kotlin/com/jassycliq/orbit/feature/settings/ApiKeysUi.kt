@@ -1,7 +1,5 @@
 package com.jassycliq.orbit.feature.settings
 
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -32,10 +30,19 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
+import com.jassycliq.orbit.core.designsystem.resources.action_back
+import com.jassycliq.orbit.core.designsystem.resources.action_save
 import com.jassycliq.orbit.core.designsystem.theme.Dimens
+import com.jassycliq.orbit.feature.settings.resources.Res
+import com.jassycliq.orbit.feature.settings.resources.api_keys
+import com.jassycliq.orbit.feature.settings.resources.api_keys_stored_locally
 import com.jassycliq.orbit.feature.settings.screen.ApiKeysScreen
 import com.slack.circuit.codegen.annotations.CircuitInject
 import dev.zacsweers.metro.AppScope
+import org.jetbrains.compose.resources.stringResource
 
 @CircuitInject(ApiKeysScreen::class, AppScope::class)
 @Composable
@@ -52,11 +59,11 @@ fun ApiKeysUi(state: ApiKeysState, modifier: Modifier = Modifier) {
         modifier = modifier.fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
             LargeFlexibleTopAppBar(
-                title = { Text("API keys") },
-                subtitle = { Text("Stored only on this device") },
+                title = { Text(stringResource(Res.string.api_keys)) },
+                subtitle = { Text(stringResource(Res.string.api_keys_stored_locally)) },
                 navigationIcon = {
                     IconButton(onClick = { state.eventSink(ApiKeysEvent.Back) }) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(DsRes.string.action_back))
                     }
                 },
                 scrollBehavior = scrollBehavior,
@@ -64,13 +71,14 @@ fun ApiKeysUi(state: ApiKeysState, modifier: Modifier = Modifier) {
         },
         floatingActionButton = {
             if (state.isDirty) {
+                val saveLabel = stringResource(DsRes.string.action_save)
                 ExtendedFloatingActionButton(
                     onClick = { state.eventSink(ApiKeysEvent.Save) },
                     icon = { Icon(Icons.Filled.Check, null) },
-                    text = { Text("Save") },
+                    text = { Text(saveLabel) },
                     // The extended FAB's label doesn't reach the accessibility tree (TalkBack and UI tests
                     // saw an unnamed button), so name the button itself.
-                    modifier = Modifier.semantics { contentDescription = "Save" },
+                    modifier = Modifier.semantics { contentDescription = saveLabel },
                 )
             }
         },

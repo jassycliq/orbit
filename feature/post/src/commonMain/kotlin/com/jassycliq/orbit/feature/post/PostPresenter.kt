@@ -10,9 +10,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
+import com.jassycliq.orbit.core.designsystem.resources.error_generic
+import com.jassycliq.orbit.core.designsystem.resources.toast_reply_posted
 import com.jassycliq.orbit.core.model.AuthState
-import com.jassycliq.orbit.core.model.CommentNode
 import com.jassycliq.orbit.core.model.CommentMarks
+import com.jassycliq.orbit.core.model.CommentNode
 import com.jassycliq.orbit.core.model.CommentSort
 import com.jassycliq.orbit.core.model.CommentTree
 import com.jassycliq.orbit.core.model.LinkRouter
@@ -32,21 +35,27 @@ import com.jassycliq.orbit.feature.feed.screen.FeedScreen
 import com.jassycliq.orbit.feature.link.screen.LinkScreen
 import com.jassycliq.orbit.feature.media.screen.mediaViewerScreenFor
 import com.jassycliq.orbit.feature.media.screen.toViewerScreen
+import com.jassycliq.orbit.feature.post.resources.Res
+import com.jassycliq.orbit.feature.post.resources.post_comment_deleted
+import com.jassycliq.orbit.feature.post.resources.post_load_failed
+import com.jassycliq.orbit.feature.post.resources.post_load_more_failed
+import com.jassycliq.orbit.feature.post.resources.post_sign_in_to_reply
 import com.jassycliq.orbit.feature.post.screen.PostScreen
 import com.jassycliq.orbit.feature.profile.screen.ProfileScreen
 import com.slack.circuit.codegen.annotations.CircuitInject
 import com.slack.circuit.retained.rememberRetained
 import com.slack.circuit.runtime.Navigator
-import com.slack.circuit.runtime.rememberAnsweringNavigator
 import com.slack.circuit.runtime.presenter.Presenter
+import com.slack.circuit.runtime.rememberAnsweringNavigator
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.launch
 import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.getString
 
 @AssistedInject
 class PostPresenter(
@@ -129,7 +138,7 @@ class PostPresenter(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                error = e.message ?: "Couldn't load comments."
+                error = e.message ?: getString(Res.string.post_load_failed)
             } finally {
                 loading = false
                 refreshing = false
@@ -169,7 +178,7 @@ class PostPresenter(
                     tree = CommentTree.insertReply(tree, parentId, reply)
                     if (parentId != null) collapsed = collapsed - parentId
                     post = post?.let { it.copy(commentCount = it.commentCount + 1) }
-                    message = "Reply posted"
+                    scope.launch { message = getString(DsRes.string.toast_reply_posted) }
                 }
                 is ComposerScreen.Edited ->
                     if (result.fullname.startsWith("t3_")) {
@@ -196,7 +205,7 @@ class PostPresenter(
                     throw e
                 } catch (e: Exception) {
                     rollback()
-                    message = e.message ?: "That didn't go through."
+                    message = e.message ?: getString(DsRes.string.error_generic)
                 }
             }
         }
@@ -267,7 +276,7 @@ class PostPresenter(
                         } catch (e: CancellationException) {
                             throw e
                         } catch (e: Exception) {
-                            message = e.message ?: "Couldn't load more comments."
+                            message = e.message ?: getString(Res.string.post_load_more_failed)
                         } finally {
                             loadingMore = loadingMore - more.id
                         }
@@ -299,7 +308,7 @@ class PostPresenter(
                     val target = event.comment
                     val p = post
                     when {
-                        username == null -> message = "Sign in to reply."
+                        username == null -> scope.launch { message = getString(Res.string.post_sign_in_to_reply) }
                         target != null -> composer.goTo(ComposerScreen(ComposerScreen.Reply(target.fullname, target.author, target.body)))
                         p != null -> composer.goTo(
                             ComposerScreen(ComposerScreen.Reply(p.fullname, p.author, listOf(p.title, p.selfText).filter { it.isNotBlank() }.joinToString("\n\n"))),
@@ -313,7 +322,7 @@ class PostPresenter(
                     post = post?.let { it.copy(commentCount = (it.commentCount - 1).coerceAtLeast(0)) }
                     guarded({ tree = before; post = post?.let { it.copy(commentCount = it.commentCount + 1) } }) {
                         reddit.delete(event.comment.fullname)
-                        message = "Comment deleted"
+                        message = getString(Res.string.post_comment_deleted)
                     }
                 }
                 PostEvent.EditPost -> post?.let { composer.goTo(ComposerScreen(ComposerScreen.Edit(it.fullname, it.selfText))) }
