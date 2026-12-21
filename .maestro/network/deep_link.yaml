@@ -1,0 +1,21 @@
+# Opens a Reddit link the way another app would. autoVerify switches on Orbit's link handling (normally the
+# user does that once in Android's "Open by default" settings). Needs reddit.com, so CI skips it.
+appId: com.jassycliq.orbit
+name: Open a Reddit link from outside the app
+tags:
+  - network
+---
+- launchApp:
+    clearState: true
+# Leave Orbit so the link starts from the home screen, like a tap in another app.
+- pressKey: Home
+- openLink:
+    link: https://www.reddit.com/r/androiddev/
+    autoVerify: true
+    browser: false
+- extendedWaitUntil:
+    visible: "r/androiddev"
+    timeout: 20000
+# The link is the root of its own task: back returns to the home screen, not to Orbit's tabs.
+- back
+- assertNotVisible: "Posts"

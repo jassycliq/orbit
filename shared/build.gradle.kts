@@ -35,6 +35,8 @@ kotlin {
             implementation(projects.feature.account)
             implementation(projects.feature.profile)
             implementation(projects.feature.settings)
+            // The Android deep-link entry point picks its root screen with screenForLink().
+            api(projects.feature.link)
 
             implementation(libs.compose.runtime)
             implementation(libs.compose.foundation)

@@ -50,6 +50,7 @@ import dev.zacsweers.metro.AppScope
 @Composable
 fun SettingsUi(state: SettingsState, modifier: Modifier = Modifier) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val linkHandling = rememberLinkHandling()
     Scaffold(
         modifier = modifier.fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = { LargeFlexibleTopAppBar(title = { Text("Settings") }, scrollBehavior = scrollBehavior) },
@@ -64,6 +65,7 @@ fun SettingsUi(state: SettingsState, modifier: Modifier = Modifier) {
                         onClick = { state.eventSink(SettingsEvent.OpenApiKeys) },
                     )
                 }
+                linkHandling?.let { links -> item { LinkHandlingRow(links) } }
                 item { SectionHeader("Appearance") }
                 item {
                     ChoiceRow(

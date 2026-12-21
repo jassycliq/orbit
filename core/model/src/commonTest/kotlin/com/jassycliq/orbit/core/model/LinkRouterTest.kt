@@ -9,7 +9,7 @@ class LinkRouterTest {
         assertEquals(LinkTarget.Subreddit("Android"), LinkRouter.route("https://www.reddit.com/r/Android"))
         assertEquals(LinkTarget.Subreddit("Android"), LinkRouter.route("/r/Android/"))
         assertEquals(LinkTarget.Post("abc123"), LinkRouter.route("https://old.reddit.com/r/Android/comments/abc123/some_title/"))
-        assertEquals(LinkTarget.Post("abc123", "c9"), LinkRouter.route("https://reddit.com/r/Android/comments/abc123/t/c9/?context=3"))
+        assertEquals(LinkTarget.Post("abc123", "c9", context = 3), LinkRouter.route("https://reddit.com/r/Android/comments/abc123/t/c9/?context=3"))
         assertEquals(LinkTarget.Post("xyz"), LinkRouter.route("https://redd.it/xyz"))
         assertEquals(LinkTarget.User("spez"), LinkRouter.route("https://www.reddit.com/user/spez/"))
         assertEquals(LinkTarget.User("spez"), LinkRouter.route("u/spez"))
@@ -40,7 +40,6 @@ class LinkRouterTest {
     @Test
     fun everythingElseIsExternal() {
         assertEquals(LinkTarget.External("https://example.com/r/x"), LinkRouter.route("https://example.com/r/x"))
-        assertEquals(LinkTarget.External("https://www.reddit.com/r/Android/s/AbC"), LinkRouter.route("https://www.reddit.com/r/Android/s/AbC"))
         assertEquals(LinkTarget.External("mailto:a@b.c"), LinkRouter.route("mailto:a@b.c"))
     }
 
@@ -50,5 +49,29 @@ class LinkRouterTest {
         assertEquals(null, PostSubmission("a", "t", PostKind.Text).problem)
         assertEquals("Add a link that starts with http:// or https://.", PostSubmission("a", "t", PostKind.Link, url = "x").problem)
         assertEquals("Android", PostSubmission.normalizeSubreddit(" /r/Android/ "))
+    }
+
+    @Test
+    fun deepLinkShapes() {
+        assertEquals(LinkTarget.Post("abc123", "c9"), LinkRouter.route("https://www.reddit.com/r/Android/comments/abc123/t/c9/"))
+        assertEquals(LinkTarget.Post("p1"), LinkRouter.route("https://www.reddit.com/user/spez/comments/p1/hello/"))
+        assertEquals(LinkTarget.Post("g1"), LinkRouter.route("https://www.reddit.com/gallery/g1"))
+        assertEquals(LinkTarget.Post("abc"), LinkRouter.route("https://www.reddit.com/comments/abc"))
+        assertEquals(LinkTarget.Subreddit("pics"), LinkRouter.route("https://www.reddit.com/r/pics/top/?t=week"))
+        assertEquals(LinkTarget.External("https://www.reddit.com/r/pics/wiki/index"), LinkRouter.route("https://www.reddit.com/r/pics/wiki/index"))
+        assertEquals(LinkTarget.User("spez"), LinkRouter.route("https://www.reddit.com/u/spez/submitted"))
+    }
+
+    @Test
+    fun shareLinksNeedResolving() {
+        assertEquals(LinkTarget.ShareLink("https://www.reddit.com/r/Android/s/AbC"), LinkRouter.route("https://www.reddit.com/r/Android/s/AbC"))
+        assertEquals(LinkTarget.ShareLink("https://reddit.com/s/AbC"), LinkRouter.route("https://reddit.com/s/AbC"))
+        assertEquals(LinkTarget.ShareLink("https://reddit.app.link/xyz"), LinkRouter.route("https://reddit.app.link/xyz"))
+        assertEquals(LinkTarget.ShareLink("https://v.redd.it/abc123"), LinkRouter.route("https://v.redd.it/abc123"))
+    }
+
+    @Test
+    fun commentContextIsClamped() {
+        assertEquals(LinkTarget.Post("a", "c", context = 8), LinkRouter.route("https://www.reddit.com/r/x/comments/a/t/c/?utm=1&context=100"))
     }
 }

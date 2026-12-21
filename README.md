@@ -35,6 +35,15 @@ consent page runs in an in-app WebView that intercepts it). Without a key, Orbit
 | `:screenshot-tests` | Roborazzi screenshot tests of the feature UIs (Robolectric, no emulator); goldens in `src/test/screenshots` |
 | `.maestro/` | Maestro end-to-end flows run against the debug APK |
 
+## Reddit links
+
+Orbit opens reddit.com, redd.it and v.redd.it links, plus media links (Imgur, RedGIFs, Streamable, Giphy),
+from other apps in a task of its own (`DeepLinkActivity`), with the linked post, subreddit, profile or media
+viewer as the root screen: back on it returns to the app you came from, and launching Orbit from the home
+screen still opens your normal session. Android only sends these links to apps the sites verify, which they
+won't for Orbit, so turn them on once under **Settings › Open Reddit links in Orbit** (Android's "Open by
+default" page: Add link, select all).
+
 ## Build
 
 ```bash
