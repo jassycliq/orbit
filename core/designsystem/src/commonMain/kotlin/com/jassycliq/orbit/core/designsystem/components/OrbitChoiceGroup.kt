@@ -66,8 +66,8 @@ fun <T> OrbitChoiceGroup(
     val selectedIndex = options.indexOf(selected).coerceAtLeast(0)
     val indicator = remember(options.size) { ChoiceIndicator(options.size) }
     val leadSpec = OrbitMotion.fastSpatial<Float>()
-    val trailSpec = OrbitMotion.slowSpatial<Float>()
-    val wiggleSpec = OrbitMotion.defaultSpatial<Float>()
+    val trailSpec = OrbitMotion.defaultSpatial<Float>()
+    val wiggleSpec = OrbitMotion.fastSpatial<Float>()
     LaunchedEffect(indicator, selectedIndex, indicator.measured) {
         if (indicator.measured) indicator.moveTo(selectedIndex, leadSpec, trailSpec, wiggleSpec)
     }

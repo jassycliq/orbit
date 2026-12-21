@@ -465,8 +465,8 @@ The front matter's `components` block lists the token pairings. Shared component
   the two outer ends are rounded (`{shape.corner.full}`), and every seam is one soft S running the full
   height of the control (`{size.squiggleAmplitude}` swing, `{size.squiggleStroke}` line).
   The selected segment fills with `primary` up to squiggly edges. On a tap the fill stretches to the new
-  segment (leading edge on the fast spatial spec, trailing edge on the slow one) while the squiggles swell
-  and ripple, then settle on the default spatial spec.
+  segment (leading edge on the fast spatial spec, trailing edge on the default one) while the squiggles swell
+  and ripple, then settle on the fast spatial spec.
 - **App bars**: `LargeFlexibleTopAppBar` that collapses on scroll, or a single-row `TopAppBar` that
   slides away when Hide Bars on Scroll is on. A feed's title is also its Jump Bar trigger. Keep to two
   actions; everything else goes in the screen's ••• sheet.
