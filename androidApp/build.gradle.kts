@@ -70,4 +70,9 @@ dependencies {
     implementation(libs.circuit.runtime)
     implementation(libs.kotlinx.coroutinesCore)
     debugImplementation(libs.compose.uiTooling)
+    // Profiling builds (-Porbit.metroTracing=true; see orbit.app-root): this registers the global AndroidX Tracer
+    // at startup, which records once Android Studio's profiler asks for it, and the AppGraph traces with it.
+    if (providers.gradleProperty("orbit.metroTracing").orNull.toBoolean()) {
+        runtimeOnly(libs.androidx.tracing.wire)
+    }
 }

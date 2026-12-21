@@ -6,7 +6,6 @@ import com.jassycliq.orbit.core.model.MediaLinks
 import com.jassycliq.orbit.data.settings.SettingsRepository
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
-import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
@@ -22,7 +21,6 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 
-@Inject
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)
 internal class HostedMediaResolver(

@@ -9,12 +9,10 @@ import com.jassycliq.orbit.data.source.InboxRepository
 import com.jassycliq.orbit.data.source.session.SourceSessions
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
-import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.flow.StateFlow
 
 /** The [InboxRepository] features get: the picked source's inbox and unread badge. */
-@Inject
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)
 internal class ActiveInboxRepository(private val sessions: SourceSessions) : InboxRepository {

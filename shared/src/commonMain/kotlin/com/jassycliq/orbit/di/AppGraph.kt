@@ -1,5 +1,6 @@
 package com.jassycliq.orbit.di
 
+import androidx.tracing.Tracer
 import com.jassycliq.orbit.core.navigation.DeepLinkResolver
 import com.jassycliq.orbit.data.auth.OAuthLauncher
 import com.jassycliq.orbit.data.platform.PlatformContext
@@ -14,13 +15,19 @@ import dev.zacsweers.metro.createGraphFactory
  * [AppScope] by the module that owns it (`@ContributesBinding`, `@ContributesTo` binding containers,
  * `@CircuitInject` factories); the `orbit.app-root` plugin puts those modules on this module's classpath.
  * Platform entry points supply the context and the OAuth launcher, and see it only as [OrbitRoot].
+ *
+ * The [Tracer] is for Metro's runtime tracing, which profiling builds turn on (`-Porbit.metroTracing=true`).
  */
 @DependencyGraph(AppScope::class)
 interface AppGraph : OrbitRoot {
 
     @DependencyGraph.Factory
     fun interface Factory {
-        fun create(@Provides context: PlatformContext, @Provides oauthLauncher: OAuthLauncher): AppGraph
+        fun create(
+            @Provides context: PlatformContext,
+            @Provides oauthLauncher: OAuthLauncher,
+            @Provides tracer: Tracer,
+        ): AppGraph
     }
 }
 
@@ -34,5 +41,6 @@ interface OrbitRoot {
     val deepLinks: DeepLinkResolver
 }
 
+/** [Tracer.global] is a no-op unless a trace driver registered itself first (profiling builds on Android). */
 fun createAppGraph(context: PlatformContext, oauthLauncher: OAuthLauncher): OrbitRoot =
-    createGraphFactory<AppGraph.Factory>().create(context, oauthLauncher)
+    createGraphFactory<AppGraph.Factory>().create(context, oauthLauncher, Tracer.global)
