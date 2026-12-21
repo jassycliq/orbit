@@ -2,9 +2,12 @@ package com.jassycliq.orbit.data.source.active
 
 import com.jassycliq.orbit.core.model.CommentNode
 import com.jassycliq.orbit.core.model.CommentSort
+import com.jassycliq.orbit.core.model.CommunityInfo
+import com.jassycliq.orbit.core.model.CommunityRule
 import com.jassycliq.orbit.core.model.ContentRef
 import com.jassycliq.orbit.core.model.FeedSort
 import com.jassycliq.orbit.core.model.LinkTarget
+import com.jassycliq.orbit.core.model.Multireddit
 import com.jassycliq.orbit.core.model.Friend
 import com.jassycliq.orbit.core.model.Page
 import com.jassycliq.orbit.core.model.Post
@@ -56,6 +59,8 @@ internal class ActiveContentRepository(private val sessions: SourceSessions) : C
 
     override fun userWebUrl(username: String): String = now?.userWebUrl(username).orEmpty()
 
+    override fun communityWebUrl(name: String): String = now?.communityWebUrl(name).orEmpty()
+
     override suspend fun resolveShareLink(url: String): String = source().resolveShareLink(url)
 
     override suspend fun moreComments(postId: String, more: CommentNode.More, sort: CommentSort): List<CommentNode> =
@@ -94,6 +99,21 @@ internal class ActiveContentRepository(private val sessions: SourceSessions) : C
     override suspend fun searchCommunities(query: String): List<Subreddit> = source().searchCommunities(query)
 
     override suspend fun subscriptions(): List<Subreddit> = source().subscriptions()
+
+    override suspend fun community(name: String): CommunityInfo = source().community(name)
+
+    override suspend fun communityRules(name: String): List<CommunityRule> = source().communityRules(name)
+
+    override suspend fun communityModerators(name: String): List<String> = source().communityModerators(name)
+
+    override suspend fun setSubscribed(name: String, subscribed: Boolean) = source().setSubscribed(name, subscribed)
+
+    override suspend fun multireddits(): List<Multireddit> = source().multireddits()
+
+    override suspend fun addToMultireddit(multireddit: Multireddit, community: String): Multireddit =
+        source().addToMultireddit(multireddit, community)
+
+    override suspend fun deleteMultireddit(multireddit: Multireddit) = source().deleteMultireddit(multireddit)
 
     override suspend fun reply(parent: ContentRef, markdown: String): CommentNode.Comment = source().reply(parent, markdown)
 

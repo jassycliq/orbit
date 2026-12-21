@@ -23,12 +23,15 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
+import com.jassycliq.orbit.core.designsystem.components.ActionSheet
 import com.jassycliq.orbit.core.designsystem.components.OrbitChoiceGroup
+import com.jassycliq.orbit.core.designsystem.components.SheetAction
 import com.jassycliq.orbit.core.designsystem.components.OrbitIconButton
 import com.jassycliq.orbit.core.designsystem.components.OrbitInputChip
 import com.jassycliq.orbit.core.designsystem.components.OrbitListItem
@@ -39,8 +42,15 @@ import com.jassycliq.orbit.core.designsystem.resources.action_add
 import com.jassycliq.orbit.core.designsystem.theme.Dimens
 import com.jassycliq.orbit.core.designsystem.theme.OrbitColors
 import com.jassycliq.orbit.core.model.CommentsTheme
+import com.jassycliq.orbit.core.model.FeedTarget
+import com.jassycliq.orbit.data.settings.DefaultFeed
 import com.jassycliq.orbit.feature.settings.resources.Res
 import com.jassycliq.orbit.feature.settings.resources.comments_theme
+import com.jassycliq.orbit.feature.settings.resources.default_feed
+import com.jassycliq.orbit.feature.settings.resources.default_feed_all
+import com.jassycliq.orbit.feature.settings.resources.default_feed_community
+import com.jassycliq.orbit.feature.settings.resources.default_feed_home
+import com.jassycliq.orbit.feature.settings.resources.default_feed_popular
 import com.jassycliq.orbit.feature.settings.resources.filter_add_to
 import com.jassycliq.orbit.feature.settings.resources.filter_remove
 import com.jassycliq.orbit.feature.settings.resources.settings_links_off
@@ -205,5 +215,42 @@ fun FilterListEditor(
             },
             modifier = Modifier.fillMaxWidth().padding(top = Dimens.space8),
         )
+    }
+}
+
+/**
+ * "Default Reddit to Load": the feed the Posts tab opens on. Offers Home, Popular, All and your favorites; any
+ * feed (a multireddit too) can also be set from a long-press on the subreddit list.
+ */
+@Composable
+fun DefaultFeedRow(current: DefaultFeed, favorites: List<String>, modifier: Modifier = Modifier, onSelect: (DefaultFeed) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    NavigationRow(title = stringResource(Res.string.default_feed), subtitle = defaultFeedLabel(current), modifier = modifier, onClick = { open = true })
+    if (open) {
+        val choices = buildList {
+            add(DefaultFeed())
+            add(DefaultFeed(FeedTarget.POPULAR))
+            add(DefaultFeed(FeedTarget.ALL))
+            favorites.forEach { add(DefaultFeed(it)) }
+            if (current !in this) add(current)
+        }
+        ActionSheet(
+            title = stringResource(Res.string.default_feed),
+            actions = choices.map { feed -> SheetAction(label = defaultFeedLabel(feed), selected = feed == current, onClick = { onSelect(feed) }) },
+            onDismiss = { open = false },
+        )
+    }
+}
+
+@Composable
+private fun defaultFeedLabel(feed: DefaultFeed): String {
+    val community = feed.community
+    val title = feed.title
+    return when {
+        community == null -> stringResource(Res.string.default_feed_home)
+        community.equals(FeedTarget.POPULAR, ignoreCase = true) -> stringResource(Res.string.default_feed_popular)
+        community.equals(FeedTarget.ALL, ignoreCase = true) -> stringResource(Res.string.default_feed_all)
+        title != null -> title
+        else -> stringResource(Res.string.default_feed_community, community)
     }
 }

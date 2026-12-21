@@ -64,6 +64,8 @@ data class FeedSettings(
     /** "Post Size Per Subreddit": feed key (lowercase subreddit, or "home") to its post size. */
     val layoutByFeed: Map<String, PostLayout> = emptyMap(),
     val filters: FeedFilters = FeedFilters(),
+    /** "Exclude Subscriptions" / "No Subscribed in All/Popular": Popular and All leave out communities you subscribe to. */
+    val excludeSubscriptions: Boolean = false,
 ) {
     /** The post size for a feed: its own override, else the app-wide default. */
     fun layoutFor(feedKey: String, default: PostLayout): PostLayout = layoutByFeed[feedKey] ?: default

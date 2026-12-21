@@ -96,4 +96,11 @@
     <string name="api_keys_user_agent_example">android:your.app.id:v1.0 (by /u/your_username)</string>
     <string name="api_keys_imgur">Imgur</string>
     <string name="api_keys_imgur_help">Optional. Used for Imgur albums and uploads. Single Imgur images and GIFs work without it.</string>
+    <string name="settings_exclude_subscriptions">Exclude subscriptions from Popular and All</string>
+    <string name="settings_exclude_subscriptions_summary">Find new communities instead of ones you already follow</string>
+    <string name="default_feed">Default feed to load</string>
+    <string name="default_feed_home">Home</string>
+    <string name="default_feed_popular">Popular</string>
+    <string name="default_feed_all">All</string>
+    <string name="default_feed_community">r/%1$s</string>
 </resources>

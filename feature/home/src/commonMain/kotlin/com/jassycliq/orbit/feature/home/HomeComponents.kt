@@ -5,7 +5,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import com.jassycliq.orbit.core.designsystem.components.OrbitBottomSheet
 import com.jassycliq.orbit.core.navigation.FullWindowScreen
+import com.jassycliq.orbit.feature.communities.screen.CommunitySwitcherScreen
+import com.slack.circuit.foundation.CircuitContent
+import com.slack.circuit.foundation.NavEvent
 import com.slack.circuit.foundation.navstack.rememberSaveableNavStack
 import com.slack.circuit.foundation.rememberCircuitNavigator
 import com.slack.circuit.runtime.Navigator
@@ -43,4 +47,15 @@ internal fun rememberTabNavigator(
 /** Apollo: tapping the tab you're on goes back to that tab's first screen. */
 internal fun NavStack<out NavStack.Record>.popToRoot() {
     while (size > 1) pop()
+}
+
+/** The Jump Bar in a sheet: a picked feed goes to [onOpen]; closing it calls [onDismiss]. */
+@Composable
+internal fun FeedSwitcherSheet(onOpen: (Screen) -> Unit, onDismiss: () -> Unit) {
+    OrbitBottomSheet(onDismiss = onDismiss, fullHeight = true) {
+        CircuitContent(
+            screen = CommunitySwitcherScreen,
+            onNavEvent = { event -> if (event is NavEvent.GoTo) onOpen(event.screen) else onDismiss() },
+        )
+    }
 }

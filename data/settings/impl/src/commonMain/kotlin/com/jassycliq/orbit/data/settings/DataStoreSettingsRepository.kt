@@ -113,6 +113,7 @@ internal class DataStoreSettingsRepository(
             prefs[LAYOUT_BY_FEED] = next.layoutByFeed.mapTo(HashSet()) { (feed, layout) -> "$feed=${layout.name}" }
             prefs[FILTERED_KEYWORDS] = next.filters.keywords.toSet()
             prefs[FILTERED_SUBREDDITS] = next.filters.subreddits.toSet()
+            prefs[EXCLUDE_SUBSCRIPTIONS] = next.excludeSubscriptions
         }
     }
 
@@ -132,6 +133,7 @@ internal class DataStoreSettingsRepository(
                 keywords = this[FILTERED_KEYWORDS].orEmpty().sortedWith(String.CASE_INSENSITIVE_ORDER),
                 subreddits = this[FILTERED_SUBREDDITS].orEmpty().sortedWith(String.CASE_INSENSITIVE_ORDER),
             ),
+            excludeSubscriptions = this[EXCLUDE_SUBSCRIPTIONS] ?: d.excludeSubscriptions,
         )
     }
 
@@ -227,6 +229,7 @@ internal class DataStoreSettingsRepository(
         val HIDE_BARS_ON_SCROLL = booleanPreferencesKey("feed_hide_bars_on_scroll")
         val UPVOTE_ON_SAVE = booleanPreferencesKey("posts_upvote_on_save")
         val LAYOUT_BY_FEED = stringSetPreferencesKey("feed_layout_by_feed")
+        val EXCLUDE_SUBSCRIPTIONS = booleanPreferencesKey("feed_exclude_subscriptions")
         val FILTERED_KEYWORDS = stringSetPreferencesKey("filters_keywords")
         val FILTERED_SUBREDDITS = stringSetPreferencesKey("filters_subreddits")
 

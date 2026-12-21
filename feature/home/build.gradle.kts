@@ -6,6 +6,7 @@ kotlin {
     sourceSets.commonMain.dependencies {
         implementation(project(":feature:home:screen"))
         implementation(project(":feature:feed:screen"))
+        implementation(project(":feature:communities:screen"))
         implementation(project(":feature:inbox:screen"))
         implementation(project(":feature:search:screen"))
         implementation(project(":data:source:api"))

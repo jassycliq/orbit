@@ -9,6 +9,8 @@ data class HomeState(
     val activeUsername: String?,
     val accounts: Accounts,
     val showAccountSwitcher: Boolean,
+    /** The Jump Bar, opened by a long-press on the Posts tab. */
+    val showFeedSwitcher: Boolean,
     /** Unread inbox items, badged on the Inbox tab. */
     val unreadCount: Int,
     val eventSink: (HomeEvent) -> Unit,

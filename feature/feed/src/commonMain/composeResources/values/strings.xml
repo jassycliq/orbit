@@ -37,4 +37,16 @@
     <string name="feed_title_popular">Popular</string>
     <string name="feed_subreddit_filtered">r/%1$s is filtered from All and Popular</string>
     <string name="feed_subreddit_unfiltered">r/%1$s is no longer filtered</string>
+    <string name="feed_sidebar">Sidebar</string>
+    <string name="feed_rules">Rules</string>
+    <string name="feed_view_moderators">View moderators</string>
+    <string name="feed_add_to_multireddit">Add to multireddit</string>
+    <string name="feed_pick_multireddit">Add r/%1$s to…</string>
+    <string name="feed_no_multireddits">You have no multireddits yet. Make one on reddit.com, then pull to refresh the subreddit list.</string>
+    <string name="feed_added_to_multireddit">Added r/%1$s to %2$s</string>
+    <string name="feed_exclude_subscriptions">Exclude subscriptions</string>
+    <string name="feed_include_subscriptions">Include subscriptions</string>
+    <string name="feed_exclude_subscriptions_summary">Leave out communities you subscribe to</string>
+    <string name="feed_subscribed">Subscribed to r/%1$s</string>
+    <string name="feed_unsubscribed">Unsubscribed from r/%1$s</string>
 </resources>

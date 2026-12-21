@@ -45,6 +45,8 @@ import com.jassycliq.orbit.feature.settings.resources.section_media
 import com.jassycliq.orbit.feature.settings.resources.section_posts
 import com.jassycliq.orbit.feature.settings.resources.section_services
 import com.jassycliq.orbit.feature.settings.resources.settings_auto_hide_read
+import com.jassycliq.orbit.feature.settings.resources.settings_exclude_subscriptions
+import com.jassycliq.orbit.feature.settings.resources.settings_exclude_subscriptions_summary
 import com.jassycliq.orbit.feature.settings.resources.settings_autoplay
 import com.jassycliq.orbit.feature.settings.resources.settings_blur_nsfw
 import com.jassycliq.orbit.feature.settings.resources.settings_blur_spoilers
@@ -149,6 +151,7 @@ fun SettingsUi(state: SettingsState, modifier: Modifier = Modifier) {
                     )
                 }
                 feedSettings(state.feed) { state.eventSink(SettingsEvent.UpdateFeed(it)) }
+                item(content = { DefaultFeedRow(state.defaultFeed, state.favorites, onSelect = { state.eventSink(SettingsEvent.SetDefaultFeed(it)) }) })
                 item(content = { SectionHeader(stringResource(Res.string.section_media)) })
                 item {
                     ChoiceRow(
@@ -208,6 +211,13 @@ private fun LazyListScope.feedSettings(feed: FeedSettings, update: ((FeedSetting
     item(content = { SwitchRow(stringResource(Res.string.settings_mark_read_on_scroll), feed.markReadOnScroll) { on -> update { it.copy(markReadOnScroll = on) } } })
     item(content = { SwitchRow(stringResource(Res.string.settings_show_hide_read_button), feed.showHideReadButton) { on -> update { it.copy(showHideReadButton = on) } } })
     item(content = { SwitchRow(stringResource(Res.string.settings_auto_hide_read), feed.autoHideRead) { on -> update { it.copy(autoHideRead = on) } } })
+    item {
+        SwitchRow(
+            stringResource(Res.string.settings_exclude_subscriptions),
+            feed.excludeSubscriptions,
+            subtitle = stringResource(Res.string.settings_exclude_subscriptions_summary),
+        ) { on -> update { it.copy(excludeSubscriptions = on) } }
+    }
     if (feed.layoutByFeed.isNotEmpty()) {
         item {
             val home = stringResource(Res.string.settings_post_size_home)

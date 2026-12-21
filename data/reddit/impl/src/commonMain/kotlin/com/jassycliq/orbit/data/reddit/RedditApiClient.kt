@@ -10,6 +10,7 @@ import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import io.ktor.client.HttpClient
 import io.ktor.client.request.HttpRequestBuilder
+import io.ktor.client.request.forms.FormDataContent
 import io.ktor.client.request.forms.submitForm
 import io.ktor.client.request.get
 import io.ktor.client.request.header
@@ -70,6 +71,19 @@ internal class RedditApiClient(
                 this.method = method
                 headers(token, userAgent)
                 setBody(TextContent(body, ContentType.Application.Json))
+            }
+        }
+        val text = response.bodyAsText()
+        return if (text.isBlank()) json.parseToJsonElement("{}") else json.parseToJsonElement(text)
+    }
+
+    /** A signed-in form request with another verb (PUT/DELETE), for `/api/multi` style endpoints. */
+    suspend fun sendForm(method: HttpMethod, path: String, form: Map<String, String> = emptyMap()): JsonElement {
+        val response = withToken(requireUser = true) { token, userAgent ->
+            httpClient.request(OAUTH_HOST + path) {
+                this.method = method
+                headers(token, userAgent)
+                if (form.isNotEmpty()) setBody(FormDataContent(parameters { form.forEach { (k, v) -> append(k, v) } }))
             }
         }
         val text = response.bodyAsText()
