@@ -1,0 +1,31 @@
+# Apollo's Upvote on Save (Posts) and Haptic Feedback (Gestures) show in Settings and toggle on and off.
+appId: com.jassycliq.orbit
+name: Upvote on save and haptics settings
+tags:
+  - smoke
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "Settings"
+    timeout: 60000
+- tapOn: "Settings"
+- scrollUntilVisible:
+    element: "Upvote on save"
+    direction: DOWN
+# Off by default; a tap turns it on.
+- tapOn: "Upvote on save"
+- assertVisible:
+    checked: true
+    containsChild: "Upvote on save"
+- scrollUntilVisible:
+    element: "Haptic feedback"
+    direction: DOWN
+# On by default; a tap turns it off.
+- assertVisible:
+    checked: true
+    containsChild: "Haptic feedback"
+- tapOn: "Haptic feedback"
+- assertVisible:
+    checked: false
+    containsChild: "Haptic feedback"

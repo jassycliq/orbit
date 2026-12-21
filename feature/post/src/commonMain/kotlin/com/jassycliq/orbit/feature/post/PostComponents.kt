@@ -1,5 +1,22 @@
 package com.jassycliq.orbit.feature.post
 
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Face
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.ui.semantics.Role
+import com.jassycliq.orbit.core.designsystem.components.OrbitTagChip
+import com.jassycliq.orbit.core.designsystem.components.ShareContent
+import com.jassycliq.orbit.core.designsystem.components.shareContent
+import com.jassycliq.orbit.core.designsystem.resources.action_author
+import com.jassycliq.orbit.core.designsystem.resources.action_report
+import com.jassycliq.orbit.core.designsystem.resources.action_select_text
+import com.jassycliq.orbit.core.designsystem.resources.action_share
+import com.jassycliq.orbit.core.designsystem.resources.action_share_as_image
+import com.jassycliq.orbit.feature.post.resources.parent_comment
+import com.jassycliq.orbit.feature.post.resources.view_all_replies
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.LocalIndication
@@ -150,6 +167,7 @@ fun PostHeader(
     onRequestDelete: () -> Unit,
     modifier: Modifier = Modifier,
     capabilities: SourceCapabilities = SourceCapabilities.All,
+    onFollowUp: (PostFollowUp) -> Unit = {},
 ) {
     val uriHandler = LocalUriHandler.current
     val now = Clock.System.now().epochSeconds
@@ -237,7 +255,11 @@ fun PostHeader(
                     content = { Icon(Icons.Filled.Edit, stringResource(DsRes.string.action_reply)) },
                 )
             }
-            PostHeaderMenu(post, isMine, allCollapsed, capabilities, onEvent, onRequestDelete)
+            OrbitIconButton(
+                onClick = { onFollowUp(PostFollowUp.Share(post.shareContent(), post.title)) },
+                content = { Icon(Icons.Filled.Share, stringResource(DsRes.string.action_share)) },
+            )
+            PostHeaderMenu(post, isMine, allCollapsed, capabilities, onEvent, onRequestDelete, onFollowUp)
         }
     }
 }
@@ -380,6 +402,7 @@ fun CommentItem(
                             style = MaterialTheme.typography.labelMedium,
                             color = comment.vote.tint(MaterialTheme.colorScheme.onSurfaceVariant),
                         )
+                        comment.flair?.let { OrbitTagChip(it) }
                         if (comment.isSaved) Icon(Icons.Filled.Star, stringResource(DsRes.string.saved), Modifier.size(14.dp), tint = OrbitColors.Save)
                         // The hidden-replies count grows in with the collapse that caused it.
                         Spacer(Modifier.weight(1f))
@@ -390,6 +413,18 @@ fun CommentItem(
                                 content = { Text("+${row.hiddenCount}", Modifier.padding(horizontal = Dimens.space8), style = MaterialTheme.typography.labelMedium) },
                             )
                         }
+                        // The comment's ••• (same sheet as a long-press). Inline reach like the author link: a
+                        // tap just beside it collapses the comment instead.
+                        Icon(
+                            Icons.Filled.MoreVert,
+                            stringResource(DsRes.string.action_more),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier
+                                .clip(MaterialTheme.shapes.small)
+                                .throttledClickable(role = Role.Button, onClick = onLongPress)
+                                .padding(Dimens.space2)
+                                .size(Dimens.space16 + Dimens.space2),
+                        )
                     }
                     if (!row.isCollapsed) {
                         MarkdownText(comment.body, onLinkClick = { onEvent(PostEvent.OpenLink(it)) })
@@ -527,10 +562,18 @@ private fun PostHeaderMenu(
     capabilities: SourceCapabilities,
     onEvent: (PostEvent) -> Unit,
     onRequestDelete: () -> Unit,
+    onFollowUp: (PostFollowUp) -> Unit,
 ) {
     val uriHandler = LocalUriHandler.current
     ActionSheetButton(contentDescription = stringResource(DsRes.string.action_more), title = post.title) {
         buildList {
+            add(SheetAction(stringResource(DsRes.string.action_author, post.author), Icons.Filled.Person) { onEvent(PostEvent.OpenUser(post.author)) })
+            if (post.selfText.isNotBlank()) {
+                add(SheetAction(stringResource(DsRes.string.action_select_text), Icons.Filled.Create) { onFollowUp(PostFollowUp.SelectText(post.selfText)) })
+            }
+            add(SheetAction(stringResource(DsRes.string.action_share), Icons.Filled.Share) { onFollowUp(PostFollowUp.Share(post.shareContent(), post.title)) })
+            add(SheetAction(stringResource(DsRes.string.action_share_as_image), Icons.Filled.Face) { onFollowUp(PostFollowUp.PostImage) })
+            if (capabilities.canReport) add(SheetAction(stringResource(DsRes.string.action_report), Icons.Filled.Warning, destructive = true) { onFollowUp(PostFollowUp.Report(post.ref.key)) })
             val canEdit = isMine && capabilities.canEditOwn
             if (canEdit && post.isSelf) add(SheetAction(stringResource(DsRes.string.action_edit), Icons.Filled.Edit) { onEvent(PostEvent.EditPost) })
             if (canEdit) add(SheetAction(stringResource(DsRes.string.action_delete), Icons.Filled.Delete, destructive = true, onClick = onRequestDelete))
@@ -540,7 +583,7 @@ private fun PostHeaderMenu(
                     if (allCollapsed) Icons.Filled.KeyboardArrowDown else Icons.Filled.KeyboardArrowUp,
                 ) { onEvent(PostEvent.ToggleCollapseAll) },
             )
-            if (capabilities.canCrosspost) add(SheetAction(stringResource(DsRes.string.action_crosspost), Icons.Filled.Share) { onEvent(PostEvent.Crosspost) })
+            if (capabilities.canCrosspost) add(SheetAction(stringResource(DsRes.string.action_crosspost), Icons.Filled.Refresh) { onEvent(PostEvent.Crosspost) })
             add(SheetAction(stringResource(DsRes.string.action_go_to_subreddit, post.subreddit), Icons.AutoMirrored.Filled.ArrowForward) { onEvent(PostEvent.OpenSubreddit(post.subreddit)) })
             add(SheetAction(stringResource(DsRes.string.action_open_in_browser), Icons.AutoMirrored.Filled.ExitToApp) { uriHandler.openUri(post.webUrl) })
         }
@@ -548,8 +591,9 @@ private fun PostHeaderMenu(
 }
 
 /**
- * The comment ••• sheet (long-press), in Apollo's order; Edit/Delete only on your own comments, and only
- * what the source can do.
+ * The comment ••• sheet (button or long-press), in Apollo's order; Edit/Delete only on your own comments,
+ * View All Replies on comments with replies (outside their own thread), Parent Comment ([onParent]) below the
+ * top level, and only what the source can do.
  */
 @Composable
 fun commentActions(
@@ -559,6 +603,9 @@ fun commentActions(
     onEvent: (PostEvent) -> Unit,
     onRequestDelete: () -> Unit,
     capabilities: SourceCapabilities = SourceCapabilities.All,
+    onFollowUp: (PostFollowUp) -> Unit = {},
+    onParent: (() -> Unit)? = null,
+    canViewReplies: Boolean = false,
 ): List<SheetAction> = buildList {
     if (capabilities.canVote) add(
         SheetAction(if (comment.vote == VoteDirection.Up) stringResource(DsRes.string.action_undo_upvote) else stringResource(DsRes.string.action_upvote), Icons.Filled.KeyboardArrowUp) {
@@ -572,10 +619,27 @@ fun commentActions(
     )
     if (capabilities.canSave) add(SheetAction(if (comment.isSaved) stringResource(DsRes.string.action_unsave) else stringResource(DsRes.string.action_save), Icons.Filled.Star) { onEvent(PostEvent.ToggleSaveComment(comment)) })
     if (capabilities.canComment) add(SheetAction(stringResource(DsRes.string.action_reply), Icons.Filled.Edit) { onEvent(PostEvent.Reply(comment)) })
+    add(SheetAction(stringResource(DsRes.string.action_author, comment.author), Icons.Filled.Person) { onEvent(PostEvent.OpenUser(comment.author)) })
+    add(SheetAction(stringResource(DsRes.string.action_select_text), Icons.Filled.Create) { onFollowUp(PostFollowUp.SelectText(comment.body)) })
+    add(SheetAction(stringResource(DsRes.string.action_share), Icons.Filled.Share) { onFollowUp(PostFollowUp.Share(comment.shareContent(), null)) })
+    add(SheetAction(stringResource(DsRes.string.action_share_as_image), Icons.Filled.Face) { onFollowUp(PostFollowUp.CommentImage(comment)) })
     add(SheetAction(stringResource(Res.string.collapse_to_top), Icons.Filled.KeyboardArrowUp) { onEvent(PostEvent.CollapseToTop(topLevelId)) })
+    if (capabilities.canReport) add(SheetAction(stringResource(DsRes.string.action_report), Icons.Filled.Warning, destructive = true) { onFollowUp(PostFollowUp.Report(comment.ref.key)) })
+    if (canViewReplies) add(SheetAction(stringResource(Res.string.view_all_replies), Icons.Filled.KeyboardArrowDown) { onEvent(PostEvent.ViewReplies(comment)) })
+    if (onParent != null) add(SheetAction(stringResource(Res.string.parent_comment), Icons.AutoMirrored.Filled.ArrowBack, onClick = onParent))
     if (isMine && capabilities.canEditOwn) {
         add(SheetAction(stringResource(DsRes.string.action_edit), Icons.Filled.Create) { onEvent(PostEvent.EditComment(comment)) })
         add(SheetAction(stringResource(DsRes.string.action_delete), Icons.Filled.Delete, destructive = true, onClick = onRequestDelete))
     }
 }
 
+/** A sheet or dialog that the post's or a comment's ••• leads to. */
+sealed interface PostFollowUp {
+    data class Share(val content: ShareContent, val title: String?) : PostFollowUp
+    data object PostImage : PostFollowUp
+    data class CommentImage(val comment: CommentNode.Comment) : PostFollowUp
+
+    /** [key] is the reported item's `ContentRef.key`. */
+    data class Report(val key: String) : PostFollowUp
+    data class SelectText(val text: String) : PostFollowUp
+}

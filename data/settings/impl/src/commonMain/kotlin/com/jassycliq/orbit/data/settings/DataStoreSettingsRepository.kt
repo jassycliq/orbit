@@ -79,6 +79,7 @@ internal class DataStoreSettingsRepository(
             longSwipeTrigger = enumOrNull<LongSwipeTrigger>(this[LONG_SWIPE_TRIGGER]) ?: d.longSwipeTrigger,
             openYouTubeInApp = this[OPEN_YOUTUBE_IN_APP] ?: d.openYouTubeInApp,
             smartRotationLock = this[SMART_ROTATION_LOCK] ?: d.smartRotationLock,
+            hapticFeedback = this[HAPTIC_FEEDBACK] ?: d.hapticFeedback,
         )
     }
 
@@ -107,6 +108,7 @@ internal class DataStoreSettingsRepository(
             prefs[SHOW_HIDE_READ_BUTTON] = next.showHideReadButton
             prefs[AUTO_HIDE_READ] = next.autoHideRead
             prefs[HIDE_BARS_ON_SCROLL] = next.hideBarsOnScroll
+            prefs[UPVOTE_ON_SAVE] = next.upvoteOnSave
             prefs[LAYOUT_BY_FEED] = next.layoutByFeed.mapTo(HashSet()) { (feed, layout) -> "$feed=${layout.name}" }
             prefs[FILTERED_KEYWORDS] = next.filters.keywords.toSet()
             prefs[FILTERED_SUBREDDITS] = next.filters.subreddits.toSet()
@@ -120,6 +122,7 @@ internal class DataStoreSettingsRepository(
             showHideReadButton = this[SHOW_HIDE_READ_BUTTON] ?: d.showHideReadButton,
             autoHideRead = this[AUTO_HIDE_READ] ?: d.autoHideRead,
             hideBarsOnScroll = this[HIDE_BARS_ON_SCROLL] ?: d.hideBarsOnScroll,
+            upvoteOnSave = this[UPVOTE_ON_SAVE] ?: d.upvoteOnSave,
             layoutByFeed = this[LAYOUT_BY_FEED].orEmpty().mapNotNull { entry ->
                 val feed = entry.substringBeforeLast('=', "")
                 enumOrNull<PostLayout>(entry.substringAfterLast('=')).takeIf { feed.isNotEmpty() }?.let { feed to it }
@@ -176,6 +179,7 @@ internal class DataStoreSettingsRepository(
             prefs[LONG_SWIPE_TRIGGER] = next.longSwipeTrigger.name
             prefs[OPEN_YOUTUBE_IN_APP] = next.openYouTubeInApp
             prefs[SMART_ROTATION_LOCK] = next.smartRotationLock
+            prefs[HAPTIC_FEEDBACK] = next.hapticFeedback
         }
     }
 
@@ -204,6 +208,7 @@ internal class DataStoreSettingsRepository(
         val SHOW_MEDIA_PROGRESS = booleanPreferencesKey("show_media_progress")
         val OPEN_YOUTUBE_IN_APP = booleanPreferencesKey("open_youtube_in_app")
         val SMART_ROTATION_LOCK = booleanPreferencesKey("smart_rotation_lock")
+        val HAPTIC_FEEDBACK = booleanPreferencesKey("haptic_feedback")
         val SHOW_JUMP = booleanPreferencesKey("comments_show_jump")
         val JUMP_MODE = stringPreferencesKey("comments_jump_mode")
         val JUMP_H = stringPreferencesKey("comments_jump_horizontal")
@@ -217,6 +222,7 @@ internal class DataStoreSettingsRepository(
         val SHOW_HIDE_READ_BUTTON = booleanPreferencesKey("feed_show_hide_read_button")
         val AUTO_HIDE_READ = booleanPreferencesKey("feed_auto_hide_read")
         val HIDE_BARS_ON_SCROLL = booleanPreferencesKey("feed_hide_bars_on_scroll")
+        val UPVOTE_ON_SAVE = booleanPreferencesKey("posts_upvote_on_save")
         val LAYOUT_BY_FEED = stringSetPreferencesKey("feed_layout_by_feed")
         val FILTERED_KEYWORDS = stringSetPreferencesKey("filters_keywords")
         val FILTERED_SUBREDDITS = stringSetPreferencesKey("filters_subreddits")

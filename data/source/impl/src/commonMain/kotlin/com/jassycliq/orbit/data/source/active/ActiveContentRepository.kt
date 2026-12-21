@@ -65,6 +65,8 @@ internal class ActiveContentRepository(private val sessions: SourceSessions) : C
 
     override suspend fun setSaved(target: ContentRef, saved: Boolean) = source().setSaved(target, saved)
 
+    override suspend fun report(target: ContentRef, reason: String) = source().report(target, reason)
+
     override suspend fun setHidden(target: ContentRef.Post, hidden: Boolean) = source().setHidden(target, hidden)
 
     override suspend fun hideAll(targets: List<ContentRef.Post>) = source().hideAll(targets)

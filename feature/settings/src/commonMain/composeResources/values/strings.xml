@@ -35,6 +35,8 @@
     <string name="settings_blur_spoilers">Blur spoiler previews</string>
     <string name="section_posts">Posts</string>
     <string name="settings_hide_bars_on_scroll">Hide bars on scroll</string>
+    <string name="settings_upvote_on_save">Upvote on save</string>
+    <string name="settings_haptic_feedback">Haptic feedback</string>
     <string name="settings_mark_read_on_scroll">Mark read on scroll</string>
     <string name="settings_show_hide_read_button">Show hide read button</string>
     <string name="settings_auto_hide_read">Auto hide read posts</string>
