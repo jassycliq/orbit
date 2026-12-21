@@ -42,7 +42,8 @@ import dev.zacsweers.metro.SingleIn
  * when the app was opened from a link. The CircuitX gesture decorator owns back (predictive back on
  * Android 14+), so the navigator's own back handler is off to avoid double pops. [onRootPop] runs when a
  * screen asks to pop the root (a deep link's toolbar back arrow), so the host can close.
- * The media viewer opens and closes over the current screen instead (see [MediaViewerNavDecoratorFactory]).
+ * Overlay screens (the media viewer) open over the current screen instead, which stays composed underneath
+ * (see [OverlayNavDecoration]).
  *
  * The tab shell keeps a back stack per tab; this stack only holds what covers the tabs (the shell itself,
  * [FullWindowScreen]s, or a deep link's screens). Anything else opened here while the shell is on top goes
@@ -60,8 +61,9 @@ class OrbitNavHost(private val circuit: Circuit) {
         onRootPop: () -> Unit = {},
     ) {
         val decorated = remember(circuit) {
-            circuit.newBuilder().setAnimatedNavDecoratorFactory(MediaViewerNavDecoratorFactory(GestureNavigationDecorationFactory())).build()
+            circuit.newBuilder().setAnimatedNavDecoratorFactory(OverlayScreenNavDecoratorFactory(GestureNavigationDecorationFactory())).build()
         }
+        val decoration = remember(decorated) { OverlayNavDecoration(decorated.defaultNavDecoration) }
         // The saveable nav stack reads LocalCircuitSaver, so it must be remembered inside the locals.
         CircuitCompositionLocals(decorated) {
             val navStack = rememberSaveableNavStack(root = root)
@@ -90,7 +92,7 @@ class OrbitNavHost(private val circuit: Circuit) {
                         NestedKeyCommands {
                             SharedElementTransitionLayout(
                                 Modifier.fillMaxSize(),
-                                content = { NavigableCircuitContent(navigator = navigator, navStack = navStack, modifier = Modifier.fillMaxSize()) },
+                                content = { NavigableCircuitContent(navigator = navigator, navStack = navStack, modifier = Modifier.fillMaxSize(), decoration = decoration) },
                             )
                         }
                     }

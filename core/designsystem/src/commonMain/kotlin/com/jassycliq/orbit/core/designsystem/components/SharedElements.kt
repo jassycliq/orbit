@@ -10,6 +10,7 @@ import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.SharedTransitionScope.ResizeMode.Companion.scaleToBounds
 import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.Transition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
@@ -19,6 +20,7 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -26,6 +28,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
@@ -52,6 +55,27 @@ data object DetailPaneScope : SharedElementTransitionScope.AnimatedScope
  * pushed on the outer stack (the media viewer over a tab) animates in this scope, not the tab's.
  */
 data object OuterNavigationScope : SharedElementTransitionScope.AnimatedScope
+
+/**
+ * The scope of a screen that stays on screen under an overlay (the media viewer opens over the screen it
+ * came from instead of replacing it): Visible while nothing covers it, PostExit while the overlay is up.
+ * Its elements fly into the overlay and back home without the screen ever leaving composition.
+ */
+data object OverlayCoverScope : SharedElementTransitionScope.AnimatedScope
+
+/**
+ * Content an overlay opens over (see [OverlayCoverScope]). [covered] runs PostExit while the overlay comes
+ * up and back to Visible while it goes away; the content itself never moves or fades, only its shared
+ * elements fly. An element whose twin is in the overlay hides while covered, so a drag that shows the
+ * screen through the overlay never shows the same image twice.
+ */
+@Composable
+fun OverlayUnderlay(covered: Transition<EnterExitState>, content: @Composable () -> Unit) {
+    val scope = remember(covered) { CoverScope(covered) }
+    ProvideAnimatedTransitionScope(OverlayCoverScope, scope, content = { content() })
+}
+
+private class CoverScope(override val transition: Transition<EnterExitState>) : AnimatedVisibilityScope
 
 /**
  * Wrap a nested NavigableCircuitContent (per-tab back stacks) in this, so elements inside it still fly to
@@ -112,12 +136,15 @@ fun Modifier.orbitSharedElement(key: Any, shape: Shape? = RectangleShape, source
     val animated = shared.activeScope() ?: return this
     val bounds = orbitBoundsTransform()
     return with(shared) {
-        this@orbitSharedElement.sharedElement(
-            sharedContentState = rememberSharedContentState(key),
-            animatedVisibilityScope = animated,
-            boundsTransform = bounds,
-            clipInOverlayDuringTransition = overlayClip(shape),
-        )
+        val state = rememberSharedContentState(key)
+        this@orbitSharedElement
+            .sharedElement(
+                sharedContentState = state,
+                animatedVisibilityScope = animated,
+                boundsTransform = bounds,
+                clipInOverlayDuringTransition = overlayClip(shape),
+            )
+            .hiddenWhileCovered(animated, state)
     }
 }
 
@@ -136,7 +163,9 @@ fun Modifier.orbitSharedBounds(
 ): Modifier {
     val shared = currentSharedScope() ?: return this
     if (source != null && !LocalSharedElementSources.current.isClaimed(key, source)) return this
-    val animated = shared.activeScope() ?: return this
+    // Only elements that fly into an overlay take its scope: a title fading out under the media viewer would
+    // stay faded while a drag shows the screen through it.
+    val animated = shared.activeScope(withCover = false) ?: return this
     val bounds = orbitBoundsTransform()
     val gesture = LocalNavigationGesture.current.value
     val enter = fadeIn(if (gesture) OrbitMotion.seekLinked() else OrbitMotion.defaultEffects())
@@ -179,11 +208,14 @@ fun SharedRowElement(
     val navigation = shared.navigationScope()?.transition
     val screenShown = navigation == null || navigation.targetState == EnterExitState.Visible
     val bounds = orbitBoundsTransform()
+    val state = with(shared) { rememberSharedContentState(key) }
+    // Covered by an overlay showing this row's media: the row hides its copy too (see [OverlayUnderlay]).
+    val covered = navigation != null && navigation.isCovered && state.isMatchFound
     Box(modifier) {
-        content()
+        Box(Modifier.graphicsLayer { alpha = if (covered) 0f else 1f }, content = { content() })
         val ghost = with(shared) {
             Modifier.matchParentSize().sharedElementWithCallerManagedVisibility(
-                sharedContentState = rememberSharedContentState(key),
+                sharedContentState = state,
                 visible = !detailShowsThis && screenShown,
                 boundsTransform = bounds,
                 clipInOverlayDuringTransition = overlayClip(shape),
@@ -249,19 +281,34 @@ private fun currentSharedScope(): SharedElementTransitionScope? {
  * The detail pane's scope while the screen itself sits still; the screen's navigation scope while it's being
  * pushed, popped or covered, so a pane's media still flies into the media viewer and back.
  */
-private fun SharedElementTransitionScope.activeScope(): AnimatedVisibilityScope? {
-    val navigation = navigationScope()
+private fun SharedElementTransitionScope.activeScope(withCover: Boolean = true): AnimatedVisibilityScope? {
+    val navigation = navigationScope(withCover)
     val pane = findAnimatedScope(DetailPaneScope) ?: return navigation
     if (navigation == null) return pane
     return if (navigation.transition.isSettled) pane else navigation
 }
 
-/** The outer stack's scope while it pushes or pops (a viewer over a tab), else this stack's own. */
-private fun SharedElementTransitionScope.navigationScope(): AnimatedVisibilityScope? {
+/**
+ * An overlay's cover scope while one is up or coming and going (see [OverlayCoverScope]); else the outer
+ * stack's scope while it pushes or pops (a screen over a tab), else this stack's own.
+ */
+private fun SharedElementTransitionScope.navigationScope(withCover: Boolean = true): AnimatedVisibilityScope? {
+    if (withCover) findAnimatedScope(OverlayCoverScope)?.takeUnless { it.transition.isSettled }?.let { return it }
     val outer = findAnimatedScope(OuterNavigationScope)
     if (outer != null && !outer.transition.isSettled) return outer
     return findAnimatedScope(Navigation) ?: outer
 }
 
-private val androidx.compose.animation.core.Transition<EnterExitState>.isSettled: Boolean
+private val Transition<EnterExitState>.isSettled: Boolean
     get() = currentState == EnterExitState.Visible && targetState == EnterExitState.Visible
+
+/** Sitting under an overlay that's fully up (not on its way in or out). */
+private val Transition<EnterExitState>.isCovered: Boolean
+    get() = currentState == EnterExitState.PostExit && targetState == EnterExitState.PostExit
+
+/**
+ * Hides an element under an overlay that shows its twin. Once the overlay is up no flight is running, so
+ * Compose draws both in place; the overlay's backdrop hides this one until a drag fades it.
+ */
+private fun Modifier.hiddenWhileCovered(scope: AnimatedVisibilityScope, state: SharedTransitionScope.SharedContentState): Modifier =
+    graphicsLayer { alpha = if (scope.transition.isCovered && state.isMatchFound) 0f else 1f }

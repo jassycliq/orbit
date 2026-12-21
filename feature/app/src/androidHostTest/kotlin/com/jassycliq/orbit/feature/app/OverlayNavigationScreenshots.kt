@@ -1,0 +1,210 @@
+package com.jassycliq.orbit.feature.app
+
+import androidx.activity.BackEventCompat
+import androidx.activity.ComponentActivity
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import com.github.takahirom.roborazzi.captureRoboImage
+import com.jassycliq.orbit.core.designsystem.components.orbitSharedElement
+import com.jassycliq.orbit.core.navigation.ProvideNavigationBackDispatcher
+import com.jassycliq.orbit.core.screenshots.OrbitSurface
+import com.jassycliq.orbit.core.screenshots.ScreenshotTest
+import com.jassycliq.orbit.core.screenshots.goldenPath
+import com.jassycliq.orbit.feature.home.screen.HomeScreen
+import com.jassycliq.orbit.feature.media.screen.MediaItem
+import com.jassycliq.orbit.feature.media.screen.MediaViewerScreen
+import com.slack.circuit.foundation.Circuit
+import com.slack.circuit.foundation.CircuitCompositionLocals
+import com.slack.circuit.foundation.NavigableCircuitContent
+import com.slack.circuit.foundation.NavigatorDefaults
+import com.slack.circuit.foundation.animation.AnimatedNavDecoration
+import com.slack.circuit.foundation.navstack.rememberSaveableNavStack
+import com.slack.circuit.foundation.rememberCircuitNavigator
+import com.slack.circuit.runtime.CircuitUiState
+import com.slack.circuit.runtime.ExperimentalCircuitApi
+import com.slack.circuit.runtime.Navigator
+import com.slack.circuit.runtime.presenter.presenterOf
+import com.slack.circuit.sharedelements.SharedElementTransitionLayout
+import kotlin.math.roundToInt
+import org.junit.Rule
+import org.junit.Test
+
+/**
+ * The media viewer as an overlay ([OverlayNavDecoration]): the screen it opens over stays composed, so a
+ * drag-down shows that screen (minus the thumbnail, which is in the viewer) and closing is one flight home
+ * from wherever the drag left the media. A back swipe scrubs that same flight instead of shrinking the viewer.
+ */
+@OptIn(ExperimentalSharedTransitionApi::class, ExperimentalCircuitApi::class)
+class OverlayNavigationScreenshots : ScreenshotTest() {
+    @get:Rule
+    val compose = createAndroidComposeRule<ComponentActivity>()
+
+    private lateinit var navigator: Navigator
+
+    /** How far the viewer's media has been dragged down, as a fraction of the screen. */
+    private val drag = mutableFloatStateOf(0f)
+
+    @Test
+    fun screenStaysUnderViewer() {
+        start()
+        open()
+        compose.onNodeWithText(VIEWER_LABEL).assertExists()
+        compose.onNodeWithText(LIST_TITLE).assertExists()
+        compose.onRoot().captureRoboImage(goldenPath("overlay_open"))
+    }
+
+    /** Dragged half way down: the list shows through the fading backdrop, its thumbnail gone. */
+    @Test
+    fun dragShowsScreenUnderneath() {
+        start()
+        open()
+        compose.runOnIdle { drag.floatValue = 0.4f }
+        compose.mainClock.advanceTimeByFrame()
+        compose.waitForIdle()
+        compose.onRoot().captureRoboImage(goldenPath("overlay_drag_shows_screen"))
+    }
+
+    /** Released after the drag: the media is on its way from where the finger left it to the thumbnail. */
+    @Test
+    fun releaseFliesHomeFromDrag() {
+        start()
+        open()
+        compose.runOnIdle { drag.floatValue = 0.4f }
+        compose.mainClock.advanceTimeByFrame()
+        compose.runOnIdle { navigator.pop() }
+        compose.mainClock.advanceTimeByFrame()
+        compose.waitForIdle()
+        compose.mainClock.advanceTimeByFrame()
+        compose.waitForIdle()
+        compose.mainClock.advanceTimeBy(MID_FLIGHT_MS)
+        compose.waitForIdle()
+        compose.onRoot().captureRoboImage(goldenPath("overlay_release_flies_home"))
+        compose.mainClock.advanceTimeBy(SETTLE_MS)
+        compose.waitForIdle()
+        compose.onNodeWithText(VIEWER_LABEL).assertDoesNotExist()
+    }
+
+    /** Predictive back half way: the media is half way home, the viewer half faded, nothing shrunk. */
+    @Test
+    fun backSwipeScrubsFlight() {
+        start()
+        open()
+        val back = compose.activity.onBackPressedDispatcher
+        compose.runOnIdle {
+            back.dispatchOnBackStarted(BackEventCompat(0f, 1_000f, 0f, BackEventCompat.EDGE_LEFT))
+            back.dispatchOnBackProgressed(BackEventCompat(10f, 1_000f, 0.05f, BackEventCompat.EDGE_LEFT))
+            back.dispatchOnBackProgressed(BackEventCompat(200f, 1_000f, 0.5f, BackEventCompat.EDGE_LEFT))
+        }
+        compose.mainClock.advanceTimeBy(FRAMES_MS)
+        compose.waitForIdle()
+        compose.onRoot().captureRoboImage(goldenPath("overlay_back_swipe_half"))
+        compose.runOnIdle { back.onBackPressed() }
+        compose.mainClock.advanceTimeBy(SETTLE_MS)
+        compose.waitForIdle()
+        compose.onNodeWithText(VIEWER_LABEL).assertDoesNotExist()
+        compose.onNodeWithText(LIST_TITLE).assertExists()
+    }
+
+    private fun open() {
+        compose.runOnIdle { navigator.goTo(VIEWER) }
+        compose.mainClock.advanceTimeByFrame()
+        compose.waitForIdle()
+        compose.mainClock.advanceTimeBy(SETTLE_MS)
+        compose.waitForIdle()
+    }
+
+    private fun start() {
+        compose.mainClock.autoAdvance = false
+        val circuit = Circuit.Builder()
+            .addPresenter<HomeScreen, Ui> { _, _, _ -> presenterOf(body = { Ui }) }
+            .addUi<HomeScreen, Ui>(content = { _, modifier -> ListScreen(modifier) })
+            .addPresenter<MediaViewerScreen, Ui> { _, _, _ -> presenterOf(body = { Ui }) }
+            .addUi<MediaViewerScreen, Ui>(content = { _, modifier -> ViewerScreen(modifier) })
+            .build()
+        compose.setContent {
+            OrbitSurface(dark = false, pureBlack = false) {
+                ProvideNavigationBackDispatcher {
+                    CircuitCompositionLocals(circuit) {
+                        SharedElementTransitionLayout {
+                            val stack = rememberSaveableNavStack(HomeScreen)
+                            navigator = rememberCircuitNavigator(stack, onRootPop = {}, enableBackHandler = false)
+                            val decoration = OverlayNavDecoration(AnimatedNavDecoration(emptyMap(), NavigatorDefaults.DefaultDecoratorFactory))
+                            NavigableCircuitContent(navigator = navigator, navStack = stack, decoration = decoration)
+                        }
+                    }
+                }
+            }
+        }
+        compose.mainClock.advanceTimeBy(SETTLE_MS)
+        compose.waitForIdle()
+    }
+
+    private data object Ui : CircuitUiState
+
+    @Composable
+    private fun ListScreen(modifier: Modifier) {
+        Column(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(16.dp)) {
+            Text(LIST_TITLE, style = MaterialTheme.typography.displaySmall)
+            Box(
+                Modifier
+                    .padding(top = 24.dp)
+                    .fillMaxWidth()
+                    .aspectRatio(16f / 9f)
+                    .orbitSharedElement(MEDIA_KEY, MaterialTheme.shapes.large)
+                    .background(MaterialTheme.colorScheme.tertiary),
+            )
+            Text(BELOW_MEDIA, modifier = Modifier.padding(top = 16.dp))
+        }
+    }
+
+    /** The viewer's shape: a backdrop that fades with the drag and media that follows it. */
+    @Composable
+    private fun ViewerScreen(modifier: Modifier) {
+        Box(
+            modifier.fillMaxSize().drawBehind { drawRect(Color.Black, alpha = 1f - drag.floatValue * 1.5f) },
+            contentAlignment = Alignment.Center,
+        ) {
+            Box(
+                Modifier
+                    .offset { IntOffset(0, (drag.floatValue * DRAG_RANGE_PX).roundToInt()) }
+                    .fillMaxWidth()
+                    .aspectRatio(16f / 9f)
+                    .orbitSharedElement(MEDIA_KEY)
+                    .background(MaterialTheme.colorScheme.tertiary),
+            )
+            Text(VIEWER_LABEL, color = Color.White, modifier = Modifier.align(Alignment.BottomCenter).padding(32.dp))
+        }
+    }
+
+    private companion object {
+        val VIEWER = MediaViewerScreen(listOf(MediaItem("https://i.redd.it/m3e.png", isVideo = false, width = 1600, height = 900)))
+        const val MEDIA_KEY = "media"
+        const val LIST_TITLE = "Home"
+        const val BELOW_MEDIA = "Posted in r/pics"
+        const val VIEWER_LABEL = "Viewer"
+        const val SETTLE_MS = 2_000L
+        const val MID_FLIGHT_MS = 96L
+        const val FRAMES_MS = 64L
+        const val DRAG_RANGE_PX = 2_000f
+    }
+}

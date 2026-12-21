@@ -29,6 +29,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -170,7 +171,11 @@ internal class TabSlideNavDecoration(private val swipeEnabled: @Composable () ->
 
         val transition = rememberTransition(seekable, label = "TabSlideNavDecoration") // not-ui-text: animation label
         var width by remember { mutableFloatStateOf(0f) }
-        CompositionLocalProvider(LocalNavigationGesture provides gesture) {
+        // A finger on this stack's slide, or on whatever opens over it (a back swipe on the media viewer):
+        // flights in here follow either.
+        val outerGesture = LocalNavigationGesture.current
+        val anyGesture = remember(outerGesture) { derivedStateOf { gesture.value || outerGesture.value } }
+        CompositionLocalProvider(LocalNavigationGesture provides anyGesture) {
             Box(modifier.fillMaxSize().onSizeChanged { width = it.width.toFloat() }.then(swipe)) {
                 transition.AnimatedContent(
                     transitionSpec = { slide(if (gesture.value) OrbitMotion.seekLinked() else OrbitMotion.screenSlide()) },
