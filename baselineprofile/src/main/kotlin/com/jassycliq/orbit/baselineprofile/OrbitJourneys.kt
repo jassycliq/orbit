@@ -22,6 +22,9 @@ private const val SHORT_TIMEOUT_MS = 5_000L
 private const val POLL_MS = 1_000L
 private const val STALE_TRIES = 5
 
+/** Shows [label] as text, or says it: an extended FAB's label is only its content description. */
+private fun AccessibilityNodeInfo.isLabelled(label: String): Boolean = textAsString() == label || contentDescription?.toString() == label
+
 /** Taps the view labelled [label] once it shows, closing the update dialog first if it's in the way. */
 internal fun UiAutomatorTestScope.tap(label: String) {
     val deadline = System.currentTimeMillis() + LAUNCH_TIMEOUT_MS
@@ -29,7 +32,7 @@ internal fun UiAutomatorTestScope.tap(label: String) {
         waitForLabel(label)
         // The view can recompose or move (tab bar animation) between finding and tapping it: look again.
         val tapped = try {
-            onElementOrNull(timeoutMs = POLL_MS) { textAsString() == label }?.click() != null
+            onElementOrNull(timeoutMs = POLL_MS) { isLabelled(label) }?.click() != null
         } catch (_: StaleObjectException) {
             false
         }
@@ -43,7 +46,7 @@ internal fun UiAutomatorTestScope.waitForLabel(label: String) {
     // Release builds check for a newer published APK at launch and offer it in a dialog, which can open a few
     // seconds in. It's its own window, so nothing under it can be found until "Later" closes it (for good).
     val deadline = System.currentTimeMillis() + LAUNCH_TIMEOUT_MS
-    while (onElementOrNull(timeoutMs = POLL_MS) { textAsString() == label } == null) {
+    while (onElementOrNull(timeoutMs = POLL_MS) { isLabelled(label) } == null) {
         check(System.currentTimeMillis() < deadline) { "\"$label\" never showed" }
         closeUpdateDialog()
     }
