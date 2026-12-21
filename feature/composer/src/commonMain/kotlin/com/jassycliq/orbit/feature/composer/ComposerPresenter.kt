@@ -242,6 +242,7 @@ class ComposerPresenter(
             canSubmit = canSubmit,
             error = error,
             confirmDiscard = confirmDiscard,
+            guardsBack = hasDraft && !submitting,
             mentions = mentions,
             isUploadingPhoto = photoUploading,
             uploadError = uploadError,

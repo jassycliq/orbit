@@ -6,8 +6,10 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import com.jassycliq.orbit.core.model.ApiCredentials
 import com.jassycliq.orbit.core.model.AutoplayMode
+import com.jassycliq.orbit.core.model.FeedFilters
 import com.jassycliq.orbit.core.model.JumpHorizontal
 import com.jassycliq.orbit.core.model.JumpMode
 import com.jassycliq.orbit.core.model.JumpVertical
@@ -82,6 +84,39 @@ internal class DataStoreSettingsRepository(
         }
     }
 
+    override val feed: Flow<FeedSettings> = dataStore.data.map { it.feedSettings() }.distinctUntilChanged()
+
+    override suspend fun updateFeed(transform: (FeedSettings) -> FeedSettings) {
+        dataStore.edit { prefs ->
+            val next = transform(prefs.feedSettings())
+            prefs[MARK_READ_ON_SCROLL] = next.markReadOnScroll
+            prefs[SHOW_HIDE_READ_BUTTON] = next.showHideReadButton
+            prefs[AUTO_HIDE_READ] = next.autoHideRead
+            prefs[HIDE_BARS_ON_SCROLL] = next.hideBarsOnScroll
+            prefs[LAYOUT_BY_FEED] = next.layoutByFeed.mapTo(HashSet()) { (feed, layout) -> "$feed=${layout.name}" }
+            prefs[FILTERED_KEYWORDS] = next.filters.keywords.toSet()
+            prefs[FILTERED_SUBREDDITS] = next.filters.subreddits.toSet()
+        }
+    }
+
+    private fun Preferences.feedSettings(): FeedSettings {
+        val d = FeedSettings()
+        return FeedSettings(
+            markReadOnScroll = this[MARK_READ_ON_SCROLL] ?: d.markReadOnScroll,
+            showHideReadButton = this[SHOW_HIDE_READ_BUTTON] ?: d.showHideReadButton,
+            autoHideRead = this[AUTO_HIDE_READ] ?: d.autoHideRead,
+            hideBarsOnScroll = this[HIDE_BARS_ON_SCROLL] ?: d.hideBarsOnScroll,
+            layoutByFeed = this[LAYOUT_BY_FEED].orEmpty().mapNotNull { entry ->
+                val feed = entry.substringBeforeLast('=', "")
+                enumOrNull<PostLayout>(entry.substringAfterLast('=')).takeIf { feed.isNotEmpty() }?.let { feed to it }
+            }.toMap(),
+            filters = FeedFilters(
+                keywords = this[FILTERED_KEYWORDS].orEmpty().sortedWith(String.CASE_INSENSITIVE_ORDER),
+                subreddits = this[FILTERED_SUBREDDITS].orEmpty().sortedWith(String.CASE_INSENSITIVE_ORDER),
+            ),
+        )
+    }
+
     private fun Preferences.commentSettings(): CommentSettings {
         val d = CommentSettings()
         return CommentSettings(
@@ -147,6 +182,14 @@ internal class DataStoreSettingsRepository(
         val COLLAPSE_AUTOMOD = booleanPreferencesKey("comments_collapse_automod")
         val COLLAPSE_STICKIED = booleanPreferencesKey("comments_collapse_stickied")
         val AUTO_COLLAPSE_CHILDREN = booleanPreferencesKey("comments_auto_collapse_children")
+
+        val MARK_READ_ON_SCROLL = booleanPreferencesKey("feed_mark_read_on_scroll")
+        val SHOW_HIDE_READ_BUTTON = booleanPreferencesKey("feed_show_hide_read_button")
+        val AUTO_HIDE_READ = booleanPreferencesKey("feed_auto_hide_read")
+        val HIDE_BARS_ON_SCROLL = booleanPreferencesKey("feed_hide_bars_on_scroll")
+        val LAYOUT_BY_FEED = stringSetPreferencesKey("feed_layout_by_feed")
+        val FILTERED_KEYWORDS = stringSetPreferencesKey("filters_keywords")
+        val FILTERED_SUBREDDITS = stringSetPreferencesKey("filters_subreddits")
 
         /** Stored encrypted via [SecretCipher]. */
         val SECRET_KEYS = listOf(REDDIT_CLIENT_ID, IMGUR_CLIENT_ID)

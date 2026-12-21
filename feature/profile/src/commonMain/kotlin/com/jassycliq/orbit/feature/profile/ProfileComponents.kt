@@ -16,12 +16,10 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Face
@@ -48,7 +46,6 @@ import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.PrimaryScrollableTabRow
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
@@ -79,6 +76,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.jassycliq.orbit.core.designsystem.components.PeekableMedia
 import com.jassycliq.orbit.core.designsystem.components.RemoteImage
+import com.jassycliq.orbit.core.designsystem.components.SavedCategoryDialog
 import com.jassycliq.orbit.core.designsystem.components.SwipeAction
 import com.jassycliq.orbit.core.designsystem.components.SwipeActions
 import com.jassycliq.orbit.core.designsystem.components.rememberShareText
@@ -91,7 +89,6 @@ import com.jassycliq.orbit.core.model.Post
 import com.jassycliq.orbit.core.model.ProfileItem
 import com.jassycliq.orbit.core.model.ProfileSection
 import com.jassycliq.orbit.core.model.ProfileSort
-import com.jassycliq.orbit.core.model.SavedCategories
 import com.jassycliq.orbit.core.model.TimeRange
 import com.jassycliq.orbit.core.model.UserProfile
 import com.jassycliq.orbit.core.model.VoteDirection
@@ -599,7 +596,13 @@ private fun ProfileDialogs(state: ProfileState) {
             dismissButton = { TextButton(onClick = { state.eventSink(ProfileEvent.DismissDialog) }) { Text("Cancel") } },
         )
         is ProfileDialog.CategoryPicker ->
-            CategoryPickerDialog(dialog.fullname, state.categories, state.categoryOf[dialog.fullname], state.eventSink)
+            SavedCategoryDialog(
+                categories = state.categories,
+                current = state.categoryOf[dialog.fullname],
+                onAssign = { state.eventSink(ProfileEvent.AssignCategory(dialog.fullname, it)) },
+                onDelete = { state.eventSink(ProfileEvent.DeleteCategory(it)) },
+                onDismiss = { state.eventSink(ProfileEvent.DismissDialog) },
+            )
     }
 }
 
@@ -645,57 +648,6 @@ private fun MessageDialog(username: String, sending: Boolean, onEvent: (ProfileE
             TextButton(enabled = !sending, onClick = { onEvent(ProfileEvent.DismissDialog) }) { Text("Cancel") }
         },
     )
-}
-
-/** Pick a category for a saved item, make a new one, or delete one (its items stay saved). */
-@Composable
-private fun CategoryPickerDialog(fullname: String, categories: List<String>, current: String?, onEvent: (ProfileEvent) -> Unit) {
-    var newName by rememberSaveable { mutableStateOf("") }
-    val normalized = SavedCategories.normalize(newName)
-    AlertDialog(
-        onDismissRequest = { onEvent(ProfileEvent.DismissDialog) },
-        title = { Text("Saved category") },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                CategoryOption("None", selected = current == null) { onEvent(ProfileEvent.AssignCategory(fullname, null)) }
-                categories.forEach { category ->
-                    CategoryOption(
-                        category,
-                        selected = current.equals(category, ignoreCase = true),
-                        onDelete = { onEvent(ProfileEvent.DeleteCategory(category)) },
-                    ) { onEvent(ProfileEvent.AssignCategory(fullname, category)) }
-                }
-                OutlinedTextField(
-                    value = newName,
-                    onValueChange = { newName = it.take(SavedCategories.MAX_LENGTH) },
-                    label = { Text("New category") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth().padding(top = Dimens.space12),
-                )
-            }
-        },
-        confirmButton = {
-            TextButton(
-                enabled = normalized != null,
-                onClick = { onEvent(ProfileEvent.AssignCategory(fullname, normalized)) },
-            ) { Text("Add") }
-        },
-        dismissButton = { TextButton(onClick = { onEvent(ProfileEvent.DismissDialog) }) { Text("Cancel") } },
-    )
-}
-
-@Composable
-private fun CategoryOption(label: String, selected: Boolean, onDelete: (() -> Unit)? = null, onSelect: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).clickable(onClick = onSelect),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        RadioButton(selected = selected, onClick = onSelect)
-        Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-        if (onDelete != null) {
-            IconButton(onClick = onDelete) { Icon(Icons.Filled.Delete, "Delete $label") }
-        }
-    }
 }
 
 /** Filters the Saved list by category, "All" first. */

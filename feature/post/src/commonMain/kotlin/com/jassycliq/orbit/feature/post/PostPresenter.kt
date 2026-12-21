@@ -25,6 +25,7 @@ import com.jassycliq.orbit.data.settings.AppearanceSettings
 import com.jassycliq.orbit.data.settings.CommentSettings
 import com.jassycliq.orbit.data.settings.PostVisitRepository
 import com.jassycliq.orbit.data.settings.ReadHistoryRepository
+import com.jassycliq.orbit.data.settings.SavedCategoryRepository
 import com.jassycliq.orbit.data.settings.SettingsRepository
 import com.jassycliq.orbit.feature.composer.screen.ComposerScreen
 import com.jassycliq.orbit.feature.feed.screen.FeedScreen
@@ -56,6 +57,7 @@ class PostPresenter(
     private val settings: SettingsRepository,
     private val visits: PostVisitRepository,
     private val readHistory: ReadHistoryRepository,
+    private val savedCategories: SavedCategoryRepository,
 ) : Presenter<PostState> {
 
     @CircuitInject(PostScreen::class, AppScope::class)
@@ -69,6 +71,11 @@ class PostPresenter(
     override fun present(): PostState {
         val scope = rememberCoroutineScope()
         var sort by rememberSaveable { mutableStateOf(CommentSort.Confidence) }
+        val categories by savedCategories.categories.collectAsState(emptyList())
+        val categoryOf by savedCategories.assignments.collectAsState(emptyMap())
+        // "Saved!" toast with its Category button, and the category picker it opens.
+        var savedPrompt by remember { mutableStateOf<String?>(null) }
+        var categoryPicker by remember { mutableStateOf<String?>(null) }
         // Retained so returning from the composer or media viewer keeps the thread (and the reply we
         // just inserted) instead of refetching it.
         var reloadKey by rememberRetained { mutableIntStateOf(0) }
@@ -175,6 +182,12 @@ class PostPresenter(
             }
         }
 
+        // Saving offers a category; unsaving drops the item's category.
+        suspend fun savedChanged(fullname: String, saved: Boolean) {
+            reddit.setSaved(fullname, saved)
+            if (saved) savedPrompt = fullname else savedCategories.assign(fullname, null)
+        }
+
         fun guarded(rollback: () -> Unit, block: suspend () -> Unit) {
             scope.launch {
                 try {
@@ -216,6 +229,10 @@ class PostPresenter(
             focusedIndex = rows.indexOfFirst { it.isFocused }.takeIf { it >= 0 },
             allCollapsed = allCollapsed,
             newCount = newCount,
+            savedPrompt = savedPrompt,
+            categoryPicker = categoryPicker,
+            categories = categories,
+            categoryOf = categoryOf,
             commentSettings = cs,
             appearance = appearance,
         ) { event ->
@@ -262,7 +279,7 @@ class PostPresenter(
                 }
                 PostEvent.ToggleSavePost -> post?.let { before ->
                     post = before.copy(isSaved = !before.isSaved)
-                    guarded({ post = before }) { reddit.setSaved(before.fullname, !before.isSaved) }
+                    guarded({ post = before }) { savedChanged(before.fullname, saved = !before.isSaved) }
                 }
                 is PostEvent.VoteComment -> {
                     val before = tree
@@ -276,7 +293,7 @@ class PostPresenter(
                     val before = tree
                     val c = event.comment
                     tree = CommentTree.update(tree, c.id) { it.copy(isSaved = !it.isSaved) }
-                    guarded({ tree = before }) { reddit.setSaved(c.fullname, !c.isSaved) }
+                    guarded({ tree = before }) { savedChanged(c.fullname, saved = !c.isSaved) }
                 }
                 is PostEvent.Reply -> {
                     val target = event.comment
@@ -324,6 +341,14 @@ class PostPresenter(
                 is PostEvent.OpenUser -> {
                     if (event.username != "[deleted]") navigator.goTo(ProfileScreen(event.username))
                 }
+                is PostEvent.PickCategory -> categoryPicker = event.fullname
+                is PostEvent.AssignCategory -> {
+                    categoryPicker = null
+                    scope.launch { savedCategories.assign(event.fullname, event.category) }
+                }
+                is PostEvent.DeleteCategory -> scope.launch { savedCategories.delete(event.category) }
+                PostEvent.DismissCategoryPicker -> categoryPicker = null
+                PostEvent.SavedPromptShown -> savedPrompt = null
                 PostEvent.MessageShown -> message = null
                 PostEvent.Back -> navigator.pop()
             }

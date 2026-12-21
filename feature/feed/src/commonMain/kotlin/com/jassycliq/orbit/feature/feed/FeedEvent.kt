@@ -4,6 +4,7 @@ import com.jassycliq.orbit.core.model.FeedSort
 import com.jassycliq.orbit.core.model.Post
 import com.jassycliq.orbit.core.model.TimeRange
 import com.jassycliq.orbit.core.model.VoteDirection
+import com.jassycliq.orbit.data.settings.PostLayout
 import com.slack.circuit.foundation.NavEvent
 import com.slack.circuit.runtime.CircuitUiEvent
 
@@ -21,6 +22,27 @@ sealed interface FeedEvent : CircuitUiEvent {
     data class Vote(val post: Post, val direction: VoteDirection) : FeedEvent
     data class ToggleSave(val post: Post) : FeedEvent
     data class Reply(val post: Post) : FeedEvent
+
+    /** Mark Read on Scroll: the first visible row moved from [fromIndex] to [toIndex]. */
+    data class ScrolledPast(val fromIndex: Int, val toIndex: Int) : FeedEvent
+
+    /** Hide Read Posts (floating button or the feed's ••• menu). */
+    data object HideRead : FeedEvent
+    data class Hide(val post: Post) : FeedEvent
+    data class HidePostsAbove(val post: Post) : FeedEvent
+
+    /** Sets this feed's post size (Post Size Per Subreddit). */
+    data class SetLayout(val layout: PostLayout) : FeedEvent
+
+    /** Adds or removes [subreddit] from the subreddits filtered out of r/all and r/popular. */
+    data class SetSubredditFiltered(val subreddit: String, val filtered: Boolean) : FeedEvent
+
+    /** "Saved!" toast → Category: pick, assign, or delete a saved category. */
+    data class PickCategory(val fullname: String) : FeedEvent
+    data class AssignCategory(val fullname: String, val category: String?) : FeedEvent
+    data class DeleteCategory(val category: String) : FeedEvent
+    data object DismissCategoryPicker : FeedEvent
+    data object SavedPromptShown : FeedEvent
 
     /** Opens the composer for a new post in this feed's subreddit (blank on Home/All/Popular). */
     data object NewPost : FeedEvent

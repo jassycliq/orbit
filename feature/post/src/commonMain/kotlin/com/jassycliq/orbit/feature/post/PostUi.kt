@@ -18,8 +18,10 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -39,6 +41,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalUriHandler
 import com.jassycliq.orbit.core.designsystem.components.ErrorState
 import com.jassycliq.orbit.core.designsystem.components.LoadingState
+import com.jassycliq.orbit.core.designsystem.components.SavedCategoryDialog
 import com.jassycliq.orbit.core.designsystem.theme.Dimens
 import com.jassycliq.orbit.core.model.CommentNode
 import com.jassycliq.orbit.core.model.CommentRow
@@ -63,6 +66,23 @@ fun PostUi(state: PostState, modifier: Modifier = Modifier) {
             snackbar.showSnackbar(it)
             state.eventSink(PostEvent.MessageShown)
         }
+    }
+    // Apollo's "Saved!" toast carries a button to file the item under a category.
+    LaunchedEffect(state.savedPrompt) {
+        state.savedPrompt?.let { fullname ->
+            val result = snackbar.showSnackbar("Saved!", actionLabel = "Category", duration = SnackbarDuration.Short)
+            if (result == SnackbarResult.ActionPerformed) state.eventSink(PostEvent.PickCategory(fullname))
+            state.eventSink(PostEvent.SavedPromptShown)
+        }
+    }
+    state.categoryPicker?.let { fullname ->
+        SavedCategoryDialog(
+            categories = state.categories,
+            current = state.categoryOf[fullname],
+            onAssign = { state.eventSink(PostEvent.AssignCategory(fullname, it)) },
+            onDelete = { state.eventSink(PostEvent.DeleteCategory(it)) },
+            onDismiss = { state.eventSink(PostEvent.DismissCategoryPicker) },
+        )
     }
     val uriHandler = LocalUriHandler.current
     LaunchedEffect(state.externalUrl) {

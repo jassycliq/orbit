@@ -15,12 +15,19 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteItem
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffoldDefaults
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
+import androidx.compose.material3.adaptive.navigationsuite.rememberNavigationSuiteScaffoldState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import com.jassycliq.orbit.core.designsystem.components.AccountSwitcherSheet
+import com.jassycliq.orbit.core.designsystem.components.BarsVisibility
+import com.jassycliq.orbit.core.designsystem.components.LocalBarsVisibility
 import com.jassycliq.orbit.core.designsystem.components.LocalWindowAdaptiveInfo
 import com.jassycliq.orbit.feature.home.screen.HomeScreen
 import com.slack.circuit.codegen.annotations.CircuitInject
@@ -36,8 +43,18 @@ import dev.zacsweers.metro.AppScope
 fun HomeUi(state: HomeState, modifier: Modifier = Modifier) {
     val suiteType = NavigationSuiteScaffoldDefaults.navigationSuiteType(LocalWindowAdaptiveInfo.current)
     val tabStates = rememberSaveableStateHolder()
+    // Hide Bars on Scroll: feeds flip this while scrolling. Only the bottom bar hides; a rail has room.
+    val bars = remember { BarsVisibility() }
+    val suiteState = rememberNavigationSuiteScaffoldState()
+    val isBottomBar = suiteType == NavigationSuiteType.ShortNavigationBarCompact ||
+        suiteType == NavigationSuiteType.ShortNavigationBarMedium ||
+        suiteType == NavigationSuiteType.NavigationBar
+    val showBar = bars.visible || !isBottomBar
+    LaunchedEffect(showBar) { if (showBar) suiteState.show() else suiteState.hide() }
+    LaunchedEffect(state.selectedTab) { bars.visible = true }
     NavigationSuiteScaffold(
         navigationSuiteType = suiteType,
+        state = suiteState,
         modifier = modifier.fillMaxSize(),
         navigationItems = {
             HomeTab.entries.forEach { tab ->
@@ -84,11 +101,13 @@ fun HomeUi(state: HomeState, modifier: Modifier = Modifier) {
             )
         }
         val tab = state.selectedTab
-        tabStates.SaveableStateProvider(tab.name) {
-            CircuitContent(
-                screen = tab.screen,
-                onNavEvent = { state.eventSink(HomeEvent.ChildNavigation(it)) },
-            )
+        CompositionLocalProvider(LocalBarsVisibility provides bars) {
+            tabStates.SaveableStateProvider(tab.name) {
+                CircuitContent(
+                    screen = tab.screen,
+                    onNavEvent = { state.eventSink(HomeEvent.ChildNavigation(it)) },
+                )
+            }
         }
     }
 }
