@@ -117,6 +117,8 @@ import com.jassycliq.orbit.feature.settings.resources.settings_show_controls_whe
 import com.jassycliq.orbit.feature.settings.resources.settings_unmute_videos
 import com.jassycliq.orbit.feature.settings.resources.settings_loop_videos_with_audio
 import com.jassycliq.orbit.feature.settings.resources.settings_loop_videos_with_audio_summary
+import com.jassycliq.orbit.feature.settings.resources.settings_shared_video_surface
+import com.jassycliq.orbit.feature.settings.resources.settings_shared_video_surface_summary
 import com.jassycliq.orbit.feature.settings.resources.settings_smart_rotation_lock
 import com.jassycliq.orbit.feature.settings.resources.settings_smart_rotation_lock_summary
 import com.jassycliq.orbit.feature.settings.resources.settings_theme
@@ -278,6 +280,10 @@ fun settingItems(
             switchItem(Res.string.settings_open_youtube_in_app, appearance.openYouTubeInApp) { on -> editAppearance { it.copy(openYouTubeInApp = on) } },
             switchItem(Res.string.settings_smart_rotation_lock, appearance.smartRotationLock, Res.string.settings_smart_rotation_lock_summary) { on ->
                 editAppearance { it.copy(smartRotationLock = on) }
+            },
+            // Off until it's proven on real phones; then it becomes the only way and this switch goes.
+            switchItem(Res.string.settings_shared_video_surface, appearance.sharedVideoSurface, Res.string.settings_shared_video_surface_summary) { on ->
+                editAppearance { it.copy(sharedVideoSurface = on) }
             },
             // One cache for pictures, GIFs and videos everywhere in the app; the least recently used go first.
             sheetChoiceItem(Res.string.settings_media_cache_size, MediaCacheSize.entries, appearance.mediaCacheSize, { byteSizeLabel(it.bytes) }) { size ->

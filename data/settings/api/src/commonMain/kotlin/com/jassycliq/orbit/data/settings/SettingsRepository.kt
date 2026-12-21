@@ -97,6 +97,8 @@ data class AppearanceSettings(
     val mediaCacheSize: MediaCacheSize = MediaCacheSize.Default,
     /** Apollo's "Loop Videos with Audio"; GIFs and silent videos always loop. */
     val loopVideosWithAudio: Boolean = true,
+    /** Try-out: a video keeps one surface as it moves between the feed, the post and the viewer (see `:core:coil-media3`). */
+    val sharedVideoSurface: Boolean = false,
     /** Apollo's General › Other "Haptic Feedback": the taps felt on votes, swipe thresholds, long-presses and toggles. */
     val hapticFeedback: Boolean = true,
     /** Apollo's General › "Open Links in" (default the in-app browser). */

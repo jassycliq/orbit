@@ -7,14 +7,7 @@ import androidx.annotation.OptIn
 import androidx.media3.common.MediaItem
 import androidx.media3.common.TrackSelectionParameters
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.datasource.DataSource
-import androidx.media3.datasource.DefaultDataSource
-import androidx.media3.datasource.DefaultHttpDataSource
-import androidx.media3.datasource.cache.Cache
-import androidx.media3.datasource.cache.CacheDataSource
-import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.source.preload.PreCacheHelper
-import com.jassycliq.orbit.core.model.MediaLinks
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.SingleIn
@@ -28,23 +21,11 @@ import java.io.IOException
 @OptIn(UnstableApi::class)
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)
-internal class AndroidVideoEngine(private val context: Application, videoCache: VideoCache) : VideoEngine {
-    // RedGIFs signs its file links for the user agent that looked them up, so players and preloads send the same one.
-    private val network: DataSource.Factory by lazy {
-        DefaultDataSource.Factory(context, DefaultHttpDataSource.Factory().setUserAgent(MediaLinks.MEDIA_USER_AGENT))
-    }
-
-    // The app's one video cache, sized by the media cache setting (VideoCache); opens with the first video.
-    private val cache: Cache by lazy { videoCache.cache }
-
-    // A broken cache (disk full, file gone) must not break playback: those reads fall back to the network.
-    private val cached: DataSource.Factory by lazy {
-        CacheDataSource.Factory()
-            .setCache(cache)
-            .setUpstreamDataSourceFactory(network)
-            .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
-    }
-
+internal class AndroidVideoEngine(
+    private val context: Application,
+    private val streams: VideoStreams,
+    private val sharedSurface: SharedSurface,
+) : VideoEngine {
     private val queue = PreloadQueue()
     private val running = HashMap<String, Running>()
     private val main by lazy { Handler(Looper.getMainLooper()) }
@@ -61,7 +42,7 @@ internal class AndroidVideoEngine(private val context: Application, videoCache: 
             .setMaxVideoSize(PRELOAD_MAX_SIDE, PRELOAD_MAX_SIDE)
             .setForceHighestSupportedBitrate(true)
             .build()
-        PreCacheHelper.Factory(context, cache, network, Looper.getMainLooper()).setTrackSelectionParameters(oneQuality).setListener(
+        PreCacheHelper.Factory(context, streams.cache, streams.network, Looper.getMainLooper()).setTrackSelectionParameters(oneQuality).setListener(
             object : PreCacheHelper.Listener {
                 override fun onPreCacheCompleted(mediaItem: MediaItem) = done(mediaItem)
                 override fun onPrepareError(mediaItem: MediaItem, error: IOException) = done(mediaItem)
@@ -71,7 +52,7 @@ internal class AndroidVideoEngine(private val context: Application, videoCache: 
     }
 
     override fun createPlayer(source: VideoSource, loop: Boolean, muted: Boolean, startPositionMs: Long): VideoPlayer =
-        ExoVideoPlayer(context, DefaultMediaSourceFactory(context).setDataSourceFactory(cached), source, loop, muted, startPositionMs)
+        ExoVideoPlayer(context, streams.newMediaSources(), source, loop, muted, startPositionMs, sharedSurface = sharedSurface.enabled.value)
 
     override fun preload(source: VideoSource, startPositionMs: Long): VideoPreload =
         queue.enqueue(source.key) { finished ->

@@ -112,7 +112,10 @@ and fast tests. Read README.md for the module map.
   (`rememberSharedVideoPlayer`, `InlineVideo`), never its own. The playing video itself flies between a row and the
   viewer: any poster that can fly takes `Modifier.videoInFlight(media)` (null while blurred). Rows call
   `PreloadVideo(media)` when autoplay is allowed, and whatever opens the viewer takes `Modifier.warmVideoOnPress(media)`,
-  so the player is ready by the tap.
+  so the player is ready by the tap. Settings › Media › Shared video surface (off by default, on trial) gives each
+  player one lasting surface (`PlayerStage`, `:core:coil-media3`) behind the same `VideoPlayer.Surface`, and reads
+  stills through the video cache. Image loader components go in OrbitApp's one `components {}` block: Coil keeps
+  only the last block.
 - Adaptive: read `LocalWindowAdaptiveInfo` (provided in `OrbitApp`) and feed `calculatePaneScaffoldDirective`.
 - Behavior target: Apollo's UX, catalogued in the project's apollo-behaviors checklist (gestures, media viewer,
   comments). Don't copy Apollo's assets or visual design.

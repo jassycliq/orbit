@@ -37,6 +37,7 @@ import com.jassycliq.orbit.core.media.LocalRotationRequests
 import com.jassycliq.orbit.core.media.SharedVideoPlayers
 import com.jassycliq.orbit.core.media.RotationRequests
 import com.jassycliq.orbit.core.media.SmartRotationLock
+import com.jassycliq.orbit.core.media.VideoStillComponents
 import com.jassycliq.orbit.core.media.rememberLinkHandoff
 import com.jassycliq.orbit.data.applock.AppLock
 import com.jassycliq.orbit.data.settings.AppearanceSettings
@@ -70,12 +71,21 @@ class OrbitApp(
     private val appLock: AppLock,
     private val permissions: Permissions,
     private val imageDiskCache: ImageDiskCache,
+    private val videoStills: VideoStillComponents,
 ) {
     @Composable
     operator fun invoke(root: Screen = HomeScreen, onRootPop: () -> Unit = {}) {
         // One image loader for every picture, GIF and poster, caching to disk within the media cache setting.
         setSingletonImageLoaderFactory { context ->
-            ImageLoader.Builder(context).crossfade(true).diskCache(imageDiskCache).animatedImages().videoFrames().build()
+            ImageLoader.Builder(context)
+                .crossfade(true)
+                .diskCache(imageDiskCache)
+                .components {
+                    animatedImages()
+                    videoFrames()
+                    videoStills.addTo(this)
+                }
+                .build()
         }
         val appearance by settings.appearance.collectAsState(AppearanceSettings())
         val dark = when (appearance.themeMode) {

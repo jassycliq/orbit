@@ -26,6 +26,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.ui.compose.modifiers.resizeWithContentScale
 import androidx.media3.ui.compose.state.rememberPresentationState
+import com.jassycliq.orbit.core.coil.media3.PlayerStage
 
 actual val inlineVideoSupported: Boolean = true
 
@@ -37,6 +38,7 @@ internal class ExoVideoPlayer(
     loop: Boolean,
     muted: Boolean,
     startPositionMs: Long,
+    sharedSurface: Boolean = false,
 ) : VideoPlayer() {
 
     private val listener = object : Player.Listener {
@@ -90,6 +92,15 @@ internal class ExoVideoPlayer(
         exo.setAudioAttributes(MOVIE_AUDIO, !muted)
         exo.playWhenReady = false
         exo.addListener(listener)
+    }
+
+    /**
+     * The player's one lasting surface when the shared surface is on; null draws in a view of its own per place.
+     * Built before prepare(), so a player warmed by a press decodes its first frame before any view shows it.
+     */
+    private val stage: PlayerStage? = if (sharedSurface) PlayerStage(exo).also { it.onPictureLeaving = ::leaveView } else null
+
+    init {
         exo.prepare()
     }
 
@@ -131,17 +142,31 @@ internal class ExoVideoPlayer(
     }
 
     override fun captureFrame(): ImageBitmap? {
+        if (stage != null) return stage.snapshot(STILL_MAX_SIDE.toInt())?.asImageBitmap()
         val view = surface?.takeIf { surfaceHasFrame && it.isAvailable && it.width > 0 && it.height > 0 } ?: return null
         // Copied at once on the render thread; capped, as it only stands in for a moment.
         val scale = (STILL_MAX_SIDE / maxOf(view.width, view.height)).coerceAtMost(1f)
         return view.getBitmap((view.width * scale).toInt().coerceAtLeast(1), (view.height * scale).toInt().coerceAtLeast(1))?.asImageBitmap()
     }
 
+    @Composable
+    override fun Surface(modifier: Modifier, contentScale: ContentScale, onDrawingChange: (Boolean) -> Unit) {
+        if (stage != null) StageSurface(stage, modifier, contentScale, onDrawingChange) else ViewSurface(modifier, contentScale, onDrawingChange)
+    }
+
+    @Composable
+    private fun StageSurface(stage: PlayerStage, modifier: Modifier, contentScale: ContentScale, onDrawingChange: (Boolean) -> Unit) {
+        val currentOnDrawingChange by rememberUpdatedState(onDrawingChange)
+        stage.Content(modifier, contentScale, onShowing = { currentOnDrawingChange(it) })
+        // A place that's gone hears nothing more from the stage.
+        DisposableEffect(stage) { onDispose { currentOnDrawingChange(false) } }
+    }
+
     // Media3's ContentFrame, with two differences: no shutter, which cuts away (VideoSurface dissolves its own), and
     // a view that says when it's leaving, so its last frame can stand in while the next view starts. TextureView, not
     // SurfaceView: the frame has to clip, scale (pinch zoom) and scroll inside lazy lists.
     @Composable
-    override fun Surface(modifier: Modifier, contentScale: ContentScale, onDrawingChange: (Boolean) -> Unit) {
+    private fun ViewSurface(modifier: Modifier, contentScale: ContentScale, onDrawingChange: (Boolean) -> Unit) {
         val currentOnDrawingChange by rememberUpdatedState(onDrawingChange)
         val presentation = rememberPresentationState(exo)
         AndroidView(
@@ -165,6 +190,7 @@ internal class ExoVideoPlayer(
 
     override fun release() {
         exo.removeListener(listener)
+        stage?.close()
         exo.release()
     }
 

@@ -73,6 +73,23 @@ class PlayerStageTest {
         assertFalse(stage.hasFrame)
     }
 
+    // The caller takes a last frame here, so it has to come before the view is gone and only for the place on show.
+    @Test
+    fun aPlaceSaysWhenThePictureLeavesIt() {
+        var leaving = 0
+        stage.onPictureLeaving = { leaving++ }
+        val row = place().apply { join() }
+        val viewer = place().apply { join() }
+        assertEquals("Moved to the viewer", 1, leaving)
+        window.removeView(viewer)
+        assertEquals("The viewer's view left the window", 2, leaving)
+        viewer.leave()
+        assertEquals("Said once per move", 2, leaving)
+        window.removeView(row)
+        assertEquals("Back in the row, then gone with it", 3, leaving)
+        assertNull("Nothing drawn, nothing to copy", stage.snapshot(maxSide = 100))
+    }
+
     @Test
     fun closingLetsGoOfEverything() {
         val row = place().apply { join() }
