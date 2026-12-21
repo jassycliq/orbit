@@ -1,0 +1,33 @@
+# Apollo's navigation pans: swipe right anywhere on a screen to go back, left to go forward to the screen you
+# just left, and slide along the tab bar to switch tabs. Signed out, no network needed.
+appId: com.jassycliq.orbit
+name: Full-width back and forward swipes, tab bar swipe
+tags:
+  - smoke
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "Settings"
+    timeout: 60000
+- tapOn: "Settings"
+- tapOn: "Gestures"
+- assertVisible: "Disable navigation gestures"
+# Swipe right across the middle of the page: back to the settings list.
+- swipe:
+    start: 15%, 55%
+    end: 90%, 55%
+    duration: 500
+- assertVisible: "API keys"
+# Swipe left: forward to the page just left.
+- swipe:
+    start: 85%, 55%
+    end: 10%, 55%
+    duration: 500
+- assertVisible: "Disable navigation gestures"
+# Slide along the tab bar from Settings (last item) to Posts (first item).
+- swipe:
+    start: 90%, 97%
+    end: 10%, 97%
+    duration: 800
+- assertVisible: "Home"

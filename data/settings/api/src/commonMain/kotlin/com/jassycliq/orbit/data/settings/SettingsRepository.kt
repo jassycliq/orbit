@@ -63,6 +63,15 @@ data class AppearanceSettings(
     val showMediaProgress: Boolean = true,
     /** Apollo's Gestures › "Long Swipe Trigger Point". */
     val longSwipeTrigger: LongSwipeTrigger = LongSwipeTrigger.Normal,
+    /**
+     * Apollo's Gestures › "Disable Left Swipes": rows drop their left (rightward-drag) actions, so a rightward
+     * swipe anywhere goes back instead.
+     */
+    val disableLeftSwipes: Boolean = false,
+    /** Apollo's "Disable Right Swipes": rows drop their right actions, so a leftward swipe anywhere goes forward. */
+    val disableRightSwipes: Boolean = false,
+    /** Apollo's "Disable Navigation Gestures": no full-width back/forward swipes; system back still works. */
+    val disableNavigationGestures: Boolean = false,
     /** Apollo's "Open Videos in YouTube App": YouTube links hand off to the YouTube app instead of the browser. */
     val openYouTubeInApp: Boolean = true,
     /**

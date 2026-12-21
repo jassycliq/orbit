@@ -36,6 +36,7 @@
     <!-- Shared labels used by many screens -->
     <string name="action_cancel">Cancel</string>
     <string name="action_back">Back</string>
+    <string name="action_scroll_to_top">Scroll to top</string>
     <string name="action_close">Close</string>
     <string name="action_send">Send</string>
     <string name="action_retry">Retry</string>

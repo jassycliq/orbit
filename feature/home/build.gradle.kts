@@ -14,5 +14,7 @@ kotlin {
         implementation(project(":feature:account:screen"))
         implementation(project(":feature:settings:screen"))
         implementation(libs.compose.material3.navigationSuite)
+        // SlideOverNavDecoration: full-width back/forward swipes on each tab's stack.
+        implementation(libs.circuitx.gestureNavigation)
     }
 }

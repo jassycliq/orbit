@@ -66,6 +66,12 @@ import com.jassycliq.orbit.feature.settings.resources.settings_filtered_keywords
 import com.jassycliq.orbit.feature.settings.resources.settings_filtered_subreddits
 import com.jassycliq.orbit.feature.settings.resources.settings_filtered_subreddits_hint
 import com.jassycliq.orbit.feature.settings.resources.settings_haptic_feedback
+import com.jassycliq.orbit.feature.settings.resources.settings_disable_left_swipes
+import com.jassycliq.orbit.feature.settings.resources.settings_disable_left_swipes_summary
+import com.jassycliq.orbit.feature.settings.resources.settings_disable_right_swipes
+import com.jassycliq.orbit.feature.settings.resources.settings_disable_right_swipes_summary
+import com.jassycliq.orbit.feature.settings.resources.settings_disable_nav_gestures
+import com.jassycliq.orbit.feature.settings.resources.settings_disable_nav_gestures_summary
 import com.jassycliq.orbit.feature.settings.resources.settings_hide_bars_on_scroll
 import com.jassycliq.orbit.feature.settings.resources.settings_highlight_new_comments
 import com.jassycliq.orbit.feature.settings.resources.settings_jump_goes_to
@@ -235,6 +241,15 @@ fun settingItems(
         SettingsCategory.Gestures -> listOf(
             choiceItem(Res.string.long_swipe_trigger, LongSwipeTrigger.entries, appearance.longSwipeTrigger, { stringResource(it.labelRes) }) { trigger ->
                 editAppearance { it.copy(longSwipeTrigger = trigger) }
+            },
+            switchItem(Res.string.settings_disable_left_swipes, appearance.disableLeftSwipes, Res.string.settings_disable_left_swipes_summary) { on ->
+                editAppearance { it.copy(disableLeftSwipes = on) }
+            },
+            switchItem(Res.string.settings_disable_right_swipes, appearance.disableRightSwipes, Res.string.settings_disable_right_swipes_summary) { on ->
+                editAppearance { it.copy(disableRightSwipes = on) }
+            },
+            switchItem(Res.string.settings_disable_nav_gestures, appearance.disableNavigationGestures, Res.string.settings_disable_nav_gestures_summary) { on ->
+                editAppearance { it.copy(disableNavigationGestures = on) }
             },
         )
         // Apollo's Filters & Blocks: keywords hide matching posts everywhere; subreddits drop out of All and Popular.

@@ -8,6 +8,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.unit.dp
 import com.jassycliq.orbit.core.model.CommentSort
 import com.jassycliq.orbit.core.navigation.OrbitBackHandler
+import com.jassycliq.orbit.core.designsystem.components.ScrollToTopEffect
 import com.jassycliq.orbit.core.designsystem.components.ReportDialog
 import com.jassycliq.orbit.core.designsystem.components.SelectTextSheet
 import com.jassycliq.orbit.core.designsystem.components.ShareAsImageSheet
@@ -88,6 +89,8 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 fun PostUi(state: PostState, modifier: Modifier = Modifier) {
     val listState = rememberLazyListState()
+    // Re-tapping the tab or tapping the top bar scrolls this list to the top (and back).
+    ScrollToTopEffect(listState)
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
     val scrollBehavior = rememberOrbitTopBarScroll(OrbitTopBarScroll.EnterAlways)

@@ -12,6 +12,12 @@
     <string name="long_swipe_short">Short</string>
     <string name="long_swipe_normal">Normal</string>
     <string name="long_swipe_far">Far</string>
+    <string name="settings_disable_left_swipes">Disable left swipes</string>
+    <string name="settings_disable_left_swipes_summary">Swiping right anywhere goes back instead of voting</string>
+    <string name="settings_disable_right_swipes">Disable right swipes</string>
+    <string name="settings_disable_right_swipes_summary">Swiping left anywhere goes forward instead of a row's right-side actions</string>
+    <string name="settings_disable_nav_gestures">Disable navigation gestures</string>
+    <string name="settings_disable_nav_gestures_summary">No full-screen back and forward swipes; system back still works</string>
     <string name="settings_open_youtube_in_app">Open videos in YouTube app</string>
     <string name="settings_smart_rotation_lock">Smart rotation lock</string>
     <string name="settings_smart_rotation_lock_summary">Keeps phones in portrait, except in the media viewer</string>

@@ -15,6 +15,8 @@ kotlin {
         api(libs.coil.compose)
         // Shared element transitions: the root layout and the Navigation scope come from Circuit.
         implementation(libs.circuit.sharedelements)
+        // RecordLifecycle: scroll-to-top follows the screen on show.
+        implementation(libs.circuit.foundation)
     }
 }
 
