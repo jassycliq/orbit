@@ -286,7 +286,7 @@ internal class LemmyContentRepository(
 
     override suspend fun setSubscribed(name: String, subscribed: Boolean) {
         val id = communityResponse(name).obj("community_view")?.obj("community")?.long("id")
-            ?: throw LemmyApiException(404, "couldnt_find_community")
+            ?: throw api.failure(404, "couldnt_find_community")
         api.write("/community/follow", buildJsonObject { put("community_id", id); put("follow", subscribed) })
     }
 
