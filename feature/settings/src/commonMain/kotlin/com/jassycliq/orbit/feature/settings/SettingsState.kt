@@ -1,16 +1,15 @@
 package com.jassycliq.orbit.feature.settings
 
-import com.jassycliq.orbit.data.settings.AppearanceSettings
-import com.jassycliq.orbit.data.settings.CommentSettings
-import com.jassycliq.orbit.data.settings.FeedSettings
 import com.slack.circuit.runtime.CircuitUiState
+import com.slack.circuit.runtime.screen.Screen
 
+/** The Settings tab's category list. */
 data class SettingsState(
-    val appearance: AppearanceSettings,
-    val comments: CommentSettings,
-    val feed: FeedSettings,
     val redditKeyConfigured: Boolean,
-    /** Whether the platform has wallpaper (Material You) colors, so the switch is worth showing. */
-    val dynamicColorAvailable: Boolean = false,
+    /**
+     * The page open in the detail pane beside the list on wide windows (an [inPane][com.jassycliq.orbit.feature.settings.screen.SettingsCategoryScreen.inPane]
+     * screen), or null for the default one. Phones push pages instead and leave this null.
+     */
+    val selected: Screen? = null,
     val eventSink: (SettingsEvent) -> Unit,
 ) : CircuitUiState
