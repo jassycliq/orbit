@@ -25,6 +25,7 @@ import com.jassycliq.orbit.core.model.FeedTarget
 import com.jassycliq.orbit.core.model.Multireddit
 import com.jassycliq.orbit.core.model.FeedFilters
 import com.jassycliq.orbit.core.model.FeedSort
+import com.jassycliq.orbit.core.model.FeedSortChoice
 import com.jassycliq.orbit.core.model.Post
 import com.jassycliq.orbit.core.model.ReadMarking
 import com.jassycliq.orbit.core.model.SourceRequirement
@@ -93,8 +94,11 @@ class FeedPresenter(
     @Composable
     override fun present(): FeedState {
         val capabilities by source.capabilities.collectAsState()
-        val appearance by settings.appearance.collectAsState(AppearanceSettings())
-        val feedSettings by settings.feed.collectAsState(FeedSettings())
+        val savedAppearance by settings.appearance.collectAsState(AppearanceSettings())
+        // Null until read: the feed's first sort depends on them, and loading with a placeholder would load twice.
+        val loadedFeedSettings: FeedSettings? by settings.feed.collectAsRetainedState(null)
+        val feedSettings = loadedFeedSettings ?: FeedSettings()
+        val rememberedSorts: Map<String, FeedSortChoice>? by communityPrefs.sorts.collectAsRetainedState(null)
         // Adding keys in Settings › API keys reloads the feed on the way back. Retained so coming back to the
         // feed starts from the keys it loaded with instead of null, which would look like a change and reload.
         val credentials by settings.credentials.collectAsRetainedState(null)
@@ -107,8 +111,17 @@ class FeedPresenter(
         // Switching accounts reloads from page 1 (subscriptions, votes and hidden posts are per account).
         val accounts by auth.accounts.collectAsState()
         val activeAccount = accounts.active
-        var sort by rememberSaveable { mutableStateOf(if (screen.subreddit == null) FeedSort.Best else FeedSort.Hot) }
-        var timeRange by rememberSaveable { mutableStateOf<TimeRange?>(null) }
+        val feedKey = FeedSettings.feedKey(screen.subreddit)
+        // The sort the feed opens on (remembered for this feed, else the default posts sort), fixed once settings are
+        // read; a sort picked here replaces it.
+        val sortsReady = loadedFeedSettings != null && rememberedSorts != null
+        val openingSort by rememberRetained(sortsReady) {
+            val remembered = rememberedSorts?.get(feedKey)?.takeIf { feedSettings.rememberSubredditSort }
+            mutableStateOf(if (sortsReady) FeedSortChoice.initial(remembered, feedSettings.defaultSort, capabilities.feedSorts) else null)
+        }
+        var pickedSort by rememberSaveable { mutableStateOf<FeedSort?>(null) }
+        var pickedRange by rememberSaveable { mutableStateOf<TimeRange?>(null) }
+        val sortChoice = pickedSort?.let { FeedSortChoice(it, pickedRange) } ?: openingSort
         // The loaded pages are retained: the feed leaves composition whenever something covers it (the media
         // viewer, the composer, another tab) and must come back with the same posts, not reload from page 1.
         var reloadKey by rememberRetained { mutableIntStateOf(0) }
@@ -172,12 +185,22 @@ class FeedPresenter(
 
         // Auto Hide Read Posts: read posts are dropped whenever a page loads (not while you read, so a post
         // marked read on scroll doesn't vanish under your thumb).
+        // "Disable in Subreddits" leaves single communities alone; Home, Popular, All and multireddits still hide.
+        val autoHides = feedSettings.autoHideRead && !(feedSettings.autoHideReadOffInSubreddits && singleCommunity != null)
         fun autoHide(page: List<Post>) {
-            if (feedSettings.autoHideRead) hide(ReadMarking.readPosts(page, latestReadIds), announce = false)
+            if (autoHides) hide(ReadMarking.readPosts(page, latestReadIds), announce = false)
         }
 
+        // "Blur NSFW" follows the account's own preference where the source shares it.
+        var accountBlur by rememberRetained { mutableStateOf<Boolean?>(null) }
+        val followAccountBlur = savedAppearance.nsfwBlurFollowsAccount && signedIn
+        scope.LaunchedEffect(followAccountBlur, activeAccount, credentials, onError = { accountBlur = null }) {
+            accountBlur = if (followAccountBlur) source.accountBlursNsfw() else null
+        }
+        val appearance = accountBlur?.takeIf { followAccountBlur }?.let { savedAppearance.copy(blurNsfw = it) } ?: savedAppearance
+
         // Page 1 loads once per key; returning to the feed with the same key keeps what's already loaded.
-        val loadKey = FeedLoadKey(sort, timeRange, reloadKey, activeAccount, credentials)
+        val loadKey = FeedLoadKey(sortChoice, reloadKey, activeAccount, credentials)
         scope.LaunchedEffect(
             loadKey,
             onError = {
@@ -189,10 +212,11 @@ class FeedPresenter(
             },
         ) {
             // Settings haven't been read yet: the first real value is moments away, so load once with it.
-            if (loadKey.credentials == null || loadedKey == loadKey) return@LaunchedEffect
+            val choice = loadKey.sort
+            if (loadKey.credentials == null || choice == null || loadedKey == loadKey) return@LaunchedEffect
             error = null
             missingKeyFor = null
-            val page = source.feed(screen.subreddit, sort, timeRange, after = null)
+            val page = source.feed(screen.subreddit, choice.sort, choice.timeRange, after = null)
             posts = page.items
             autoHide(page.items)
             after = page.after
@@ -213,7 +237,8 @@ class FeedPresenter(
                     appending = false
                 },
             ) {
-                val page = source.feed(screen.subreddit, sort, timeRange, after = cursor)
+                val choice = sortChoice ?: return@launch
+                val page = source.feed(screen.subreddit, choice.sort, choice.timeRange, after = cursor)
                 val known = posts.mapTo(HashSet()) { it.id }
                 val fresh = page.items.filter { it.id !in known }
                 posts = posts + fresh
@@ -258,7 +283,6 @@ class FeedPresenter(
             .filter { it.id !in hiddenIds && !filters.hides(it, screen.subreddit) && !CommunityList.excludes(it, screen.subreddit, subscribedNames) }
             .map(::current)
         val singleSubreddit = singleCommunity
-        val feedKey = FeedSettings.feedKey(screen.subreddit)
         val selectedPost = selected?.let { id -> visible.firstOrNull { it.id == id } }?.let { PostScreen(it.id, it.subreddit) }
 
         return FeedState(
@@ -269,8 +293,8 @@ class FeedPresenter(
                 "popular" -> stringResource(Res.string.feed_title_popular)
                 else -> "r/$sub"
             },
-            sort = sort,
-            timeRange = timeRange,
+            sort = (sortChoice ?: FeedSortChoice.Default).sort,
+            timeRange = sortChoice?.timeRange,
             posts = visible,
             isLoading = loading,
             isRefreshing = refreshing,
@@ -313,14 +337,20 @@ class FeedPresenter(
                 is FeedEvent.ChangeSort -> {
                     loading = true
                     posts = emptyList()
-                    sort = event.sort
-                    timeRange = event.timeRange
+                    pickedSort = event.sort
+                    pickedRange = event.timeRange
+                    if (feedSettings.rememberSubredditSort) {
+                        scope.launch { communityPrefs.rememberSort(feedKey, FeedSortChoice(event.sort, event.timeRange)) }
+                    }
                 }
                 is FeedEvent.OpenPost ->
                     if (event.inline) selected = event.post.id else navigator.goTo(PostScreen(event.post.id, event.post.subreddit))
                 FeedEvent.ClosePostPane -> selected = null
                 is FeedEvent.OpenMedia ->
-                    event.post.media.toViewerScreen(event.index, event.post.id)?.let { navigator.goTo(it) }
+                    // Only the first image flies from its tile; a later mosaic tile opens without the flight.
+                    event.post.media.toViewerScreen(event.index, event.post.id)
+                        ?.let { if (event.index == 0) it else it.copy(fromPostMedia = false) }
+                        ?.let { navigator.goTo(it) }
                 is FeedEvent.OpenSubreddit -> navigator.goTo(FeedScreen(event.name))
                 is FeedEvent.Vote -> mutate(
                     event.post,
@@ -447,8 +477,7 @@ class FeedPresenter(
 
 /** What page 1 of the feed was loaded for; a new key (sort, refresh, account, keys or source) loads it again. */
 private data class FeedLoadKey(
-    val sort: FeedSort,
-    val timeRange: TimeRange?,
+    val sort: FeedSortChoice?,
     val reload: Int,
     val account: String?,
     val credentials: ApiCredentials?,

@@ -7,6 +7,7 @@ import com.jassycliq.orbit.core.model.CommentSort
 import com.jassycliq.orbit.core.model.CommentSortMemory
 import com.jassycliq.orbit.core.model.CommentsTheme
 import com.jassycliq.orbit.core.model.FeedFilters
+import com.jassycliq.orbit.core.model.FeedSortChoice
 import com.jassycliq.orbit.core.model.JumpHorizontal
 import com.jassycliq.orbit.core.model.JumpMode
 import com.jassycliq.orbit.core.model.JumpVertical
@@ -17,6 +18,12 @@ enum class ThemeMode { System, Light, Dark }
 
 /** Apollo's two feed styles: big cards with inline media, or dense rows with a thumbnail. */
 enum class PostLayout { Large, Compact }
+
+/** Apollo's Compact Posts "Thumbnail Size". */
+enum class ThumbnailSize { Small, Large }
+
+/** Which side of a compact row something sits on (thumbnail, vote buttons). */
+enum class RowSide { Left, Right }
 
 data class AppearanceSettings(
     val themeMode: ThemeMode = ThemeMode.Dark,
@@ -30,7 +37,22 @@ data class AppearanceSettings(
     /** Apollo's separate Comments Theme: the colors of the comment depth rails. */
     val commentsTheme: CommentsTheme = CommentsTheme.Spectrum,
     val postLayout: PostLayout = PostLayout.Large,
+    /** Apollo's Compact Posts "Thumbnail Size" (default Small). */
+    val compactThumbnailSize: ThumbnailSize = ThumbnailSize.Small,
+    /** Apollo's Compact Posts "Thumbnail Position" (default Left). */
+    val compactThumbnailSide: RowSide = RowSide.Left,
+    /** Compact rows show a text icon in the thumbnail spot for self posts. */
+    val compactSelfThumbnails: Boolean = false,
+    /** Compact rows show up/down vote buttons beside the post. */
+    val compactVoteButtons: Boolean = false,
+    /** Which side the compact vote buttons sit on (default Right). */
+    val compactVoteSide: RowSide = RowSide.Right,
     val blurNsfw: Boolean = true,
+    /**
+     * NSFW blur follows the signed-in account's own preference where the source shares it; [blurNsfw] applies
+     * signed out and on sources that don't.
+     */
+    val nsfwBlurFollowsAccount: Boolean = true,
     val blurSpoilers: Boolean = true,
     /**
      * Apollo's "Autoplay GIFs/Videos" (default Always): the most visible feed video and the comments-page
@@ -60,6 +82,12 @@ data class FeedSettings(
     val showHideReadButton: Boolean = false,
     /** "Auto Hide Read Posts": read posts are left out whenever a feed loads or refreshes. */
     val autoHideRead: Boolean = false,
+    /** Auto Hide Read's "Disable in Subreddits": only Home, Popular, All and multireddits auto-hide. */
+    val autoHideReadOffInSubreddits: Boolean = false,
+    /** Apollo's General › Posts "Default Sort" (Best); a source without it uses its first sort. */
+    val defaultSort: FeedSortChoice = FeedSortChoice.Default,
+    /** "Remember Subreddit Sort": each feed reopens on the sort you last picked there. */
+    val rememberSubredditSort: Boolean = false,
     /** "Hide Bars on Scroll": the top bar and the tab bar slide away while scrolling down. */
     val hideBarsOnScroll: Boolean = true,
     /** Apollo's General › Posts "Upvote on Save": saving a post or comment also upvotes it. */

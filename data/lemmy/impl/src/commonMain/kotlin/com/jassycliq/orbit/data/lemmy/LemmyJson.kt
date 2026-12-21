@@ -63,6 +63,8 @@ internal class LemmyJson(private val baseUrl: String) {
             isSaved = view.bool("saved") == true,
             thumbnailUrl = thumbnail,
             media = media(url, post.str("url_content_type") ?: contentTypeOf(post.str("post_type")), thumbnail),
+            upvoteRatio = upvoteRatio(counts?.long("upvotes"), counts?.long("downvotes")),
+            editedUtcSeconds = post.str("updated")?.let(::epochSeconds)?.takeIf { it > 0 },
         )
     }
 
@@ -321,6 +323,13 @@ internal class LemmyJson(private val baseUrl: String) {
 
         fun hostOf(url: String): String? =
             url.substringAfter("://", "").substringBefore('/').substringBefore('?').lowercase().takeIf { it.isNotEmpty() }
+
+        /** Lemmy and PieFed send vote counts rather than Reddit's ratio; null when nobody has voted. */
+        fun upvoteRatio(upvotes: Long?, downvotes: Long?): Float? {
+            val up = upvotes ?: return null
+            val total = up + (downvotes ?: 0)
+            return if (total > 0) up.toFloat() / total else null
+        }
 
         /** Lemmy's timestamps are ISO-8601; older servers leave off the `Z`. */
         @OptIn(ExperimentalTime::class)

@@ -12,6 +12,7 @@ import com.jassycliq.orbit.core.coroutines.OrbitDispatchers
 import com.jassycliq.orbit.core.model.ApiCredentials
 import com.jassycliq.orbit.core.model.AutoplayMode
 import com.jassycliq.orbit.core.model.FeedFilters
+import com.jassycliq.orbit.core.model.FeedSortChoice
 import com.jassycliq.orbit.core.model.JumpHorizontal
 import com.jassycliq.orbit.core.model.JumpMode
 import com.jassycliq.orbit.core.model.JumpVertical
@@ -68,7 +69,13 @@ internal class DataStoreSettingsRepository(
         return AppearanceSettings(
             themeMode = enumOrNull<ThemeMode>(this[THEME_MODE]) ?: d.themeMode,
             postLayout = enumOrNull<PostLayout>(this[POST_LAYOUT]) ?: d.postLayout,
+            compactThumbnailSize = enumOrNull<ThumbnailSize>(this[COMPACT_THUMB_SIZE]) ?: d.compactThumbnailSize,
+            compactThumbnailSide = enumOrNull<RowSide>(this[COMPACT_THUMB_SIDE]) ?: d.compactThumbnailSide,
+            compactSelfThumbnails = this[COMPACT_SELF_THUMBS] ?: d.compactSelfThumbnails,
+            compactVoteButtons = this[COMPACT_VOTES] ?: d.compactVoteButtons,
+            compactVoteSide = enumOrNull<RowSide>(this[COMPACT_VOTE_SIDE]) ?: d.compactVoteSide,
             blurNsfw = this[BLUR_NSFW] ?: d.blurNsfw,
+            nsfwBlurFollowsAccount = this[NSFW_BLUR_FOLLOWS_ACCOUNT] ?: d.nsfwBlurFollowsAccount,
             blurSpoilers = this[BLUR_SPOILERS] ?: d.blurSpoilers,
             // Before Wi-Fi Only existed autoplay was an on/off switch; an old "off" reads as Never.
             autoplayMedia = enumOrNull<AutoplayMode>(this[AUTOPLAY_MODE])
@@ -113,6 +120,9 @@ internal class DataStoreSettingsRepository(
             prefs[MARK_READ_ON_SCROLL] = next.markReadOnScroll
             prefs[SHOW_HIDE_READ_BUTTON] = next.showHideReadButton
             prefs[AUTO_HIDE_READ] = next.autoHideRead
+            prefs[AUTO_HIDE_READ_OFF_IN_SUBS] = next.autoHideReadOffInSubreddits
+            prefs[DEFAULT_SORT] = next.defaultSort.encode()
+            prefs[REMEMBER_SUBREDDIT_SORT] = next.rememberSubredditSort
             prefs[HIDE_BARS_ON_SCROLL] = next.hideBarsOnScroll
             prefs[UPVOTE_ON_SAVE] = next.upvoteOnSave
             prefs[LAYOUT_BY_FEED] = next.layoutByFeed.mapTo(HashSet()) { (feed, layout) -> "$feed=${layout.name}" }
@@ -128,6 +138,9 @@ internal class DataStoreSettingsRepository(
             markReadOnScroll = this[MARK_READ_ON_SCROLL] ?: d.markReadOnScroll,
             showHideReadButton = this[SHOW_HIDE_READ_BUTTON] ?: d.showHideReadButton,
             autoHideRead = this[AUTO_HIDE_READ] ?: d.autoHideRead,
+            autoHideReadOffInSubreddits = this[AUTO_HIDE_READ_OFF_IN_SUBS] ?: d.autoHideReadOffInSubreddits,
+            defaultSort = FeedSortChoice.decode(this[DEFAULT_SORT]) ?: d.defaultSort,
+            rememberSubredditSort = this[REMEMBER_SUBREDDIT_SORT] ?: d.rememberSubredditSort,
             hideBarsOnScroll = this[HIDE_BARS_ON_SCROLL] ?: d.hideBarsOnScroll,
             upvoteOnSave = this[UPVOTE_ON_SAVE] ?: d.upvoteOnSave,
             layoutByFeed = this[LAYOUT_BY_FEED].orEmpty().mapNotNull { entry ->
@@ -181,7 +194,13 @@ internal class DataStoreSettingsRepository(
             val next = transform(current)
             prefs[THEME_MODE] = next.themeMode.name
             prefs[POST_LAYOUT] = next.postLayout.name
+            prefs[COMPACT_THUMB_SIZE] = next.compactThumbnailSize.name
+            prefs[COMPACT_THUMB_SIDE] = next.compactThumbnailSide.name
+            prefs[COMPACT_SELF_THUMBS] = next.compactSelfThumbnails
+            prefs[COMPACT_VOTES] = next.compactVoteButtons
+            prefs[COMPACT_VOTE_SIDE] = next.compactVoteSide.name
             prefs[BLUR_NSFW] = next.blurNsfw
+            prefs[NSFW_BLUR_FOLLOWS_ACCOUNT] = next.nsfwBlurFollowsAccount
             prefs[BLUR_SPOILERS] = next.blurSpoilers
             prefs[AUTOPLAY_MODE] = next.autoplayMedia.name
             prefs.remove(AUTOPLAY_MEDIA)
@@ -212,6 +231,12 @@ internal class DataStoreSettingsRepository(
         val POST_LAYOUT = stringPreferencesKey("post_layout")
         val BLUR_NSFW = booleanPreferencesKey("blur_nsfw")
         val BLUR_SPOILERS = booleanPreferencesKey("blur_spoilers")
+        val NSFW_BLUR_FOLLOWS_ACCOUNT = booleanPreferencesKey("nsfw_blur_follows_account")
+        val COMPACT_THUMB_SIZE = stringPreferencesKey("compact_thumbnail_size")
+        val COMPACT_THUMB_SIDE = stringPreferencesKey("compact_thumbnail_side")
+        val COMPACT_SELF_THUMBS = booleanPreferencesKey("compact_self_thumbnails")
+        val COMPACT_VOTES = booleanPreferencesKey("compact_vote_buttons")
+        val COMPACT_VOTE_SIDE = stringPreferencesKey("compact_vote_side")
         /** Legacy on/off autoplay switch, migrated to [AUTOPLAY_MODE] on the next appearance write. */
         val AUTOPLAY_MEDIA = booleanPreferencesKey("autoplay_media")
         val AUTOPLAY_MODE = stringPreferencesKey("autoplay_mode")
@@ -239,6 +264,9 @@ internal class DataStoreSettingsRepository(
         val MARK_READ_ON_SCROLL = booleanPreferencesKey("feed_mark_read_on_scroll")
         val SHOW_HIDE_READ_BUTTON = booleanPreferencesKey("feed_show_hide_read_button")
         val AUTO_HIDE_READ = booleanPreferencesKey("feed_auto_hide_read")
+        val AUTO_HIDE_READ_OFF_IN_SUBS = booleanPreferencesKey("feed_auto_hide_read_off_in_subreddits")
+        val DEFAULT_SORT = stringPreferencesKey("posts_default_sort")
+        val REMEMBER_SUBREDDIT_SORT = booleanPreferencesKey("posts_remember_subreddit_sort")
         val HIDE_BARS_ON_SCROLL = booleanPreferencesKey("feed_hide_bars_on_scroll")
         val UPVOTE_ON_SAVE = booleanPreferencesKey("posts_upvote_on_save")
         val LAYOUT_BY_FEED = stringSetPreferencesKey("feed_layout_by_feed")

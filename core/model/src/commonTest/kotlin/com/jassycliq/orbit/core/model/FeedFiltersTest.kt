@@ -17,6 +17,15 @@ class FeedFiltersTest {
     }
 
     @Test
+    fun predictionsPostsAreAlwaysLeftOut() {
+        val none = FeedFilters()
+        assertTrue(none.hides(feedPost("1", url = "https://www.reddit.com/r/nba/predictions?tournament=tnmt-123"), null))
+        assertTrue(none.hides(feedPost("2", url = "https://reddit.com/r/nfl/predictions/"), "nfl"))
+        assertFalse(none.hides(feedPost("3", url = "https://www.reddit.com/r/nba/comments/abc/predictions_thread/"), null))
+        assertFalse(none.hides(feedPost("4", url = "https://example.com/r/x/predictions"), null))
+    }
+
+    @Test
     fun filteredSubredditsOnlyApplyToAllAndPopular() {
         val filters = FeedFilters(subreddits = listOf("Politics"))
         val post = feedPost("1", subreddit = "politics")

@@ -25,6 +25,10 @@ class RedditJsonTest {
         val image = page.items[0]
         assertEquals("A picture", image.title)
         assertEquals(VoteDirection.Up, image.vote)
+        assertEquals(0.97f, image.upvoteRatio)
+        assertEquals(1_700_003_600L, image.editedUtcSeconds)
+        // `edited: false` (or missing) means never edited.
+        assertEquals(null, page.items[1].editedUtcSeconds)
         val media = assertIs<Media.Image>(image.media)
         assertEquals("https://i.redd.it/abc.jpg", media.url)
         assertEquals("https://preview.redd.it/abc-640.jpg", media.previewUrl)
@@ -180,6 +184,7 @@ class RedditJsonTest {
             "num_comments":2,"created_utc":1700000000.0,"permalink":"/r/pics/comments/a/","url":"https://i.redd.it/abc.jpg",
             "domain":"i.redd.it","selftext":"","is_self":false,"over_18":false,"spoiler":false,"stickied":false,
             "likes":true,"saved":false,"thumbnail":"https://b.thumbs.redditmedia.com/t.jpg","post_hint":"image",
+            "upvote_ratio":0.97,"edited":1700003600.0,
             "preview":{"images":[{"source":{"url":"https://i.redd.it/abc.jpg","width":2000,"height":1000},
               "resolutions":[{"url":"https://preview.redd.it/abc-320.jpg","width":320,"height":160},
                              {"url":"https://preview.redd.it/abc-640.jpg","width":640,"height":320}]}]}}},

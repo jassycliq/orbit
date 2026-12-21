@@ -146,6 +146,12 @@ interface ContentRepository {
     /** Subscribes to or unsubscribes from [name]. Needs [com.jassycliq.orbit.core.model.SourceCapabilities.canSubscribe]. */
     suspend fun setSubscribed(name: String, subscribed: Boolean): Unit = throw UnsupportedBySourceException("Subscribing")
 
+    /**
+     * Whether the signed-in account asks for NSFW media to be blurred (Reddit's "no thumbnails or previews for
+     * NSFW", Lemmy's "Blur NSFW"); null when signed out or the source doesn't say, so the app's own setting applies.
+     */
+    suspend fun accountBlursNsfw(): Boolean? = null
+
     /** Your multireddits, A-Z. Needs [com.jassycliq.orbit.core.model.SourceCapabilities.hasMultireddits]. */
     suspend fun multireddits(): List<Multireddit> = throw UnsupportedBySourceException("Multireddits")
 

@@ -1,5 +1,6 @@
 package com.jassycliq.orbit.feature.settings
 
+import com.jassycliq.orbit.core.model.FeedSortChoice
 import com.jassycliq.orbit.core.coroutines.OrbitDispatchers
 import com.jassycliq.orbit.core.coroutines.PresenterScopes
 import com.jassycliq.orbit.core.model.ApiCredentials
@@ -112,6 +113,10 @@ class SettingsPresenterTest {
     private class FakeCommunityPrefs : CommunityPrefsRepository {
         override val favorites = MutableStateFlow(emptyList<String>())
         override val defaultFeed = MutableStateFlow(DefaultFeed())
+        override val sorts = MutableStateFlow(emptyMap<String, FeedSortChoice>())
+        override suspend fun rememberSort(feedKey: String, choice: FeedSortChoice) {
+            sorts.value = sorts.value + (feedKey to choice)
+        }
         override suspend fun setFavorite(name: String, favorite: Boolean) = Unit
         override suspend fun moveFavorite(from: Int, to: Int) = Unit
         override suspend fun setDefaultFeed(feed: DefaultFeed) { defaultFeed.value = feed }

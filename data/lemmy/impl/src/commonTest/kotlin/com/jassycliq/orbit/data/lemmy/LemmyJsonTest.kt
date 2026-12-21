@@ -53,6 +53,27 @@ class LemmyJsonTest {
     }
 
     @Test
+    fun upvoteRatioAndEditTimeComeFromCountsAndUpdated() {
+        val view = obj(
+            """
+            {
+              "post": {"id": 1, "name": "x", "published": "2026-12-20T06:35:42Z", "updated": "2026-12-20T07:35:42Z"},
+              "creator": {"id": 7, "name": "alice", "actor_id": "https://lemmy.world/u/alice"},
+              "community": {"id": 3, "name": "technology", "actor_id": "https://lemmy.world/c/technology"},
+              "counts": {"score": 6, "comments": 0, "upvotes": 9, "downvotes": 3}
+            }
+            """,
+        )
+        val post = mapper.post(view)
+        assertEquals(0.75f, post.upvoteRatio)
+        assertEquals(1_797_748_542L + 3600, post.editedUtcSeconds)
+        // Never edited, nobody voted: neither shows.
+        val plain = mapper.post(postView())
+        assertEquals(null, plain.editedUtcSeconds)
+        assertEquals(null, LemmyJson.upvoteRatio(0, 0))
+    }
+
+    @Test
     fun textPostsHaveNoMedia() {
         val post = mapper.post(postView())
         assertTrue(post.isSelf)

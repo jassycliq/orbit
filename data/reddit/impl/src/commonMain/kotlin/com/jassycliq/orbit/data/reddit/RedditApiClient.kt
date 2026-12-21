@@ -113,6 +113,9 @@ internal class RedditApiClient(
 
     suspend fun isSignedIn(): Boolean = tokens.currentToken()?.isUser == true
 
+    /** The signed-in user's current access token, to key per-account caches on (null signed out). */
+    suspend fun userToken(): String? = tokens.currentToken()?.takeIf { it.isUser }?.value
+
     private suspend fun withToken(
         requireUser: Boolean,
         request: suspend (token: AccessToken?, userAgent: String) -> HttpResponse,

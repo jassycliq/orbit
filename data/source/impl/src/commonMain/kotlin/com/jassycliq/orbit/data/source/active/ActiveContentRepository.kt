@@ -102,6 +102,8 @@ internal class ActiveContentRepository(private val sessions: SourceSessions) : C
 
     override suspend fun community(name: String): CommunityInfo = source().community(name)
 
+    override suspend fun accountBlursNsfw(): Boolean? = source().accountBlursNsfw()
+
     override suspend fun communityRules(name: String): List<CommunityRule> = source().communityRules(name)
 
     override suspend fun communityModerators(name: String): List<String> = source().communityModerators(name)

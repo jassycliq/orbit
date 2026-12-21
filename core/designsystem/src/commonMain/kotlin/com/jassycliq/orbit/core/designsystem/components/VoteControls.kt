@@ -9,6 +9,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowDown
@@ -55,7 +56,8 @@ fun VoteDirection.tint(default: Color): Color = when (this) {
  * Score with up/down toggles. Tapping an arrow gives a haptic tick (on or off), the arrow pops with a
  * slight overshoot when it turns on, the buttons morph their shape while pressed, and the count rolls up
  * after an upvote and down after a downvote. Where the source can't vote ([canVote] false) only the score
- * shows; where it has no downvotes ([canDownvote] false) the down arrow leaves.
+ * shows; where it has no downvotes ([canDownvote] false) the down arrow leaves. [vertical] stacks them
+ * (up, score, down), as on compact feed rows.
  */
 @Composable
 fun VoteControls(
@@ -64,6 +66,7 @@ fun VoteControls(
     modifier: Modifier = Modifier,
     canVote: Boolean = true,
     canDownvote: Boolean = true,
+    vertical: Boolean = false,
     onVote: (VoteDirection) -> Unit,
 ) {
     val neutral = LocalContentColor.current
@@ -79,7 +82,14 @@ fun VoteControls(
         if (on) scope.pop(scale, pop)
         onVote(next)
     }
-    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+    val arrange: @Composable (@Composable () -> Unit) -> Unit = { items ->
+        if (vertical) {
+            Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, content = { items() })
+        } else {
+            Row(modifier, verticalAlignment = Alignment.CenterVertically, content = { items() })
+        }
+    }
+    arrange {
         if (canVote) VoteArrow(
             checked = vote == VoteDirection.Up,
             icon = Icons.Filled.KeyboardArrowUp,

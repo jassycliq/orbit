@@ -16,6 +16,12 @@ import com.jassycliq.orbit.core.model.JumpHorizontal
 import com.jassycliq.orbit.core.model.JumpMode
 import com.jassycliq.orbit.core.model.JumpVertical
 import com.jassycliq.orbit.data.settings.PostLayout
+import com.jassycliq.orbit.data.settings.RowSide
+import com.jassycliq.orbit.data.settings.ThumbnailSize
+import com.jassycliq.orbit.feature.settings.resources.row_side_left
+import com.jassycliq.orbit.feature.settings.resources.row_side_right
+import com.jassycliq.orbit.feature.settings.resources.thumbnail_large
+import com.jassycliq.orbit.feature.settings.resources.thumbnail_small
 import com.jassycliq.orbit.data.settings.ThemeMode
 import com.jassycliq.orbit.feature.settings.resources.Res
 import com.jassycliq.orbit.feature.settings.resources.autoplay_always
@@ -70,6 +76,22 @@ fun PostLayout.label(): String = stringResource(
     when (this) {
         PostLayout.Large -> Res.string.post_layout_large
         PostLayout.Compact -> Res.string.post_layout_compact
+    },
+)
+
+@Composable
+fun ThumbnailSize.label(): String = stringResource(
+    when (this) {
+        ThumbnailSize.Small -> Res.string.thumbnail_small
+        ThumbnailSize.Large -> Res.string.thumbnail_large
+    },
+)
+
+@Composable
+fun RowSide.label(): String = stringResource(
+    when (this) {
+        RowSide.Left -> Res.string.row_side_left
+        RowSide.Right -> Res.string.row_side_right
     },
 )
 
