@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -14,24 +15,57 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
+import com.jassycliq.orbit.core.designsystem.theme.Dimens
 
 /** Full-area expressive loading indicator (the M3E morphing shape). */
 @Composable
 fun LoadingState(modifier: Modifier = Modifier) {
     Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        LoadingIndicator(Modifier.size(64.dp))
+        LoadingIndicator(Modifier.size(Dimens.loadingIndicator))
     }
 }
 
+/** Full-area error: say what happened and what to do, with a retry when one makes sense. */
 @Composable
 fun ErrorState(message: String, onRetry: (() -> Unit)?, modifier: Modifier = Modifier) {
     Column(
-        modifier.fillMaxSize().padding(32.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+        modifier.fillMaxSize().padding(Dimens.space32),
+        verticalArrangement = Arrangement.spacedBy(Dimens.space16, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(message, style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
         if (onRetry != null) Button(onClick = onRetry) { Text("Try again") }
+    }
+}
+
+/**
+ * Full-area empty state: [title] says what would be here, [message] how to get it here, and the optional
+ * action does that. The title is the screen's one emphasized text.
+ */
+@Composable
+fun EmptyState(
+    title: String,
+    modifier: Modifier = Modifier,
+    message: String? = null,
+    actionLabel: String? = null,
+    onAction: (() -> Unit)? = null,
+) {
+    Column(
+        modifier.fillMaxSize().padding(Dimens.space32),
+        verticalArrangement = Arrangement.spacedBy(Dimens.space8, Alignment.CenterVertically),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(title, style = MaterialTheme.typography.titleLargeEmphasized, textAlign = TextAlign.Center)
+        if (message != null) {
+            Text(
+                message,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
+        }
+        if (actionLabel != null && onAction != null) {
+            FilledTonalButton(onClick = onAction, modifier = Modifier.padding(top = Dimens.space8)) { Text(actionLabel) }
+        }
     }
 }

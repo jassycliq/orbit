@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.contentColorFor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -21,6 +22,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.onSizeChanged
@@ -30,9 +33,27 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import com.jassycliq.orbit.core.designsystem.theme.Dimens
+import com.jassycliq.orbit.core.designsystem.theme.OrbitColors
 import kotlinx.coroutines.launch
 
-/** One slot of Apollo-style swipe actions. */
+/** Drag distance that arms the short action: 1.5 touch targets, reachable without re-gripping the phone. */
+private val ShortSwipe = 72.dp
+
+/**
+ * Icon color on a swipe [fill]: the paired `on*` color for Orbit and Material fills, otherwise whichever
+ * of black or white contrasts more (0.179 is the luminance where the two are equal).
+ */
+@Composable
+private fun swipeContentColor(fill: Color): Color =
+    OrbitColors.contentColorFor(fill)
+        .takeOrElse { MaterialTheme.colorScheme.contentColorFor(fill) }
+        .takeOrElse { if (fill.luminance() > 0.179f) Color.Black else Color.White }
+
+/**
+ * One slot of Apollo-style swipe actions. [color] fills the row behind the swipe; the icon takes the
+ * matching `on*` color when [color] is one of [OrbitColors] or a Material scheme color.
+ */
 data class SwipeAction(val icon: ImageVector, val label: String, val color: Color, val onTrigger: () -> Unit)
 
 /**
@@ -54,7 +75,7 @@ fun SwipeActions(
     val scope = rememberCoroutineScope()
     val haptics = LocalHapticFeedback.current
     val density = LocalDensity.current
-    val shortPx = with(density) { 72.dp.toPx() }
+    val shortPx = with(density) { ShortSwipe.toPx() }
     val widthPx = remember { floatArrayOf(1f) }
     val longPx = maxOf(shortPx * 2, widthPx[0] * 0.5f)
     val lastStage = remember { intArrayOf(0) }
@@ -81,10 +102,10 @@ fun SwipeActions(
                 Icon(
                     imageVector = icon.icon,
                     contentDescription = icon.label,
-                    tint = if (action != null) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                    tint = if (action != null) swipeContentColor(action.color) else MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier
                         .align(if (x > 0) Alignment.CenterStart else Alignment.CenterEnd)
-                        .padding(horizontal = 24.dp)
+                        .padding(horizontal = Dimens.space24)
                         .graphicsLayer {
                             val s = if (stage > 0) 1.15f else 0.85f
                             scaleX = s
