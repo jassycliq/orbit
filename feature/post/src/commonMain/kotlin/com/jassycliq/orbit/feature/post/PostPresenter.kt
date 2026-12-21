@@ -37,6 +37,7 @@ import com.jassycliq.orbit.core.model.LinkTarget
 import com.jassycliq.orbit.core.model.Post
 import com.jassycliq.orbit.core.model.UpvoteOnSave
 import com.jassycliq.orbit.core.model.VoteDirection
+import com.slack.circuit.retained.collectAsRetainedState
 import kotlinx.coroutines.flow.map
 import com.jassycliq.orbit.data.auth.AuthRepository
 import com.jassycliq.orbit.data.settings.AppearanceSettings
@@ -106,8 +107,8 @@ class PostPresenter(
         var find by rememberRetained { mutableStateOf<CommentFind?>(null) }
         var liveIds by rememberRetained { mutableStateOf(emptySet<String>()) }
         var liveArrivals by rememberRetained { mutableIntStateOf(0) }
-        val categories by savedCategories.categories.collectAsState(emptyList())
-        val categoryOf by savedCategories.assignments.collectAsState(emptyMap())
+        val categories by savedCategories.categories.collectAsRetainedState(emptyList())
+        val categoryOf by savedCategories.assignments.collectAsRetainedState(emptyMap())
         // "Saved!" toast with its Category button, and the category picker it opens.
         var savedPrompt by remember { mutableStateOf<String?>(null) }
         var categoryPicker by remember { mutableStateOf<String?>(null) }
@@ -134,9 +135,9 @@ class PostPresenter(
         var savingMedia by remember { mutableStateOf(false) }
         val authState by auth.authState.collectAsState()
         val username = (authState as? AuthState.SignedIn)?.username
-        val commentSettings by settings.comments.collectAsState(null)
-        val appearance by settings.appearance.collectAsState(AppearanceSettings())
-        val upvoteOnSave by remember { settings.feed.map { it.upvoteOnSave } }.collectAsState(false)
+        val commentSettings by settings.comments.collectAsRetainedState(null)
+        val appearance by settings.appearance.collectAsRetainedState(AppearanceSettings())
+        val upvoteOnSave by remember { settings.feed.map { it.upvoteOnSave } }.collectAsRetainedState(false)
         val isContextView = screen.commentId != null
 
         // The opening sort, from what's known before the thread loads: per-post or per-subreddit memory, else
