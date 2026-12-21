@@ -18,6 +18,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import com.jassycliq.orbit.core.designsystem.components.AccountSwitcherSheet
+import com.jassycliq.orbit.core.designsystem.components.label
 import com.jassycliq.orbit.core.designsystem.components.OrbitLoadingIndicator
 import com.jassycliq.orbit.core.designsystem.components.OrbitScaffold
 import com.jassycliq.orbit.core.designsystem.components.OrbitTopBar
@@ -73,13 +74,24 @@ fun AccountUi(state: AccountState, modifier: Modifier = Modifier) {
                     .padding(Dimens.pagePadding),
                 verticalArrangement = Arrangement.spacedBy(Dimens.space16),
             ) {
+                val sourceName = state.source.label()
+                val signedIn = state.auth is AuthState.SignedIn
+                if (state.showPasswordForm) {
+                    PasswordSignInCard(
+                        sourceName = sourceName,
+                        working = state.isWorking,
+                        onCancel = if (signedIn) ({ state.eventSink(AccountEvent.CancelPasswordForm) }) else null,
+                        onOpenKeys = { state.eventSink(AccountEvent.OpenApiKeys) },
+                    ) { username, password, code -> state.eventSink(AccountEvent.SubmitPassword(username, password, code)) }
+                }
                 when (val auth = state.auth) {
                     is AuthState.SignedIn -> {
                         SignedInCard(auth.username, state.accounts.usernames.size) { state.eventSink(AccountEvent.OpenSwitcher) }
                         ProfileSectionsCard(state.sections) { state.eventSink(AccountEvent.OpenSection(it)) }
                         if (state.isWorking) OrbitLoadingIndicator()
                     }
-                    AuthState.SignedOut -> SignedOutCard(
+                    AuthState.SignedOut -> if (!state.showPasswordForm) SignedOutCard(
+                        sourceName = sourceName,
                         working = state.isWorking,
                         onSignIn = { state.eventSink(AccountEvent.SignIn) },
                         onOpenKeys = { state.eventSink(AccountEvent.OpenApiKeys) },

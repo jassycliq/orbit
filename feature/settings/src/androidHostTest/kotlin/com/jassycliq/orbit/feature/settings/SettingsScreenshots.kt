@@ -1,6 +1,7 @@
 package com.jassycliq.orbit.feature.settings
 
 import com.jassycliq.orbit.core.model.ApiCredentials
+import com.jassycliq.orbit.core.model.SourceKind
 import com.jassycliq.orbit.core.screenshots.ScreenshotTest
 import com.jassycliq.orbit.core.screenshots.snapshot
 import com.jassycliq.orbit.data.settings.AppearanceSettings
@@ -35,6 +36,18 @@ class SettingsScreenshots : ScreenshotTest() {
         ApiKeysUi(
             ApiKeysState(
                 draft = ApiCredentials(redditClientId = "my-client-id", redditUserAgent = "android:orbit:0.1 (by u/me)"),
+                isDirty = true,
+                savedMessage = null,
+                eventSink = {},
+            ),
+        )
+    }
+
+    @Test
+    fun apiKeysLemmy() = snapshot("api_keys_lemmy") {
+        ApiKeysUi(
+            ApiKeysState(
+                draft = ApiCredentials(source = SourceKind.Lemmy, lemmyInstance = "lemmy.world"),
                 isDirty = true,
                 savedMessage = null,
                 eventSink = {},

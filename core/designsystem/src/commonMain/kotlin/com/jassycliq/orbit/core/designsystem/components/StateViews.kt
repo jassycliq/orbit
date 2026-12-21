@@ -15,10 +15,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import com.jassycliq.orbit.core.designsystem.resources.Res
 import com.jassycliq.orbit.core.designsystem.resources.action_try_again
+import com.jassycliq.orbit.core.designsystem.resources.missing_instance_message
+import com.jassycliq.orbit.core.designsystem.resources.missing_instance_title
 import com.jassycliq.orbit.core.designsystem.resources.missing_key_action
 import com.jassycliq.orbit.core.designsystem.resources.missing_key_message
 import com.jassycliq.orbit.core.designsystem.resources.missing_key_title
 import com.jassycliq.orbit.core.designsystem.theme.Dimens
+import com.jassycliq.orbit.core.model.SourceRequirement
 import org.jetbrains.compose.resources.stringResource
 
 /** Full-area expressive loading indicator (the M3E morphing shape). */
@@ -73,14 +76,24 @@ fun EmptyState(
 }
 
 /**
- * Full-area state for a data source that can't be used until the user adds its keys (an
- * `ApiKeyMissingException` from any source): names [serviceName] and opens Settings › API keys.
+ * Full-area state for a data source that can't be used until the user sets it up (an
+ * `ApiKeyMissingException` from any source): names [serviceName], says what's missing ([requirement]: a key,
+ * or which server to use) and opens Settings › API keys.
  */
 @Composable
-fun MissingApiKeyState(serviceName: String, onOpenApiKeys: () -> Unit, modifier: Modifier = Modifier) {
+fun MissingApiKeyState(
+    serviceName: String,
+    onOpenApiKeys: () -> Unit,
+    modifier: Modifier = Modifier,
+    requirement: SourceRequirement = SourceRequirement.ClientId,
+) {
+    val (title, message) = when (requirement) {
+        SourceRequirement.ClientId -> Res.string.missing_key_title to Res.string.missing_key_message
+        SourceRequirement.InstanceUrl -> Res.string.missing_instance_title to Res.string.missing_instance_message
+    }
     EmptyState(
-        title = stringResource(Res.string.missing_key_title, serviceName),
-        message = stringResource(Res.string.missing_key_message, serviceName),
+        title = stringResource(title, serviceName),
+        message = stringResource(message, serviceName),
         actionLabel = stringResource(Res.string.missing_key_action),
         onAction = onOpenApiKeys,
         modifier = modifier,
