@@ -164,6 +164,7 @@ val isScreenTransitionRunning: Boolean
 fun Modifier.orbitSharedElement(key: Any, shape: Shape? = RectangleShape, source: Any? = null): Modifier {
     val shared = currentSharedScope() ?: return this
     if (source != null && !LocalSharedElementSources.current.isClaimed(key, source)) return this
+    if (shared.leavingUnderOverlay()) return this
     val animated = shared.activeScope() ?: return this
     val bounds = orbitBoundsTransform()
     val end = rememberFlightEnd(key)
@@ -196,6 +197,7 @@ fun Modifier.orbitSharedBounds(
 ): Modifier {
     val shared = currentSharedScope() ?: return this
     if (source != null && !LocalSharedElementSources.current.isClaimed(key, source)) return this
+    if (shared.leavingUnderOverlay()) return this
     // Only elements that fly into an overlay take its scope: a title fading out under the media viewer would
     // stay faded while a drag shows the screen through it.
     val animated = shared.activeScope(withCover = false) ?: return this
@@ -235,6 +237,10 @@ fun SharedRowElement(
     content: @Composable () -> Unit,
 ) {
     val shared = currentSharedScope()
+    if (shared != null && shared.leavingUnderOverlay()) {
+        Box(modifier, content = { content() })
+        return
+    }
     if (shared == null || detailShowsThis == null) {
         Box(modifier.orbitSharedElement(key, shape), content = { content() })
         return
@@ -324,6 +330,22 @@ private fun SharedElementTransitionScope.navigationScope(withCover: Boolean = tr
     val outer = findAnimatedScope(OuterNavigationScope)
     if (outer != null && !outer.transition.isSettled) return outer
     return findAnimatedScope(Navigation) ?: outer
+}
+
+/**
+ * True on a screen that started leaving while an overlay over it was up or closing: the media viewer's
+ * Comments button closes the viewer and opens the post at the same moment. The overlay's media flying into
+ * the post is that change's one motion, so nothing on the leaving screen flies. Its elements would otherwise
+ * claim the landing too (the cover scope still shows them; Compose never settles two landings), and its
+ * thumbnail would fly on into the post with the slide: the media stopped at the feed thumbnail, then moved on.
+ * Decided once, when the screen starts leaving, so it holds after the overlay is gone and the slide goes on.
+ */
+@Composable
+private fun SharedElementTransitionScope.leavingUnderOverlay(): Boolean {
+    val navigation = navigationScope(withCover = false)?.transition ?: return false
+    val cover = findAnimatedScope(OverlayCoverScope)?.transition ?: return false
+    val leaving = navigation.targetState == EnterExitState.PostExit
+    return remember(navigation, leaving) { leaving && !cover.isSettled }
 }
 
 /**

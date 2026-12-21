@@ -66,6 +66,7 @@ import com.slack.circuit.runtime.CircuitUiState
 import com.slack.circuit.runtime.ExperimentalCircuitApi
 import com.slack.circuit.runtime.Navigator
 import com.slack.circuit.runtime.presenter.presenterOf
+import com.slack.circuit.runtime.screen.Screen
 import com.jassycliq.orbit.core.designsystem.components.OrbitSharedElementLayout
 import kotlin.math.roundToInt
 import org.junit.Assert.assertEquals
@@ -198,6 +199,31 @@ class OverlayNavigationScreenshots : ScreenshotTest() {
     }
 
     /**
+     * The viewer's Comments button: the viewer closes and the post opens underneath at the same moment. The
+     * media flies straight from the viewer into the post, in one motion; the list it was opened from is
+     * leaving, so its media stays out of the landing (before, both claimed it: the flight never settled, and
+     * on a phone the media stopped at the feed thumbnail before moving on into the post).
+     */
+    @Test
+    fun closingOntoNewScreenFliesMediaThere() {
+        start()
+        open()
+        compose.runOnIdle {
+            navigator.pop()
+            navigator.goTo(PostScreen)
+        }
+        compose.mainClock.advanceTimeByFrame()
+        compose.waitForIdle()
+        compose.mainClock.advanceTimeBy(MID_FLIGHT_MS)
+        compose.waitForIdle()
+        compose.onRoot().captureRoboImage(goldenPath("overlay_close_onto_new_screen"))
+        compose.mainClock.advanceTimeBy(SETTLE_MS)
+        compose.waitForIdle()
+        compose.onNodeWithText(VIEWER_LABEL).assertDoesNotExist()
+        compose.onNodeWithText(POST_TITLE).assertExists()
+    }
+
+    /**
      * Back while the media is still flying into the viewer closes the viewer, even though the screen
      * underneath registered a back handler of its own after the viewer opened (a tab composed later).
      */
@@ -289,6 +315,8 @@ class OverlayNavigationScreenshots : ScreenshotTest() {
             .addUi<HomeScreen, Ui>(content = { _, modifier -> ListScreen(modifier) })
             .addPresenter<MediaViewerScreen, Ui> { _, _, _ -> presenterOf(body = { Ui }) }
             .addUi<MediaViewerScreen, Ui>(content = { _, modifier -> ViewerScreen(modifier) })
+            .addPresenter<PostScreen, Ui> { _, _, _ -> presenterOf(body = { Ui }) }
+            .addUi<PostScreen, Ui>(content = { _, modifier -> PostScreenUi(modifier) })
             .build()
         compose.setContent {
             OrbitSurface(dark = false, pureBlack = false) {
@@ -360,6 +388,21 @@ class OverlayNavigationScreenshots : ScreenshotTest() {
         }
     }
 
+    @Composable
+    private fun PostScreenUi(modifier: Modifier) {
+        Column(modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceVariant).padding(16.dp)) {
+            Text(POST_TITLE, style = MaterialTheme.typography.headlineSmall)
+            Box(
+                Modifier
+                    .padding(top = 120.dp)
+                    .fillMaxWidth()
+                    .aspectRatio(4f / 3f)
+                    .orbitSharedElement(MEDIA_KEY, MaterialTheme.shapes.large)
+                    .background(MaterialTheme.colorScheme.tertiary),
+            )
+        }
+    }
+
     /** The viewer's shape: a backdrop that fades with the drag and media that follows it. */
     @Composable
     private fun ViewerScreen(modifier: Modifier) {
@@ -380,7 +423,11 @@ class OverlayNavigationScreenshots : ScreenshotTest() {
         }
     }
 
+    /** The screen the Comments button opens (the post), with the same media lower down and larger. */
+    private data object PostScreen : Screen
+
     private companion object {
+        const val POST_TITLE = "Post"
         val VIEWER = MediaViewerScreen(listOf(MediaItem("https://i.redd.it/m3e.png", isVideo = false, width = 1600, height = 900)))
         const val MEDIA_KEY = "media"
         const val LIST_TITLE = "Home"
