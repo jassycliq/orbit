@@ -14,6 +14,7 @@ import com.jassycliq.orbit.core.designsystem.resources.action_undo_downvote
 import com.jassycliq.orbit.core.designsystem.resources.action_undo_upvote
 import com.jassycliq.orbit.core.designsystem.resources.action_unsave
 import com.jassycliq.orbit.core.designsystem.resources.action_upvote
+import com.jassycliq.orbit.core.designsystem.theme.animateListItem
 import com.jassycliq.orbit.feature.feed.resources.Res
 import com.jassycliq.orbit.feature.feed.resources.compact_posts
 import com.jassycliq.orbit.feature.feed.resources.feed_empty_message
@@ -308,18 +309,21 @@ fun FeedListPane(state: FeedState, listState: LazyListState, twoPane: Boolean, m
                         }
                     }
                     itemsIndexed(state.posts, key = { _, post -> post.id }) { _, post ->
-                        PostRow(
-                            post = post,
-                            appearance = state.appearance,
-                            layout = state.layout,
-                            isRead = post.id in state.readIds,
-                            canFilterSubreddit = state.canFilterSubreddits,
-                            playback = playback,
-                            selected = twoPane && state.selectedPost?.postId == post.id,
-                            onEvent = state.eventSink,
-                            twoPane = twoPane,
-                        )
-                        HorizontalDivider(color = MaterialTheme.colorScheme.surfaceContainerHighest)
+                        // Hiding, filtering or swiping a post away slides the rows below up into its place.
+                        Column(animateListItem()) {
+                            PostRow(
+                                post = post,
+                                appearance = state.appearance,
+                                layout = state.layout,
+                                isRead = post.id in state.readIds,
+                                canFilterSubreddit = state.canFilterSubreddits,
+                                playback = playback,
+                                selected = twoPane && state.selectedPost?.postId == post.id,
+                                onEvent = state.eventSink,
+                                twoPane = twoPane,
+                            )
+                            HorizontalDivider(color = MaterialTheme.colorScheme.surfaceContainerHighest)
+                        }
                     }
                     if (state.isAppending) {
                         item { Box(Modifier.fillMaxWidth().padding(Dimens.space16), contentAlignment = Alignment.Center) { LoadingIndicator() } }

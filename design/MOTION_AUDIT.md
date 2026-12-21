@@ -5,6 +5,13 @@ Emil Kowalski's design-engineering rules (the `emil-design-eng` skill) to this C
 Motion section of [`DESIGN.md`](DESIGN.md). It was done on 2026-12-21 by reading the code on `main` after
 PR 14, not on a device, so every timing below is a starting point to tune by hand.
 
+## Status
+
+Done (motion system PR): M24 (`OrbitMotion` specs and `animateListItem()` in `:core:designsystem`),
+M1 (vote pop, haptic and shape morph), M2 (direction-aware score roll), M3, M4 and M6 (swipe icon, fill and
+release on the motion scheme), M8 (feed, profile and inbox rows, plus the comments list), M16 (flick carries
+the media off screen), M17 (animated double-tap zoom around the tap). Shared elements (M27 onward) are next.
+
 ## How the rules translate to Compose
 
 The skill is written for the web. In Orbit the same ideas map like this:

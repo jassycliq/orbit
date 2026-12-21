@@ -1,5 +1,6 @@
 package com.jassycliq.orbit.feature.inbox
 
+import com.jassycliq.orbit.core.designsystem.theme.animateListItem
 import com.jassycliq.orbit.feature.inbox.resources.Res
 import com.jassycliq.orbit.feature.inbox.resources.inbox_empty_box
 import com.jassycliq.orbit.feature.inbox.resources.inbox_empty_unread
@@ -151,14 +152,16 @@ fun InboxListPane(state: InboxState, listState: LazyListState, twoPane: Boolean,
                             item { EmptyBox(state.box) }
                         }
                         items(state.items, key = { it.fullname }) { item ->
-                            InboxRow(
-                                item = item,
-                                selected = twoPane && state.selectedId == item.fullname,
-                                onEvent = state.eventSink,
-                                twoPane = twoPane,
-                                sent = state.box == InboxBox.Sent,
-                            )
-                            HorizontalDivider(color = MaterialTheme.colorScheme.surfaceContainerHighest)
+                            Column(animateListItem()) {
+                                InboxRow(
+                                    item = item,
+                                    selected = twoPane && state.selectedId == item.fullname,
+                                    onEvent = state.eventSink,
+                                    twoPane = twoPane,
+                                    sent = state.box == InboxBox.Sent,
+                                )
+                                HorizontalDivider(color = MaterialTheme.colorScheme.surfaceContainerHighest)
+                            }
                         }
                         if (state.isAppending) {
                             item {
