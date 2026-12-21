@@ -5,6 +5,7 @@ import com.jassycliq.orbit.core.model.CommentSort
 import com.jassycliq.orbit.core.model.FeedSort
 import com.jassycliq.orbit.core.model.Page
 import com.jassycliq.orbit.core.model.Post
+import com.jassycliq.orbit.core.model.PostSubmission
 import com.jassycliq.orbit.core.model.PostWithComments
 import com.jassycliq.orbit.core.model.ProfileItem
 import com.jassycliq.orbit.core.model.ProfileSection
@@ -51,6 +52,18 @@ interface RedditRepository {
     suspend fun searchSubreddits(query: String): List<Subreddit>
 
     suspend fun subscriptions(): List<Subreddit>
+
+    /** Posts a comment under [parentFullname] (a `t3_` post or `t1_` comment) and returns it as Reddit stored it. */
+    suspend fun reply(parentFullname: String, markdown: String): CommentNode.Comment
+
+    /** Edits the text of your own comment or self post; returns the stored markdown. */
+    suspend fun editText(fullname: String, markdown: String): String
+
+    /** Deletes your own comment or post. */
+    suspend fun delete(fullname: String)
+
+    /** Submits a new post and returns its id (without the `t3_` prefix). */
+    suspend fun submitPost(submission: PostSubmission): String
 }
 
 class NotSignedInException : IllegalStateException("Sign in to Reddit to do that.")

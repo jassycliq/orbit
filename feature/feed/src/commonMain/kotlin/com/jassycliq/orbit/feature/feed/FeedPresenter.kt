@@ -18,6 +18,7 @@ import com.jassycliq.orbit.data.auth.AuthRepository
 import com.jassycliq.orbit.data.reddit.RedditRepository
 import com.jassycliq.orbit.data.settings.AppearanceSettings
 import com.jassycliq.orbit.data.settings.SettingsRepository
+import com.jassycliq.orbit.feature.composer.screen.ComposerScreen
 import com.jassycliq.orbit.feature.feed.screen.FeedScreen
 import com.jassycliq.orbit.feature.media.screen.MediaViewerScreen
 import com.jassycliq.orbit.feature.media.screen.toViewerItems
@@ -26,6 +27,7 @@ import com.slack.circuit.codegen.annotations.CircuitInject
 import com.slack.circuit.foundation.NavEvent
 import com.slack.circuit.foundation.onNavEvent
 import com.slack.circuit.runtime.Navigator
+import com.slack.circuit.runtime.rememberAnsweringNavigator
 import com.slack.circuit.runtime.presenter.Presenter
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Assisted
@@ -70,6 +72,7 @@ class FeedPresenter(
         var selected by rememberSaveable { mutableStateOf<String?>(null) }
         // Optimistic vote/save edits layered over the loaded pages.
         val overrides = remember { mutableStateMapOf<String, Post>() }
+        var posted by remember { mutableStateOf<PostScreen?>(null) }
 
         LaunchedEffect(sort, timeRange, reloadKey, activeAccount) {
             error = null
@@ -128,6 +131,21 @@ class FeedPresenter(
             }
         }
 
+        val composer = rememberAnsweringNavigator<ComposerScreen.Result>(navigator) { result ->
+            when (result) {
+                is ComposerScreen.Replied -> {
+                    val id = result.parentFullname.removePrefix("t3_")
+                    posts.firstOrNull { it.id == id }?.let { p ->
+                        val now = current(p)
+                        overrides[p.id] = now.copy(commentCount = now.commentCount + 1)
+                    }
+                    message = "Reply posted"
+                }
+                is ComposerScreen.Submitted -> posted = PostScreen(result.postId, result.subreddit)
+                is ComposerScreen.Edited -> Unit
+            }
+        }
+
         val visible = posts.map(::current)
         val selectedPost = selected?.let { id -> visible.firstOrNull { it.id == id } }?.let { PostScreen(it.id, it.subreddit) }
 
@@ -149,6 +167,7 @@ class FeedPresenter(
             selectedPost = selectedPost,
             canGoBack = !screen.isTabRoot,
             message = message,
+            posted = posted,
         ) { event ->
             when (event) {
                 FeedEvent.Refresh -> {
@@ -180,7 +199,20 @@ class FeedPresenter(
                     change = { it.copy(isSaved = !it.isSaved) },
                     call = { reddit.setSaved(it.fullname, it.isSaved) },
                 )
-                is FeedEvent.Reply -> navigator.goTo(PostScreen(event.post.id, event.post.subreddit))
+                is FeedEvent.Reply -> {
+                    val p = event.post
+                    val context = listOf(p.title, p.selfText).filter { it.isNotBlank() }.joinToString("\n\n")
+                    composer.goTo(ComposerScreen(ComposerScreen.Reply(p.fullname, p.author, context)))
+                }
+                FeedEvent.NewPost -> {
+                    val sub = screen.subreddit?.takeIf { it.isNotBlank() && '+' !in it && it !in setOf("all", "popular") }
+                    composer.goTo(ComposerScreen(ComposerScreen.NewPost(sub.orEmpty())))
+                }
+                FeedEvent.OpenPosted -> posted?.let {
+                    posted = null
+                    navigator.goTo(it)
+                }
+                FeedEvent.PostedShown -> posted = null
                 // The embedded post's "back" closes the pane instead of popping the feed.
                 is FeedEvent.PaneNavigation ->
                     if (event.event is NavEvent.Pop) selected = null else navigator.onNavEvent(event.event)

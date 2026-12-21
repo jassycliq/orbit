@@ -124,6 +124,44 @@ internal object RedditJson {
             .mapNotNull { build(it, baseDepth) }
     }
 
+    /**
+     * `api_type=json` write responses: `{"json": {"errors": [[code, message, field]], "data": {...}}}`.
+     * Throws [RedditApiException] with Reddit's own message when there are errors.
+     */
+    fun checkErrors(root: JsonElement) {
+        val errors = root.obj("json")?.arr("errors").orEmpty()
+        val first = errors.firstOrNull() as? JsonArray ?: return
+        val parts = first.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }
+        val message = parts.getOrNull(1)?.takeIf { it.isNotBlank() } ?: parts.firstOrNull() ?: "Reddit rejected that."
+        throw RedditApiException(400, message.replaceFirstChar { it.uppercase() })
+    }
+
+    /** `/api/comment` returns the new comment in `json.data.things`. */
+    fun postedComment(root: JsonElement): CommentNode.Comment {
+        checkErrors(root)
+        val thing = root.obj("json")?.obj("data")?.arr("things")?.firstOrNull() as? JsonObject
+        val data = thing?.takeIf { it.str("kind") == "t1" }?.obj("data")
+            ?: throw RedditApiException(500, "Reddit didn't return the new comment.")
+        return comment(data, depth = 0, opAuthor = "", replies = emptyList())
+    }
+
+    /** `/api/editusertext` returns the edited thing; comments carry `body`, posts `selftext`. */
+    fun editedText(root: JsonElement): String? {
+        checkErrors(root)
+        val data = (root.obj("json")?.obj("data")?.arr("things")?.firstOrNull() as? JsonObject)?.obj("data") ?: return null
+        return data.str("body") ?: data.str("selftext")
+    }
+
+    /** `/api/submit` returns `json.data.id` (or only `name`/`url` for some post types). */
+    fun submittedPostId(root: JsonElement): String {
+        checkErrors(root)
+        val data = root.obj("json")?.obj("data")
+        return data?.str("id")
+            ?: data?.str("name")?.removePrefix("t3_")
+            ?: data?.str("url")?.let { Regex("/comments/([a-z0-9]+)").find(it)?.groupValues?.get(1) }
+            ?: throw RedditApiException(500, "Reddit didn't return the new post.")
+    }
+
     private fun commentChildren(children: JsonArray?, depth: Int, opAuthor: String): List<CommentNode> =
         children.orEmpty().mapNotNull { child ->
             val obj = child as? JsonObject ?: return@mapNotNull null

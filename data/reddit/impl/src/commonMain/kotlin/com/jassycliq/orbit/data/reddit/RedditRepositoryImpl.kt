@@ -5,6 +5,8 @@ import com.jassycliq.orbit.core.model.CommentSort
 import com.jassycliq.orbit.core.model.FeedSort
 import com.jassycliq.orbit.core.model.Page
 import com.jassycliq.orbit.core.model.Post
+import com.jassycliq.orbit.core.model.PostKind
+import com.jassycliq.orbit.core.model.PostSubmission
 import com.jassycliq.orbit.core.model.PostWithComments
 import com.jassycliq.orbit.core.model.ProfileItem
 import com.jassycliq.orbit.core.model.ProfileSection
@@ -114,6 +116,44 @@ internal class RedditRepositoryImpl(private val api: RedditApiClient) : RedditRe
             after = page.after
         } while (after != null && all.size < MAX_SUBSCRIPTIONS)
         return all.sortedBy { it.name.lowercase() }
+    }
+
+    override suspend fun reply(parentFullname: String, markdown: String): CommentNode.Comment {
+        val root = api.post("/api/comment", mapOf("api_type" to "json", "thing_id" to parentFullname, "text" to markdown))
+        return RedditJson.postedComment(root)
+    }
+
+    override suspend fun editText(fullname: String, markdown: String): String {
+        val root = api.post("/api/editusertext", mapOf("api_type" to "json", "thing_id" to fullname, "text" to markdown))
+        return RedditJson.editedText(root) ?: markdown
+    }
+
+    override suspend fun delete(fullname: String) {
+        api.post("/api/del", mapOf("id" to fullname))
+    }
+
+    override suspend fun submitPost(submission: PostSubmission): String {
+        submission.problem?.let { throw IllegalArgumentException(it) }
+        val form = buildMap {
+            put("api_type", "json")
+            put("sr", PostSubmission.normalizeSubreddit(submission.subreddit))
+            put("title", submission.title.trim())
+            put("nsfw", submission.isNsfw.toString())
+            put("spoiler", submission.isSpoiler.toString())
+            put("sendreplies", "true")
+            put("resubmit", "true")
+            when (submission.kind) {
+                PostKind.Text -> {
+                    put("kind", "self")
+                    put("text", submission.body)
+                }
+                PostKind.Link -> {
+                    put("kind", "link")
+                    put("url", submission.url.trim())
+                }
+            }
+        }
+        return RedditJson.submittedPostId(api.post("/api/submit", form))
     }
 
     private fun CommentNode.shiftDepth(delta: Int): CommentNode = when (this) {

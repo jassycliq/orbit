@@ -21,6 +21,13 @@ sealed interface FeedEvent : CircuitUiEvent {
     data class ToggleSave(val post: Post) : FeedEvent
     data class Reply(val post: Post) : FeedEvent
 
+    /** Opens the composer for a new post in this feed's subreddit (blank on Home/All/Popular). */
+    data object NewPost : FeedEvent
+
+    /** "Posted!" banner: open the post that was just submitted, or dismiss the banner. */
+    data object OpenPosted : FeedEvent
+    data object PostedShown : FeedEvent
+
     /** Navigation emitted by the embedded post pane, forwarded to the app navigator. */
     data class PaneNavigation(val event: NavEvent) : FeedEvent
     data object MessageShown : FeedEvent

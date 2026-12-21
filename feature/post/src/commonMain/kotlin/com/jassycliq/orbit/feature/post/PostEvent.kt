@@ -19,7 +19,19 @@ sealed interface PostEvent : CircuitUiEvent {
     data object ToggleSavePost : PostEvent
     data class VoteComment(val comment: CommentNode.Comment, val direction: VoteDirection) : PostEvent
     data class ToggleSaveComment(val comment: CommentNode.Comment) : PostEvent
+
+    /** Opens the composer; [comment] null = reply to the post. */
     data class Reply(val comment: CommentNode.Comment?) : PostEvent
+    data class EditComment(val comment: CommentNode.Comment) : PostEvent
+
+    /** Sent after the user confirmed the delete dialog. */
+    data class DeleteComment(val comment: CommentNode.Comment) : PostEvent
+    data object EditPost : PostEvent
+    data object DeletePost : PostEvent
+
+    /** A link tapped in rendered markdown. */
+    data class OpenLink(val url: String) : PostEvent
+    data object ExternalLinkOpened : PostEvent
     data class OpenMedia(val index: Int = 0) : PostEvent
     data class OpenSubreddit(val name: String) : PostEvent
 
