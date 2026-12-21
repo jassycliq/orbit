@@ -1,8 +1,6 @@
 package com.jassycliq.orbit.core.designsystem.components
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
@@ -31,15 +29,12 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInParent
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import com.jassycliq.orbit.core.designsystem.theme.Dimens
 import com.jassycliq.orbit.core.designsystem.theme.OrbitMotion
-import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.max
 import kotlin.math.sin
@@ -78,48 +73,6 @@ fun <T> OrbitChoiceGroup(
         enabled = enabled,
         fillWidth = fillWidth,
         modifier = if (fillWidth) modifier.fillMaxWidth() else modifier,
-    )
-}
-
-/**
- * [OrbitChoiceGroup] for more options than fit across the screen (inbox boxes): the same connected control,
- * scrolling sideways, with the selected segment scrolled toward the middle. It's switched often, so the fill
- * only stretches; the separators stay still.
- */
-@Composable
-fun <T> OrbitScrollingChoiceGroup(
-    options: List<T>,
-    selected: T,
-    label: @Composable (T) -> String,
-    onSelect: (T) -> Unit,
-    modifier: Modifier = Modifier,
-    contentPadding: Dp = Dimens.pagePadding,
-) {
-    val selectedIndex = options.indexOf(selected).coerceAtLeast(0)
-    val indicator = remember(options.size) { SlidingIndicator(options.size) }
-    val scroll = rememberScrollState()
-    val leadSpec = OrbitMotion.fastSpatial<Float>()
-    val trailSpec = OrbitMotion.defaultSpatial<Float>()
-    val scrollSpec = OrbitMotion.defaultSpatial<Float>()
-    val padding = with(LocalDensity.current) { contentPadding.toPx() }
-    LaunchedEffect(indicator, selectedIndex, indicator.measured) {
-        if (!indicator.measured) return@LaunchedEffect
-        val animate = indicator.total > 0f && indicator.left.value != indicator.right.value
-        launch { indicator.reveal(selectedIndex, scroll, padding, scrollSpec, animate) }
-        indicator.moveTo(selectedIndex, leadSpec, trailSpec)
-    }
-    ChoiceSegments(
-        options = options,
-        selectedIndex = selectedIndex,
-        indicator = indicator,
-        label = label,
-        onSelect = onSelect,
-        enabled = true,
-        fillWidth = false,
-        modifier = modifier
-            .fillMaxWidth()
-            .horizontalScroll(scroll)
-            .padding(horizontal = contentPadding),
     )
 }
 

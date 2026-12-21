@@ -11,18 +11,18 @@ import com.jassycliq.orbit.core.screenshots.screenSnapshot
 import org.junit.Test
 
 /**
- * Profile-style tabs (plain underline under the selected label) and the scrolling choice group used for
- * inbox boxes, with the selection at the start, in the middle and past the edge (scrolled into view).
+ * Scrolling tabs (profile sections, inbox boxes): plain underline under the selected label, with the selection
+ * at the start, in the middle and past the edge (scrolled into view).
  */
 class TabRowScreenshots : ScreenshotTest() {
     private val sections = listOf("Overview", "Posts", "Comments", "Saved", "Upvoted", "Downvoted", "Hidden")
     private val boxes = listOf("All", "Unread", "Messages", "Comment replies", "Post replies", "Mentions", "Sent")
 
     @Test
-    fun tabsAndScrollingChoices() = screenSnapshot("tab_row", content = { Rows() })
+    fun tabs() = screenSnapshot("tab_row", content = { Rows() })
 
     @Test
-    fun tabsAndScrollingChoicesDark() = screenSnapshot("tab_row_dark", dark = true, content = { Rows() })
+    fun tabsDark() = screenSnapshot("tab_row_dark", dark = true, content = { Rows() })
 
     @Composable
     private fun Rows() {
@@ -31,7 +31,7 @@ class TabRowScreenshots : ScreenshotTest() {
                 OrbitTabRow(tabs = sections, selected = selected, label = { it }, onSelect = {})
             }
             listOf("All", "Comment replies", "Sent").forEach { selected ->
-                OrbitScrollingChoiceGroup(options = boxes, selected = selected, label = { it }, onSelect = {})
+                OrbitTabRow(tabs = boxes, selected = selected, label = { it }, onSelect = {})
             }
         }
     }

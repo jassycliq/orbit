@@ -11,7 +11,7 @@ import kotlin.math.max
 import kotlin.math.min
 
 /**
- * The selected marker shared by [OrbitChoiceGroup], [OrbitScrollingChoiceGroup] and [OrbitTabRow]: where each
+ * The selected marker shared by [OrbitChoiceGroup] and [OrbitTabRow]: where each
  * option sits, and the marker's two edges, which animate separately so the marker stretches toward the new
  * option (leading edge first, trailing edge catching up). [phase] and [swing] drive the choice group's
  * squiggle ripple and stay at rest when a move passes no wiggle spec.

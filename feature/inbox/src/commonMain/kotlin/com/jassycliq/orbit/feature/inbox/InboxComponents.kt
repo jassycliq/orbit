@@ -48,7 +48,7 @@ import com.jassycliq.orbit.core.designsystem.components.OrbitBottomSheet
 import com.jassycliq.orbit.core.designsystem.components.OrbitButton
 import com.jassycliq.orbit.core.designsystem.components.OrbitDivider
 import com.jassycliq.orbit.core.designsystem.components.OrbitDividerStyle
-import com.jassycliq.orbit.core.designsystem.components.OrbitScrollingChoiceGroup
+import com.jassycliq.orbit.core.designsystem.components.OrbitTabRow
 import com.jassycliq.orbit.core.designsystem.components.OrbitIconButton
 import com.jassycliq.orbit.core.designsystem.components.OrbitLoadingRow
 import com.jassycliq.orbit.core.designsystem.components.OrbitPullToRefresh
@@ -194,16 +194,10 @@ fun InboxListPane(state: InboxState, listState: LazyListState, twoPane: Boolean,
     }
 }
 
-/** Apollo's "Boxes", as one connected control that scrolls sideways. */
+/** Apollo's "Boxes", as scrolling tabs. */
 @Composable
 fun BoxChips(selected: InboxBox, boxes: List<InboxBox>, onSelect: (InboxBox) -> Unit, modifier: Modifier = Modifier) {
-    OrbitScrollingChoiceGroup(
-        options = boxes,
-        selected = selected,
-        label = { it.label() },
-        onSelect = onSelect,
-        modifier = modifier.padding(vertical = Dimens.space4),
-    )
+    OrbitTabRow(tabs = boxes, selected = selected, label = { it.label() }, onSelect = onSelect, modifier = modifier)
 }
 
 /**
