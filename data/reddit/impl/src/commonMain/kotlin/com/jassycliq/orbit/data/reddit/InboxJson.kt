@@ -16,7 +16,7 @@ import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.longOrNull
 
-/** Maps `/message/*` listings (t4 messages and t1 comment replies) to inbox models. */
+/** Maps `/message/{box}` listings (t4 messages and t1 comment replies) to inbox models. */
 internal object InboxJson {
 
     fun listing(root: JsonElement): Page<InboxItem> {
