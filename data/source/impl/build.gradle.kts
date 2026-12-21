@@ -15,6 +15,7 @@ kotlin {
         implementation(project(":core:coroutines"))
     }
     sourceSets.commonTest.dependencies {
+        implementation(project(":data:settings:testing"))
         implementation(libs.kotlinx.coroutinesTest)
     }
 }

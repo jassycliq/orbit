@@ -14,7 +14,7 @@ import com.jassycliq.orbit.data.media.ResolvedMedia
 import com.jassycliq.orbit.data.settings.testing.InMemoryCommunityPrefsRepository
 import com.jassycliq.orbit.data.settings.testing.InMemoryReadHistoryRepository
 import com.jassycliq.orbit.data.settings.testing.InMemorySettingsRepository
-import com.jassycliq.orbit.data.source.ContentRepository
+import com.jassycliq.orbit.data.source.testing.InMemoryContentRepository
 import com.jassycliq.orbit.feature.feed.screen.FeedScreen
 import com.slack.circuit.runtime.CircuitContext
 import com.slack.circuit.runtime.presenter.Presenter
@@ -30,8 +30,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 
 /**
  * Builds the feed's presenter the way the app does, from what's contributed to [AppScope]. The app's data
- * implementations aren't on this module's classpath, so the in-memory ones from `:data:settings:testing` and the
- * stand-ins below take their place, one instance each per graph. A new presenter dependency needs a stand-in here
+ * implementations aren't on this module's classpath, so the in-memory ones from the `:data:*:testing` modules and
+ * the stand-ins below take their place, one instance each per graph. A new presenter dependency needs a stand-in here
  * only if none is contributed yet. The app's dispatchers are left out for the test's own.
  */
 // The feed's UI factory and the media cache also contribute to AppScope; a presenter test reads neither.
@@ -39,6 +39,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 @DependencyGraph(AppScope::class, excludes = [CoroutinesBindings::class])
 internal interface FeedTestGraph {
     val presenters: Set<Presenter.Factory>
+    val content: InMemoryContentRepository
     val settings: InMemorySettingsRepository
     val communityPrefs: InMemoryCommunityPrefsRepository
     val readHistory: InMemoryReadHistoryRepository
@@ -48,7 +49,7 @@ internal interface FeedTestGraph {
 
     @DependencyGraph.Factory
     fun interface Factory {
-        fun create(@Provides content: ContentRepository, @Provides dispatchers: OrbitDispatchers): FeedTestGraph
+        fun create(@Provides dispatchers: OrbitDispatchers): FeedTestGraph
     }
 }
 

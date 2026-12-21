@@ -14,6 +14,7 @@ kotlin {
         implementation(libs.ktor.clientCore)
     }
     sourceSets.commonTest.dependencies {
+        implementation(project(":data:settings:testing"))
         implementation(libs.kotlinx.coroutinesTest)
         implementation(libs.ktor.clientMock)
     }
