@@ -1,5 +1,6 @@
 package com.jassycliq.orbit.feature.profile
 
+import com.jassycliq.orbit.core.model.Friend
 import com.jassycliq.orbit.core.model.ProfileItem
 import com.jassycliq.orbit.core.model.ProfileSection
 import com.jassycliq.orbit.core.model.ProfileSort
@@ -28,5 +29,16 @@ data class ProfileState(
     /** The post shown in the detail pane on two-pane windows. */
     val selectedPost: PostScreen?,
     val message: String?,
+    val isSignedIn: Boolean = false,
+    /** Your friends, on the Friends section of your own profile. */
+    val friends: List<Friend> = emptyList(),
+    /** Saved categories A-Z, and which saved item is in which. */
+    val categories: List<String> = emptyList(),
+    val categoryOf: Map<String, String> = emptyMap(),
+    /** The Saved list's category filter; null = All. */
+    val categoryFilter: String? = null,
+    /** Fullname of an item just saved: show the "Saved!" toast with its Category button. */
+    val savedPrompt: String? = null,
+    val dialog: ProfileDialog? = null,
     val eventSink: (ProfileEvent) -> Unit,
 ) : CircuitUiState

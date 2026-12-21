@@ -10,6 +10,10 @@ data class UserProfile(
     val description: String,
     val isFriend: Boolean,
     val isSuspended: Boolean,
+    /** You follow this user (subscribed to their `u_` profile subreddit). */
+    val isFollowing: Boolean = false,
+    /** You blocked this user. */
+    val isBlocked: Boolean = false,
 ) {
     val totalKarma: Int get() = postKarma + commentKarma
 }
@@ -69,7 +73,11 @@ sealed interface ProfileItem {
     }
 }
 
-/** The lists on a profile page. [selfOnly] lists are private to the signed-in user (Reddit returns 403 otherwise). */
+/**
+ * The lists on a profile page. [selfOnly] lists are private to the signed-in user (Reddit returns 403 otherwise).
+ * [Friends] and [RecentlyRead] aren't user listings: friends come from `/api/v1/me/friends` and recently read
+ * posts from the on-device read history (see [isUserListing]).
+ */
 enum class ProfileSection(val label: String, val path: String, val selfOnly: Boolean, val sortable: Boolean) {
     Overview("Overview", "overview", selfOnly = false, sortable = true),
     Posts("Posts", "submitted", selfOnly = false, sortable = true),
@@ -77,7 +85,12 @@ enum class ProfileSection(val label: String, val path: String, val selfOnly: Boo
     Saved("Saved", "saved", selfOnly = true, sortable = false),
     Upvoted("Upvoted", "upvoted", selfOnly = true, sortable = false),
     Hidden("Hidden", "hidden", selfOnly = true, sortable = false),
+    Friends("Friends", "friends", selfOnly = true, sortable = false),
+    RecentlyRead("Recently Read", "recently_read", selfOnly = true, sortable = false),
     ;
+
+    /** True for sections served by `/user/{name}/{path}`. */
+    val isUserListing: Boolean get() = this != Friends && this != RecentlyRead
 
     companion object {
         /** The sections shown for [isSelf] (your own profile adds Saved, Upvoted and Hidden). */

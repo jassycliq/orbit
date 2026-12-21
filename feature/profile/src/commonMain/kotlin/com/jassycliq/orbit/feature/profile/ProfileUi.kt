@@ -23,8 +23,8 @@ import com.slack.circuit.foundation.CircuitContent
 import dev.zacsweers.metro.AppScope
 
 /**
- * A user's profile: karma header, section tabs (Overview, Posts, Comments, plus Saved, Upvoted and Hidden on
- * your own), and the paginated list. Like the feed, posts open in a detail pane on expanded windows.
+ * A user's profile: karma header, ••• menu, section tabs (Overview, Posts, Comments, plus Saved, Upvoted, Hidden,
+ * Friends and Recently Read on your own), and the paginated list. Like the feed, posts open in a detail pane on expanded windows.
  */
 @CircuitInject(ProfileScreen::class, AppScope::class)
 @Composable

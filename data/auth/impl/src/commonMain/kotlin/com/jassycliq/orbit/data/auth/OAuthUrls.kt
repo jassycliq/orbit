@@ -11,7 +11,7 @@ internal object OAuthUrls {
 
     val SCOPES = listOf(
         "identity", "read", "vote", "save", "submit", "subscribe", "history",
-        "mysubreddits", "privatemessages", "edit", "report", "flair",
+        "mysubreddits", "privatemessages", "edit", "report", "flair", "account",
     )
 
     fun authorizeUrl(clientId: String, redirectUri: String, state: String): String =

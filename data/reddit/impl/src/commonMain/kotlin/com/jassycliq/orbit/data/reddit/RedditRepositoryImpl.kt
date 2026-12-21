@@ -4,6 +4,7 @@ import com.jassycliq.orbit.core.model.CommentNode
 import com.jassycliq.orbit.core.model.CommentSort
 import com.jassycliq.orbit.core.model.CommentTree
 import com.jassycliq.orbit.core.model.FeedSort
+import com.jassycliq.orbit.core.model.Friend
 import com.jassycliq.orbit.core.model.Page
 import com.jassycliq.orbit.core.model.Post
 import com.jassycliq.orbit.core.model.PostKind
@@ -20,6 +21,9 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
+import io.ktor.http.HttpMethod
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 
 @Inject
 @SingleIn(AppScope::class)
@@ -97,6 +101,7 @@ internal class RedditRepositoryImpl(private val api: RedditApiClient) : RedditRe
         time: TimeRange?,
         after: String?,
     ): Page<ProfileItem> {
+        require(section.isUserListing) { "${section.label} isn't a user listing" }
         if (section.selfOnly && !api.isSignedIn()) throw NotSignedInException()
         val root = api.get(
             "/user/$username/${section.path}",
@@ -138,6 +143,41 @@ internal class RedditRepositoryImpl(private val api: RedditApiClient) : RedditRe
         return RedditJson.editedText(root) ?: markdown
     }
 
+    override suspend fun postsByIds(ids: List<String>): List<Post> {
+        if (ids.isEmpty()) return emptyList()
+        val posts = ids.chunked(INFO_BATCH).flatMap { batch ->
+            RedditJson.postListing(api.get("/api/info", mapOf("id" to batch.joinToString(",") { "t3_$it" }))).items
+        }.associateBy { it.id }
+        return ids.mapNotNull { posts[it] }
+    }
+
+    override suspend fun setFollowing(username: String, following: Boolean) {
+        api.post(
+            "/api/subscribe",
+            mapOf("action" to if (following) "sub" else "unsub", "sr_name" to "u_$username", "skip_initial_defaults" to "true"),
+        )
+    }
+
+    override suspend fun setFriend(username: String, friend: Boolean) {
+        val body = buildJsonObject { put(if (friend) "name" else "id", username) }.toString()
+        api.sendJson(if (friend) HttpMethod.Put else HttpMethod.Delete, "/api/v1/me/friends/$username", body)
+    }
+
+    override suspend fun setBlocked(username: String, blocked: Boolean) {
+        if (blocked) {
+            api.post("/api/block_user", mapOf("name" to username))
+        } else {
+            // Unblocking removes the "enemy" relation, which lives on your own account.
+            val me = RedditJson.accountFullname(api.get("/api/v1/me"))
+            api.post("/api/unfriend", mapOf("name" to username, "type" to "enemy", "container" to me))
+        }
+    }
+
+    override suspend fun friends(): List<Friend> {
+        if (!api.isSignedIn()) throw NotSignedInException()
+        return RedditJson.friends(api.get("/api/v1/me/friends"))
+    }
+
     override suspend fun delete(fullname: String) {
         api.post("/api/del", mapOf("id" to fullname))
     }
@@ -175,5 +215,6 @@ internal class RedditRepositoryImpl(private val api: RedditApiClient) : RedditRe
         const val MAX_MORE_CHILDREN = 100
         const val MAX_CONTEXT = 8
         const val MAX_SUBSCRIPTIONS = 1_000
+        const val INFO_BATCH = 100
     }
 }

@@ -12,7 +12,9 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Face
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.ThumbUp
@@ -81,7 +83,7 @@ fun SignedInCard(username: String, accountCount: Int, modifier: Modifier = Modif
     }
 }
 
-/** Your own profile's lists, as in Apollo's Profile tab: Overview, Posts, Comments, Saved, Upvoted, Hidden. */
+/** Your own profile's lists, as in Apollo's Profile tab: Overview, Posts, Comments, Saved, Upvoted, Hidden, Friends, Recently Read. */
 @Composable
 fun ProfileSectionsCard(modifier: Modifier = Modifier, onOpen: (ProfileSection) -> Unit) {
     Card(modifier.fillMaxWidth()) {
@@ -104,6 +106,8 @@ private fun ProfileSection.icon(): ImageVector = when (this) {
     ProfileSection.Saved -> Icons.Filled.Star
     ProfileSection.Upvoted -> Icons.Filled.ThumbUp
     ProfileSection.Hidden -> Icons.Filled.Close
+    ProfileSection.Friends -> Icons.Filled.Face
+    ProfileSection.RecentlyRead -> Icons.Filled.DateRange
 }
 
 /** Desktop fallback: Reddit's consent page opened in the system browser; paste where it redirected. */
