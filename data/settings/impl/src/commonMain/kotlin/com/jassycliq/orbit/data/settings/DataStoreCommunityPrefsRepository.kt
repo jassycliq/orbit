@@ -1,0 +1,59 @@
+package com.jassycliq.orbit.data.settings
+
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.MutablePreferences
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
+import com.jassycliq.orbit.core.model.CommunityList
+import com.jassycliq.orbit.data.source.SessionScoped
+import com.jassycliq.orbit.data.source.SourceSessionScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
+import dev.zacsweers.metro.binding
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+
+// One per source session (Reddit, or a Lemmy instance), on that session's own DataStore.
+@Inject
+@ContributesBinding(SourceSessionScope::class, binding = binding<@SessionScoped CommunityPrefsRepository>())
+@SingleIn(SourceSessionScope::class)
+internal class DataStoreCommunityPrefsRepository(
+    @SessionScoped private val dataStore: DataStore<Preferences>,
+) : CommunityPrefsRepository {
+
+    override val favorites: Flow<List<String>> = dataStore.data.map { it.favorites() }.distinctUntilChanged()
+
+    override val defaultFeed: Flow<DefaultFeed> =
+        dataStore.data.map { DefaultFeed(it[DEFAULT_FEED]?.takeIf(String::isNotBlank), it[DEFAULT_FEED_TITLE]) }.distinctUntilChanged()
+
+    override suspend fun setFavorite(name: String, favorite: Boolean) {
+        dataStore.edit { it.setFavorites(CommunityList.toggleFavorite(it.favorites(), name, favorite)) }
+    }
+
+    override suspend fun moveFavorite(from: Int, to: Int) {
+        dataStore.edit { it.setFavorites(CommunityList.move(it.favorites(), from, to)) }
+    }
+
+    override suspend fun setDefaultFeed(feed: DefaultFeed) {
+        dataStore.edit { prefs ->
+            feed.community.let { if (it == null) prefs.remove(DEFAULT_FEED) else prefs[DEFAULT_FEED] = it }
+            feed.title.let { if (it == null) prefs.remove(DEFAULT_FEED_TITLE) else prefs[DEFAULT_FEED_TITLE] = it }
+        }
+    }
+
+    // An ordered list, so one newline-separated string (names never contain newlines) rather than a set.
+    private fun Preferences.favorites(): List<String> = this[FAVORITES].orEmpty().split('\n').filter { it.isNotBlank() }
+
+    private fun MutablePreferences.setFavorites(names: List<String>) {
+        this[FAVORITES] = names.joinToString("\n")
+    }
+
+    private companion object {
+        val FAVORITES = stringPreferencesKey("community_favorites")
+        val DEFAULT_FEED = stringPreferencesKey("community_default_feed")
+        val DEFAULT_FEED_TITLE = stringPreferencesKey("community_default_feed_title")
+    }
+}

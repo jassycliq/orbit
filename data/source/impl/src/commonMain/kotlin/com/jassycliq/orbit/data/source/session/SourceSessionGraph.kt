@@ -1,6 +1,7 @@
 package com.jassycliq.orbit.data.source.session
 
 import com.jassycliq.orbit.data.auth.AuthRepository
+import com.jassycliq.orbit.data.settings.CommunityPrefsRepository
 import com.jassycliq.orbit.data.settings.PostVisitRepository
 import com.jassycliq.orbit.data.settings.ReadHistoryRepository
 import com.jassycliq.orbit.data.settings.SavedCategoryRepository
@@ -28,6 +29,8 @@ interface SourceSessionGraph {
     @SessionScoped val savedCategories: SavedCategoryRepository
 
     @SessionScoped val postVisits: PostVisitRepository
+
+    @SessionScoped val communityPrefs: CommunityPrefsRepository
 
     @SessionScoped val content: ContentRepository
 

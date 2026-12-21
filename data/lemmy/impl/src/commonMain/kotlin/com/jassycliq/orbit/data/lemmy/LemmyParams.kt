@@ -23,6 +23,9 @@ internal val LemmyCapabilities = SourceCapabilities(
         SourceFeature.PostFlair,
         SourceFeature.Crosspost,
         SourceFeature.Karma,
+        // Lemmy keeps rules in the community description (the sidebar) and has no multireddits.
+        SourceFeature.CommunityRules,
+        SourceFeature.Multireddits,
     ),
     feedSorts = FeedSort.entries,
     commentSorts = listOf(CommentSort.Confidence, CommentSort.Top, CommentSort.New, CommentSort.Controversial, CommentSort.Old),

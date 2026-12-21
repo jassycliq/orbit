@@ -4,6 +4,7 @@ import com.jassycliq.orbit.core.coroutines.AppCoroutineScope
 import com.jassycliq.orbit.core.coroutines.runSuspendCatching
 import com.jassycliq.orbit.core.model.CommentNode
 import com.jassycliq.orbit.core.model.CommentSort
+import com.jassycliq.orbit.core.model.CommunityInfo
 import com.jassycliq.orbit.core.model.ContentRef
 import com.jassycliq.orbit.core.model.FeedSort
 import com.jassycliq.orbit.core.model.Friend
@@ -73,6 +74,8 @@ internal class LemmyContentRepository(
     override fun route(url: String): LinkTarget = LemmyLinks.route(url, baseUrl)
 
     override fun userWebUrl(username: String): String = LemmyLinks.userUrl(baseUrl.orEmpty(), username)
+
+    override fun communityWebUrl(name: String): String = LemmyLinks.communityUrl(baseUrl.orEmpty(), name)
 
     override suspend fun feed(community: String?, sort: FeedSort, time: TimeRange?, after: String?): Page<Post> {
         val listing = when (community?.lowercase()) {
@@ -273,6 +276,20 @@ internal class LemmyContentRepository(
         }
         return all.sortedBy { it.name.lowercase() }
     }
+
+    override suspend fun community(name: String): CommunityInfo = api.mapper().communityInfo(communityResponse(name))
+
+    override suspend fun communityModerators(name: String): List<String> = api.mapper().moderators(communityResponse(name))
+
+    override suspend fun setSubscribed(name: String, subscribed: Boolean) {
+        val id = communityResponse(name).obj("community_view")?.obj("community")?.long("id")
+            ?: throw LemmyApiException(404, "couldnt_find_community")
+        api.write("/community/follow", buildJsonObject { put("community_id", id); put("follow", subscribed) })
+    }
+
+    /** `GET /community` by name (`name` or `name@host`); signed in, it says whether you follow it. */
+    private suspend fun communityResponse(name: String): JsonObject =
+        api.get("/community", mapOf("name" to name.removePrefix("c/").removePrefix("!")))
 
     override suspend fun reply(parent: ContentRef, markdown: String): CommentNode.Comment {
         val body = buildJsonObject {

@@ -33,6 +33,9 @@ internal object LemmyLinks {
     /** A profile on the instance; [name] is `name` or `name@host`, which lemmy-ui both understand. */
     fun userUrl(baseUrl: String, name: String): String = "$baseUrl/u/$name"
 
+    /** A community's page on [baseUrl]; remote ones keep their `name@host` form, which Lemmy's web UI accepts. */
+    fun communityUrl(baseUrl: String, name: String): String = "$baseUrl/c/$name"
+
     /**
      * The local link for a `/api/v3/resolve_object` answer (exactly one of post, comment, community or person),
      * or null when it found nothing.

@@ -61,6 +61,33 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.jassycliq.orbit.core.designsystem.components.OrbitTextLink
+import com.jassycliq.orbit.core.designsystem.components.ActionSheet
+import com.jassycliq.orbit.core.designsystem.components.CommunityHeader
+import com.jassycliq.orbit.core.designsystem.components.OrbitBottomSheet
+import com.jassycliq.orbit.core.designsystem.components.rememberShareText
+import com.jassycliq.orbit.core.designsystem.resources.action_favorite
+import com.jassycliq.orbit.core.designsystem.resources.action_share
+import com.jassycliq.orbit.core.designsystem.resources.action_subscribe
+import com.jassycliq.orbit.core.designsystem.resources.action_switch_feed
+import com.jassycliq.orbit.core.designsystem.resources.action_unfavorite
+import com.jassycliq.orbit.core.designsystem.resources.action_unsubscribe
+import com.jassycliq.orbit.core.model.Multireddit
+import com.jassycliq.orbit.feature.communities.screen.CommunityInfoScreen
+import com.jassycliq.orbit.feature.communities.screen.CommunitySwitcherScreen
+import com.jassycliq.orbit.feature.feed.resources.feed_add_to_multireddit
+import com.jassycliq.orbit.feature.feed.resources.feed_exclude_subscriptions
+import com.jassycliq.orbit.feature.feed.resources.feed_exclude_subscriptions_summary
+import com.jassycliq.orbit.feature.feed.resources.feed_include_subscriptions
+import com.jassycliq.orbit.feature.feed.resources.feed_no_multireddits
+import com.jassycliq.orbit.feature.feed.resources.feed_pick_multireddit
+import com.jassycliq.orbit.feature.feed.resources.feed_rules
+import com.jassycliq.orbit.feature.feed.resources.feed_sidebar
+import com.jassycliq.orbit.feature.feed.resources.feed_view_moderators
+import com.slack.circuit.foundation.CircuitContent
+import com.slack.circuit.foundation.NavEvent
+import com.slack.circuit.runtime.screen.Screen
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Person
 import com.jassycliq.orbit.core.designsystem.components.ActionSheetButton
 import com.jassycliq.orbit.core.designsystem.components.EmptyState
 import com.jassycliq.orbit.core.designsystem.components.ErrorState
@@ -207,14 +234,23 @@ fun FeedListPane(state: FeedState, listState: LazyListState, twoPane: Boolean, m
             onDismiss = { state.eventSink(FeedEvent.DismissCategoryPicker) },
         )
     }
+    if (state.showSwitcher) {
+        FeedSwitcherSheet(
+            onOpen = { state.eventSink(FeedEvent.SwitcherClosed(it)) },
+            onDismiss = { state.eventSink(FeedEvent.SwitcherClosed(null)) },
+        )
+    }
+    state.multiredditPicker?.let { multis -> MultiredditPicker(state.subreddit.orEmpty(), multis, state.eventSink) }
     // Mark Read on Scroll: rows that leave through the top of the list are marked read. Each post is
     // exactly one list item, so item indexes are post indexes.
     if (state.feedSettings.markReadOnScroll) {
         val sink by rememberUpdatedState(state.eventSink)
+        // The community header, when shown, is item 0, so post indexes start one later.
+        val headerRows by rememberUpdatedState(if (state.community != null) 1 else 0)
         LaunchedEffect(listState) {
             var last = listState.firstVisibleItemIndex
             snapshotFlow { listState.firstVisibleItemIndex }.collect { now ->
-                if (now > last) sink(FeedEvent.ScrolledPast(last, now))
+                if (now > last) sink(FeedEvent.ScrolledPast((last - headerRows).coerceAtLeast(0), (now - headerRows).coerceAtLeast(0)))
                 last = now
             }
         }
@@ -250,6 +286,9 @@ fun FeedListPane(state: FeedState, listState: LazyListState, twoPane: Boolean, m
                 size = if (hideBars) OrbitTopBarSize.Small else OrbitTopBarSize.Large,
                 onNavigate = if (state.canGoBack) ({ state.eventSink(FeedEvent.Back) }) else null,
                 scrollBehavior = scrollBehavior,
+                // Apollo's Jump Bar: tap the title to switch feeds.
+                onTitleClick = { state.eventSink(FeedEvent.OpenSwitcher) },
+                titleClickLabel = stringResource(DsRes.string.action_switch_feed),
             ) {
                 SortSheetButton(
                     options = state.capabilities.feedSorts,
@@ -306,6 +345,21 @@ fun FeedListPane(state: FeedState, listState: LazyListState, twoPane: Boolean, m
                         state = listState,
                         modifier = Modifier.fillMaxSize().then(if (twoPane) Modifier else Modifier.widthIn(max = Dimens.contentMaxWidth)),
                     ) {
+                        state.community?.let { info ->
+                            item(key = "community-header") {
+                                Column {
+                                    CommunityHeader(
+                                        info = info,
+                                        favorite = state.isFavorite,
+                                        onFavorite = { state.eventSink(FeedEvent.ToggleFavorite) },
+                                        subscribing = state.subscribing,
+                                        onSubscribe = if (state.signedIn && state.capabilities.canSubscribe) ({ state.eventSink(FeedEvent.ToggleSubscribe) }) else null,
+                                        onClick = { state.eventSink(FeedEvent.OpenCommunityInfo(CommunityInfoScreen.Section.About)) },
+                                    )
+                                    OrbitDivider(style = OrbitDividerStyle.ListRow)
+                                }
+                            }
+                        }
                         if (state.posts.isEmpty()) {
                             // Inside the list so pull to refresh still works.
                             item(key = "empty") {
@@ -685,6 +739,17 @@ private fun FeedMenu(state: FeedState) {
                     supportingText = state.subreddit?.let { stringResource(Res.string.layout_for_subreddit, it) } ?: stringResource(Res.string.layout_for_home),
                 ) { state.eventSink(FeedEvent.SetLayout(other)) },
             )
+            communityActions(state)
+            if (state.isAggregate && state.signedIn && state.capabilities.canSubscribe) {
+                val excluding = state.feedSettings.excludeSubscriptions
+                add(
+                    SheetAction(
+                        label = stringResource(if (excluding) Res.string.feed_include_subscriptions else Res.string.feed_exclude_subscriptions),
+                        icon = Icons.Filled.Clear,
+                        supportingText = if (excluding) null else stringResource(Res.string.feed_exclude_subscriptions_summary),
+                    ) { state.eventSink(FeedEvent.SetExcludeSubscriptions(!excluding)) },
+                )
+            }
             state.subreddit?.let { sub ->
                 val filtered = state.feedSettings.filters.isSubredditFiltered(sub)
                 add(
@@ -696,6 +761,80 @@ private fun FeedMenu(state: FeedState) {
                 )
             }
         }
+    }
+}
+
+/**
+ * Apollo's subreddit ••• rows, in its order: Subscribe, Favorite (after New post), then Sidebar, Rules, Add to
+ * Multireddit, View Moderators and Share. Each needs its source feature; Subscribe also needs an account.
+ */
+@Composable
+private fun MutableList<SheetAction>.communityActions(state: FeedState) {
+    if (state.subreddit == null) return
+    val caps = state.capabilities
+    val info = state.community
+    if (info != null && state.signedIn && caps.canSubscribe) {
+        add(
+            SheetAction(stringResource(if (info.isSubscribed) DsRes.string.action_unsubscribe else DsRes.string.action_subscribe), Icons.Filled.Add) {
+                state.eventSink(FeedEvent.ToggleSubscribe)
+            },
+        )
+    }
+    add(
+        SheetAction(stringResource(if (state.isFavorite) DsRes.string.action_unfavorite else DsRes.string.action_favorite), Icons.Filled.Star) {
+            state.eventSink(FeedEvent.ToggleFavorite)
+        },
+    )
+    if (caps.hasCommunityInfo) {
+        add(SheetAction(stringResource(Res.string.feed_sidebar), Icons.Filled.Info) { state.eventSink(FeedEvent.OpenCommunityInfo(CommunityInfoScreen.Section.About)) })
+    }
+    if (caps.hasCommunityRules) {
+        add(SheetAction(stringResource(Res.string.feed_rules), Icons.AutoMirrored.Filled.List) { state.eventSink(FeedEvent.OpenCommunityInfo(CommunityInfoScreen.Section.Rules)) })
+    }
+    if (caps.hasMultireddits && state.signedIn) {
+        add(SheetAction(stringResource(Res.string.feed_add_to_multireddit), Icons.Filled.Add) { state.eventSink(FeedEvent.PickMultireddit) })
+    }
+    if (caps.hasModerators) {
+        add(SheetAction(stringResource(Res.string.feed_view_moderators), Icons.Filled.Person) { state.eventSink(FeedEvent.OpenCommunityInfo(CommunityInfoScreen.Section.Moderators)) })
+    }
+    state.webUrl?.takeIf { it.isNotBlank() }?.let { url ->
+        val share = rememberShareText()
+        add(SheetAction(stringResource(DsRes.string.action_share), Icons.Filled.Share) { share(url) })
+    }
+}
+
+/** "Add to Multireddit": your multireddits, or a note when there are none. */
+@Composable
+private fun MultiredditPicker(community: String, multireddits: List<Multireddit>, onEvent: (FeedEvent) -> Unit) {
+    if (multireddits.isEmpty()) {
+        OrbitBottomSheet(onDismiss = { onEvent(FeedEvent.DismissMultiredditPicker) }, title = stringResource(Res.string.feed_add_to_multireddit)) {
+            Text(
+                stringResource(Res.string.feed_no_multireddits),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(Dimens.pagePadding),
+            )
+        }
+        return
+    }
+    ActionSheet(
+        actions = multireddits.map { multi ->
+            SheetAction(multi.name, Icons.AutoMirrored.Filled.List, selected = multi.communities.any { it.equals(community, ignoreCase = true) }) {
+                onEvent(FeedEvent.AddToMultireddit(multi))
+            }
+        },
+        onDismiss = { onEvent(FeedEvent.DismissMultiredditPicker) },
+        title = stringResource(Res.string.feed_pick_multireddit, community),
+    )
+}
+
+/** The Jump Bar in a sheet: a picked feed goes to [onOpen]; closing it calls [onDismiss]. */
+@Composable
+private fun FeedSwitcherSheet(onOpen: (Screen) -> Unit, onDismiss: () -> Unit) {
+    OrbitBottomSheet(onDismiss = onDismiss, fullHeight = true) {
+        CircuitContent(
+            screen = CommunitySwitcherScreen,
+            onNavEvent = { event -> if (event is NavEvent.GoTo) onOpen(event.screen) else onDismiss() },
+        )
     }
 }
 

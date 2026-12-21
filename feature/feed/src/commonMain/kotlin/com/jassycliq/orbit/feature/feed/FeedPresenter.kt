@@ -14,7 +14,11 @@ import com.jassycliq.orbit.core.coroutines.PresenterScopes
 import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
 import com.jassycliq.orbit.core.designsystem.resources.toast_reply_posted
 import com.jassycliq.orbit.core.designsystem.userMessage
+import com.jassycliq.orbit.core.model.CommunityInfo
+import com.jassycliq.orbit.core.model.CommunityList
 import com.jassycliq.orbit.core.model.ContentRef
+import com.jassycliq.orbit.core.model.FeedTarget
+import com.jassycliq.orbit.core.model.Multireddit
 import com.jassycliq.orbit.core.model.FeedFilters
 import com.jassycliq.orbit.core.model.FeedSort
 import com.jassycliq.orbit.core.model.Post
@@ -25,11 +29,13 @@ import com.jassycliq.orbit.core.model.missingApiKeyService
 import com.jassycliq.orbit.core.model.missingSourceRequirement
 import com.jassycliq.orbit.data.auth.AuthRepository
 import com.jassycliq.orbit.data.settings.AppearanceSettings
+import com.jassycliq.orbit.data.settings.CommunityPrefsRepository
 import com.jassycliq.orbit.data.settings.FeedSettings
 import com.jassycliq.orbit.data.settings.ReadHistoryRepository
 import com.jassycliq.orbit.data.settings.SavedCategoryRepository
 import com.jassycliq.orbit.data.settings.SettingsRepository
 import com.jassycliq.orbit.data.source.ContentRepository
+import com.jassycliq.orbit.feature.communities.screen.CommunityInfoScreen
 import com.jassycliq.orbit.feature.composer.screen.ComposerScreen
 import com.jassycliq.orbit.feature.feed.resources.Res
 import com.jassycliq.orbit.feature.feed.resources.feed_hide_not_synced
@@ -39,7 +45,10 @@ import com.jassycliq.orbit.feature.feed.resources.feed_post_hidden
 import com.jassycliq.orbit.feature.feed.resources.feed_posts_hidden
 import com.jassycliq.orbit.feature.feed.resources.feed_subreddit_filtered
 import com.jassycliq.orbit.feature.feed.resources.feed_subreddit_unfiltered
+import com.jassycliq.orbit.feature.feed.resources.feed_added_to_multireddit
+import com.jassycliq.orbit.feature.feed.resources.feed_subscribed
 import com.jassycliq.orbit.feature.feed.resources.feed_title_all
+import com.jassycliq.orbit.feature.feed.resources.feed_unsubscribed
 import com.jassycliq.orbit.feature.feed.resources.feed_title_home
 import com.jassycliq.orbit.feature.feed.resources.feed_title_popular
 import com.jassycliq.orbit.feature.feed.resources.feed_unknown_error
@@ -70,6 +79,7 @@ class FeedPresenter(
     private val auth: AuthRepository,
     private val readHistory: ReadHistoryRepository,
     private val savedCategories: SavedCategoryRepository,
+    private val communityPrefs: CommunityPrefsRepository,
     private val scopes: PresenterScopes,
 ) : Presenter<FeedState> {
 
@@ -119,6 +129,25 @@ class FeedPresenter(
         // too, so they stay gone after a reload.
         var hiddenIds by remember { mutableStateOf(emptySet<String>()) }
         val signedIn = activeAccount != null
+        val singleCommunity = FeedTarget.singleCommunity(screen.subreddit)
+        val isAggregate = FeedTarget.isAggregate(screen.subreddit)
+        val favorites by communityPrefs.favorites.collectAsState(emptyList())
+        var community by remember { mutableStateOf<CommunityInfo?>(null) }
+        var subscribing by remember { mutableStateOf(false) }
+        var multiPicker by remember { mutableStateOf<List<Multireddit>?>(null) }
+        var showSwitcher by remember { mutableStateOf(false) }
+        // Names (lowercase) of your subscriptions, for "Exclude Subscriptions" on Popular/All.
+        var subscribedNames by remember { mutableStateOf(emptySet<String>()) }
+
+        // The header and the ••• menu's Subscribe come from the community's about page; without it the feed
+        // simply has no header.
+        scope.LaunchedEffect(singleCommunity, activeAccount, credentials, capabilities.hasCommunityInfo, onError = {}) {
+            community = if (singleCommunity != null && capabilities.hasCommunityInfo) source.community(singleCommunity) else null
+        }
+        val excluding = isAggregate && feedSettings.excludeSubscriptions && signedIn
+        scope.LaunchedEffect(excluding, activeAccount, onError = {}) {
+            subscribedNames = if (excluding) source.subscriptions().mapTo(HashSet()) { it.name.lowercase() } else emptySet()
+        }
 
         fun hide(toHide: List<Post>, announce: Boolean = true) {
             if (toHide.isEmpty()) return
@@ -219,15 +248,16 @@ class FeedPresenter(
         }
 
         val filters = feedSettings.filters
-        val visible = posts.filter { it.id !in hiddenIds && !filters.hides(it, screen.subreddit) }.map(::current)
-        val singleSubreddit = screen.subreddit
-            ?.takeIf { it.isNotBlank() && '+' !in it && !it.equals("all", true) && !it.equals("popular", true) }
+        val visible = posts
+            .filter { it.id !in hiddenIds && !filters.hides(it, screen.subreddit) && !CommunityList.excludes(it, screen.subreddit, subscribedNames) }
+            .map(::current)
+        val singleSubreddit = singleCommunity
         val feedKey = FeedSettings.feedKey(screen.subreddit)
         val selectedPost = selected?.let { id -> visible.firstOrNull { it.id == id } }?.let { PostScreen(it.id, it.subreddit) }
 
         return FeedState(
             capabilities = capabilities,
-            title = when (val sub = screen.subreddit) {
+            title = screen.title ?: when (val sub = screen.subreddit) {
                 null -> stringResource(Res.string.feed_title_home)
                 "all" -> stringResource(Res.string.feed_title_all)
                 "popular" -> stringResource(Res.string.feed_title_popular)
@@ -251,7 +281,15 @@ class FeedPresenter(
             subreddit = singleSubreddit,
             canFilterSubreddits = FeedFilters.appliesSubredditFilters(screen.subreddit),
             selectedPost = selectedPost,
-            canGoBack = !screen.isTabRoot,
+            canGoBack = true,
+            community = community,
+            isFavorite = singleCommunity != null && CommunityList.isFavorite(favorites, singleCommunity),
+            subscribing = subscribing,
+            signedIn = signedIn,
+            isAggregate = isAggregate,
+            multiredditPicker = multiPicker,
+            showSwitcher = showSwitcher,
+            webUrl = singleCommunity?.let(source::communityWebUrl),
             message = message,
             posted = posted,
             savedPrompt = savedPrompt,
@@ -340,6 +378,45 @@ class FeedPresenter(
                 // The embedded post's "back" closes the pane instead of popping the feed.
                 is FeedEvent.PaneNavigation ->
                     if (event.event is NavEvent.Pop) selected = null else navigator.onNavEvent(event.event)
+                FeedEvent.ToggleSubscribe -> {
+                    val current = community
+                    if (current != null && singleCommunity != null) {
+                        val subscribe = !current.isSubscribed
+                        subscribing = true
+                        scope.launch(
+                            onError = {
+                                subscribing = false
+                                message = it.userMessage()
+                            },
+                        ) {
+                            source.setSubscribed(singleCommunity, subscribe)
+                            community = current.copy(isSubscribed = subscribe)
+                            subscribing = false
+                            message = getString(if (subscribe) Res.string.feed_subscribed else Res.string.feed_unsubscribed, singleCommunity)
+                        }
+                    }
+                }
+                FeedEvent.ToggleFavorite -> singleCommunity?.let { name ->
+                    scope.launch { communityPrefs.setFavorite(name, !CommunityList.isFavorite(favorites, name)) }
+                }
+                is FeedEvent.OpenCommunityInfo -> singleCommunity?.let { navigator.goTo(CommunityInfoScreen(it, event.section)) }
+                FeedEvent.PickMultireddit -> scope.launch { multiPicker = source.multireddits() }
+                is FeedEvent.AddToMultireddit -> {
+                    multiPicker = null
+                    singleCommunity?.let { name ->
+                        scope.launch {
+                            source.addToMultireddit(event.multireddit, name)
+                            message = getString(Res.string.feed_added_to_multireddit, name, event.multireddit.name)
+                        }
+                    }
+                }
+                FeedEvent.DismissMultiredditPicker -> multiPicker = null
+                is FeedEvent.SetExcludeSubscriptions -> scope.launch { settings.updateFeed { it.copy(excludeSubscriptions = event.exclude) } }
+                FeedEvent.OpenSwitcher -> showSwitcher = true
+                is FeedEvent.SwitcherClosed -> {
+                    showSwitcher = false
+                    event.picked?.let(navigator::goTo)
+                }
                 FeedEvent.MessageShown -> message = null
                 FeedEvent.Back -> navigator.pop()
             }

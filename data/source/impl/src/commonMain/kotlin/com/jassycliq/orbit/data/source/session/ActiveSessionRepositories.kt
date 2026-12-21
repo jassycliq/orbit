@@ -1,5 +1,7 @@
 package com.jassycliq.orbit.data.source.session
 
+import com.jassycliq.orbit.data.settings.CommunityPrefsRepository
+import com.jassycliq.orbit.data.settings.DefaultFeed
 import com.jassycliq.orbit.data.settings.PostVisitRepository
 import com.jassycliq.orbit.data.settings.ReadHistoryRepository
 import com.jassycliq.orbit.data.settings.SavedCategoryRepository
@@ -40,4 +42,19 @@ internal class ActiveSavedCategoryRepository(private val sessions: SourceSession
 @ContributesBinding(AppScope::class)
 internal class ActivePostVisitRepository(private val sessions: SourceSessions) : PostVisitRepository {
     override suspend fun recordVisit(postId: String, nowSeconds: Long): Long? = sessions.active().postVisits.recordVisit(postId, nowSeconds)
+}
+
+@OptIn(ExperimentalCoroutinesApi::class)
+@Inject
+@ContributesBinding(AppScope::class)
+internal class ActiveCommunityPrefsRepository(private val sessions: SourceSessions) : CommunityPrefsRepository {
+    override val favorites: Flow<List<String>> = sessions.current.flatMapLatest { it.communityPrefs.favorites }
+
+    override val defaultFeed: Flow<DefaultFeed> = sessions.current.flatMapLatest { it.communityPrefs.defaultFeed }
+
+    override suspend fun setFavorite(name: String, favorite: Boolean) = sessions.active().communityPrefs.setFavorite(name, favorite)
+
+    override suspend fun moveFavorite(from: Int, to: Int) = sessions.active().communityPrefs.moveFavorite(from, to)
+
+    override suspend fun setDefaultFeed(feed: DefaultFeed) = sessions.active().communityPrefs.setDefaultFeed(feed)
 }

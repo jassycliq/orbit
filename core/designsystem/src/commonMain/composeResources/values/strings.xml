@@ -49,6 +49,14 @@
     <string name="action_mark_read">Mark read</string>
     <string name="action_mark_unread">Mark unread</string>
     <string name="action_collapse_thread">Collapse thread</string>
+    <string name="action_subscribe">Subscribe</string>
+    <string name="action_unsubscribe">Unsubscribe</string>
+    <string name="action_favorite">Favorite</string>
+    <string name="action_unfavorite">Unfavorite</string>
+    <string name="action_switch_feed">Switch feed</string>
+    <string name="community_label">r/%1$s</string>
+    <string name="community_members">%1$s members</string>
+    <string name="community_online">%1$s online</string>
     <string name="toast_saved">Saved!</string>
     <string name="toast_reply_posted">Reply posted</string>
     <string name="toast_link_copied">Link copied</string>

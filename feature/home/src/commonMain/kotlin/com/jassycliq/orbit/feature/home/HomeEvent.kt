@@ -12,6 +12,12 @@ sealed interface HomeEvent : CircuitUiEvent {
     /** Back (or a pop) on a tab's root screen: other tabs fall back to Posts, Posts leaves the app. */
     data object TabRootBack : HomeEvent
 
+    /** Long-press on the Posts tab: Apollo's Jump Bar (feed switcher). */
+    data object OpenFeedSwitcher : HomeEvent
+
+    /** The Jump Bar closed; [opened] is the feed it picked (pushed onto the Posts tab), if any. */
+    data class FeedSwitcherClosed(val opened: Boolean) : HomeEvent
+
     /** Long-press on the Profile tab: Apollo's quick account switcher. */
     data object OpenAccountSwitcher : HomeEvent
     data object DismissAccountSwitcher : HomeEvent

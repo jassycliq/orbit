@@ -43,6 +43,7 @@ class HomePresenter(
         val accounts by auth.accounts.collectAsState()
         var tab by rememberSaveable { mutableStateOf(HomeTab.Posts) }
         var showSwitcher by remember { mutableStateOf(false) }
+        var showFeedSwitcher by remember { mutableStateOf(false) }
         val unread by inbox.unreadCount.collectAsState()
 
         // Keep the Inbox badge fresh while the app is open; restarts on sign-in/out and account switches.
@@ -55,7 +56,7 @@ class HomePresenter(
             }
         }
 
-        return HomeState(tab, accounts.active, accounts, showSwitcher, unread) { event ->
+        return HomeState(tab, accounts.active, accounts, showSwitcher, showFeedSwitcher, unread) { event ->
             when (event) {
                 is HomeEvent.SelectTab -> tab = event.tab
                 is HomeEvent.ChildNavigation -> navigator.onNavEvent(event.event)
@@ -65,6 +66,11 @@ class HomePresenter(
                     if (accounts.isEmpty) tab = HomeTab.Account else showSwitcher = true
                 }
                 HomeEvent.DismissAccountSwitcher -> showSwitcher = false
+                HomeEvent.OpenFeedSwitcher -> showFeedSwitcher = true
+                is HomeEvent.FeedSwitcherClosed -> {
+                    showFeedSwitcher = false
+                    if (event.opened) tab = HomeTab.Posts
+                }
                 is HomeEvent.SwitchAccount -> {
                     showSwitcher = false
                     scope.launch { auth.switchAccount(event.username) }

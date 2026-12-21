@@ -1,0 +1,25 @@
+# The Posts tab opens the default feed over Apollo's subreddit list: back shows the list (Home, Popular, All),
+# a row opens its feed, and long-pressing the Posts tab opens the Jump Bar. Signed out, no network needed.
+appId: com.jassycliq.orbit
+name: Subreddit list under the default feed, and the Jump Bar
+tags:
+  - smoke
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "Reddit needs an API key"
+    timeout: 60000
+# Back from the default feed lands on the subreddit list instead of leaving the app.
+- back
+- assertVisible: "Subreddits"
+- assertVisible: "Search or go to a community"
+- tapOn: "Popular"
+- assertVisible: "Reddit needs an API key"
+- back
+- assertVisible: "Subreddits"
+# Long-press the Posts tab: the Jump Bar sheet with its search field.
+- longPressOn: "Posts"
+- assertVisible: "Jump to a feed"
+- back
+- assertVisible: "Subreddits"
