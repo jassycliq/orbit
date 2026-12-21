@@ -44,6 +44,7 @@ import com.jassycliq.orbit.feature.home.screen.HomeScreen
 import com.slack.circuit.codegen.annotations.CircuitInject
 import com.slack.circuit.foundation.NavEvent
 import com.slack.circuit.foundation.NavigableCircuitContent
+import com.slack.circuit.retained.rememberRetainedStateHolder
 import dev.zacsweers.metro.AppScope
 import org.jetbrains.compose.resources.stringResource
 
@@ -58,6 +59,8 @@ import org.jetbrains.compose.resources.stringResource
 fun HomeUi(state: HomeState, modifier: Modifier = Modifier) {
     val suiteType = NavigationSuiteScaffoldDefaults.navigationSuiteType(LocalWindowAdaptiveInfo.current)
     val tabStates = rememberSaveableStateHolder()
+    // Retained state per tab too, so a tab's screens (the feed's loaded posts) outlive switching to another tab.
+    val tabRetained = rememberRetainedStateHolder()
     val stacks = rememberTabStacks()
     val tab = state.selectedTab
     val stack = stacks.getValue(tab)
@@ -159,15 +162,14 @@ fun HomeUi(state: HomeState, modifier: Modifier = Modifier) {
             )
         }
         CompositionLocalProvider(LocalBarsVisibility provides bars) {
-            tabStates.SaveableStateProvider(
-                tab.name,
-                content = {
+            tabStates.SaveableStateProvider(tab.name) {
+                tabRetained.RetainedStateProvider(tab.name) {
                     key(
                         tab,
                         block = { NestedNavigation(content = { NavigableCircuitContent(navigator = navigator, navStack = stack) }) },
                     )
-                },
-            )
+                }
+            }
         }
     }
 }

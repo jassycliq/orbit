@@ -17,6 +17,7 @@ import com.jassycliq.orbit.core.designsystem.resources.toast_copied
 import com.jassycliq.orbit.core.designsystem.resources.toast_reply_posted
 import com.jassycliq.orbit.core.designsystem.resources.toast_reported
 import com.jassycliq.orbit.core.designsystem.userMessage
+import com.jassycliq.orbit.core.model.ApiCredentials
 import com.jassycliq.orbit.core.model.CommunityInfo
 import com.jassycliq.orbit.core.model.CommunityList
 import com.jassycliq.orbit.core.model.ContentRef
@@ -65,6 +66,8 @@ import com.jassycliq.orbit.feature.settings.screen.ApiKeysScreen
 import com.slack.circuit.codegen.annotations.CircuitInject
 import com.slack.circuit.foundation.NavEvent
 import com.slack.circuit.foundation.onNavEvent
+import com.slack.circuit.retained.collectAsRetainedState
+import com.slack.circuit.retained.rememberRetained
 import com.slack.circuit.runtime.Navigator
 import com.slack.circuit.runtime.presenter.Presenter
 import com.slack.circuit.runtime.rememberAnsweringNavigator
@@ -92,8 +95,9 @@ class FeedPresenter(
         val capabilities by source.capabilities.collectAsState()
         val appearance by settings.appearance.collectAsState(AppearanceSettings())
         val feedSettings by settings.feed.collectAsState(FeedSettings())
-        // Adding keys in Settings › API keys reloads the feed on the way back.
-        val credentials by settings.credentials.collectAsState(null)
+        // Adding keys in Settings › API keys reloads the feed on the way back. Retained so coming back to the
+        // feed starts from the keys it loaded with instead of null, which would look like a change and reload.
+        val credentials by settings.credentials.collectAsRetainedState(null)
         val readList by readHistory.readPostIds.collectAsState(emptyList())
         val readIds = remember(readList) { readList.toHashSet() }
         // Page loads run in long-lived effects; read the latest history there, not the one they started with.
@@ -105,37 +109,40 @@ class FeedPresenter(
         val activeAccount = accounts.active
         var sort by rememberSaveable { mutableStateOf(if (screen.subreddit == null) FeedSort.Best else FeedSort.Hot) }
         var timeRange by rememberSaveable { mutableStateOf<TimeRange?>(null) }
-        var reloadKey by remember { mutableIntStateOf(0) }
-        var posts by remember { mutableStateOf(emptyList<Post>()) }
-        var after by remember { mutableStateOf<String?>(null) }
-        var endReached by remember { mutableStateOf(false) }
-        var loading by remember { mutableStateOf(true) }
+        // The loaded pages are retained: the feed leaves composition whenever something covers it (the media
+        // viewer, the composer, another tab) and must come back with the same posts, not reload from page 1.
+        var reloadKey by rememberRetained { mutableIntStateOf(0) }
+        var loadedKey by rememberRetained { mutableStateOf<FeedLoadKey?>(null) }
+        var posts by rememberRetained { mutableStateOf(emptyList<Post>()) }
+        var after by rememberRetained { mutableStateOf<String?>(null) }
+        var endReached by rememberRetained { mutableStateOf(false) }
+        var loading by rememberRetained { mutableStateOf(true) }
         var refreshing by remember { mutableStateOf(false) }
         var appending by remember { mutableStateOf(false) }
-        var error by remember { mutableStateOf<String?>(null) }
-        var missingKeyFor by remember { mutableStateOf<String?>(null) }
-        var missingRequirement by remember { mutableStateOf(SourceRequirement.ClientId) }
+        var error by rememberRetained { mutableStateOf<String?>(null) }
+        var missingKeyFor by rememberRetained { mutableStateOf<String?>(null) }
+        var missingRequirement by rememberRetained { mutableStateOf(SourceRequirement.ClientId) }
         var message by remember { mutableStateOf<String?>(null) }
         val scope = scopes.rememberScope { message = it.userMessage() }
         var selected by rememberSaveable { mutableStateOf<String?>(null) }
         // Optimistic vote/save edits layered over the loaded pages.
-        val overrides = remember { mutableStateMapOf<String, Post>() }
+        val overrides = rememberRetained { mutableStateMapOf<String, Post>() }
         var posted by remember { mutableStateOf<PostScreen?>(null) }
         var savedPrompt by remember { mutableStateOf<String?>(null) }
         var categoryPicker by remember { mutableStateOf<String?>(null) }
         // Posts hidden this session (Hide, Hide Posts Above, Hide Read). Signed in, they're hidden on Reddit
         // too, so they stay gone after a reload.
-        var hiddenIds by remember { mutableStateOf(emptySet<String>()) }
+        var hiddenIds by rememberRetained { mutableStateOf(emptySet<String>()) }
         val signedIn = activeAccount != null
         val singleCommunity = FeedTarget.singleCommunity(screen.subreddit)
         val isAggregate = FeedTarget.isAggregate(screen.subreddit)
         val favorites by communityPrefs.favorites.collectAsState(emptyList())
-        var community by remember { mutableStateOf<CommunityInfo?>(null) }
+        var community by rememberRetained { mutableStateOf<CommunityInfo?>(null) }
         var subscribing by remember { mutableStateOf(false) }
         var multiPicker by remember { mutableStateOf<List<Multireddit>?>(null) }
         var showSwitcher by remember { mutableStateOf(false) }
         // Names (lowercase) of your subscriptions, for "Exclude Subscriptions" on Popular/All.
-        var subscribedNames by remember { mutableStateOf(emptySet<String>()) }
+        var subscribedNames by rememberRetained { mutableStateOf(emptySet<String>()) }
 
         // The header and the ••• menu's Subscribe come from the community's about page; without it the feed
         // simply has no header.
@@ -169,12 +176,10 @@ class FeedPresenter(
             if (feedSettings.autoHideRead) hide(ReadMarking.readPosts(page, latestReadIds), announce = false)
         }
 
+        // Page 1 loads once per key; returning to the feed with the same key keeps what's already loaded.
+        val loadKey = FeedLoadKey(sort, timeRange, reloadKey, activeAccount, credentials)
         scope.LaunchedEffect(
-            sort,
-            timeRange,
-            reloadKey,
-            activeAccount,
-            credentials,
+            loadKey,
             onError = {
                 missingKeyFor = it.missingApiKeyService()
                 missingRequirement = it.missingSourceRequirement() ?: SourceRequirement.ClientId
@@ -183,6 +188,8 @@ class FeedPresenter(
                 refreshing = false
             },
         ) {
+            // Settings haven't been read yet: the first real value is moments away, so load once with it.
+            if (loadKey.credentials == null || loadedKey == loadKey) return@LaunchedEffect
             error = null
             missingKeyFor = null
             val page = source.feed(screen.subreddit, sort, timeRange, after = null)
@@ -193,6 +200,7 @@ class FeedPresenter(
             overrides.clear()
             loading = false
             refreshing = false
+            loadedKey = loadKey
         }
 
         fun loadMore() {
@@ -436,3 +444,12 @@ class FeedPresenter(
         }
     }
 }
+
+/** What page 1 of the feed was loaded for; a new key (sort, refresh, account, keys or source) loads it again. */
+private data class FeedLoadKey(
+    val sort: FeedSort,
+    val timeRange: TimeRange?,
+    val reload: Int,
+    val account: String?,
+    val credentials: ApiCredentials?,
+)
