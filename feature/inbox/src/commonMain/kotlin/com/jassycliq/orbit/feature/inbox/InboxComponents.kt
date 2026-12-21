@@ -74,8 +74,10 @@ import com.jassycliq.orbit.core.designsystem.resources.action_refresh
 import com.jassycliq.orbit.core.designsystem.resources.action_reply
 import com.jassycliq.orbit.core.designsystem.resources.action_send
 import com.jassycliq.orbit.core.designsystem.resources.action_upvote
+import com.jassycliq.orbit.core.designsystem.theme.BodyPhase
 import com.jassycliq.orbit.core.designsystem.theme.Dimens
 import com.jassycliq.orbit.core.designsystem.theme.OrbitColors
+import com.jassycliq.orbit.core.designsystem.theme.OrbitCrossfade
 import com.jassycliq.orbit.core.designsystem.theme.animateListItem
 import com.jassycliq.orbit.core.model.InboxBox
 import com.jassycliq.orbit.core.model.InboxItem
@@ -152,31 +154,38 @@ fun InboxListPane(state: InboxState, listState: LazyListState, twoPane: Boolean,
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
             BoxChips(selected = state.box, boxes = state.capabilities.inboxBoxes, onSelect = { state.eventSink(InboxEvent.SelectBox(it)) })
-            when {
-                state.isLoading -> LoadingState()
-                state.error != null && state.items.isEmpty() ->
-                    ErrorState(state.error, onRetry = { state.eventSink(InboxEvent.Refresh) })
-                else -> OrbitPullToRefresh(isRefreshing = state.isRefreshing, onRefresh = { state.eventSink(InboxEvent.Refresh) }) {
-                    LazyColumn(
-                        state = listState,
-                        modifier = Modifier.fillMaxSize().then(if (twoPane) Modifier else Modifier.widthIn(max = Dimens.contentMaxWidth)),
-                    ) {
-                        if (state.items.isEmpty()) {
-                            item(content = { EmptyBox(state.box) })
-                        }
-                        items(state.items, key = { it.ref.key }) { item ->
-                            Column(animateListItem()) {
-                                InboxRow(
-                                    item = item,
-                                    selected = twoPane && state.selectedId == item.ref.key,
-                                    onEvent = state.eventSink,
-                                    twoPane = twoPane,
-                                    sent = state.box == InboxBox.Sent,
-                                )
-                                OrbitDivider(style = OrbitDividerStyle.ListRow)
+            val phase = when {
+                state.isLoading -> BodyPhase.Loading
+                state.error != null && state.items.isEmpty() -> BodyPhase.Error
+                else -> BodyPhase.Content
+            }
+            OrbitCrossfade(phase, Modifier.weight(1f)) { shown ->
+                when (shown) {
+                    BodyPhase.Loading -> LoadingState()
+                    BodyPhase.Error ->
+                        ErrorState(state.error.orEmpty(), onRetry = { state.eventSink(InboxEvent.Refresh) })
+                    BodyPhase.Content -> OrbitPullToRefresh(isRefreshing = state.isRefreshing, onRefresh = { state.eventSink(InboxEvent.Refresh) }) {
+                        LazyColumn(
+                            state = listState,
+                            modifier = Modifier.fillMaxSize().then(if (twoPane) Modifier else Modifier.widthIn(max = Dimens.contentMaxWidth)),
+                        ) {
+                            if (state.items.isEmpty()) {
+                                item(content = { EmptyBox(state.box) })
                             }
+                            items(state.items, key = { it.ref.key }) { item ->
+                                Column(animateListItem()) {
+                                    InboxRow(
+                                        item = item,
+                                        selected = twoPane && state.selectedId == item.ref.key,
+                                        onEvent = state.eventSink,
+                                        twoPane = twoPane,
+                                        sent = state.box == InboxBox.Sent,
+                                    )
+                                    OrbitDivider(style = OrbitDividerStyle.ListRow)
+                                }
+                            }
+                            if (state.isAppending) item(content = { OrbitLoadingRow() })
                         }
-                        if (state.isAppending) item(content = { OrbitLoadingRow() })
                     }
                 }
             }

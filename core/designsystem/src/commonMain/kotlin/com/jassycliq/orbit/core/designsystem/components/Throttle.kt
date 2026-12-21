@@ -64,17 +64,22 @@ fun Modifier.throttledCombinedClickable(
     onClick = rememberThrottleFirst(onClick),
 )
 
-/** Same, for a call site that sets its own interaction source and indication (e.g. a nav item's label). */
+/**
+ * Same, for a call site that sets its own interaction source and indication (a nav item's label, or a
+ * surface that reads the press for [com.jassycliq.orbit.core.designsystem.theme.pressScale]).
+ */
 @Composable
 fun Modifier.throttledCombinedClickable(
     interactionSource: MutableInteractionSource?,
     indication: Indication?,
+    onClickLabel: String? = null,
     onLongClickLabel: String? = null,
     onLongClick: (() -> Unit)? = null,
     onClick: () -> Unit,
 ): Modifier = combinedClickable(
     interactionSource = interactionSource,
     indication = indication,
+    onClickLabel = onClickLabel,
     onLongClickLabel = onLongClickLabel,
     onLongClick = onLongClick,
     onClick = rememberThrottleFirst(onClick),

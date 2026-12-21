@@ -2,7 +2,9 @@ package com.jassycliq.orbit.feature.post
 
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -44,6 +46,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
@@ -99,6 +102,8 @@ import com.jassycliq.orbit.core.designsystem.resources.action_upvote
 import com.jassycliq.orbit.core.designsystem.resources.saved
 import com.jassycliq.orbit.core.designsystem.theme.Dimens
 import com.jassycliq.orbit.core.designsystem.theme.OrbitColors
+import com.jassycliq.orbit.core.designsystem.theme.OrbitPopVisibility
+import com.jassycliq.orbit.core.designsystem.theme.pressScale
 import com.jassycliq.orbit.core.media.InlineVideo
 import com.jassycliq.orbit.core.media.VideoSource
 import com.jassycliq.orbit.core.media.inlineVideoSupported
@@ -361,8 +366,9 @@ fun CommentItem(
                             color = comment.vote.tint(MaterialTheme.colorScheme.onSurfaceVariant),
                         )
                         if (comment.isSaved) Icon(Icons.Filled.Star, stringResource(DsRes.string.saved), Modifier.size(14.dp), tint = OrbitColors.Save)
-                        if (row.isCollapsed && row.hiddenCount > 0) {
-                            Spacer(Modifier.weight(1f))
+                        // The hidden-replies count grows in with the collapse that caused it.
+                        Spacer(Modifier.weight(1f))
+                        OrbitPopVisibility(visible = row.isCollapsed && row.hiddenCount > 0, origin = TransformOrigin(1f, 0.5f), fast = true) {
                             Surface(
                                 shape = MaterialTheme.shapes.small,
                                 color = MaterialTheme.colorScheme.secondaryContainer,
@@ -442,7 +448,10 @@ fun JumpButton(newCount: Int, onJump: () -> Unit, onJumpBack: () -> Unit, modifi
 @Composable
 private fun JumpSurface(onJump: () -> Unit, onJumpBack: () -> Unit) {
     val haptics = LocalHapticFeedback.current
+    // The press shrinks the button a little, confirming the tap before the list moves.
+    val interactions = remember { MutableInteractionSource() }
     Surface(
+        modifier = Modifier.pressScale(interactions),
         shape = FloatingActionButtonDefaults.smallShape,
         color = MaterialTheme.colorScheme.primaryContainer,
         contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -452,6 +461,8 @@ private fun JumpSurface(onJump: () -> Unit, onJumpBack: () -> Unit) {
             Modifier
                 .size(48.dp)
                 .throttledCombinedClickable(
+                    interactionSource = interactions,
+                    indication = LocalIndication.current,
                     onClickLabel = stringResource(Res.string.post_next_comment),
                     onLongClickLabel = stringResource(Res.string.post_previous_comment),
                     onLongClick = {
