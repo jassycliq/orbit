@@ -51,6 +51,9 @@ class BaselineProfileGenerator {
     private fun UiAutomatorTestScope.waitForTab(label: String) {
         onElement(timeoutMs = LAUNCH_TIMEOUT_MS) { textAsString() == label }
         waitForStableInActiveWindow()
+        // Release builds offer a newer published APK in a dialog that covers the tabs; "Later" hides it for good.
+        onElementOrNull(timeoutMs = SHORT_TIMEOUT_MS) { textAsString() == "Later" }?.click()
+        waitForStableInActiveWindow()
     }
 
     /** Points the app at a public Lemmy instance (no account or key needed) the first time it runs. */
