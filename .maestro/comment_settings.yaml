@@ -1,0 +1,29 @@
+# Settings › Comments: Apollo's comment sort settings (default sort, suggested sort, remembering) and Tap to Collapse.
+appId: com.jassycliq.orbit
+name: Comment sort and tap-to-collapse settings
+tags:
+  - smoke
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "Settings"
+    timeout: 60000
+- tapOn: "Settings"
+- tapOn: "Jump button, new comments, auto-collapse"
+# Top is Apollo's default; the sheet offers the rest.
+- scrollUntilVisible:
+    element: "Default comment sort"
+    direction: DOWN
+- assertVisible: "Top"
+- tapOn: "Default comment sort"
+- tapOn: "New"
+- assertVisible: "New"
+- scrollUntilVisible:
+    element: "Tap to collapse"
+    direction: DOWN
+- assertVisible: "Ignore suggested sort"
+- assertVisible: "Per subreddit"
+- tapOn: "Per post"
+- tapOn: "Username row"
+- assertVisible: "Tap to collapse"

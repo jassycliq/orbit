@@ -9,6 +9,13 @@ sealed interface PostEvent : CircuitUiEvent {
     data object Refresh : PostEvent
     data class ChangeSort(val sort: CommentSort) : PostEvent
 
+    /** Find in Comments: open the bar, search, step through matches (wrapping), close. */
+    data object OpenFind : PostEvent
+    data class FindQuery(val query: String) : PostEvent
+    data object FindNext : PostEvent
+    data object FindPrevious : PostEvent
+    data object CloseFind : PostEvent
+
     /** Tap a comment: collapse/expand its subtree. */
     data class ToggleCollapse(val commentId: String) : PostEvent
 

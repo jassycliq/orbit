@@ -28,7 +28,7 @@ internal val LemmyCapabilities = SourceCapabilities(
         SourceFeature.Multireddits,
     ),
     feedSorts = FeedSort.entries,
-    commentSorts = listOf(CommentSort.Confidence, CommentSort.Top, CommentSort.New, CommentSort.Controversial, CommentSort.Old),
+    commentSorts = listOf(CommentSort.Confidence, CommentSort.Top, CommentSort.New, CommentSort.Controversial, CommentSort.Old, CommentSort.Live),
     profileSorts = ProfileSort.entries,
     timeRanges = TimeRange.entries,
     profileSections = listOf(
@@ -83,7 +83,7 @@ internal val CommentSort.lemmyValue: String
     get() = when (this) {
         CommentSort.Confidence, CommentSort.QA -> "Hot"
         CommentSort.Top -> "Top"
-        CommentSort.New -> "New"
+        CommentSort.New, CommentSort.Live -> "New"
         CommentSort.Controversial -> "Controversial"
         CommentSort.Old -> "Old"
     }

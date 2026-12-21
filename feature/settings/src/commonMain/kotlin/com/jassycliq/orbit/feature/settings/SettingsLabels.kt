@@ -1,5 +1,14 @@
 package com.jassycliq.orbit.feature.settings
 
+import com.jassycliq.orbit.core.model.CollapseTapTarget
+import com.jassycliq.orbit.core.model.CommentSortMemory
+import com.jassycliq.orbit.feature.settings.resources.sort_memory_off
+import com.jassycliq.orbit.feature.settings.resources.sort_memory_post
+import com.jassycliq.orbit.feature.settings.resources.sort_memory_subreddit
+import com.jassycliq.orbit.feature.settings.resources.tap_collapse_body
+import com.jassycliq.orbit.feature.settings.resources.tap_collapse_both
+import com.jassycliq.orbit.feature.settings.resources.tap_collapse_header
+import com.jassycliq.orbit.feature.settings.resources.tap_collapse_off
 import androidx.compose.runtime.Composable
 import com.jassycliq.orbit.core.model.AutoplayMode
 import com.jassycliq.orbit.core.model.CommentsTheme
@@ -70,6 +79,25 @@ fun AutoplayMode.label(): String = stringResource(
         AutoplayMode.Always -> Res.string.autoplay_always
         AutoplayMode.WifiOnly -> Res.string.autoplay_wifi_only
         AutoplayMode.Never -> Res.string.autoplay_never
+    },
+)
+
+@Composable
+fun CommentSortMemory.label(): String = stringResource(
+    when (this) {
+        CommentSortMemory.Off -> Res.string.sort_memory_off
+        CommentSortMemory.Subreddit -> Res.string.sort_memory_subreddit
+        CommentSortMemory.Post -> Res.string.sort_memory_post
+    },
+)
+
+@Composable
+fun CollapseTapTarget.label(): String = stringResource(
+    when (this) {
+        CollapseTapTarget.Both -> Res.string.tap_collapse_both
+        CollapseTapTarget.Header -> Res.string.tap_collapse_header
+        CollapseTapTarget.Body -> Res.string.tap_collapse_body
+        CollapseTapTarget.Off -> Res.string.tap_collapse_off
     },
 )
 

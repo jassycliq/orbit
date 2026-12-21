@@ -20,7 +20,7 @@ internal val FeedSort.path: String get() = name.lowercase()
 
 internal val TimeRange.apiValue: String get() = name.lowercase()
 
-internal val CommentSort.apiValue: String get() = name.lowercase()
+internal val CommentSort.apiValue: String get() = if (this == CommentSort.Live) "new" else name.lowercase()
 
 internal val ProfileSort.apiValue: String get() = name.lowercase()
 

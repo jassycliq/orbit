@@ -1,6 +1,7 @@
 package com.jassycliq.orbit.data.reddit
 
 import com.jassycliq.orbit.core.model.CommentNode
+import com.jassycliq.orbit.core.model.CommentSort
 import com.jassycliq.orbit.core.model.Friend
 import com.jassycliq.orbit.core.model.Media
 import com.jassycliq.orbit.core.model.HostedMedia
@@ -129,6 +130,15 @@ internal object RedditJson {
         val post = postListing(parts[0]).items.firstOrNull() ?: error("Post not found")
         val comments = commentChildren(parts.getOrNull(1)?.obj("data")?.arr("children"), depth = 0, opAuthor = post.author)
         return post to comments
+    }
+
+    /** The post's `suggested_sort` (a subreddit or post setting), or null when it has none or Orbit lacks it. */
+    fun suggestedSort(root: JsonElement): CommentSort? {
+        val value = root.jsonArray.getOrNull(0)?.obj("data")?.arr("children")?.firstOrNull()
+            ?.let { (it as? JsonObject)?.obj("data")?.str("suggested_sort") }
+            ?.takeIf { it.isNotBlank() } ?: return null
+        return CommentSort.entries.firstOrNull { it.apiValue == value && it != CommentSort.Live }
+            ?: CommentSort.Live.takeIf { value == "live" }
     }
 
     /** `parent_id` of the first comment in a `/comments/{id}/_/{commentId}` response (`t1_` = not top-level). */

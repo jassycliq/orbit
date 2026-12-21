@@ -1,5 +1,14 @@
 package com.jassycliq.orbit.feature.settings
 
+import com.jassycliq.orbit.core.designsystem.components.label
+import com.jassycliq.orbit.core.model.CollapseTapTarget
+import com.jassycliq.orbit.core.model.CommentSort
+import com.jassycliq.orbit.core.model.CommentSortMemory
+import com.jassycliq.orbit.feature.settings.resources.settings_default_comment_sort
+import com.jassycliq.orbit.feature.settings.resources.settings_ignore_suggested_sort
+import com.jassycliq.orbit.feature.settings.resources.settings_ignore_suggested_sort_summary
+import com.jassycliq.orbit.feature.settings.resources.settings_remember_comment_sort
+import com.jassycliq.orbit.feature.settings.resources.settings_tap_to_collapse
 import androidx.compose.runtime.Composable
 import com.jassycliq.orbit.data.settings.AppearanceSettings
 import com.jassycliq.orbit.data.settings.CommentSettings
@@ -158,6 +167,11 @@ fun settingItems(
             add(switchItem(Res.string.settings_collapse_children, comments.autoCollapseChildren) { on -> editComments { it.copy(autoCollapseChildren = on) } })
             add(switchItem(Res.string.settings_collapse_automod, comments.collapseAutoModerator) { on -> editComments { it.copy(collapseAutoModerator = on) } })
             add(switchItem(Res.string.settings_collapse_pinned, comments.collapseStickied) { on -> editComments { it.copy(collapseStickied = on) } })
+            // Apollo's comment sort settings: default, suggested sorts, and what to remember when you pick one.
+            add(sheetChoiceItem(Res.string.settings_default_comment_sort, CommentSort.entries - CommentSort.Live, comments.defaultSort, { it.label() }) { sort -> editComments { it.copy(defaultSort = sort) } })
+            add(switchItem(Res.string.settings_ignore_suggested_sort, comments.ignoreSuggestedSort, subtitle = Res.string.settings_ignore_suggested_sort_summary) { on -> editComments { it.copy(ignoreSuggestedSort = on) } })
+            add(choiceItem(Res.string.settings_remember_comment_sort, CommentSortMemory.entries, comments.sortMemory, { it.label() }) { memory -> editComments { it.copy(sortMemory = memory) } })
+            add(choiceItem(Res.string.settings_tap_to_collapse, CollapseTapTarget.entries, comments.collapseTapTarget, { it.label() }) { target -> editComments { it.copy(collapseTapTarget = target) } })
         }
         // Apollo's General › Media.
         SettingsCategory.Media -> listOf(
@@ -243,6 +257,17 @@ private fun <T> choiceItem(title: StringResource, options: List<T>, selected: T,
         key = title.key,
         terms = listOf(titleText) + labels.values,
         content = { ChoiceRow(titleText, options, selected, { labels.getValue(it) }, onSelect = onSelect) },
+    )
+}
+
+@Composable
+private fun <T> sheetChoiceItem(title: StringResource, options: List<T>, selected: T, label: @Composable (T) -> String, onSelect: (T) -> Unit): SettingItem {
+    val titleText = stringResource(title)
+    val labels = options.associateWith { label(it) }
+    return SettingItem(
+        key = title.key,
+        terms = listOf(titleText) + labels.values,
+        content = { SheetChoiceRow(titleText, options, selected, { labels.getValue(it) }, onSelect = onSelect) },
     )
 }
 
