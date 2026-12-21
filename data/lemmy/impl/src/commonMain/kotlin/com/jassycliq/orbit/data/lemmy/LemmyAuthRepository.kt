@@ -8,8 +8,8 @@ import com.jassycliq.orbit.core.model.SourceKind
 import com.jassycliq.orbit.data.auth.AuthRepository
 import com.jassycliq.orbit.data.auth.AuthorizationRequest
 import com.jassycliq.orbit.data.source.SourceKey
+import com.jassycliq.orbit.data.source.SourceSessionScope
 import com.jassycliq.orbit.data.source.UnsupportedBySourceException
-import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
@@ -25,11 +25,11 @@ import kotlinx.serialization.json.put
 
 /**
  * Lemmy sign-in: username (or email) and password, plus a 2FA code when the account has one, exchanged for a
- * token at `/user/login`. Accounts are kept per instance by [LemmySession].
+ * token at `/user/login`. Each instance has its own session graph, so [LemmySession] holds only its accounts.
  */
 @Inject
-@SingleIn(AppScope::class)
-@ContributesIntoMap(AppScope::class, binding = binding<AuthRepository>())
+@SingleIn(SourceSessionScope::class)
+@ContributesIntoMap(SourceSessionScope::class, binding = binding<AuthRepository>())
 @SourceKey(SourceKind.Lemmy)
 internal class LemmyAuthRepository(
     private val api: LemmyApiClient,
@@ -50,7 +50,6 @@ internal class LemmyAuthRepository(
 
     override suspend fun signInWithPassword(username: String, password: String, twoFactorCode: String?): Result<AuthState.SignedIn> =
         runSuspendCatching {
-            val base = api.baseUrl()
             val login = api.anonymous(
                 HttpMethod.Post,
                 "/user/login",
@@ -65,7 +64,7 @@ internal class LemmyAuthRepository(
             val person = api.anonymous(HttpMethod.Get, "/site", body = null, token = token)
                 .obj("my_user")?.obj("local_user_view")?.obj("person")
             val name = person?.str("name") ?: username.trim()
-            session.add(base, name, person?.long("id"), token)
+            session.add(name, person?.long("id"), token)
             AuthState.SignedIn(name)
         }
 

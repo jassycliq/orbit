@@ -5,7 +5,7 @@ import com.jassycliq.orbit.data.auth.AccessToken
 import com.jassycliq.orbit.data.auth.AccessTokenProvider
 import com.jassycliq.orbit.data.settings.SettingsRepository
 import com.jassycliq.orbit.data.source.NotSignedInException
-import dev.zacsweers.metro.AppScope
+import com.jassycliq.orbit.data.source.SourceSessionScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import io.ktor.client.HttpClient
@@ -38,7 +38,7 @@ import kotlinx.serialization.json.JsonElement
  * configured User-Agent, and retries once with a fresh token after a 401.
  */
 @Inject
-@SingleIn(AppScope::class)
+@SingleIn(SourceSessionScope::class)
 internal class RedditApiClient(
     private val httpClient: HttpClient,
     private val tokens: AccessTokenProvider,

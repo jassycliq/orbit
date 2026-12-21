@@ -9,7 +9,7 @@ import com.jassycliq.orbit.core.model.SourceKind
 import com.jassycliq.orbit.data.source.InboxRepository
 import com.jassycliq.orbit.data.source.NotSignedInException
 import com.jassycliq.orbit.data.source.SourceKey
-import dev.zacsweers.metro.AppScope
+import com.jassycliq.orbit.data.source.SourceSessionScope
 import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
@@ -20,8 +20,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 
 @Inject
-@SingleIn(AppScope::class)
-@ContributesIntoMap(AppScope::class, binding = binding<InboxRepository>())
+@SingleIn(SourceSessionScope::class)
+@ContributesIntoMap(SourceSessionScope::class, binding = binding<InboxRepository>())
 @SourceKey(SourceKind.Reddit)
 internal class InboxRepositoryImpl(private val api: RedditApiClient) : InboxRepository {
 

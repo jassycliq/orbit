@@ -3,7 +3,7 @@ package com.jassycliq.orbit.data.lemmy
 import com.jassycliq.orbit.core.model.ApiKeyMissingException
 import com.jassycliq.orbit.core.model.SourceRequirement
 import com.jassycliq.orbit.data.source.NotSignedInException
-import dev.zacsweers.metro.AppScope
+import com.jassycliq.orbit.data.source.SourceSessionScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import io.ktor.client.HttpClient
@@ -22,21 +22,21 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 
 /**
- * Sends requests to the configured instance's `/api/v3`, with the active account's token when there is one
+ * Sends requests to the session's instance's `/api/v3`, with the active account's token when there is one
  * (so listings carry your votes and saves). Without an instance it fails fast with
  * [LemmyInstanceMissingException], which screens show as the shared "set up your source" state.
  */
 @Inject
-@SingleIn(AppScope::class)
+@SingleIn(SourceSessionScope::class)
 internal class LemmyApiClient(
     private val httpClient: HttpClient,
     private val session: LemmySession,
     private val json: Json,
 ) {
     /** The instance's base URL (`https://lemmy.world`). */
-    suspend fun baseUrl(): String = session.baseUrl() ?: throw LemmyInstanceMissingException()
+    fun baseUrl(): String = session.baseUrl ?: throw LemmyInstanceMissingException()
 
-    suspend fun mapper(): LemmyJson = LemmyJson(baseUrl())
+    fun mapper(): LemmyJson = LemmyJson(baseUrl())
 
     suspend fun isSignedIn(): Boolean = session.token() != null
 

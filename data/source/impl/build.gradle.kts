@@ -1,5 +1,6 @@
-// Hands features the repositories of whichever data source the user picked. Each source module contributes
-// its implementations into `Map<SourceKind, …>` with `@SourceKey`; nothing here knows any source's API.
+// Hands features the repositories of the active source session. Each session is a Metro graph extension
+// (SourceSessionScope); source modules contribute their implementations into `Map<SourceKind, …>` in that
+// scope with `@SourceKey`, and the session takes its kind's. Nothing here knows any source's API.
 plugins {
     id("orbit.kmp.library")
     id("dev.zacsweers.metro")

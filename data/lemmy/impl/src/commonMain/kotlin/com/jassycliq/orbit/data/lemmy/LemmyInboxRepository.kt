@@ -9,8 +9,8 @@ import com.jassycliq.orbit.core.model.SourceKind
 import com.jassycliq.orbit.data.source.InboxRepository
 import com.jassycliq.orbit.data.source.NotSignedInException
 import com.jassycliq.orbit.data.source.SourceKey
+import com.jassycliq.orbit.data.source.SourceSessionScope
 import com.jassycliq.orbit.data.source.UnsupportedBySourceException
-import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
@@ -31,8 +31,8 @@ import kotlinx.serialization.json.put
  * "thread" is every message with one person, and its id is that person's id.
  */
 @Inject
-@SingleIn(AppScope::class)
-@ContributesIntoMap(AppScope::class, binding = binding<InboxRepository>())
+@SingleIn(SourceSessionScope::class)
+@ContributesIntoMap(SourceSessionScope::class, binding = binding<InboxRepository>())
 @SourceKey(SourceKind.Lemmy)
 internal class LemmyInboxRepository(
     private val api: LemmyApiClient,

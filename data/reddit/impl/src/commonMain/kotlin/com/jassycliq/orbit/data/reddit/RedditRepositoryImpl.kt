@@ -29,7 +29,7 @@ import com.jassycliq.orbit.data.settings.SettingsRepository
 import com.jassycliq.orbit.data.source.ContentRepository
 import com.jassycliq.orbit.data.source.NotSignedInException
 import com.jassycliq.orbit.data.source.SourceKey
-import dev.zacsweers.metro.AppScope
+import com.jassycliq.orbit.data.source.SourceSessionScope
 import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
@@ -45,8 +45,8 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
 @Inject
-@SingleIn(AppScope::class)
-@ContributesIntoMap(AppScope::class, binding = binding<ContentRepository>())
+@SingleIn(SourceSessionScope::class)
+@ContributesIntoMap(SourceSessionScope::class, binding = binding<ContentRepository>())
 @SourceKey(SourceKind.Reddit)
 internal class RedditRepositoryImpl(
     private val api: RedditApiClient,

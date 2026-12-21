@@ -15,35 +15,32 @@ import com.jassycliq.orbit.core.model.ProfileSection
 import com.jassycliq.orbit.core.model.ProfileSort
 import com.jassycliq.orbit.core.model.SourceCapabilities
 import com.jassycliq.orbit.core.model.SourceKind
+import com.jassycliq.orbit.core.model.SourceSetup
 import com.jassycliq.orbit.core.model.SourceStatus
 import com.jassycliq.orbit.core.model.Subreddit
 import com.jassycliq.orbit.core.model.TimeRange
 import com.jassycliq.orbit.core.model.UserProfile
 import com.jassycliq.orbit.core.model.VoteDirection
 import com.jassycliq.orbit.data.source.ContentRepository
+import com.jassycliq.orbit.data.source.session.SourceSessions
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.flow.StateFlow
 
-/** The [ContentRepository] features get: every call goes to the source picked in settings. */
+/** The [ContentRepository] features get: every call goes to the active source session (see SourceSessionGraph). */
 @Inject
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)
-internal class ActiveContentRepository(
-    private val sources: Map<SourceKind, ContentRepository>,
-    private val active: ActiveSource,
-) : ContentRepository {
+internal class ActiveContentRepository(private val sessions: SourceSessions) : ContentRepository {
 
-    private suspend fun source(): ContentRepository = sources.pick(active.current())
+    private suspend fun source(): ContentRepository = sessions.active().content
 
-    private val default get() = sources.pick(SourceKind.Reddit)
-
-    override val status: StateFlow<SourceStatus> = active.follow(sources, default.status.value) { it.status }
+    override val status: StateFlow<SourceStatus> = sessions.follow(SourceStatus(SourceKind.Reddit, SourceSetup.Ready)) { it.content.status }
 
     override val capabilities: StateFlow<SourceCapabilities> =
-        active.follow(sources, default.capabilities.value) { it.capabilities }
+        sessions.follow(SourceCapabilities.All) { it.content.capabilities }
 
     override suspend fun feed(community: String?, sort: FeedSort, time: TimeRange?, after: String?): Page<Post> =
         source().feed(community, sort, time, after)
@@ -51,12 +48,13 @@ internal class ActiveContentRepository(
     override suspend fun postWithComments(postId: String, sort: CommentSort, commentId: String?, context: Int): PostWithComments =
         source().postWithComments(postId, sort, commentId, context)
 
-    // Links are routed while a tap is handled, so this reads the source the status already follows.
-    private val now: ContentRepository get() = sources.pick(status.value.kind)
+    // Links are routed while a tap is handled, so these read the session the status already follows. Before
+    // settings load there is none yet: links get the shared default routing, and no profile is on screen to share.
+    private val now: ContentRepository? get() = sessions.now()?.content
 
-    override fun route(url: String): LinkTarget = now.route(url)
+    override fun route(url: String): LinkTarget = now?.route(url) ?: super.route(url)
 
-    override fun userWebUrl(username: String): String = now.userWebUrl(username)
+    override fun userWebUrl(username: String): String = now?.userWebUrl(username).orEmpty()
 
     override suspend fun resolveShareLink(url: String): String = source().resolveShareLink(url)
 

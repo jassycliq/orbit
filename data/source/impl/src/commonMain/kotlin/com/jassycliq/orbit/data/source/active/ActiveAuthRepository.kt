@@ -2,9 +2,9 @@ package com.jassycliq.orbit.data.source.active
 
 import com.jassycliq.orbit.core.model.Accounts
 import com.jassycliq.orbit.core.model.AuthState
-import com.jassycliq.orbit.core.model.SourceKind
 import com.jassycliq.orbit.data.auth.AuthRepository
 import com.jassycliq.orbit.data.auth.AuthorizationRequest
+import com.jassycliq.orbit.data.source.session.SourceSessions
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
@@ -18,16 +18,13 @@ import kotlinx.coroutines.flow.StateFlow
 @Inject
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)
-internal class ActiveAuthRepository(
-    private val sources: Map<SourceKind, AuthRepository>,
-    private val active: ActiveSource,
-) : AuthRepository {
+internal class ActiveAuthRepository(private val sessions: SourceSessions) : AuthRepository {
 
-    private suspend fun source(): AuthRepository = sources.pick(active.current())
+    private suspend fun source(): AuthRepository = sessions.active().auth
 
-    override val authState: StateFlow<AuthState> = active.follow(sources, AuthState.SignedOut) { it.authState }
+    override val authState: StateFlow<AuthState> = sessions.follow(AuthState.SignedOut) { it.auth.authState }
 
-    override val accounts: StateFlow<Accounts> = active.follow(sources, Accounts()) { it.accounts }
+    override val accounts: StateFlow<Accounts> = sessions.follow(Accounts()) { it.auth.accounts }
 
     override suspend fun beginAuthorization(): AuthorizationRequest = source().beginAuthorization()
 
