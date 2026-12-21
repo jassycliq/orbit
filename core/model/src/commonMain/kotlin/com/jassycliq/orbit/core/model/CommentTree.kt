@@ -22,12 +22,13 @@ data class CommentMarks(
     val newSinceSeconds: Long? = null,
     val me: String? = null,
     val focusedId: String? = null,
+    /** Also new: comments the Live sort inserted while you were reading. */
+    val alsoNew: Set<String> = emptySet(),
 ) {
-    fun isNew(node: CommentNode): Boolean =
-        newSinceSeconds != null &&
-            node is CommentNode.Comment &&
-            node.createdUtcSeconds > newSinceSeconds &&
-            !node.author.equals(me, ignoreCase = true)
+    fun isNew(node: CommentNode): Boolean {
+        if (node !is CommentNode.Comment || node.author.equals(me, ignoreCase = true)) return false
+        return node.id in alsoNew || newSinceSeconds != null && node.createdUtcSeconds > newSinceSeconds
+    }
 }
 
 object CommentTree {
@@ -205,6 +206,24 @@ object CommentTree {
             node is CommentNode.Comment -> node.copy(replies = delete(node.replies, id))
             else -> node
         }
+    }
+
+    /**
+     * Ids to expand so [id]'s text shows (Find in Comments landing on a match inside a collapsed thread): its
+     * ancestors and itself. Empty when [id] isn't loaded.
+     */
+    fun revealIds(roots: List<CommentNode>, id: String): Set<String> = pathTo(roots, id)?.mapTo(LinkedHashSet()) { it.id }.orEmpty()
+
+    /**
+     * Live sort: puts the top-level comments in [newest] that aren't loaded yet above the rest, newest first,
+     * and returns the new tree with the ids it added.
+     */
+    fun mergeNewest(roots: List<CommentNode>, newest: List<CommentNode>): Pair<List<CommentNode>, List<String>> {
+        val known = roots.mapTo(HashSet()) { it.id }
+        val added = newest.filter { it is CommentNode.Comment && it.id !in known }.map { it as CommentNode.Comment }
+        if (added.isEmpty()) return roots to emptyList()
+        val fresh = added.sortedByDescending { it.createdUtcSeconds }.map { it.copy(depth = 0) }
+        return (fresh + roots) to fresh.map { it.id }
     }
 
     /** Finds the comment with [id] anywhere in the tree. */

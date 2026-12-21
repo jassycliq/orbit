@@ -1,5 +1,6 @@
 package com.jassycliq.orbit.feature.post
 
+import com.jassycliq.orbit.core.model.CommentFind
 import com.jassycliq.orbit.core.model.CommentNode
 import com.jassycliq.orbit.core.model.CommentRow
 import com.jassycliq.orbit.core.model.CommentSort
@@ -46,6 +47,12 @@ data class PostState(
     val appearance: AppearanceSettings,
     /** What the data source supports; hides sorts and actions it lacks. */
     val capabilities: SourceCapabilities = SourceCapabilities.All,
+    /** Find in Comments while its bar is open: the query, the matches and the selected one. */
+    val find: CommentFind? = null,
+    /** Row of the selected match, to scroll it into view. */
+    val findIndex: Int? = null,
+    /** Comments the Live sort has added so far; the UI counts the ones you haven't scrolled up to. */
+    val liveArrivals: Int = 0,
     val eventSink: (PostEvent) -> Unit,
 ) : CircuitUiState {
     fun isMine(author: String): Boolean = username != null && author.equals(username, ignoreCase = true)

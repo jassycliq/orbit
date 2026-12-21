@@ -26,4 +26,15 @@
     <string name="post_comment_deleted">Comment deleted</string>
     <string name="view_all_replies">View all replies</string>
     <string name="parent_comment">Parent comment</string>
+    <string name="find_in_comments">Find in comments</string>
+    <string name="find_in_comments_hint">Find in comments</string>
+    <string name="find_count">%1$d/%2$d</string>
+    <string name="find_no_matches">0/0</string>
+    <string name="find_previous">Previous match</string>
+    <string name="find_next">Next match</string>
+    <string name="find_close">Close find</string>
+    <plurals name="live_new_comments">
+        <item quantity="one">%1$d new comment</item>
+        <item quantity="other">%1$d new comments</item>
+    </plurals>
 </resources>

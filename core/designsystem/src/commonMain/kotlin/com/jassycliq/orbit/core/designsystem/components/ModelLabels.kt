@@ -5,6 +5,7 @@ import com.jassycliq.orbit.core.designsystem.resources.Res
 import com.jassycliq.orbit.core.designsystem.resources.comment_sort_best
 import com.jassycliq.orbit.core.designsystem.resources.comment_sort_old
 import com.jassycliq.orbit.core.designsystem.resources.comment_sort_qa
+import com.jassycliq.orbit.core.designsystem.resources.comment_sort_live
 import com.jassycliq.orbit.core.designsystem.resources.profile_section_comments
 import com.jassycliq.orbit.core.designsystem.resources.profile_section_friends
 import com.jassycliq.orbit.core.designsystem.resources.profile_section_hidden
@@ -66,6 +67,7 @@ val CommentSort.labelRes: StringResource
         CommentSort.Controversial -> Res.string.sort_controversial
         CommentSort.Old -> Res.string.comment_sort_old
         CommentSort.QA -> Res.string.comment_sort_qa
+        CommentSort.Live -> Res.string.comment_sort_live
     }
 
 val TimeRange.labelRes: StringResource

@@ -1,5 +1,13 @@
 package com.jassycliq.orbit.feature.post
 
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.unit.dp
+import com.jassycliq.orbit.core.model.CommentSort
+import com.jassycliq.orbit.core.navigation.OrbitBackHandler
 import com.jassycliq.orbit.core.designsystem.components.ReportDialog
 import com.jassycliq.orbit.core.designsystem.components.SelectTextSheet
 import com.jassycliq.orbit.core.designsystem.components.ShareAsImageSheet
@@ -131,6 +139,22 @@ fun PostUi(state: PostState, modifier: Modifier = Modifier) {
         landedFor = topId
     }
 
+    // Back closes Find in Comments before it leaves the post.
+    OrbitBackHandler(enabled = state.find != null) { state.eventSink(PostEvent.CloseFind) }
+    // Find in Comments: bring the selected match into view.
+    LaunchedEffect(state.find?.currentId, state.findIndex) {
+        val index = state.findIndex ?: return@LaunchedEffect
+        listState.jumpToItem(index + headerItems)
+    }
+    val matchIds = remember(state.find?.matchIds) { state.find?.matchIds.orEmpty().toSet() }
+
+    // Live sort: what arrived while you were away from the top counts toward the "N new" pill.
+    var seenArrivals by rememberSaveable { mutableIntStateOf(state.liveArrivals) }
+    val atTop by remember { derivedStateOf { listState.firstVisibleItemIndex == 0 } }
+    LaunchedEffect(atTop, state.liveArrivals) {
+        if (atTop) seenArrivals = state.liveArrivals
+    }
+
     fun jump(forward: Boolean) {
         val current = (listState.firstVisibleItemIndex - headerItems).coerceAtLeast(-1)
         val target = CommentTree.jumpTarget(state.rows, current, state.commentSettings.jumpMode, forward)
@@ -158,7 +182,10 @@ fun PostUi(state: PostState, modifier: Modifier = Modifier) {
             )
         },
     ) { padding ->
-        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(padding), contentAlignment = Alignment.TopCenter) {
+        Box(
+            Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(padding).consumeWindowInsets(padding),
+            contentAlignment = Alignment.TopCenter,
+        ) {
             val post = state.post
             val phase = when {
                 state.isLoading && post == null -> BodyPhase.Loading
@@ -173,7 +200,12 @@ fun PostUi(state: PostState, modifier: Modifier = Modifier) {
                     shown == BodyPhase.Error || post == null ->
                         ErrorState(state.error ?: stringResource(Res.string.post_not_found), onRetry = { state.eventSink(PostEvent.Refresh) })
                     else -> OrbitPullToRefresh(isRefreshing = state.isRefreshing, onRefresh = { state.eventSink(PostEvent.Refresh) }) {
-                        LazyColumn(state = listState, modifier = Modifier.widthIn(max = Dimens.contentMaxWidth).fillMaxWidth().align(Alignment.TopCenter)) {
+                        LazyColumn(
+                            state = listState,
+                            modifier = Modifier.widthIn(max = Dimens.contentMaxWidth).fillMaxWidth().align(Alignment.TopCenter),
+                            // Room to scroll the last comments above the find bar.
+                            contentPadding = PaddingValues(bottom = if (state.find != null) Dimens.space48 + Dimens.space16 else 0.dp),
+                        ) {
                             item(key = "header") {
                                 PostHeader(
                                     post = post,
@@ -199,6 +231,12 @@ fun PostUi(state: PostState, modifier: Modifier = Modifier) {
                                         onEvent = state.eventSink,
                                         onLongPress = { actionsFor = row },
                                         modifier = animateListItem(insertOrder[node.id]),
+                                        tapTarget = state.commentSettings.collapseTapTarget,
+                                        findMark = when {
+                                            node.id == state.find?.currentId -> FindMark.Current
+                                            node.id in matchIds -> FindMark.Match
+                                            else -> FindMark.None
+                                        },
                                     )
                                     is CommentNode.More -> MoreItem(node, loading = node.id in state.loadingMoreIds, animateListItem(insertOrder[node.id])) {
                                         state.eventSink(PostEvent.LoadMore(node))
@@ -215,7 +253,8 @@ fun PostUi(state: PostState, modifier: Modifier = Modifier) {
                     }
                 }
             }
-            if (state.commentSettings.showJumpButton && state.rows.isNotEmpty()) {
+            // The jump button steps aside while Find in Comments is open, as in Apollo.
+            if (state.commentSettings.showJumpButton && state.rows.isNotEmpty() && state.find == null) {
                 val alignment = when (state.commentSettings.jumpVertical) {
                     JumpVertical.Top -> when (state.commentSettings.jumpHorizontal) {
                         JumpHorizontal.Left -> Alignment.TopStart
@@ -239,6 +278,16 @@ fun PostUi(state: PostState, modifier: Modifier = Modifier) {
                     onJumpBack = { jump(forward = false) },
                     modifier = Modifier.align(alignment).padding(Dimens.space16),
                 )
+            }
+            if (state.sort == CommentSort.Live) {
+                LiveNewPill(
+                    count = if (atTop) 0 else state.liveArrivals - seenArrivals,
+                    onClick = { scope.launch { listState.jumpToItem(0) } },
+                    modifier = Modifier.align(Alignment.TopCenter).padding(top = Dimens.space8),
+                )
+            }
+            state.find?.let { find ->
+                FindInCommentsBar(find, state.eventSink, Modifier.align(Alignment.BottomCenter).imePadding().widthIn(max = Dimens.contentMaxWidth))
             }
         }
     }

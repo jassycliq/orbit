@@ -1,5 +1,30 @@
 package com.jassycliq.orbit.feature.post
 
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.onLongClick
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
+import com.jassycliq.orbit.core.designsystem.components.OrbitTextField
+import com.jassycliq.orbit.core.designsystem.components.OrbitTextFieldStyle
+import com.jassycliq.orbit.core.model.CollapseTapTarget
+import com.jassycliq.orbit.core.model.CommentFind
+import com.jassycliq.orbit.feature.post.resources.find_close
+import com.jassycliq.orbit.feature.post.resources.find_count
+import com.jassycliq.orbit.feature.post.resources.find_in_comments
+import com.jassycliq.orbit.feature.post.resources.find_in_comments_hint
+import com.jassycliq.orbit.feature.post.resources.find_next
+import com.jassycliq.orbit.feature.post.resources.find_no_matches
+import com.jassycliq.orbit.feature.post.resources.find_previous
+import com.jassycliq.orbit.feature.post.resources.live_new_comments
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Face
 import androidx.compose.material.icons.filled.MoreVert
@@ -349,11 +374,16 @@ fun CommentItem(
     onLongPress: () -> Unit,
     modifier: Modifier = Modifier,
     capabilities: SourceCapabilities = SourceCapabilities.All,
+    tapTarget: CollapseTapTarget = CollapseTapTarget.Both,
+    findMark: FindMark = FindMark.None,
 ) {
     val now = Clock.System.now().epochSeconds
     val surface = MaterialTheme.colorScheme.surface
-    // Linked comment in the context view, then comments new since your last visit, get a tinted background.
+    // Find in Comments' matches (the selected one strongest), the linked comment in the context view, then
+    // comments new since your last visit, get a tinted background.
     val background = when {
+        findMark == FindMark.Current -> MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.85f).compositeOver(surface)
+        findMark == FindMark.Match -> MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.35f).compositeOver(surface)
         row.isFocused -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f).compositeOver(surface)
         row.isNew -> MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.35f).compositeOver(surface)
         else -> surface
@@ -371,11 +401,16 @@ fun CommentItem(
         },
         trailingLong = if (!capabilities.canComment) null else SwipeAction(Icons.Filled.Edit, stringResource(DsRes.string.action_reply), OrbitColors.Reply) { onEvent(PostEvent.Reply(comment)) },
     ) {
+        // "Tap to Collapse…": the whole comment, its author row or its text. A collapsed comment shows no text, so
+        // any tap on it expands it again (unless taps are off). Long-press opens the ••• sheet everywhere.
+        val collapse = { onEvent(PostEvent.ToggleCollapse(comment.id)) }
+        val whole = tapTarget == CollapseTapTarget.Both || (row.isCollapsed && tapTarget != CollapseTapTarget.Off)
+        val partTaps = Modifier.throttledCombinedClickable(onLongClick = onLongPress, onClick = collapse)
         Column(
             Modifier
                 .fillMaxWidth()
                 .background(background)
-                .throttledCombinedClickable(onLongClick = onLongPress) { onEvent(PostEvent.ToggleCollapse(comment.id)) },
+                .then(if (whole) partTaps else Modifier.longPressOnly(stringResource(DsRes.string.action_more), onLongPress)),
         ) {
             Row(Modifier.height(IntrinsicSize.Min).padding(start = Dimens.space8)) {
                 ThreadRails(comment.depth)
@@ -383,7 +418,11 @@ fun CommentItem(
                     Modifier.weight(1f).padding(horizontal = Dimens.space8, vertical = Dimens.space8).animateContentSize(),
                     verticalArrangement = Arrangement.spacedBy(Dimens.space4),
                 ) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(Dimens.space4), verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        modifier = if (!whole && tapTarget == CollapseTapTarget.Header) partTaps else Modifier,
+                        horizontalArrangement = Arrangement.spacedBy(Dimens.space4),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
                         val sources = LocalSharedElementSources.current
                         // Inline reach (AUDIT T2): a tap beside the name collapses the comment instead.
                         OrbitTextLink(
@@ -427,11 +466,119 @@ fun CommentItem(
                         )
                     }
                     if (!row.isCollapsed) {
-                        MarkdownText(comment.body, onLinkClick = { onEvent(PostEvent.OpenLink(it)) })
+                        MarkdownText(
+                            comment.body,
+                            modifier = if (!whole && tapTarget == CollapseTapTarget.Body) partTaps else Modifier,
+                            onLinkClick = { onEvent(PostEvent.OpenLink(it)) },
+                        )
                     }
                 }
             }
             OrbitDivider(style = OrbitDividerStyle.Faint)
+        }
+    }
+}
+
+/** How a comment stands in Find in Comments. */
+enum class FindMark { None, Match, Current }
+
+/** Long-press (with its haptic and accessibility action) where a tap should do nothing. */
+@Composable
+private fun Modifier.longPressOnly(label: String, onLongPress: () -> Unit): Modifier {
+    val haptics = LocalHapticFeedback.current
+    return pointerInput(onLongPress) {
+        detectTapGestures(
+            onLongPress = {
+                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                onLongPress()
+            },
+        )
+    }.semantics {
+        onLongClick(label) {
+            onLongPress()
+            true
+        }
+    }
+}
+
+/**
+ * Find in Comments, docked above the keyboard: the search field, an "n/m" count and previous/next buttons that
+ * wrap around. Enter goes to the next match.
+ */
+@Composable
+fun FindInCommentsBar(find: CommentFind, onEvent: (PostEvent) -> Unit, modifier: Modifier = Modifier) {
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { focus.requestFocus() }
+    val hasMatches = find.matchIds.isNotEmpty()
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        shadowElevation = 3.dp,
+    ) {
+        Row(
+            Modifier.padding(horizontal = Dimens.space4, vertical = Dimens.space4),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            OrbitTextField(
+                value = find.query,
+                onValueChange = { onEvent(PostEvent.FindQuery(it)) },
+                modifier = Modifier.weight(1f).focusRequester(focus),
+                style = OrbitTextFieldStyle.Borderless,
+                placeholder = stringResource(Res.string.find_in_comments_hint),
+                leadingIcon = Icons.Filled.Search,
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(onSearch = { onEvent(PostEvent.FindNext) }),
+                trailing = if (find.query.isBlank()) {
+                    null
+                } else {
+                    {
+                        Text(
+                            if (hasMatches) stringResource(Res.string.find_count, find.current + 1, find.matchIds.size) else stringResource(Res.string.find_no_matches),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(end = Dimens.space8),
+                        )
+                    }
+                },
+            )
+            OrbitIconButton(
+                onClick = { onEvent(PostEvent.FindPrevious) },
+                enabled = hasMatches,
+                content = { Icon(Icons.Filled.KeyboardArrowUp, stringResource(Res.string.find_previous)) },
+            )
+            OrbitIconButton(
+                onClick = { onEvent(PostEvent.FindNext) },
+                enabled = hasMatches,
+                content = { Icon(Icons.Filled.KeyboardArrowDown, stringResource(Res.string.find_next)) },
+            )
+            OrbitIconButton(
+                onClick = { onEvent(PostEvent.CloseFind) },
+                content = { Icon(Icons.Filled.Close, stringResource(Res.string.find_close)) },
+            )
+        }
+    }
+}
+
+/** Live sort: "N new comments" while you're scrolled away from the top; tap to go up to them. */
+@Composable
+fun LiveNewPill(count: Int, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    OrbitPopVisibility(visible = count > 0, modifier = modifier, origin = TransformOrigin(0.5f, 0f)) {
+        Surface(
+            shape = CircleShape,
+            color = MaterialTheme.colorScheme.primary,
+            contentColor = MaterialTheme.colorScheme.onPrimary,
+            shadowElevation = 4.dp,
+            modifier = Modifier.clip(CircleShape).throttledClickable(role = Role.Button, onClick = onClick),
+        ) {
+            Row(
+                Modifier.heightIn(min = Dimens.touchTarget).padding(horizontal = Dimens.space16),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Dimens.space4),
+            ) {
+                Icon(Icons.Filled.KeyboardArrowUp, contentDescription = null, modifier = Modifier.size(Dimens.iconSmall))
+                Text(pluralStringResource(Res.plurals.live_new_comments, count, count), style = MaterialTheme.typography.labelLarge)
+            }
         }
     }
 }
@@ -584,6 +731,7 @@ private fun PostHeaderMenu(
                 ) { onEvent(PostEvent.ToggleCollapseAll) },
             )
             if (capabilities.canCrosspost) add(SheetAction(stringResource(DsRes.string.action_crosspost), Icons.Filled.Refresh) { onEvent(PostEvent.Crosspost) })
+            add(SheetAction(stringResource(Res.string.find_in_comments), Icons.Filled.Search) { onEvent(PostEvent.OpenFind) })
             add(SheetAction(stringResource(DsRes.string.action_go_to_subreddit, post.subreddit), Icons.AutoMirrored.Filled.ArrowForward) { onEvent(PostEvent.OpenSubreddit(post.subreddit)) })
             add(SheetAction(stringResource(DsRes.string.action_open_in_browser), Icons.AutoMirrored.Filled.ExitToApp) { uriHandler.openUri(post.webUrl) })
         }

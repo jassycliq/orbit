@@ -246,6 +246,28 @@ fun <T> ChoiceRow(
     }
 }
 
+/** A choice with too many options for a button group: the current one under the title, the rest in a sheet. */
+@Composable
+fun <T> SheetChoiceRow(
+    title: String,
+    options: List<T>,
+    selected: T,
+    label: @Composable (T) -> String,
+    modifier: Modifier = Modifier,
+    onSelect: (T) -> Unit,
+) {
+    var open by remember { mutableStateOf(false) }
+    NavigationRow(title = title, subtitle = label(selected), modifier = modifier, onClick = { open = true })
+    if (open) {
+        val labels = options.associateWith { label(it) }
+        ActionSheet(
+            title = title,
+            actions = options.map { option -> SheetAction(label = labels.getValue(option), selected = option == selected, onClick = { onSelect(option) }) },
+            onDismiss = { open = false },
+        )
+    }
+}
+
 /**
  * Apollo's Comments Theme: the choice of rail set, with the current theme's seven depth rails drawn under it
  * as they stack in a thread, so the pick shows before opening a post.

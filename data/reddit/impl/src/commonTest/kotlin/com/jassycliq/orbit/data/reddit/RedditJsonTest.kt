@@ -1,5 +1,6 @@
 package com.jassycliq.orbit.data.reddit
 
+import com.jassycliq.orbit.core.model.CommentSort
 import com.jassycliq.orbit.core.model.CommentNode
 import com.jassycliq.orbit.core.model.Media
 import com.jassycliq.orbit.core.model.MediaHost
@@ -89,6 +90,19 @@ class RedditJsonTest {
         assertEquals("https://i.imgur.com/AbC12dE.jpg", assertIs<Media.Image>(page).url)
         val giphy = RedditJson.media(json.parseToJsonElement("{}").jsonObject, "https://giphy.com/gifs/cat-3o7TKSjRrfIPjeiVyM", isSelf = false)
         assertTrue(assertIs<Media.Video>(giphy).isGif)
+    }
+
+    @Test
+    fun readsTheSuggestedCommentSort() {
+        fun thread(suggested: String?): kotlinx.serialization.json.JsonElement {
+            val field = suggested?.let { ",\"suggested_sort\":\"$it\"" }.orEmpty()
+            return json.parseToJsonElement("[{\"data\":{\"children\":[{\"kind\":\"t3\",\"data\":{\"id\":\"p\"$field}}]}},{\"data\":{\"children\":[]}}]")
+        }
+        assertEquals(CommentSort.QA, RedditJson.suggestedSort(thread("qa")))
+        assertEquals(CommentSort.Confidence, RedditJson.suggestedSort(thread("confidence")))
+        assertEquals(CommentSort.Live, RedditJson.suggestedSort(thread("live")))
+        assertEquals(null, RedditJson.suggestedSort(thread(null)))
+        assertEquals(null, RedditJson.suggestedSort(thread("blank")))
     }
 
     @Test

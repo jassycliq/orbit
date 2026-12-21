@@ -1,5 +1,7 @@
 package com.jassycliq.orbit.data.source.session
 
+import com.jassycliq.orbit.core.model.CommentSort
+import com.jassycliq.orbit.data.settings.CommentSortMemoryRepository
 import com.jassycliq.orbit.data.settings.CommunityPrefsRepository
 import com.jassycliq.orbit.data.settings.DefaultFeed
 import com.jassycliq.orbit.data.settings.PostVisitRepository
@@ -52,4 +54,15 @@ internal class ActiveCommunityPrefsRepository(private val sessions: SourceSessio
     override suspend fun moveFavorite(from: Int, to: Int) = sessions.active().communityPrefs.moveFavorite(from, to)
 
     override suspend fun setDefaultFeed(feed: DefaultFeed) = sessions.active().communityPrefs.setDefaultFeed(feed)
+}
+
+@ContributesBinding(AppScope::class)
+internal class ActiveCommentSortMemoryRepository(private val sessions: SourceSessions) : CommentSortMemoryRepository {
+    override suspend fun forSubreddit(name: String): CommentSort? = sessions.active().commentSorts.forSubreddit(name)
+
+    override suspend fun forPost(postId: String): CommentSort? = sessions.active().commentSorts.forPost(postId)
+
+    override suspend fun rememberForSubreddit(name: String, sort: CommentSort) = sessions.active().commentSorts.rememberForSubreddit(name, sort)
+
+    override suspend fun rememberForPost(postId: String, sort: CommentSort) = sessions.active().commentSorts.rememberForPost(postId, sort)
 }

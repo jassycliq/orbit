@@ -125,6 +125,7 @@
     <string name="comment_sort_best">Best</string>
     <string name="comment_sort_old">Old</string>
     <string name="comment_sort_qa">Q&amp;A</string>
+    <string name="comment_sort_live">Live</string>
     <string name="sort_with_time_range">%1$s · %2$s</string>
     <string name="time_range_hour">Past hour</string>
     <string name="time_range_day">Past 24 hours</string>

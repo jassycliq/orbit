@@ -70,6 +70,13 @@ interface ContentRepository {
      */
     suspend fun resolveShareLink(url: String): String
 
+    /**
+     * The post and its [limit] newest top-level comments, for the Live sort's polling. The default loads the
+     * whole thread sorted by New; a source with a cheaper call overrides it.
+     */
+    suspend fun newestComments(postId: String, limit: Int): PostWithComments =
+        postWithComments(postId, CommentSort.New).let { it.copy(comments = it.comments.take(limit)) }
+
     /** Expands a "load more comments" stub into its comments (re-nested under their parents). */
     suspend fun moreComments(postId: String, more: CommentNode.More, sort: CommentSort): List<CommentNode>
 
