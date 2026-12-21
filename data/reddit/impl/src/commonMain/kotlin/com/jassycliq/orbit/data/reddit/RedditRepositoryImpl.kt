@@ -117,6 +117,11 @@ internal class RedditRepositoryImpl(
         api.post(if (saved) "/api/save" else "/api/unsave", mapOf("id" to target.fullname))
     }
 
+    // Reddit's "other" reason is free text, capped at 100 characters.
+    override suspend fun report(target: ContentRef, reason: String) {
+        api.post("/api/report", mapOf("api_type" to "json", "thing_id" to target.fullname, "reason" to reason.take(REPORT_REASON_MAX)))
+    }
+
     override suspend fun setHidden(target: ContentRef.Post, hidden: Boolean) {
         api.post(if (hidden) "/api/hide" else "/api/unhide", mapOf("id" to target.fullname))
     }
@@ -271,6 +276,7 @@ internal class RedditRepositoryImpl(
         const val MAX_SUBSCRIPTIONS = 1_000
         const val INFO_BATCH = 100
         const val HIDE_BATCH = 50
+        const val REPORT_REASON_MAX = 100
     }
 }
 

@@ -11,7 +11,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import com.jassycliq.orbit.core.coroutines.PresenterScopes
 import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
+import com.jassycliq.orbit.core.designsystem.resources.share_image_failed
+import com.jassycliq.orbit.core.designsystem.resources.toast_copied
 import com.jassycliq.orbit.core.designsystem.resources.toast_reply_posted
+import com.jassycliq.orbit.core.designsystem.resources.toast_reported
 import com.jassycliq.orbit.core.designsystem.userMessage
 import com.jassycliq.orbit.core.model.AuthState
 import com.jassycliq.orbit.core.model.CommentMarks
@@ -21,7 +24,9 @@ import com.jassycliq.orbit.core.model.CommentTree
 import com.jassycliq.orbit.core.model.ContentRef
 import com.jassycliq.orbit.core.model.LinkTarget
 import com.jassycliq.orbit.core.model.Post
+import com.jassycliq.orbit.core.model.UpvoteOnSave
 import com.jassycliq.orbit.core.model.VoteDirection
+import kotlinx.coroutines.flow.map
 import com.jassycliq.orbit.data.auth.AuthRepository
 import com.jassycliq.orbit.data.settings.AppearanceSettings
 import com.jassycliq.orbit.data.settings.CommentSettings
@@ -107,6 +112,7 @@ class PostPresenter(
         val username = (authState as? AuthState.SignedIn)?.username
         val commentSettings by settings.comments.collectAsState(null)
         val appearance by settings.appearance.collectAsState(AppearanceSettings())
+        val upvoteOnSave by remember { settings.feed.map { it.upvoteOnSave } }.collectAsState(false)
         val isContextView = screen.commentId != null
 
         // New Comments Highlightifier: snapshot the previous visit once per screen, then record this one.
@@ -228,6 +234,7 @@ class PostPresenter(
             capabilities = capabilities,
             post = post,
             rows = rows,
+            comments = tree,
             sort = sort,
             isLoading = loading,
             isRefreshing = refreshing,
@@ -284,13 +291,31 @@ class PostPresenter(
                         loadingMore = loadingMore - more.id
                     }
                 }
+                is PostEvent.Report -> {
+                    val target = ContentRef.parse(event.key)
+                    if (target != null) {
+                        scope.launch {
+                            source.report(target, event.reason)
+                            message = getString(DsRes.string.toast_reported)
+                        }
+                    }
+                }
+                is PostEvent.ViewReplies -> navigator.goTo(PostScreen(screen.postId, screen.subreddit, commentId = event.comment.id, context = 0))
+                PostEvent.Copied -> scope.launch { message = getString(DsRes.string.toast_copied) }
+                PostEvent.ShareImageFailed -> scope.launch { message = getString(DsRes.string.share_image_failed) }
                 is PostEvent.VotePost -> post?.let { before ->
                     post = before.copy(vote = event.direction, score = before.score + before.vote.scoreDeltaTo(event.direction))
                     guarded({ post = before }) { source.vote(before.ref, event.direction) }
                 }
                 PostEvent.ToggleSavePost -> post?.let { before ->
-                    post = before.copy(isSaved = !before.isSaved)
-                    guarded({ post = before }) { savedChanged(before.ref, saved = !before.isSaved) }
+                    val upvote = UpvoteOnSave.applies(!before.isSaved, upvoteOnSave, capabilities.canVote, before.vote)
+                    post = before.copy(isSaved = !before.isSaved).let {
+                        if (upvote) it.copy(vote = VoteDirection.Up, score = it.score + it.vote.scoreDeltaTo(VoteDirection.Up)) else it
+                    }
+                    guarded({ post = before }) {
+                        if (upvote) source.vote(before.ref, VoteDirection.Up)
+                        savedChanged(before.ref, saved = !before.isSaved)
+                    }
                 }
                 is PostEvent.VoteComment -> {
                     val before = tree
@@ -303,8 +328,15 @@ class PostPresenter(
                 is PostEvent.ToggleSaveComment -> {
                     val before = tree
                     val c = event.comment
-                    tree = CommentTree.update(tree, c.id) { it.copy(isSaved = !it.isSaved) }
-                    guarded({ tree = before }) { savedChanged(c.ref, saved = !c.isSaved) }
+                    val upvote = UpvoteOnSave.applies(!c.isSaved, upvoteOnSave, capabilities.canVote, c.vote)
+                    tree = CommentTree.update(tree, c.id) {
+                        val saved = it.copy(isSaved = !it.isSaved)
+                        if (upvote) saved.copy(vote = VoteDirection.Up, score = saved.score + saved.vote.scoreDeltaTo(VoteDirection.Up)) else saved
+                    }
+                    guarded({ tree = before }) {
+                        if (upvote) source.vote(c.ref, VoteDirection.Up)
+                        savedChanged(c.ref, saved = !c.isSaved)
+                    }
                 }
                 is PostEvent.Reply -> {
                     val target = event.comment

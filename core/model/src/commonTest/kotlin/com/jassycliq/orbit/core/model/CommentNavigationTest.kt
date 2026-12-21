@@ -22,6 +22,27 @@ class CommentNavigationTest {
     private val marks = CommentMarks(newSinceSeconds = 100, me = "Me")
 
     @Test
+    fun shareThreadAddsParentsAndReplies() {
+        assertEquals(listOf("a1"), CommentTree.shareThread(tree, "a1", parents = false, replyDepth = 0).map { it.id })
+        assertEquals(listOf("a", "a1"), CommentTree.shareThread(tree, "a1", parents = true, replyDepth = 0).map { it.id })
+        assertEquals(listOf("a", "a1", "a1x"), CommentTree.shareThread(tree, "a1", parents = true, replyDepth = 1).map { it.id })
+        assertEquals(listOf("a", "a1", "a2"), CommentTree.shareThread(tree, "a", parents = true, replyDepth = 1).map { it.id })
+        assertEquals(listOf("a", "a1", "a1x", "a2"), CommentTree.shareThread(tree, "a", parents = false, replyDepth = 5).map { it.id })
+        assertEquals(emptyList(), CommentTree.shareThread(tree, "zz", parents = true, replyDepth = 1))
+        assertEquals(2, CommentTree.replyLevels(tree, "a"))
+        assertEquals(0, CommentTree.replyLevels(tree, "b"))
+    }
+
+    @Test
+    fun parentIndexFindsTheCommentAbove() {
+        val rows = CommentTree.flatten(tree, emptySet(), CommentMarks())
+        val ids = rows.map { it.node.id }
+        assertEquals(ids.indexOf("a1"), CommentTree.parentIndex(rows, ids.indexOf("a1x")))
+        assertEquals(ids.indexOf("a"), CommentTree.parentIndex(rows, ids.indexOf("a2")))
+        assertEquals(null, CommentTree.parentIndex(rows, ids.indexOf("b")))
+    }
+
+    @Test
     fun marksNewCommentsButNotYourOwn() {
         val rows = CommentTree.flatten(tree, emptySet(), marks)
         assertEquals(listOf("a1", "b"), rows.filter { it.isNew }.map { it.node.id })
