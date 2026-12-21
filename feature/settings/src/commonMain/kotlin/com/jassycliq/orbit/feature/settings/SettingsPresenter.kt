@@ -6,6 +6,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import com.jassycliq.orbit.core.model.ApiCredentials
 import com.jassycliq.orbit.data.settings.AppearanceSettings
+import com.jassycliq.orbit.data.settings.CommentSettings
 import com.jassycliq.orbit.data.settings.SettingsRepository
 import com.jassycliq.orbit.feature.settings.screen.ApiKeysScreen
 import com.jassycliq.orbit.feature.settings.screen.SettingsScreen
@@ -35,13 +36,15 @@ class SettingsPresenter(
         val scope = rememberCoroutineScope()
         val appearance by settings.appearance.collectAsState(AppearanceSettings())
         val credentials by settings.credentials.collectAsState(ApiCredentials())
-        return SettingsState(appearance, credentials.hasRedditClient) { event ->
+        val comments by settings.comments.collectAsState(CommentSettings())
+        return SettingsState(appearance, comments, credentials.hasRedditClient) { event ->
             when (event) {
                 SettingsEvent.OpenApiKeys -> navigator.goTo(ApiKeysScreen)
                 is SettingsEvent.SetTheme -> scope.launch { settings.updateAppearance { it.copy(themeMode = event.mode) } }
                 is SettingsEvent.SetPostLayout -> scope.launch { settings.updateAppearance { it.copy(postLayout = event.layout) } }
                 is SettingsEvent.SetBlurNsfw -> scope.launch { settings.updateAppearance { it.copy(blurNsfw = event.enabled) } }
                 is SettingsEvent.SetBlurSpoilers -> scope.launch { settings.updateAppearance { it.copy(blurSpoilers = event.enabled) } }
+                is SettingsEvent.UpdateComments -> scope.launch { settings.updateComments(event.transform) }
             }
         }
     }

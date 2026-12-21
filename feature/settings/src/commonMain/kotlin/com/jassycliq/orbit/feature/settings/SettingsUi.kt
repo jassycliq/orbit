@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -16,6 +17,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import com.jassycliq.orbit.core.designsystem.theme.Dimens
+import com.jassycliq.orbit.core.model.JumpHorizontal
+import com.jassycliq.orbit.core.model.JumpMode
+import com.jassycliq.orbit.core.model.JumpVertical
+import com.jassycliq.orbit.data.settings.CommentSettings
 import com.jassycliq.orbit.data.settings.PostLayout
 import com.jassycliq.orbit.data.settings.ThemeMode
 import com.jassycliq.orbit.feature.settings.screen.SettingsScreen
@@ -59,6 +64,7 @@ fun SettingsUi(state: SettingsState, modifier: Modifier = Modifier) {
                         onSelect = { state.eventSink(SettingsEvent.SetPostLayout(it)) },
                     )
                 }
+                commentSettings(state.comments) { state.eventSink(SettingsEvent.UpdateComments(it)) }
                 item { SectionHeader("Filters") }
                 item {
                     SwitchRow("Blur NSFW previews", state.appearance.blurNsfw) { state.eventSink(SettingsEvent.SetBlurNsfw(it)) }
@@ -69,4 +75,31 @@ fun SettingsUi(state: SettingsState, modifier: Modifier = Modifier) {
             }
         }
     }
+}
+
+/** Apollo's General › Comments: the jump button, new-comment highlighting and auto-collapse. */
+private fun LazyListScope.commentSettings(comments: CommentSettings, update: ((CommentSettings) -> CommentSettings) -> Unit) {
+    item { SectionHeader("Comments") }
+    item { SwitchRow("Show jump button", comments.showJumpButton) { on -> update { it.copy(showJumpButton = on) } } }
+    if (comments.showJumpButton) {
+        item {
+            ChoiceRow("Jump button goes to", JumpMode.entries, comments.jumpMode, { it.label }) { mode ->
+                update { it.copy(jumpMode = mode) }
+            }
+        }
+        item {
+            ChoiceRow("Jump button side", JumpHorizontal.entries, comments.jumpHorizontal, { it.name }) { side ->
+                update { it.copy(jumpHorizontal = side) }
+            }
+        }
+        item {
+            ChoiceRow("Jump button height", JumpVertical.entries, comments.jumpVertical, { it.name }) { height ->
+                update { it.copy(jumpVertical = height) }
+            }
+        }
+    }
+    item { SwitchRow("Highlight new comments", comments.highlightNewComments) { on -> update { it.copy(highlightNewComments = on) } } }
+    item { SwitchRow("Collapse child comments on open", comments.autoCollapseChildren) { on -> update { it.copy(autoCollapseChildren = on) } } }
+    item { SwitchRow("Collapse AutoModerator", comments.collapseAutoModerator) { on -> update { it.copy(collapseAutoModerator = on) } } }
+    item { SwitchRow("Collapse pinned comments", comments.collapseStickied) { on -> update { it.copy(collapseStickied = on) } } }
 }

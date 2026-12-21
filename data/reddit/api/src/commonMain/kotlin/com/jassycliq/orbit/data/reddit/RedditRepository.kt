@@ -24,7 +24,11 @@ interface RedditRepository {
     /** [subreddit] null = the front page (subscriptions when signed in, popular otherwise). */
     suspend fun feed(subreddit: String?, sort: FeedSort, time: TimeRange?, after: String?): Page<Post>
 
-    suspend fun postWithComments(postId: String, sort: CommentSort): PostWithComments
+    /**
+     * The post and its comments. With [commentId], only that comment's thread: its replies plus up to
+     * [context] parents above it (Reddit caps this at 8), for permalinks and inbox replies.
+     */
+    suspend fun postWithComments(postId: String, sort: CommentSort, commentId: String? = null, context: Int = 0): PostWithComments
 
     /** Expands a "load more comments" stub into its comments (re-nested under their parents). */
     suspend fun moreComments(postId: String, more: CommentNode.More, sort: CommentSort): List<CommentNode>

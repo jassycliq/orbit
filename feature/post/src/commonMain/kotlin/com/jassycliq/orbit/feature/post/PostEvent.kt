@@ -14,6 +14,14 @@ sealed interface PostEvent : CircuitUiEvent {
 
     /** Collapse the whole top-level thread this comment belongs to. */
     data class CollapseToTop(val topLevelId: String) : PostEvent
+    /** The post menu's Collapse / Expand Child Comments: every top-level thread at once. */
+    data object ToggleCollapseAll : PostEvent
+
+    /** Context view: show the parents above the linked comment. */
+    data object LoadParents : PostEvent
+
+    /** Context view: leave the isolated thread for the whole post. */
+    data object ViewAllComments : PostEvent
     data class LoadMore(val more: CommentNode.More) : PostEvent
     data class VotePost(val direction: VoteDirection) : PostEvent
     data object ToggleSavePost : PostEvent

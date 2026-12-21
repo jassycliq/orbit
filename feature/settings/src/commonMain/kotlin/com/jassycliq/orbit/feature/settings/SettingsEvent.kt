@@ -1,5 +1,6 @@
 package com.jassycliq.orbit.feature.settings
 
+import com.jassycliq.orbit.data.settings.CommentSettings
 import com.jassycliq.orbit.data.settings.PostLayout
 import com.jassycliq.orbit.data.settings.ThemeMode
 import com.slack.circuit.runtime.CircuitUiEvent
@@ -10,4 +11,5 @@ sealed interface SettingsEvent : CircuitUiEvent {
     data class SetPostLayout(val layout: PostLayout) : SettingsEvent
     data class SetBlurNsfw(val enabled: Boolean) : SettingsEvent
     data class SetBlurSpoilers(val enabled: Boolean) : SettingsEvent
+    data class UpdateComments(val transform: (CommentSettings) -> CommentSettings) : SettingsEvent
 }
