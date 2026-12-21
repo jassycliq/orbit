@@ -1,6 +1,8 @@
 package com.jassycliq.orbit.core.media
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -19,6 +21,22 @@ class ExoVideoPlayerTest {
         val player = ExoVideoPlayer(RuntimeEnvironment.getApplication(), source, loop = true, muted = true, startPositionMs = 1_500)
         shadowOf(Looper.getMainLooper()).idle()
         assertEquals(1_500L, player.positionMs)
+        player.release()
+    }
+
+    // Scrubbing turns on Media3's scrubbing mode so every seek draws its frame, and keeps playWhenReady so a
+    // playing video carries on from the new spot afterwards.
+    @Test
+    fun scrubbingDrivesMedia3ScrubbingMode() {
+        val player = ExoVideoPlayer(RuntimeEnvironment.getApplication(), source, loop = false, muted = true, startPositionMs = 0)
+        player.play()
+        player.scrubTo(2_000)
+        assertTrue(player.exo.isScrubbingModeEnabled)
+        assertTrue(player.exo.playWhenReady)
+        assertEquals(2_000L, player.positionMs)
+        player.stopScrubbing()
+        assertFalse(player.exo.isScrubbingModeEnabled)
+        assertTrue(player.exo.playWhenReady)
         player.release()
     }
 }

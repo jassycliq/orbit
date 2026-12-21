@@ -38,6 +38,10 @@ abstract class VideoPlayer {
     var error by mutableStateOf<String?>(null)
         protected set
 
+    /** True between [startScrubbing] and [stopScrubbing]: a seek bar or press-drag is moving through the video. */
+    var isScrubbing by mutableStateOf(false)
+        private set
+
     val progress: Float get() = if (durationMs > 0) (positionMs.toFloat() / durationMs).coerceIn(0f, 1f) else 0f
 
     abstract fun play()
@@ -46,6 +50,32 @@ abstract class VideoPlayer {
     abstract fun updateMuted(muted: Boolean)
     abstract fun seekTo(positionMs: Long)
     abstract fun updateSpeed(speed: Float)
+
+    /**
+     * Starts a scrub: from here until [stopScrubbing], [scrubTo] shows the frame at each new position as the
+     * finger moves (the platform player switches to a fast-seek mode and holds playback), so the user can
+     * land on an exact frame. Every seek bar and drag-to-seek gesture goes through these three calls.
+     */
+    fun startScrubbing() {
+        if (isScrubbing) return
+        isScrubbing = true
+        updateScrubbingMode(true)
+    }
+
+    fun scrubTo(positionMs: Long) {
+        if (!isScrubbing) startScrubbing()
+        seekTo(positionMs)
+    }
+
+    /** Ends the scrub; playback carries on from the new position if it was playing before. */
+    fun stopScrubbing() {
+        if (!isScrubbing) return
+        isScrubbing = false
+        updateScrubbingMode(false)
+    }
+
+    /** Platform hook for [startScrubbing]/[stopScrubbing]; players without a scrubbing mode just seek. */
+    protected open fun updateScrubbingMode(enabled: Boolean) = Unit
     abstract fun updateLoop(loop: Boolean)
 
     /** Pulls the current position/duration from the platform player (it has no position callbacks). */

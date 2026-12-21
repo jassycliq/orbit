@@ -21,11 +21,17 @@ fun OrbitSwitch(checked: Boolean, onCheckedChange: ((Boolean) -> Unit)?, modifie
     Switch(checked = checked, onCheckedChange = onCheckedChange, modifier = modifier, enabled = enabled)
 }
 
-/** A continuous slider from 0 to 1 (video scrubbing). */
+/** A continuous slider from 0 to 1 (video scrubbing). [onValueChangeFinished] runs when the drag or tap ends. */
 @Suppress("DEPRECATION") // The value overload maps straight onto a player's progress; no SliderState to sync.
 @Composable
-fun OrbitSlider(value: Float, onValueChange: (Float) -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
-    Slider(value = value, onValueChange = onValueChange, modifier = modifier, enabled = enabled)
+fun OrbitSlider(
+    value: Float,
+    onValueChange: (Float) -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    onValueChangeFinished: (() -> Unit)? = null,
+) {
+    Slider(value = value, onValueChange = onValueChange, modifier = modifier, enabled = enabled, onValueChangeFinished = onValueChangeFinished)
 }
 
 /** Divider weights: between sections, between list rows, or the faint rule between comments. */
