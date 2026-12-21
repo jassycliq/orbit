@@ -157,8 +157,8 @@ val isScreenTransitionRunning: Boolean
 
 /**
  * This element (an image, an icon, a container) is the same object as the element with [key] on the
- * screen or pane being opened or closed, and flies there. [shape] clips it while it flies, as its parent
- * clips it at rest; null leaves it unclipped (text that keeps its own size while it moves). With a [source], it flies only if it's the one claimed in [LocalSharedElementSources].
+ * screen or pane being opened or closed, and flies there. [shape] is how its parent clips it at rest: the
+ * flight's corners go from one end's shape to the other's on the way; null leaves it unclipped (text that keeps its own size while it moves). With a [source], it flies only if it's the one claimed in [LocalSharedElementSources].
  */
 @Composable
 fun Modifier.orbitSharedElement(key: Any, shape: Shape? = RectangleShape, source: Any? = null): Modifier {
@@ -167,7 +167,7 @@ fun Modifier.orbitSharedElement(key: Any, shape: Shape? = RectangleShape, source
     if (shared.leavingUnderOverlay()) return this
     val animated = shared.activeScope() ?: return this
     val bounds = orbitBoundsTransform()
-    val end = rememberFlightEnd(key)
+    val end = rememberFlightEnd(key, shape)
     return with(shared) {
         val state = rememberSharedContentState(key)
         this@orbitSharedElement
@@ -205,7 +205,7 @@ fun Modifier.orbitSharedBounds(
     val gesture = LocalNavigationGesture.current.value
     val enter = fadeIn(if (gesture) OrbitMotion.seekLinked() else OrbitMotion.defaultEffects())
     val exit = fadeOut(if (gesture) OrbitMotion.seekLinked() else OrbitMotion.fastEffects())
-    val end = rememberFlightEnd(key)
+    val end = rememberFlightEnd(key, shape)
     return with(shared) {
         this@orbitSharedBounds.flightEnd(shared, end).sharedBounds(
             sharedContentState = rememberSharedContentState(key),
@@ -249,7 +249,7 @@ fun SharedRowElement(
     val screenShown = navigation == null || navigation.targetState == EnterExitState.Visible
     val bounds = orbitBoundsTransform()
     val state = with(shared) { rememberSharedContentState(key) }
-    val end = rememberFlightEnd(key)
+    val end = rememberFlightEnd(key, shape)
     // Covered by an overlay showing this row's media: the row hides its copy too (see [OverlayUnderlay]).
     val covered = navigation != null && navigation.isCovered && state.isMatchFound
     Box(modifier) {

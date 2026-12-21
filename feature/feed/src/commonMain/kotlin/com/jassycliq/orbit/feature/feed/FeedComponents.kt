@@ -92,6 +92,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
@@ -859,11 +860,11 @@ private fun PostMediaPreview(
             }
             // The poster is what flies to the post or the viewer: a playing video's surface can't be drawn
             // mid-flight, so the poster sits under it and goes in its place.
-            val sharedPoster = @Composable { sharedModifier: Modifier ->
+            val sharedPoster = @Composable { sharedModifier: Modifier, shape: Shape ->
                 SharedRowElement(
                     key = PostMediaKey(post.id, blurred),
                     detailShowsThis = detailShowsThis,
-                    shape = MaterialTheme.shapes.large,
+                    shape = shape,
                     modifier = sharedModifier,
                     content = { poster(Modifier.fillMaxSize()) },
                 )
@@ -875,7 +876,7 @@ private fun PostMediaPreview(
                         gallery = media,
                         blurred = blurred,
                         onOpen = { index -> if (blurred) blur.onReveal() else onEvent(FeedEvent.OpenMedia(post, index)) },
-                        first = sharedPoster,
+                        first = { sharedPoster(it, mosaicFirstTileShape()) },
                     )
                     if (blurred) RevealPill(post, Modifier.align(Alignment.Center))
                 }
@@ -889,7 +890,7 @@ private fun PostMediaPreview(
                 onHold = hold?.takeIf { !blurred },
             ) {
                 Box(Modifier.fillMaxWidth().heightIn(max = 520.dp).aspectRatio(aspect).clip(MaterialTheme.shapes.large)) {
-                    sharedPoster(Modifier.fillMaxSize())
+                    sharedPoster(Modifier.fillMaxSize(), MaterialTheme.shapes.large)
                     if (playing && media is Media.Image) {
                         // A GIF file plays as an animated image over its still poster.
                         RemoteImage(media.url, post.title, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, animate = true)
