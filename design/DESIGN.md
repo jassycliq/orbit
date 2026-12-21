@@ -284,9 +284,10 @@ Personality, in three words: **quick, tactile, content-first.**
   animate for their own sake.
 - **One hand, bottom first.** Frequent actions are swipes, floating buttons or the navigation bar, and
   menus open as bottom sheets. The top bar is for the title and a couple of triggers.
-- **Respect the platform.** Material You dynamic color is on by default on Android 12+. Orbit's own
-  palette is the fallback and the desktop look, and Orbit's semantic colors (votes, actions, rails)
-  stay constant either way so muscle memory holds.
+- **Respect the platform.** Material You dynamic color is one switch away on Android 12+ (Settings ›
+  Wallpaper colors, off by default so the Orbit palette shows). Orbit's palette is also the desktop
+  look, and Orbit's semantic colors (votes, actions, rails) stay constant either way so muscle memory
+  holds.
 
 Color balance follows 60/30/10: neutral surfaces about 60%, surface containers and media about 30%,
 accents (primary, vote and action colors) about 10%.
@@ -343,8 +344,8 @@ Contrast rules checked by the build:
 - Vote and action colors reach 4.5:1 on `surface`, since the score is text.
 
 Theme settings map onto the tokens: Light, Dark or System picks the scheme, Pure Black swaps `dark` for
-`darkPureBlack`, and Material You can be turned off to get the Orbit palette (`OrbitTheme(darkTheme,
-dynamicColor, pureBlack)`). A Comments Theme is another set of seven rails. Under dynamic color, Material
+`darkPureBlack` (under wallpaper colors it swaps in that scheme's background and surface roles), and
+Wallpaper colors turns Material You on (`OrbitTheme(darkTheme, dynamicColor, pureBlack)`). A Comments Theme is another set of seven rails. Under dynamic color, Material
 roles come from the wallpaper; Orbit's semantic roles stay fixed and still pass, because Material keeps
 surfaces at the same tones.
 

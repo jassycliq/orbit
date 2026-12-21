@@ -30,3 +30,9 @@ kotlin {
         implementation(libs.findLibrary("androidx-lifecycle-runtimeCompose").get())
     }
 }
+
+// User-facing text lives in src/commonMain/composeResources/values/strings.xml. Each module gets its own
+// generated `Res` under "<module package>.resources" (":feature:feed" -> com.jassycliq.orbit.feature.feed.resources).
+compose.resources {
+    packageOfResClass = "com.jassycliq.orbit." + path.removePrefix(":").replace(':', '.').replace('-', '.') + ".resources"
+}

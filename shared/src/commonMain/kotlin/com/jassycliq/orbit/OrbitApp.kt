@@ -15,6 +15,7 @@ import androidx.compose.ui.Modifier
 import coil3.ImageLoader
 import coil3.compose.setSingletonImageLoaderFactory
 import coil3.request.crossfade
+import com.jassycliq.orbit.core.designsystem.components.LocalLongSwipeTrigger
 import com.jassycliq.orbit.core.designsystem.components.LocalWindowAdaptiveInfo
 import com.jassycliq.orbit.core.designsystem.components.windowSizeClassFor
 import com.jassycliq.orbit.core.designsystem.theme.OrbitTheme
@@ -32,13 +33,16 @@ fun OrbitApp(graph: AppGraph) {
         ThemeMode.Light -> false
         ThemeMode.Dark -> true
     }
-    OrbitTheme(darkTheme = dark) {
+    OrbitTheme(darkTheme = dark, dynamicColor = appearance.dynamicColor, pureBlack = appearance.pureBlack) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             // Window size from the root constraints (tracks desktop resizes too), posture from the platform
             // (fold/hinge awareness on foldables).
             BoxWithConstraints(Modifier.fillMaxSize()) {
                 val info = WindowAdaptiveInfo(windowSizeClassFor(maxWidth, maxHeight), currentWindowAdaptiveInfoV2().windowPosture)
-                CompositionLocalProvider(LocalWindowAdaptiveInfo provides info) {
+                CompositionLocalProvider(
+                    LocalWindowAdaptiveInfo provides info,
+                    LocalLongSwipeTrigger provides appearance.longSwipeTrigger,
+                ) {
                     graph.navHost()
                 }
             }

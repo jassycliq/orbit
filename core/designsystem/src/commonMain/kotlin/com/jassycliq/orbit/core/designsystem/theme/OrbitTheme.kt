@@ -24,7 +24,7 @@ import com.jassycliq.orbit.core.designsystem.tokens.OrbitTypeStyleTokens
  * always come from the tokens, so votes and swipe actions look the same under any wallpaper.
  *
  * @param dynamicColor use Material You colors where the platform has them.
- * @param pureBlack in dark theme, put surfaces on true black (OLED). Ignored under dynamic color.
+ * @param pureBlack in dark theme, put surfaces on true black (OLED), under dynamic color too.
  */
 @Composable
 fun OrbitTheme(
@@ -39,7 +39,11 @@ fun OrbitTheme(
         else -> OrbitTokens.Color.Scheme.dark
     }
     val dynamicScheme = if (dynamicColor) platformDynamicColorScheme(darkTheme) else null
-    val colorScheme = dynamicScheme ?: remember(tokens, darkTheme) { tokens.toColorScheme(darkTheme) }
+    val colorScheme = when {
+        dynamicScheme == null -> remember(tokens, darkTheme) { tokens.toColorScheme(darkTheme) }
+        darkTheme && pureBlack -> remember(dynamicScheme, tokens) { dynamicScheme.withSurfacesFrom(tokens) }
+        else -> dynamicScheme
+    }
     val extendedColors = remember(tokens) { tokens.toExtendedColors() }
     CompositionLocalProvider(LocalOrbitExtendedColors provides extendedColors) {
         MaterialExpressiveTheme(
@@ -52,9 +56,22 @@ fun OrbitTheme(
     }
 }
 
+/** Whether this platform has Material You colors (Android 12+), so Settings only offers the switch there. */
+expect val isDynamicColorAvailable: Boolean
+
 /** Material You colors where the platform supports them; null falls back to the Orbit palette. */
 @Composable
 internal expect fun platformDynamicColorScheme(darkTheme: Boolean): ColorScheme?
+
+/** Pure black over wallpaper colors: the background and surface roles come from the pure-black tokens. */
+private fun ColorScheme.withSurfacesFrom(tokens: OrbitColorSchemeTokens): ColorScheme = copy(
+    background = tokens.background,
+    surface = tokens.surface,
+    surfaceDim = tokens.surfaceDim,
+    surfaceContainerLowest = tokens.surfaceContainerLowest,
+    surfaceContainerLow = tokens.surfaceContainerLow,
+    surfaceContainer = tokens.surfaceContainer,
+)
 
 private fun OrbitColorSchemeTokens.toColorScheme(dark: Boolean): ColorScheme {
     val base = if (dark) darkColorScheme() else lightColorScheme()

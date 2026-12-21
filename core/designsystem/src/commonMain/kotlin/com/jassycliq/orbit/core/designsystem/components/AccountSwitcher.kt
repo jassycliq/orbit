@@ -11,11 +11,12 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
@@ -32,7 +33,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import com.jassycliq.orbit.core.designsystem.resources.Res
+import com.jassycliq.orbit.core.designsystem.resources.account_move_down
+import com.jassycliq.orbit.core.designsystem.resources.account_move_up
+import com.jassycliq.orbit.core.designsystem.resources.account_options
+import com.jassycliq.orbit.core.designsystem.resources.account_sign_out
 import com.jassycliq.orbit.core.designsystem.theme.Dimens
+import org.jetbrains.compose.resources.stringResource
 import com.jassycliq.orbit.core.model.Accounts
 
 /**
@@ -112,15 +119,13 @@ private fun AccountRowMenu(
     onMoveDown: () -> Unit,
     onRemove: () -> Unit,
 ) {
-    var open by remember { mutableStateOf(false) }
     Row(verticalAlignment = Alignment.CenterVertically) {
         if (active) Icon(Icons.Filled.Check, "Active", tint = MaterialTheme.colorScheme.primary)
-        Box {
-            IconButton(onClick = { open = true }) { Icon(Icons.Filled.MoreVert, "Account options") }
-            DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-                if (canMoveUp) DropdownMenuItem(text = { Text("Move up") }, onClick = { open = false; onMoveUp() })
-                if (canMoveDown) DropdownMenuItem(text = { Text("Move down") }, onClick = { open = false; onMoveDown() })
-                DropdownMenuItem(text = { Text("Sign out") }, onClick = { open = false; onRemove() })
+        ActionSheetButton(contentDescription = stringResource(Res.string.account_options)) {
+            buildList {
+                if (canMoveUp) add(SheetAction(stringResource(Res.string.account_move_up), Icons.Filled.KeyboardArrowUp, onClick = onMoveUp))
+                if (canMoveDown) add(SheetAction(stringResource(Res.string.account_move_down), Icons.Filled.KeyboardArrowDown, onClick = onMoveDown))
+                add(SheetAction(stringResource(Res.string.account_sign_out), Icons.AutoMirrored.Filled.ExitToApp, destructive = true, onClick = onRemove))
             }
         }
     }

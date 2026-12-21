@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="search_no_matches_title">No subreddits match</string>
+    <string name="search_no_matches_message">Check the spelling, or go straight to r/%1$s if you know it exists.</string>
+    <string name="search_go_to_subreddit">Go to r/%1$s</string>
+</resources>
