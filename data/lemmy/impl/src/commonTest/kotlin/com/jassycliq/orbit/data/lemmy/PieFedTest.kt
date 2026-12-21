@@ -1,0 +1,115 @@
+package com.jassycliq.orbit.data.lemmy
+
+import com.jassycliq.orbit.core.model.FeedSort
+import com.jassycliq.orbit.core.model.InboxItem
+import com.jassycliq.orbit.core.model.LinkTarget
+import com.jassycliq.orbit.core.model.Media
+import com.jassycliq.orbit.core.model.ProfileSort
+import com.jassycliq.orbit.core.model.SourceFeature
+import com.jassycliq.orbit.core.model.SourceKind
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertIs
+import kotlin.test.assertTrue
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonObject
+
+/** PieFed's `/api/alpha` through the Lemmy source: answers trimmed from piefed.social (PieFed 1.9). */
+class PieFedTest {
+    private val mapper = LemmyJson("https://piefed.social")
+
+    private fun obj(text: String): JsonObject = Json.parseToJsonElement(text).jsonObject
+
+    private val postView = obj(
+        """
+        {"post": {"id": 2752692, "user_id": 175698, "community_id": 239, "title": "Economic priorities", "sticky": false,
+                  "published": "2026-12-20T21:44:35.514327Z", "nsfw": false, "post_type": "Image",
+                  "url": "https://lemmy.today/pictrs/image/5bb5d76b",
+                  "thumbnail_url": "https://media.piefed.social/posts/Zl/g1/Zlg1EOJjavmn4FB.webp"},
+         "counts": {"post_id": 2752692, "comments": 89, "score": 942, "upvotes": 943, "downvotes": 1},
+         "saved": false, "my_vote": 1,
+         "creator": {"id": 175698, "user_name": "TrackShovel", "title": "TrackShovel", "actor_id": "https://lemmy.today/u/TrackShovel"},
+         "community": {"id": 239, "name": "microblogmemes", "title": "Microblog Memes", "nsfw": false, "actor_id": "https://lemmy.world/c/microblogmemes"}}
+        """,
+    )
+
+    @Test
+    fun dialectPicksTheApi() {
+        assertEquals(LemmyDialect.PieFed, LemmyDialect.of(SourceKind.PieFed))
+        assertEquals(LemmyDialect.Lemmy, LemmyDialect.of(SourceKind.Lemmy))
+        assertEquals(
+            "https://piefed.social/api/alpha/post/list?sort=Hot",
+            LemmyApiClient.buildUrl("https://piefed.social", LemmyDialect.PieFed.apiPath, "/post/list", mapOf("sort" to "Hot")),
+        )
+    }
+
+    @Test
+    fun mapsAPieFedPost() {
+        val post = mapper.post(postView)
+        assertEquals("Economic priorities", post.title)
+        assertEquals("TrackShovel@lemmy.today", post.author)
+        assertEquals("microblogmemes@lemmy.world", post.subreddit)
+        assertEquals(942, post.score)
+        assertEquals(89, post.commentCount)
+        assertEquals("https://piefed.social/post/2752692", post.permalink)
+        // post_type stands in for Lemmy's url_content_type, so an extensionless image still opens as one.
+        assertIs<Media.Image>(post.media)
+    }
+
+    @Test
+    fun mapsPieFedComments() {
+        val view = obj(
+            """
+            {"comment": {"id": 14231225, "user_id": 7, "post_id": 2752692, "body": "Nice", "path": "0.14231214.14231225",
+                         "published": "2026-12-21T08:45:38.856258Z", "deleted": false, "removed": false, "distinguished": false},
+             "creator": {"id": 7, "user_name": "bob", "actor_id": "https://piefed.social/u/bob"},
+             "post": {"id": 2752692, "user_id": 7, "title": "Economic priorities"},
+             "community": {"id": 239, "name": "microblogmemes", "actor_id": "https://lemmy.world/c/microblogmemes"},
+             "counts": {"score": 3, "child_count": 0}, "saved": false,
+             "comment_reply": {"id": 55, "comment_id": 14231225, "read": false, "recipient_id": 1}}
+            """,
+        )
+        val comment = mapper.comment(view, depth = 0)
+        assertEquals("Nice", comment.body)
+        assertEquals("bob", comment.author)
+        assertTrue(comment.isSubmitter)
+        // PieFed lists mentions as reply views; the row still keeps the reply record's id for marking it read.
+        val mention = mapper.commentInboxItem(view, mention = true)
+        assertEquals(InboxItem.Kind.Mention, mention.kind)
+        assertEquals(55, InboxIds.mentionId(mention.id))
+        assertEquals("Economic priorities", mention.postTitle)
+        assertTrue(mention.isUnread)
+    }
+
+    @Test
+    fun mapsPieFedPeopleAndCommunities() {
+        val profile = mapper.profile(obj("""{"person": {"id": 1, "user_name": "rimu", "about": "PieFed dev", "actor_id": "https://piefed.social/u/rimu"}}"""))
+        assertEquals("rimu", profile.name)
+        assertEquals("PieFed dev", profile.description)
+        val community = mapper.community(
+            obj("""{"community": {"name": "piefed_meta", "title": "PieFed Meta", "actor_id": "https://piefed.social/c/piefed_meta"}, "counts": {"subscriptions_count": 1200}}"""),
+        )
+        assertEquals("piefed_meta", community.name)
+        assertEquals(1200L, community.subscribers)
+    }
+
+    @Test
+    fun capabilitiesFollowPieFed() {
+        val base = LemmyDialect.PieFed.capabilities
+        assertFalse(FeedSort.Controversial in base.feedSorts)
+        assertFalse(ProfileSort.Controversial in base.profileSorts)
+        assertTrue(FeedSort.Controversial in LemmyDialect.Lemmy.capabilities.feedSorts)
+        val noDownvotes = obj("""{"site": {"name": "PieFed", "enable_downvotes": false}, "version": "1.9.8"}""")
+        assertFalse(SourceFeature.Downvote in lemmyCapabilities(base, noDownvotes))
+        assertTrue(SourceFeature.Vote in lemmyCapabilities(base, noDownvotes))
+    }
+
+    @Test
+    fun routesPieFedPostLinks() {
+        assertEquals(LinkTarget.Post("123"), LemmyLinks.route("https://piefed.social/c/piefed_meta/p/123/some-title", "https://piefed.social"))
+        assertEquals(LinkTarget.Subreddit("piefed_meta"), LemmyLinks.route("https://piefed.social/c/piefed_meta", "https://piefed.social"))
+        assertEquals(LinkTarget.ShareLink("https://piefed.world/c/x/p/9/t"), LemmyLinks.route("https://piefed.world/c/x/p/9/t", "https://piefed.social"))
+    }
+}

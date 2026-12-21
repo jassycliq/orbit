@@ -54,4 +54,16 @@ class SettingsScreenshots : ScreenshotTest() {
             ),
         )
     }
+
+    @Test
+    fun apiKeysPieFed() = snapshot("api_keys_piefed") {
+        ApiKeysUi(
+            ApiKeysState(
+                draft = ApiCredentials(source = SourceKind.PieFed, piefedInstance = "piefed.social"),
+                isDirty = true,
+                savedMessage = null,
+                eventSink = {},
+            ),
+        )
+    }
 }

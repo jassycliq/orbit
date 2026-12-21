@@ -3,6 +3,7 @@ package com.jassycliq.orbit.data.lemmy
 import com.jassycliq.orbit.core.model.ApiKeyMissingException
 import com.jassycliq.orbit.core.model.SourceRequirement
 import com.jassycliq.orbit.data.source.NotSignedInException
+import com.jassycliq.orbit.data.source.SourceSession
 import com.jassycliq.orbit.data.source.SourceSessionScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
@@ -22,7 +23,8 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 
 /**
- * Sends requests to the session's instance's `/api/v3`, with the active account's token when there is one
+ * Sends requests to the session's instance's API ([LemmyDialect.apiPath]: Lemmy's `/api/v3`, PieFed's
+ * `/api/alpha`), with the active account's token when there is one
  * (so listings carry your votes and saves). Without an instance it fails fast with
  * [LemmyInstanceMissingException], which screens show as the shared "set up your source" state.
  */
@@ -31,10 +33,14 @@ import kotlinx.serialization.json.JsonObject
 internal class LemmyApiClient(
     private val httpClient: HttpClient,
     private val session: LemmySession,
+    sourceSession: SourceSession,
     private val json: Json,
 ) {
     /** The instance's base URL (`https://lemmy.world`). */
-    fun baseUrl(): String = session.baseUrl ?: throw LemmyInstanceMissingException()
+    /** Which Lemmy-family API this session's instance speaks. */
+    val dialect: LemmyDialect = LemmyDialect.of(sourceSession.kind)
+
+    fun baseUrl(): String = session.baseUrl ?: throw LemmyInstanceMissingException(dialect.serviceName)
 
     fun mapper(): LemmyJson = LemmyJson(baseUrl())
 
@@ -78,7 +84,7 @@ internal class LemmyApiClient(
         val base = baseUrl()
         val bearer = token ?: if (useSession) session.token() else null
         if (requireUser && bearer == null) throw NotSignedInException()
-        val response = httpClient.request(buildUrl(base, path, query)) {
+        val response = httpClient.request(buildUrl(base, dialect.apiPath, path, query)) {
             this.method = method
             headers(bearer)
             body?.let { setBody(TextContent(it.toString(), ContentType.Application.Json)) }
@@ -87,7 +93,7 @@ internal class LemmyApiClient(
         val parsed = runCatching { json.parseToJsonElement(text) as? JsonObject }.getOrNull()
         if (!response.status.isSuccess()) {
             if (!failOnError) return null
-            throw LemmyApiException(response.status.value, parsed?.str("error") ?: parsed?.str("message"))
+            throw LemmyApiException(response.status.value, parsed?.str("error") ?: parsed?.str("message"), dialect.serviceName)
         }
         return parsed ?: JsonObject(emptyMap())
     }
@@ -97,35 +103,41 @@ internal class LemmyApiClient(
         token?.let { header(HttpHeaders.Authorization, "Bearer $it") }
     }
 
-    internal companion object {
-        const val USER_AGENT = "Orbit (Lemmy client)"
+    /** An error of this instance's, for answers that came back empty (`couldnt_find_post` and so on). */
+    fun failure(status: Int, code: String): LemmyApiException = LemmyApiException(status, code, dialect.serviceName)
 
-        fun buildUrl(base: String, path: String, query: Map<String, Any?>): String {
+    internal companion object {
+        const val USER_AGENT = "Orbit (Lemmy and PieFed client)"
+
+        fun buildUrl(base: String, apiPath: String, path: String, query: Map<String, Any?>): String {
             val params = query.entries
                 .filter { it.value != null }
                 .joinToString("&") { (k, v) -> "$k=${v.toString().encodeURLParameter()}" }
-            return "$base/api/v3$path" + if (params.isEmpty()) "" else "?$params"
+            return "$base$apiPath$path" + if (params.isEmpty()) "" else "?$params"
         }
     }
 }
 
-/** Lemmy answered with an error; [code] is Lemmy's own error name (`incorrect_login`, `couldnt_find_post`…). */
-internal class LemmyApiException(val status: Int, val code: String?) :
-    IllegalStateException(messageFor(status, code)) {
+/**
+ * The instance answered with an error; [code] is its own error name (`incorrect_login`, `couldnt_find_post`…)
+ * and [service] says which software (Lemmy or PieFed) answered.
+ */
+internal class LemmyApiException(val status: Int, val code: String?, service: String) :
+    IllegalStateException(messageFor(status, code, service)) {
     private companion object {
-        fun messageFor(status: Int, code: String?): String = when (code) {
+        fun messageFor(status: Int, code: String?, service: String): String = when (code) {
             "incorrect_login" -> "Wrong username or password."
             "missing_totp_token" -> "This account uses two-factor authentication. Enter your 2FA code."
             "incorrect_totp_token" -> "That 2FA code didn't work."
             "email_not_verified" -> "Verify your email address on this instance first."
             "registration_application_pending", "registration_application_is_pending" -> "Your sign-up is still waiting for approval."
-            "not_logged_in" -> "Sign in again: Lemmy no longer accepts your login."
-            null -> "Lemmy returned $status for this request."
-            else -> "Lemmy said: $code"
+            "not_logged_in" -> "Sign in again: $service no longer accepts your login."
+            null -> "$service returned $status for this request."
+            else -> "$service said: $code"
         }
     }
 }
 
-/** No Lemmy instance is set: nothing loads until one is entered in Settings › API keys. */
-internal class LemmyInstanceMissingException :
-    ApiKeyMissingException("Lemmy", "Pick a Lemmy instance in Settings › API keys.", SourceRequirement.InstanceUrl)
+/** No instance is set: nothing loads until one is entered in Settings › API keys. */
+internal class LemmyInstanceMissingException(service: String) :
+    ApiKeyMissingException(service, "Pick a $service instance in Settings › API keys.", SourceRequirement.InstanceUrl)
