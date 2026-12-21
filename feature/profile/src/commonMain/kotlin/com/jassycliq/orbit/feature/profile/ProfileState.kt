@@ -4,6 +4,7 @@ import com.jassycliq.orbit.core.model.Friend
 import com.jassycliq.orbit.core.model.ProfileItem
 import com.jassycliq.orbit.core.model.ProfileSection
 import com.jassycliq.orbit.core.model.ProfileSort
+import com.jassycliq.orbit.core.model.SourceCapabilities
 import com.jassycliq.orbit.core.model.TimeRange
 import com.jassycliq.orbit.core.model.UserProfile
 import com.jassycliq.orbit.data.settings.AppearanceSettings
@@ -37,8 +38,10 @@ data class ProfileState(
     val categoryOf: Map<String, String> = emptyMap(),
     /** The Saved list's category filter; null = All. */
     val categoryFilter: String? = null,
-    /** Fullname of an item just saved: show the "Saved!" toast with its Category button. */
+    /** Key (`ContentRef.key`) of an item just saved: show the "Saved!" toast with its Category button. */
     val savedPrompt: String? = null,
     val dialog: ProfileDialog? = null,
+    /** What the data source supports; hides sorts and actions it lacks. */
+    val capabilities: SourceCapabilities = SourceCapabilities.All,
     val eventSink: (ProfileEvent) -> Unit,
 ) : CircuitUiState

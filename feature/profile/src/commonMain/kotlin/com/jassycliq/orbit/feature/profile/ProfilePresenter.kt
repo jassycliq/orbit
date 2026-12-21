@@ -12,9 +12,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import com.jassycliq.orbit.core.designsystem.components.labelRes
-import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
 import com.jassycliq.orbit.core.designsystem.resources.error_generic
 import com.jassycliq.orbit.core.designsystem.resources.error_load_more
+import com.jassycliq.orbit.core.model.ContentRef
 import com.jassycliq.orbit.core.model.Friend
 import com.jassycliq.orbit.core.model.Page
 import com.jassycliq.orbit.core.model.ProfileItem
@@ -25,12 +25,12 @@ import com.jassycliq.orbit.core.model.SavedCategories
 import com.jassycliq.orbit.core.model.TimeRange
 import com.jassycliq.orbit.core.model.UserProfile
 import com.jassycliq.orbit.data.auth.AuthRepository
-import com.jassycliq.orbit.data.reddit.InboxRepository
-import com.jassycliq.orbit.data.reddit.RedditRepository
 import com.jassycliq.orbit.data.settings.AppearanceSettings
 import com.jassycliq.orbit.data.settings.ReadHistoryRepository
 import com.jassycliq.orbit.data.settings.SavedCategoryRepository
 import com.jassycliq.orbit.data.settings.SettingsRepository
+import com.jassycliq.orbit.data.source.ContentRepository
+import com.jassycliq.orbit.data.source.InboxRepository
 import com.jassycliq.orbit.feature.feed.screen.FeedScreen
 import com.jassycliq.orbit.feature.media.screen.toViewerScreen
 import com.jassycliq.orbit.feature.post.screen.PostScreen
@@ -63,12 +63,13 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
+import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
 
 @AssistedInject
 class ProfilePresenter(
     @Assisted private val screen: ProfileScreen,
     @Assisted private val navigator: Navigator,
-    private val reddit: RedditRepository,
+    private val source: ContentRepository,
     private val auth: AuthRepository,
     private val settings: SettingsRepository,
     private val inbox: InboxRepository,
@@ -84,6 +85,7 @@ class ProfilePresenter(
 
     @Composable
     override fun present(): ProfileState {
+        val capabilities by source.capabilities.collectAsState()
         val scope = rememberCoroutineScope()
         val appearance by settings.appearance.collectAsState(AppearanceSettings())
         val accounts by auth.accounts.collectAsState()
@@ -91,7 +93,7 @@ class ProfilePresenter(
         val categories by savedCategories.categories.collectAsState(emptyList())
         val categoryOf by savedCategories.assignments.collectAsState(emptyMap())
         val isSelf = activeAccount?.equals(screen.username, ignoreCase = true) == true
-        val sections = ProfileSection.visibleFor(isSelf)
+        val sections = ProfileSection.visibleFor(isSelf, capabilities.profileSections)
 
         var requestedSection by rememberSaveable { mutableStateOf(screen.section) }
         // Private lists vanish if you switch away from this account while looking at them.
@@ -116,12 +118,12 @@ class ProfilePresenter(
         var savedPrompt by remember { mutableStateOf<String?>(null) }
         var dialog by remember { mutableStateOf<ProfileDialog?>(null) }
         // Optimistic vote/save/hide edits layered over the loaded pages, by item id.
-        val overrides = remember { mutableStateMapOf<String, ProfileItem>() }
-        val removed = remember { mutableStateMapOf<String, Boolean>() }
+        val overrides = remember { mutableStateMapOf<ContentRef, ProfileItem>() }
+        val removed = remember { mutableStateMapOf<ContentRef, Boolean>() }
 
         LaunchedEffect(screen.username, reloadKey, activeAccount) {
             profile = try {
-                reddit.user(screen.username)
+                source.user(screen.username)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -134,16 +136,16 @@ class ProfilePresenter(
         suspend fun fetch(cursor: String?): Page<ProfileItem> = when (section) {
             ProfileSection.RecentlyRead -> {
                 val (ids, next) = ReadHistory.page(readHistory.readPostIds.first(), cursor, RECENTLY_READ_PAGE)
-                Page(reddit.postsByIds(ids).map { ProfileItem.PostItem(it) }, next)
+                Page(source.postsByIds(ids).map { ProfileItem.PostItem(it) }, next)
             }
-            else -> reddit.userListing(screen.username, section, sort, timeRange, after = cursor)
+            else -> source.userListing(screen.username, section, sort, timeRange, after = cursor)
         }
 
         LaunchedEffect(section, sort, timeRange, reloadKey, activeAccount) {
             error = null
             try {
                 if (section == ProfileSection.Friends) {
-                    friends = reddit.friends()
+                    friends = source.friends()
                     items = emptyList()
                     after = null
                     endReached = true
@@ -173,8 +175,8 @@ class ProfilePresenter(
             scope.launch {
                 try {
                     val page = fetch(cursor)
-                    val known = items.mapTo(HashSet()) { it.fullname }
-                    items = items + page.items.filter { it.fullname !in known }
+                    val known = items.mapTo(HashSet()) { it.ref }
+                    items = items + page.items.filter { it.ref !in known }
                     after = page.after
                     endReached = page.after == null
                 } catch (e: CancellationException) {
@@ -187,20 +189,20 @@ class ProfilePresenter(
             }
         }
 
-        fun current(item: ProfileItem): ProfileItem = overrides[item.fullname] ?: item
+        fun current(item: ProfileItem): ProfileItem = overrides[item.ref] ?: item
 
         fun mutate(item: ProfileItem, change: (ProfileItem) -> ProfileItem, call: suspend (ProfileItem) -> Unit) {
             val before = current(item)
             val updated = change(before)
-            overrides[item.fullname] = updated
+            overrides[item.ref] = updated
             scope.launch {
                 try {
                     call(updated)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    overrides[item.fullname] = before
-                    removed.remove(item.fullname)
+                    overrides[item.ref] = before
+                    removed.remove(item.ref)
                     message = e.message ?: getString(DsRes.string.error_generic)
                 }
             }
@@ -237,8 +239,8 @@ class ProfilePresenter(
         }
 
         val filter = categoryFilter?.takeIf { section == ProfileSection.Saved && categories.any { c -> c.equals(it, ignoreCase = true) } }
-        val loadedVisible = items.filterNot { removed[it.fullname] == true }.map(::current)
-        val visible = SavedCategories.filter(loadedVisible, categoryOf, filter) { it.fullname }
+        val loadedVisible = items.filterNot { removed[it.ref] == true }.map(::current)
+        val visible = SavedCategories.filter(loadedVisible, categoryOf, filter) { it.ref.key }
 
         // A category filter can leave few rows on screen, so keep paging until it fills up or the list ends.
         LaunchedEffect(filter, visible.size, items.size, endReached, appending) {
@@ -247,6 +249,7 @@ class ProfilePresenter(
         val selectedPost = selected?.let { PostScreen(it, commentId = selectedComment) }
 
         return ProfileState(
+            capabilities = capabilities,
             username = screen.username,
             profile = profile,
             isSelf = isSelf,
@@ -314,7 +317,7 @@ class ProfilePresenter(
                 is ProfileEvent.Vote -> mutate(
                     event.item,
                     change = { it.withVote(event.direction) },
-                    call = { reddit.vote(it.fullname, event.direction) },
+                    call = { source.vote(it.ref, event.direction) },
                 )
                 is ProfileEvent.ToggleSave -> {
                     val save = !current(event.item).isSaved
@@ -322,19 +325,19 @@ class ProfilePresenter(
                         event.item,
                         change = { it.withSaved(save) },
                         call = {
-                            reddit.setSaved(it.fullname, save)
-                            if (save) savedPrompt = it.fullname else savedCategories.assign(it.fullname, null)
+                            source.setSaved(it.ref, save)
+                            if (save) savedPrompt = it.ref.key else savedCategories.assign(it.ref.key, null)
                         },
                     )
                 }
                 is ProfileEvent.ToggleHidden -> {
                     val hide = !(current(event.item) as ProfileItem.PostItem).isHidden
                     // Unhiding from the Hidden list takes the post off that list.
-                    if (!hide && section == ProfileSection.Hidden) removed[event.item.fullname] = true
+                    if (!hide && section == ProfileSection.Hidden) removed[event.item.ref] = true
                     mutate(
                         event.item,
                         change = { (it as ProfileItem.PostItem).copy(isHidden = hide) },
-                        call = { reddit.setHidden(it.fullname, hide) },
+                        call = { source.setHidden((it as ProfileItem.PostItem).post.ref, hide) },
                     )
                 }
                 // The embedded post's "back" closes the pane instead of popping the profile.
@@ -343,19 +346,19 @@ class ProfilePresenter(
                 ProfileEvent.ToggleFollow -> relationship(
                     change = { it.copy(isFollowing = !it.isFollowing) },
                     success = if (profile?.isFollowing == true) Res.string.profile_unfollowed else Res.string.profile_following,
-                    call = { reddit.setFollowing(screen.username, it.isFollowing) },
+                    call = { source.setFollowing(screen.username, it.isFollowing) },
                 )
                 ProfileEvent.ToggleFriend -> relationship(
                     change = { it.copy(isFriend = !it.isFriend) },
                     success = if (profile?.isFriend == true) Res.string.profile_friend_removed else Res.string.profile_friend_added,
-                    call = { reddit.setFriend(screen.username, it.isFriend) },
+                    call = { source.setFriend(screen.username, it.isFriend) },
                 )
                 ProfileEvent.ToggleBlock ->
                     if (profile?.isBlocked == true) {
                         relationship(
                             change = { it.copy(isBlocked = false) },
                             success = Res.string.profile_unblocked,
-                            call = { reddit.setBlocked(screen.username, false) },
+                            call = { source.setBlocked(screen.username, false) },
                         )
                     } else {
                         dialog = ProfileDialog.ConfirmBlock
@@ -365,7 +368,7 @@ class ProfilePresenter(
                     relationship(
                         change = { it.copy(isBlocked = true, isFriend = false) },
                         success = Res.string.profile_blocked,
-                        call = { reddit.setBlocked(screen.username, true) },
+                        call = { source.setBlocked(screen.username, true) },
                     )
                 }
                 ProfileEvent.ComposeMessage -> dialog = ProfileDialog.Message()
@@ -391,7 +394,7 @@ class ProfilePresenter(
                     friends = friends.filterNot { it.name == event.username }
                     scope.launch {
                         try {
-                            reddit.setFriend(event.username, false)
+                            source.setFriend(event.username, false)
                             message = getString(Res.string.profile_friend_removed_named, event.username)
                         } catch (e: CancellationException) {
                             throw e
@@ -401,10 +404,10 @@ class ProfilePresenter(
                         }
                     }
                 }
-                is ProfileEvent.PickCategory -> dialog = ProfileDialog.CategoryPicker(event.fullname)
+                is ProfileEvent.PickCategory -> dialog = ProfileDialog.CategoryPicker(event.key)
                 is ProfileEvent.AssignCategory -> {
                     dialog = null
-                    launchAction(Res.string.profile_category_set_failed) { savedCategories.assign(event.fullname, event.category) }
+                    launchAction(Res.string.profile_category_set_failed) { savedCategories.assign(event.key, event.category) }
                 }
                 is ProfileEvent.DeleteCategory -> {
                     if (categoryFilter.equals(event.category, ignoreCase = true)) categoryFilter = null

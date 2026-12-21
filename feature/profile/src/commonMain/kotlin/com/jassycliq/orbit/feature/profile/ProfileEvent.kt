@@ -7,9 +7,9 @@ import com.jassycliq.orbit.core.model.ProfileSort
 import com.jassycliq.orbit.core.model.TimeRange
 import com.jassycliq.orbit.core.model.UserComment
 import com.jassycliq.orbit.core.model.VoteDirection
+import com.jassycliq.orbit.feature.media.screen.MediaOrigin
 import com.slack.circuit.foundation.NavEvent
 import com.slack.circuit.runtime.CircuitUiEvent
-import com.jassycliq.orbit.feature.media.screen.MediaOrigin
 
 sealed interface ProfileEvent : CircuitUiEvent {
     data object Refresh : ProfileEvent
@@ -44,8 +44,8 @@ sealed interface ProfileEvent : CircuitUiEvent {
     data class RemoveFriend(val username: String) : ProfileEvent
 
     // Saved categories.
-    data class PickCategory(val fullname: String) : ProfileEvent
-    data class AssignCategory(val fullname: String, val category: String?) : ProfileEvent
+    data class PickCategory(val key: String) : ProfileEvent
+    data class AssignCategory(val key: String, val category: String?) : ProfileEvent
     data class DeleteCategory(val category: String) : ProfileEvent
 
     /** Filters the Saved list; null = All. */

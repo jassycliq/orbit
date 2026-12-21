@@ -19,7 +19,7 @@ kotlin {
             implementation(projects.data.settings.api)
             implementation(projects.data.settings.impl)
             implementation(projects.data.auth.impl)
-            implementation(projects.data.reddit.api)
+            implementation(projects.data.source.api)
             implementation(projects.data.reddit.impl)
             implementation(projects.data.imgur.impl)
             implementation(projects.data.media.impl)

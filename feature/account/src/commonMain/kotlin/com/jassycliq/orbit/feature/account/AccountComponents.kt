@@ -40,7 +40,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import com.jassycliq.orbit.core.designsystem.components.label
-import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
 import com.jassycliq.orbit.core.designsystem.resources.accounts
 import com.jassycliq.orbit.core.designsystem.theme.Dimens
 import com.jassycliq.orbit.core.model.ProfileSection
@@ -57,6 +56,7 @@ import com.jassycliq.orbit.feature.account.resources.account_signed_in
 import com.jassycliq.orbit.feature.account.resources.account_signed_in_count
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
+import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
 
 @Composable
 fun SignedOutCard(working: Boolean, onSignIn: () -> Unit, modifier: Modifier = Modifier, onOpenKeys: () -> Unit) {
@@ -100,9 +100,9 @@ fun SignedInCard(username: String, accountCount: Int, modifier: Modifier = Modif
 
 /** Your own profile's lists, as in Apollo's Profile tab: Overview, Posts, Comments, Saved, Upvoted, Hidden, Friends, Recently Read. */
 @Composable
-fun ProfileSectionsCard(modifier: Modifier = Modifier, onOpen: (ProfileSection) -> Unit) {
+fun ProfileSectionsCard(sections: List<ProfileSection>, modifier: Modifier = Modifier, onOpen: (ProfileSection) -> Unit) {
     Card(modifier.fillMaxWidth()) {
-        ProfileSection.visibleFor(isSelf = true).forEach { section ->
+        sections.forEach { section ->
             ListItem(
                 headlineContent = { Text(section.label()) },
                 leadingContent = { Icon(section.icon(), null) },

@@ -15,7 +15,7 @@ class PostSubmissionTest {
     @Test
     fun crosspostsNeedAPost() {
         assertEquals(SubmissionProblem.NoCrosspost, PostSubmission("a", "t", PostKind.Crosspost).problem)
-        assertNull(PostSubmission("a", "t", PostKind.Crosspost, crosspostFullname = "t3_abc").problem)
+        assertNull(PostSubmission("a", "t", PostKind.Crosspost, crosspostOf = ContentRef.Post("abc")).problem)
     }
 
     @Test

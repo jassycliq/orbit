@@ -9,10 +9,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
-import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
 import com.jassycliq.orbit.core.designsystem.resources.action_crosspost
 import com.jassycliq.orbit.core.designsystem.resources.action_reply
 import com.jassycliq.orbit.core.designsystem.resources.action_save
+import com.jassycliq.orbit.core.model.ContentRef
 import com.jassycliq.orbit.core.model.MarkdownFormatter
 import com.jassycliq.orbit.core.model.Mentions
 import com.jassycliq.orbit.core.model.PickedImage
@@ -21,8 +21,8 @@ import com.jassycliq.orbit.core.model.PostKind
 import com.jassycliq.orbit.core.model.PostSubmission
 import com.jassycliq.orbit.core.model.TextSelection
 import com.jassycliq.orbit.data.imgur.ImageUploader
-import com.jassycliq.orbit.data.reddit.RedditRepository
-import com.jassycliq.orbit.data.reddit.SubmitRepository
+import com.jassycliq.orbit.data.source.ContentRepository
+import com.jassycliq.orbit.data.source.SubmitRepository
 import com.jassycliq.orbit.feature.composer.resources.Res
 import com.jassycliq.orbit.feature.composer.resources.composer_edit_comment
 import com.jassycliq.orbit.feature.composer.resources.composer_edit_post
@@ -47,12 +47,13 @@ import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
+import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
 
 @AssistedInject
 class ComposerPresenter(
     @Assisted private val screen: ComposerScreen,
     @Assisted private val navigator: Navigator,
-    private val reddit: RedditRepository,
+    private val source: ContentRepository,
     private val submitLookups: SubmitRepository,
     private val uploader: ImageUploader,
 ) : Presenter<ComposerState> {
@@ -100,7 +101,7 @@ class ComposerPresenter(
         val sr = PostSubmission.normalizeSubreddit(subreddit)
         val mention = if (body.selection.collapsed && !showPreview && !submitting) Mentions.find(body.text, body.selection.end) else null
         val subredditQueryActive = isPost && !submitting && sr != pickedSubreddit
-        val subscriptions by rememberSubscriptions(reddit, needed = mention != null || subredditQueryActive)
+        val subscriptions by rememberSubscriptions(source, needed = mention != null || subredditQueryActive)
         val mentions = rememberMentionSuggestions(mention, subscriptions, submitLookups)
         val subredditSuggestions = rememberSubredditSuggestions(sr, subredditQueryActive, subscriptions, submitLookups)
         val submitOptions by rememberSubmitOptions(if (isPost) sr else "", immediate = sr == pickedSubreddit, submitLookups)
@@ -115,7 +116,7 @@ class ComposerPresenter(
                 body = body.text,
                 url = url,
                 imageUrl = imageUrl,
-                crosspostFullname = crosspost?.postFullname.orEmpty(),
+                crosspostOf = crosspost?.postId?.let(ContentRef::Post),
                 isNsfw = nsfw,
                 isSpoiler = spoiler,
                 flair = flair,
@@ -200,12 +201,12 @@ class ComposerPresenter(
                 try {
                     val result: ComposerScreen.Result = when (mode) {
                         is ComposerScreen.Reply -> {
-                            val comment = reddit.reply(mode.parentFullname, body.text)
-                            ComposerScreen.Replied(mode.parentFullname, comment.id, comment.author, comment.body, comment.createdUtcSeconds)
+                            val comment = source.reply(refOf(mode.parentKey), body.text)
+                            ComposerScreen.Replied(mode.parentKey, comment.id, comment.author, comment.body, comment.createdUtcSeconds)
                         }
-                        is ComposerScreen.Edit -> ComposerScreen.Edited(mode.fullname, reddit.editText(mode.fullname, body.text))
+                        is ComposerScreen.Edit -> ComposerScreen.Edited(mode.key, source.editText(refOf(mode.key), body.text))
                         is ComposerScreen.NewPost, is ComposerScreen.Crosspost ->
-                            ComposerScreen.Submitted(reddit.submitPost(submission!!), sr)
+                            ComposerScreen.Submitted(source.submitPost(submission!!), sr)
                     }
                     navigator.pop(result)
                 } catch (e: CancellationException) {
@@ -222,7 +223,7 @@ class ComposerPresenter(
             mode = mode,
             title = when (mode) {
                 is ComposerScreen.Reply -> stringResource(Res.string.composer_reply_to, mode.parentAuthor)
-                is ComposerScreen.Edit -> stringResource(if (mode.fullname.startsWith("t3_")) Res.string.composer_edit_post else Res.string.composer_edit_comment)
+                is ComposerScreen.Edit -> stringResource(if (ContentRef.parse(mode.key) is ContentRef.Post) Res.string.composer_edit_post else Res.string.composer_edit_comment)
                 is ComposerScreen.NewPost -> stringResource(Res.string.composer_new_post)
                 is ComposerScreen.Crosspost -> stringResource(DsRes.string.action_crosspost)
             },
@@ -325,3 +326,5 @@ class ComposerPresenter(
         return ImageAttachment(preview, label, status)
     }
 }
+
+private fun refOf(key: String): ContentRef = requireNotNull(ContentRef.parse(key)) { "Not a content key: $key" }

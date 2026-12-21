@@ -1,9 +1,12 @@
 package com.jassycliq.orbit.data.reddit
 
+import com.jassycliq.orbit.core.model.ContentRef
 import com.jassycliq.orbit.core.model.InboxBox
 import com.jassycliq.orbit.core.model.InboxItem
 import com.jassycliq.orbit.core.model.MessageThread
 import com.jassycliq.orbit.core.model.Page
+import com.jassycliq.orbit.data.source.InboxRepository
+import com.jassycliq.orbit.data.source.NotSignedInException
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
@@ -36,9 +39,9 @@ internal class InboxRepositoryImpl(private val api: RedditApiClient) : InboxRepo
         return InboxJson.thread(api.get("/message/messages/$threadId"), threadId)
     }
 
-    override suspend fun setRead(fullnames: Collection<String>, read: Boolean, unreadDelta: Int) {
-        if (fullnames.isEmpty()) return
-        api.post(if (read) "/api/read_message" else "/api/unread_message", mapOf("id" to fullnames.joinToString(",")))
+    override suspend fun setRead(items: Collection<ContentRef>, read: Boolean, unreadDelta: Int) {
+        if (items.isEmpty()) return
+        api.post(if (read) "/api/read_message" else "/api/unread_message", mapOf("id" to items.joinToString(",") { it.fullname }))
         count.update { (it + unreadDelta).coerceAtLeast(0) }
     }
 
@@ -47,8 +50,8 @@ internal class InboxRepositoryImpl(private val api: RedditApiClient) : InboxRepo
         count.value = 0
     }
 
-    override suspend fun reply(parentFullname: String, text: String): InboxItem? {
-        val root = api.post("/api/comment", mapOf("api_type" to "json", "thing_id" to parentFullname, "text" to text))
+    override suspend fun reply(parent: ContentRef, text: String): InboxItem? {
+        val root = api.post("/api/comment", mapOf("api_type" to "json", "thing_id" to parent.fullname, "text" to text))
         return InboxJson.postedReply(root)
     }
 

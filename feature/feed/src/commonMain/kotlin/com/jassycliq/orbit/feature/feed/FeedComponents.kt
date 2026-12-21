@@ -91,7 +91,6 @@ import com.jassycliq.orbit.core.designsystem.components.VoteControls
 import com.jassycliq.orbit.core.designsystem.components.label
 import com.jassycliq.orbit.core.designsystem.components.rememberHideBarsOnScroll
 import com.jassycliq.orbit.core.designsystem.components.tint
-import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
 import com.jassycliq.orbit.core.designsystem.resources.action_back
 import com.jassycliq.orbit.core.designsystem.resources.action_category
 import com.jassycliq.orbit.core.designsystem.resources.action_crosspost
@@ -127,6 +126,7 @@ import com.jassycliq.orbit.core.model.MediaHost
 import com.jassycliq.orbit.core.model.MediaLinks
 import com.jassycliq.orbit.core.model.Post
 import com.jassycliq.orbit.core.model.TimeRange
+import com.jassycliq.orbit.core.model.SourceFeature
 import com.jassycliq.orbit.core.model.VoteDirection
 import com.jassycliq.orbit.core.model.aspectRatio
 import com.jassycliq.orbit.core.model.compactCount
@@ -163,6 +163,7 @@ import kotlin.time.ExperimentalTime
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
+import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
 
 @Composable
 fun FeedListPane(state: FeedState, listState: LazyListState, twoPane: Boolean, modifier: Modifier = Modifier) {
@@ -186,17 +187,17 @@ fun FeedListPane(state: FeedState, listState: LazyListState, twoPane: Boolean, m
     }
     // Apollo's "Saved!" toast carries a button to file the post under a category.
     LaunchedEffect(state.savedPrompt) {
-        state.savedPrompt?.let { fullname ->
+        state.savedPrompt?.let { key ->
             val result = snackbar.showSnackbar(getString(DsRes.string.toast_saved), actionLabel = getString(DsRes.string.action_category), duration = SnackbarDuration.Short)
-            if (result == SnackbarResult.ActionPerformed) state.eventSink(FeedEvent.PickCategory(fullname))
+            if (result == SnackbarResult.ActionPerformed) state.eventSink(FeedEvent.PickCategory(key))
             state.eventSink(FeedEvent.SavedPromptShown)
         }
     }
-    state.categoryPicker?.let { fullname ->
+    state.categoryPicker?.let { key ->
         SavedCategoryDialog(
             categories = state.categories,
-            current = state.categoryOf[fullname],
-            onAssign = { state.eventSink(FeedEvent.AssignCategory(fullname, it)) },
+            current = state.categoryOf[key],
+            onAssign = { state.eventSink(FeedEvent.AssignCategory(key, it)) },
             onDelete = { state.eventSink(FeedEvent.DeleteCategory(it)) },
             onDismiss = { state.eventSink(FeedEvent.DismissCategoryPicker) },
         )
@@ -243,8 +244,9 @@ fun FeedListPane(state: FeedState, listState: LazyListState, twoPane: Boolean, m
             }
             val actions: @Composable RowScope.() -> Unit = {
                 SortSheetButton(
-                    options = FeedSort.entries,
+                    options = state.capabilities.feedSorts,
                     current = state.sort,
+                    timeRanges = state.capabilities.timeRanges,
                     label = { it.label() },
                     currentTimeRange = state.timeRange,
                     needsTimeRange = { it.supportsTimeRange },
@@ -338,6 +340,7 @@ fun FeedListPane(state: FeedState, listState: LazyListState, twoPane: Boolean, m
                                 layout = state.layout,
                                 isRead = post.id in state.readIds,
                                 canFilterSubreddit = state.canFilterSubreddits,
+                                canCrosspost = SourceFeature.Crosspost in state.capabilities,
                                 playback = playback,
                                 selected = twoPane && state.selectedPost?.postId == post.id,
                                 onEvent = state.eventSink,
@@ -367,6 +370,7 @@ fun PostRow(
     selected: Boolean,
     twoPane: Boolean,
     modifier: Modifier = Modifier,
+    canCrosspost: Boolean = true,
     onEvent: (FeedEvent) -> Unit,
 ) {
     SwipeActions(
@@ -386,7 +390,7 @@ fun PostRow(
             color = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface,
             modifier = Modifier.fillMaxWidth().clickable { onEvent(FeedEvent.OpenPost(post, inline = twoPane)) },
         ) {
-            val menu = PostMenuOptions(canFilterSubreddit)
+            val menu = PostMenuOptions(canFilterSubreddit, canCrosspost)
             when (layout) {
                 PostLayout.Large -> LargePost(post, isRead, appearance, playback, menu, onEvent)
                 PostLayout.Compact -> CompactPost(post, isRead, appearance, onEvent)
@@ -612,7 +616,7 @@ private fun PostOverflowMenu(post: Post, menu: PostMenuOptions, onEvent: (FeedEv
             add(SheetAction(stringResource(DsRes.string.action_reply), Icons.Filled.Edit) { onEvent(FeedEvent.Reply(post)) })
             add(SheetAction(stringResource(DsRes.string.action_hide), Icons.Filled.Close) { onEvent(FeedEvent.Hide(post)) })
             add(SheetAction(stringResource(Res.string.hide_posts_above), Icons.Filled.KeyboardArrowUp) { onEvent(FeedEvent.HidePostsAbove(post)) })
-            add(SheetAction(stringResource(DsRes.string.action_crosspost), Icons.Filled.Share) { onEvent(FeedEvent.Crosspost(post)) })
+            if (menu.canCrosspost) add(SheetAction(stringResource(DsRes.string.action_crosspost), Icons.Filled.Share) { onEvent(FeedEvent.Crosspost(post)) })
             if (menu.canFilterSubreddit) {
                 add(SheetAction(stringResource(Res.string.filter_named_subreddit, post.subreddit), Icons.Filled.Clear) { onEvent(FeedEvent.SetSubredditFiltered(post.subreddit, filtered = true)) })
             }
@@ -624,7 +628,7 @@ private fun PostOverflowMenu(post: Post, menu: PostMenuOptions, onEvent: (FeedEv
 
 /** What a post's ••• menu offers beyond the defaults, which depends on the feed it's in. */
 @Immutable
-data class PostMenuOptions(val canFilterSubreddit: Boolean)
+data class PostMenuOptions(val canFilterSubreddit: Boolean, val canCrosspost: Boolean = true)
 
 /**
  * The feed's own ••• sheet. New post comes first, as in Apollo (and keeps the top bar to two actions),

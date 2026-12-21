@@ -1,19 +1,19 @@
 package com.jassycliq.orbit.core.model
 
-/** Apollo's "Boxes": the mailboxes the inbox can show. [path] is the `/message/{path}` listing. */
-enum class InboxBox(val path: String) {
-    All("inbox"),
-    Unread("unread"),
-    Messages("messages"),
-    CommentReplies("comments"),
-    PostReplies("selfreply"),
-    Mentions("mentions"),
-    Sent("sent"),
+/** Apollo's "Boxes": the mailboxes the inbox can show. A source lists its own in [SourceCapabilities.inboxBoxes]. */
+enum class InboxBox {
+    All,
+    Unread,
+    Messages,
+    CommentReplies,
+    PostReplies,
+    Mentions,
+    Sent,
 }
 
 /** One row of an inbox listing: a private message, or a comment that replied to / mentioned you. */
 data class InboxItem(
-    /** Base-36 id without the kind prefix. */
+    /** The item's id on its source, without any kind prefix. */
     val id: String,
     val kind: Kind,
     val author: String,
@@ -28,23 +28,21 @@ data class InboxItem(
     val isUnread: Boolean,
     val score: Int,
     val vote: VoteDirection,
-    /** Permalink with `?context=3` for comment replies; null for messages. */
-    val context: String?,
+    /** The post and comment a comment reply or mention points at, for opening its thread; null for messages. */
+    val target: CommentLink?,
     /** For messages: the id of the conversation's first message (the thread to open). */
     val threadId: String?,
 ) {
     enum class Kind { Message, CommentReply, PostReply, Mention }
 
     val isComment: Boolean get() = kind != Kind.Message
-    val fullname: String get() = (if (isComment) "t1_" else "t4_") + id
-
-    /** Post and comment ids parsed from [context], for opening the thread. */
-    val target: CommentLink? get() = context?.let(CommentLink::parse)
+    val ref: ContentRef get() = if (isComment) ContentRef.Comment(id) else ContentRef.Message(id)
 }
 
-/** A `/r/{sub}/comments/{postId}/{slug}/{commentId}/` permalink, split into its parts. */
+/** Where a comment lives: its community, post and (optionally) the comment itself. */
 data class CommentLink(val subreddit: String, val postId: String, val commentId: String?) {
     companion object {
+        /** Splits a Reddit-style `/r/{sub}/comments/{postId}/{slug}/{commentId}/` permalink. */
         fun parse(permalink: String): CommentLink? {
             val parts = permalink.substringBefore('?').split('/').filter { it.isNotEmpty() }
             val c = parts.indexOf("comments")
@@ -65,7 +63,7 @@ data class MessageThread(val id: String, val subject: String, val messages: List
         }
     }
 
-    val unreadIds: List<String> get() = messages.filter { it.isUnread }.map { it.fullname }
+    val unreadIds: List<ContentRef> get() = messages.filter { it.isUnread }.map { it.ref }
 }
 
 object InboxKinds {
@@ -79,10 +77,10 @@ object InboxKinds {
 }
 
 /** Applies a read/unread change to a list, returning the new list and how much the unread count moved. */
-fun List<InboxItem>.withRead(fullnames: Set<String>, read: Boolean): Pair<List<InboxItem>, Int> {
+fun List<InboxItem>.withRead(refs: Set<ContentRef>, read: Boolean): Pair<List<InboxItem>, Int> {
     var delta = 0
     val updated = map { item ->
-        if (item.fullname in fullnames && item.isUnread == read) {
+        if (item.ref in refs && item.isUnread == read) {
             delta += if (read) -1 else 1
             item.copy(isUnread = !read)
         } else {

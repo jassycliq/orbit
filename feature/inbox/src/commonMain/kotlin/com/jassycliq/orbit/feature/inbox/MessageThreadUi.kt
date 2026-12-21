@@ -30,7 +30,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import com.jassycliq.orbit.core.designsystem.components.ErrorState
 import com.jassycliq.orbit.core.designsystem.components.LoadingState
-import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
 import com.jassycliq.orbit.core.designsystem.resources.action_back
 import com.jassycliq.orbit.core.designsystem.theme.Dimens
 import com.jassycliq.orbit.feature.inbox.resources.Res
@@ -40,6 +39,7 @@ import com.jassycliq.orbit.feature.inbox.screen.MessageThreadScreen
 import com.slack.circuit.codegen.annotations.CircuitInject
 import dev.zacsweers.metro.AppScope
 import org.jetbrains.compose.resources.stringResource
+import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
 
 /** A private-message conversation as a chat: bubbles, newest at the bottom, reply bar above the keyboard. */
 @CircuitInject(MessageThreadScreen::class, AppScope::class)
@@ -101,7 +101,7 @@ fun MessageThreadUi(state: MessageThreadState, modifier: Modifier = Modifier) {
                 contentPadding = PaddingValues(Dimens.space16),
                 verticalArrangement = Arrangement.spacedBy(Dimens.space8),
             ) {
-                items(state.messages, key = { it.fullname }) { msg ->
+                items(state.messages, key = { it.ref.key }) { msg ->
                     MessageBubble(
                         message = msg,
                         mine = state.me != null && msg.author.equals(state.me, ignoreCase = true),
