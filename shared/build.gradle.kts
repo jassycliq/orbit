@@ -44,6 +44,7 @@ kotlin {
             implementation(projects.feature.media)
             implementation(projects.feature.search)
             implementation(projects.feature.account)
+            implementation(projects.feature.profile)
             implementation(projects.feature.settings)
 
             implementation(libs.compose.runtime)

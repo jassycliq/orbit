@@ -1,0 +1,127 @@
+package com.jassycliq.orbit.core.designsystem.components
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AccountCircle
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import com.jassycliq.orbit.core.designsystem.theme.Dimens
+import com.jassycliq.orbit.core.model.Accounts
+
+/**
+ * Apollo's account switcher as a bottom sheet: tap an account to make it active, ••• to reorder or sign it
+ * out, and "Add account" to sign in another one. Shown from the Profile tab's Accounts button and from a
+ * long-press on the Profile tab.
+ */
+@Composable
+fun AccountSwitcherSheet(
+    accounts: Accounts,
+    onDismiss: () -> Unit,
+    onSwitch: (String) -> Unit,
+    onAdd: () -> Unit,
+    onMove: (from: Int, to: Int) -> Unit,
+    onRemove: (String) -> Unit,
+) {
+    var confirmRemove by remember { mutableStateOf<String?>(null) }
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = Dimens.space16)) {
+            Text(
+                "Accounts",
+                style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.padding(horizontal = Dimens.pagePadding, vertical = Dimens.space8),
+            )
+            accounts.usernames.forEachIndexed { index, name ->
+                val active = name == accounts.active
+                ListItem(
+                    headlineContent = { Text("u/$name") },
+                    leadingContent = {
+                        Icon(
+                            Icons.Filled.AccountCircle,
+                            null,
+                            tint = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    },
+                    trailingContent = {
+                        AccountRowMenu(
+                            active = active,
+                            canMoveUp = index > 0,
+                            canMoveDown = index < accounts.usernames.lastIndex,
+                            onMoveUp = { onMove(index, index - 1) },
+                            onMoveDown = { onMove(index, index + 1) },
+                            onRemove = { confirmRemove = name },
+                        )
+                    },
+                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                    modifier = Modifier.clickable { onSwitch(name) },
+                )
+            }
+            ListItem(
+                headlineContent = { Text("Add account") },
+                leadingContent = { Icon(Icons.Filled.Add, null) },
+                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                modifier = Modifier.clickable(onClick = onAdd),
+            )
+        }
+    }
+    confirmRemove?.let { name ->
+        AlertDialog(
+            onDismissRequest = { confirmRemove = null },
+            title = { Text("Sign out u/$name?") },
+            text = { Text("Orbit forgets this account's sign-in. You can add it again later.") },
+            confirmButton = {
+                TextButton(onClick = { confirmRemove = null; onRemove(name) }) { Text("Sign out") }
+            },
+            dismissButton = { TextButton(onClick = { confirmRemove = null }) { Text("Cancel") } },
+        )
+    }
+}
+
+@Composable
+private fun AccountRowMenu(
+    active: Boolean,
+    canMoveUp: Boolean,
+    canMoveDown: Boolean,
+    onMoveUp: () -> Unit,
+    onMoveDown: () -> Unit,
+    onRemove: () -> Unit,
+) {
+    var open by remember { mutableStateOf(false) }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        if (active) Icon(Icons.Filled.Check, "Active", tint = MaterialTheme.colorScheme.primary)
+        Box {
+            IconButton(onClick = { open = true }) { Icon(Icons.Filled.MoreVert, "Account options") }
+            DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+                if (canMoveUp) DropdownMenuItem(text = { Text("Move up") }, onClick = { open = false; onMoveUp() })
+                if (canMoveDown) DropdownMenuItem(text = { Text("Move down") }, onClick = { open = false; onMoveDown() })
+                DropdownMenuItem(text = { Text("Sign out") }, onClick = { open = false; onRemove() })
+            }
+        }
+    }
+}

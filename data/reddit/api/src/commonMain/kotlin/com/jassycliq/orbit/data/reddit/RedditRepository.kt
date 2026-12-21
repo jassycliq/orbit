@@ -6,8 +6,12 @@ import com.jassycliq.orbit.core.model.FeedSort
 import com.jassycliq.orbit.core.model.Page
 import com.jassycliq.orbit.core.model.Post
 import com.jassycliq.orbit.core.model.PostWithComments
+import com.jassycliq.orbit.core.model.ProfileItem
+import com.jassycliq.orbit.core.model.ProfileSection
+import com.jassycliq.orbit.core.model.ProfileSort
 import com.jassycliq.orbit.core.model.Subreddit
 import com.jassycliq.orbit.core.model.TimeRange
+import com.jassycliq.orbit.core.model.UserProfile
 import com.jassycliq.orbit.core.model.VoteDirection
 
 /**
@@ -26,6 +30,23 @@ interface RedditRepository {
     suspend fun vote(fullname: String, direction: VoteDirection)
 
     suspend fun setSaved(fullname: String, saved: Boolean)
+
+    /** Hides a post from listings (Reddit-side, so it syncs), or unhides it. */
+    suspend fun setHidden(fullname: String, hidden: Boolean)
+
+    suspend fun user(username: String): UserProfile
+
+    /**
+     * One page of a user's [section]. [sort]/[time] apply to sortable sections only. Private sections
+     * (saved, upvoted, hidden) only work for the signed-in user.
+     */
+    suspend fun userListing(
+        username: String,
+        section: ProfileSection,
+        sort: ProfileSort,
+        time: TimeRange?,
+        after: String?,
+    ): Page<ProfileItem>
 
     suspend fun searchSubreddits(query: String): List<Subreddit>
 

@@ -9,6 +9,6 @@ import com.slack.circuit.runtime.screen.Screen
 enum class HomeTab(val label: String, val screen: Screen) {
     Posts("Posts", FeedScreen(subreddit = null, isTabRoot = true)),
     Search("Search", SearchScreen),
-    Account("Account", AccountScreen),
+    Account("Profile", AccountScreen),
     Settings("Settings", SettingsScreen),
 }

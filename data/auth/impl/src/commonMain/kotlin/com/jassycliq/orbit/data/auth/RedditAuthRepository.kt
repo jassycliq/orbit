@@ -3,8 +3,8 @@ package com.jassycliq.orbit.data.auth
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
-import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import com.jassycliq.orbit.core.model.Accounts
 import com.jassycliq.orbit.core.model.ApiCredentials
 import com.jassycliq.orbit.core.model.AuthState
 import com.jassycliq.orbit.data.settings.SettingsRepository
@@ -37,7 +37,8 @@ import kotlinx.serialization.json.Json
 
 /**
  * Reddit OAuth2 for an "installed app" (no client secret). Handles the user code flow, refresh, and the
- * app-only `installed_client` grant used for browsing while signed out. Tokens live in the app DataStore.
+ * app-only `installed_client` grant used for browsing while signed out. Several accounts can be signed in;
+ * each keeps its own tokens in the app DataStore under [AccountKeys], and requests use the active one.
  */
 @OptIn(ExperimentalTime::class)
 @Inject
@@ -53,19 +54,22 @@ internal class RedditAuthRepository(
 ) : AuthRepository, AccessTokenProvider {
 
     private val mutex = Mutex()
+    private val _accounts = MutableStateFlow(Accounts())
+    override val accounts: StateFlow<Accounts> = _accounts.asStateFlow()
     private val _authState = MutableStateFlow<AuthState>(AuthState.SignedOut)
     override val authState: StateFlow<AuthState> = _authState.asStateFlow()
 
     private var pendingState: String? = null
+
+    /** The active account's access token, cached in memory; keyed by username so a switch never reuses it. */
     private var userToken: CachedToken? = null
     private var appToken: CachedToken? = null
 
     init {
         appScope.launch {
-            val prefs = dataStore.data.first()
-            val username = prefs[USERNAME]
-            if (username != null && prefs[REFRESH_TOKEN] != null) {
-                _authState.value = AuthState.SignedIn(username)
+            mutex.withLock {
+                dataStore.edit { AccountKeys.migrateLegacy(it) }
+                publish(AccountKeys.read(dataStore.data.first()))
             }
         }
     }
@@ -101,31 +105,52 @@ internal class RedditAuthRepository(
         val access = token.accessToken ?: error(token.error ?: "No access token returned.")
         val refresh = token.refreshToken ?: error("Reddit didn't return a refresh token.")
         val username = fetchUsername(access, creds)
+        val expiresAt = expiryFrom(token.expiresIn)
 
         mutex.withLock {
-            userToken = CachedToken(access, expiryFrom(token.expiresIn))
+            val updated = _accounts.value.add(username)
             dataStore.edit {
-                it[REFRESH_TOKEN] = refresh
-                it[ACCESS_TOKEN] = access
-                it[EXPIRES_AT] = expiryFrom(token.expiresIn)
-                it[USERNAME] = username
+                it[AccountKeys.refresh(username)] = refresh
+                it[AccountKeys.access(username)] = access
+                it[AccountKeys.expiresAt(username)] = expiresAt
+                AccountKeys.write(it, updated)
             }
+            userToken = CachedToken(username, access, expiresAt)
+            publish(updated)
         }
         pendingState = null
-        AuthState.SignedIn(username).also { _authState.value = it }
+        AuthState.SignedIn(username)
+    }
+
+    override suspend fun switchAccount(username: String) = mutex.withLock {
+        val updated = _accounts.value.switchTo(username)
+        if (updated == _accounts.value) return@withLock
+        dataStore.edit { AccountKeys.write(it, updated) }
+        userToken = null
+        publish(updated)
+    }
+
+    override suspend fun removeAccount(username: String) = mutex.withLock {
+        val updated = _accounts.value.remove(username)
+        dataStore.edit {
+            AccountKeys.forget(it, username)
+            AccountKeys.write(it, updated)
+        }
+        if (userToken?.username.equals(username, ignoreCase = true) || updated.active != _accounts.value.active) {
+            userToken = null
+        }
+        publish(updated)
+    }
+
+    override suspend fun moveAccount(from: Int, to: Int) = mutex.withLock {
+        val updated = _accounts.value.move(from, to)
+        dataStore.edit { AccountKeys.write(it, updated) }
+        publish(updated)
     }
 
     override suspend fun signOut() {
-        mutex.withLock {
-            userToken = null
-            dataStore.edit {
-                it.remove(REFRESH_TOKEN)
-                it.remove(ACCESS_TOKEN)
-                it.remove(EXPIRES_AT)
-                it.remove(USERNAME)
-            }
-        }
-        _authState.value = AuthState.SignedOut
+        val active = _accounts.value.active ?: return
+        removeAccount(active)
     }
 
     override suspend fun currentToken(): AccessToken? = mutex.withLock {
@@ -137,40 +162,53 @@ internal class RedditAuthRepository(
 
     override suspend fun invalidate(token: AccessToken): Unit = mutex.withLock {
         if (token.isUser) {
+            val username = userToken?.username ?: _accounts.value.active
             userToken = null
-            dataStore.edit { it.remove(ACCESS_TOKEN); it.remove(EXPIRES_AT) }
+            if (username != null) {
+                dataStore.edit { it.remove(AccountKeys.access(username)); it.remove(AccountKeys.expiresAt(username)) }
+            }
         } else {
             appToken = null
         }
     }
 
+    private fun publish(accounts: Accounts) {
+        _accounts.value = accounts
+        _authState.value = accounts.active?.let(AuthState::SignedIn) ?: AuthState.SignedOut
+    }
+
     private suspend fun userAccessToken(creds: ApiCredentials): String? {
-        userToken?.takeIf { it.isFresh() }?.let { return it.value }
+        val username = _accounts.value.active ?: return null
+        userToken?.takeIf { it.username == username && it.isFresh() }?.let { return it.value }
         val prefs = dataStore.data.first()
-        val refresh = prefs[REFRESH_TOKEN] ?: return null
-        val stored = prefs[ACCESS_TOKEN]
-        val storedExpiry = prefs[EXPIRES_AT] ?: 0
-        if (stored != null && CachedToken(stored, storedExpiry).isFresh()) {
-            return stored.also { userToken = CachedToken(stored, storedExpiry) }
+        val refresh = prefs[AccountKeys.refresh(username)] ?: return null
+        val stored = prefs[AccountKeys.access(username)]
+        val storedExpiry = prefs[AccountKeys.expiresAt(username)] ?: 0
+        if (stored != null && CachedToken(username, stored, storedExpiry).isFresh()) {
+            return stored.also { userToken = CachedToken(username, stored, storedExpiry) }
         }
         val response = runCatching {
             requestToken(creds, "grant_type" to "refresh_token", "refresh_token" to refresh)
         }.getOrNull()
         val access = response?.accessToken
         if (access == null) {
-            // Refresh token revoked (e.g. the client id was rotated): treat as signed out.
+            // Refresh token revoked (e.g. the client id was rotated): drop this account.
             if (response?.error != null) {
-                dataStore.edit { it.remove(REFRESH_TOKEN); it.remove(USERNAME) }
-                _authState.value = AuthState.SignedOut
+                val updated = _accounts.value.remove(username)
+                dataStore.edit {
+                    AccountKeys.forget(it, username)
+                    AccountKeys.write(it, updated)
+                }
+                publish(updated)
             }
             return null
         }
         val expiresAt = expiryFrom(response.expiresIn)
-        userToken = CachedToken(access, expiresAt)
+        userToken = CachedToken(username, access, expiresAt)
         dataStore.edit {
-            it[ACCESS_TOKEN] = access
-            it[EXPIRES_AT] = expiresAt
-            response.refreshToken?.let { r -> it[REFRESH_TOKEN] = r }
+            it[AccountKeys.access(username)] = access
+            it[AccountKeys.expiresAt(username)] = expiresAt
+            response.refreshToken?.let { r -> it[AccountKeys.refresh(username)] = r }
         }
         return access
     }
@@ -184,7 +222,7 @@ internal class RedditAuthRepository(
             requestToken(creds, "grant_type" to OAuthUrls.INSTALLED_CLIENT_GRANT, "device_id" to deviceId)
         }.getOrNull()
         val access = response?.accessToken ?: return null
-        appToken = CachedToken(access, expiryFrom(response.expiresIn))
+        appToken = CachedToken(null, access, expiryFrom(response.expiresIn))
         return access
     }
 
@@ -215,16 +253,12 @@ internal class RedditAuthRepository(
 
     private fun expiryFrom(expiresIn: Long): Long = nowSeconds() + expiresIn
 
-    private inner class CachedToken(val value: String, val expiresAtSeconds: Long) {
+    private inner class CachedToken(val username: String?, val value: String, val expiresAtSeconds: Long) {
         // Refresh a minute early so in-flight requests don't race the expiry.
         fun isFresh(): Boolean = nowSeconds() < expiresAtSeconds - 60
     }
 
     private companion object {
-        val REFRESH_TOKEN = stringPreferencesKey("auth_refresh_token")
-        val ACCESS_TOKEN = stringPreferencesKey("auth_access_token")
-        val EXPIRES_AT = longPreferencesKey("auth_expires_at")
-        val USERNAME = stringPreferencesKey("auth_username")
         val DEVICE_ID = stringPreferencesKey("auth_device_id")
 
         private const val ALPHABET = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"

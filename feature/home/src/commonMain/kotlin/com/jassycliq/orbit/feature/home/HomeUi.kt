@@ -1,5 +1,6 @@
 package com.jassycliq.orbit.feature.home
 
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountCircle
@@ -15,6 +16,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.style.TextOverflow
+import com.jassycliq.orbit.core.designsystem.components.AccountSwitcherSheet
 import com.jassycliq.orbit.core.designsystem.components.LocalWindowAdaptiveInfo
 import com.jassycliq.orbit.feature.home.screen.HomeScreen
 import com.slack.circuit.codegen.annotations.CircuitInject
@@ -35,16 +38,40 @@ fun HomeUi(state: HomeState, modifier: Modifier = Modifier) {
         modifier = modifier.fillMaxSize(),
         navigationItems = {
             HomeTab.entries.forEach { tab ->
+                val select = { state.eventSink(HomeEvent.SelectTab(tab)) }
+                // Apollo: long-press the Profile tab to switch accounts. The tab shows your username.
+                val gestures = if (tab == HomeTab.Account) {
+                    Modifier.combinedClickable(
+                        interactionSource = null,
+                        indication = null,
+                        onLongClickLabel = "Switch account",
+                        onLongClick = { state.eventSink(HomeEvent.OpenAccountSwitcher) },
+                        onClick = select,
+                    )
+                } else {
+                    Modifier
+                }
+                val label = if (tab == HomeTab.Account) state.activeUsername ?: tab.label else tab.label
                 NavigationSuiteItem(
                     selected = tab == state.selectedTab,
-                    onClick = { state.eventSink(HomeEvent.SelectTab(tab)) },
-                    icon = { Icon(tab.icon(), contentDescription = null) },
-                    label = { Text(tab.label) },
+                    onClick = select,
+                    icon = { Icon(tab.icon(), contentDescription = null, modifier = gestures) },
+                    label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = gestures) },
                     navigationSuiteType = suiteType,
                 )
             }
         },
     ) {
+        if (state.showAccountSwitcher) {
+            AccountSwitcherSheet(
+                accounts = state.accounts,
+                onDismiss = { state.eventSink(HomeEvent.DismissAccountSwitcher) },
+                onSwitch = { state.eventSink(HomeEvent.SwitchAccount(it)) },
+                onAdd = { state.eventSink(HomeEvent.AddAccount) },
+                onMove = { from, to -> state.eventSink(HomeEvent.MoveAccount(from, to)) },
+                onRemove = { state.eventSink(HomeEvent.RemoveAccount(it)) },
+            )
+        }
         val tab = state.selectedTab
         tabStates.SaveableStateProvider(tab.name) {
             CircuitContent(
