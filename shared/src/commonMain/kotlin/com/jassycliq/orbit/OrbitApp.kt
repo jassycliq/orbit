@@ -16,6 +16,7 @@ import androidx.compose.ui.platform.LocalUriHandler
 import coil3.ImageLoader
 import coil3.compose.setSingletonImageLoaderFactory
 import coil3.request.crossfade
+import com.jassycliq.orbit.core.coroutines.LocalOrbitDispatchers
 import com.jassycliq.orbit.core.designsystem.components.LocalLongSwipeTrigger
 import com.jassycliq.orbit.core.designsystem.components.LocalWindowAdaptiveInfo
 import com.jassycliq.orbit.core.designsystem.components.windowSizeClassFor
@@ -54,6 +55,7 @@ fun OrbitApp(graph: AppGraph, root: Screen = HomeScreen, onRootPop: () -> Unit =
                     LocalWindowAdaptiveInfo provides info,
                     LocalLongSwipeTrigger provides appearance.longSwipeTrigger,
                     LocalUriHandler provides links,
+                    LocalOrbitDispatchers provides graph.dispatchers,
                 ) {
                     graph.navHost(root = root, onRootPop = onRootPop)
                 }

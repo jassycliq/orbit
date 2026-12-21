@@ -13,18 +13,11 @@ import dev.zacsweers.metro.Provides
 import dev.zacsweers.metro.SingleIn
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.HttpTimeout
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.serialization.json.Json
 
 /** App-wide infrastructure singletons. */
 @BindingContainer
 internal object InfraModule {
-    @Provides
-    @SingleIn(AppScope::class)
-    fun appScope(): CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-
     @Provides
     @SingleIn(AppScope::class)
     fun json(): Json = Json {

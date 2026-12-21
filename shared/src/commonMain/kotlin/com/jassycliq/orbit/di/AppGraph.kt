@@ -1,6 +1,7 @@
 package com.jassycliq.orbit.di
 
 import com.jassycliq.orbit.OrbitNavHost
+import com.jassycliq.orbit.core.coroutines.OrbitDispatchers
 import com.jassycliq.orbit.data.auth.OAuthLauncher
 import com.jassycliq.orbit.data.platform.PlatformContext
 import com.jassycliq.orbit.data.settings.SettingsRepository
@@ -18,6 +19,7 @@ import dev.zacsweers.metro.createGraphFactory
 interface AppGraph {
     val settings: SettingsRepository
     val navHost: OrbitNavHost
+    val dispatchers: OrbitDispatchers
 
     /** One Circuit built from every feature's @CircuitInject presenter/UI factories. */
     @Provides

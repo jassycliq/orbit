@@ -1,10 +1,10 @@
 package com.jassycliq.orbit.feature.settings
 
-import com.jassycliq.orbit.core.designsystem.theme.isDynamicColorAvailable
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.rememberCoroutineScope
+import com.jassycliq.orbit.core.coroutines.PresenterScopes
+import com.jassycliq.orbit.core.designsystem.theme.isDynamicColorAvailable
 import com.jassycliq.orbit.core.model.ApiCredentials
 import com.jassycliq.orbit.data.settings.AppearanceSettings
 import com.jassycliq.orbit.data.settings.CommentSettings
@@ -19,12 +19,12 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
-import kotlinx.coroutines.launch
 
 @AssistedInject
 class SettingsPresenter(
     @Assisted private val navigator: Navigator,
     private val settings: SettingsRepository,
+    private val scopes: PresenterScopes,
 ) : Presenter<SettingsState> {
 
     @CircuitInject(SettingsScreen::class, AppScope::class)
@@ -35,7 +35,7 @@ class SettingsPresenter(
 
     @Composable
     override fun present(): SettingsState {
-        val scope = rememberCoroutineScope()
+        val scope = scopes.rememberScope()
         val appearance by settings.appearance.collectAsState(AppearanceSettings())
         val credentials by settings.credentials.collectAsState(ApiCredentials())
         val comments by settings.comments.collectAsState(CommentSettings())

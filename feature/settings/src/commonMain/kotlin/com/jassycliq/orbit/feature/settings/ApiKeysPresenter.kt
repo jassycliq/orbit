@@ -1,12 +1,12 @@
 package com.jassycliq.orbit.feature.settings
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import com.jassycliq.orbit.core.coroutines.PresenterScopes
+import com.jassycliq.orbit.core.designsystem.userMessage
 import com.jassycliq.orbit.core.model.ApiCredentials
 import com.jassycliq.orbit.data.settings.SettingsRepository
 import com.jassycliq.orbit.feature.settings.resources.Res
@@ -20,13 +20,13 @@ import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
 
 @AssistedInject
 class ApiKeysPresenter(
     @Assisted private val navigator: Navigator,
     private val settings: SettingsRepository,
+    private val scopes: PresenterScopes,
 ) : Presenter<ApiKeysState> {
 
     @CircuitInject(ApiKeysScreen::class, AppScope::class)
@@ -37,11 +37,11 @@ class ApiKeysPresenter(
 
     @Composable
     override fun present(): ApiKeysState {
-        val scope = rememberCoroutineScope()
         var saved by remember { mutableStateOf<ApiCredentials?>(null) }
         var draft by remember { mutableStateOf(ApiCredentials()) }
         var message by remember { mutableStateOf<String?>(null) }
-        LaunchedEffect(Unit) {
+        val scope = scopes.rememberScope { message = it.userMessage() }
+        scope.LaunchedEffect(Unit) {
             val current = settings.credentials.first()
             saved = current
             draft = current

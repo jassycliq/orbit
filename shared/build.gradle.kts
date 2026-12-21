@@ -15,6 +15,7 @@ kotlin {
             implementation(projects.core.designsystem)
             implementation(projects.core.navigation)
             implementation(projects.core.media)
+            implementation(projects.core.coroutines)
             implementation(projects.feature.media.screen)
             implementation(projects.data.settings.api)
             implementation(projects.data.settings.impl)
