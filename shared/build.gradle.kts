@@ -19,6 +19,8 @@ kotlin {
         implementation(projects.feature.feed)
         implementation(projects.feature.post)
         implementation(projects.feature.media)
+        implementation(projects.feature.post.screen)
+        implementation(projects.feature.media.screen)
         implementation(projects.data.settings.api)
         implementation(libs.circuit.foundation)
         implementation(libs.circuit.sharedelements)

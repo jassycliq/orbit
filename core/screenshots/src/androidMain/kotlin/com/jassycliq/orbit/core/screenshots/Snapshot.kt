@@ -54,8 +54,8 @@ private const val SETTLE_MS = 2_000L
 /** Where a module's golden for [name] lives (relative to the module, which is the test working directory). */
 fun goldenPath(name: String): String = "src/androidHostTest/screenshots/$name.png"
 
-@Composable
 /** The app's theme, background and window size class around [content], for tests that set content themselves. */
+@Composable
 fun OrbitSurface(dark: Boolean, pureBlack: Boolean, content: @Composable () -> Unit) {
     // Orbit's own palette (design/orbit.tokens.json), not Robolectric's stock Material You colors,
     // so the goldens catch token changes.

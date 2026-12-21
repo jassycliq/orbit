@@ -12,6 +12,8 @@ import org.gradle.api.artifacts.VersionCatalogsExtension
 //   ./gradlew :feature:feed:compareRoborazziAndroidHostTest # write *_compare.png diffs without failing
 plugins {
     id("orbit.kmp.library")
+    // Tests are composables; modules without UI of their own (:shared) need the compiler plugin for them.
+    id("org.jetbrains.kotlin.plugin.compose")
     id("io.github.takahirom.roborazzi")
 }
 
