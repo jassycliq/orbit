@@ -20,7 +20,7 @@ data class ComposerState(
     val error: String?,
     val confirmDiscard: Boolean,
     val eventSink: (ComposerEvent) -> Unit,
-)
+) : CircuitUiState
 
 data class PostFields(
     val subreddit: String,
