@@ -17,26 +17,18 @@ import com.slack.circuit.foundation.onNavEvent
 import com.slack.circuit.runtime.Navigator
 import com.slack.circuit.runtime.presenter.Presenter
 import dev.zacsweers.metro.AppScope
-import dev.zacsweers.metro.Assisted
-import dev.zacsweers.metro.AssistedFactory
-import dev.zacsweers.metro.AssistedInject
+import dev.zacsweers.metro.Inject
 import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.delay
 
-@AssistedInject
+@CircuitInject(HomeScreen::class, AppScope::class)
+@Inject
 class HomePresenter(
-    @Assisted private val navigator: Navigator,
+    private val navigator: Navigator,
     private val inbox: InboxRepository,
     private val auth: AuthRepository,
     private val scopes: PresenterScopes,
 ) : Presenter<HomeState> {
-
-    @CircuitInject(HomeScreen::class, AppScope::class)
-    @AssistedFactory
-    fun interface Factory {
-        fun create(navigator: Navigator): HomePresenter
-    }
-
     @Composable
     override fun present(): HomeState {
         val scope = scopes.rememberScope()
