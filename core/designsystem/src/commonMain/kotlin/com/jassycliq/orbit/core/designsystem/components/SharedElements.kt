@@ -10,7 +10,11 @@ import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.SharedTransitionScope.ResizeMode.Companion.scaleToBounds
 import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.AnimationVector
+import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.Transition
+import androidx.compose.animation.core.TwoWayConverter
+import androidx.compose.animation.core.VectorizedFiniteAnimationSpec
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
@@ -295,8 +299,24 @@ private fun orbitBoundsTransform(): BoundsTransform {
     val spec = OrbitMotion.defaultSpatial<Rect>()
     val linked = OrbitMotion.seekLinked<Rect>()
     val gesture = LocalNavigationGesture.current
-    // Read when the flight starts: a swipe's flight follows the finger, a tap's springs.
-    return BoundsTransform { _, _ -> if (gesture.value) linked else spec }
+    return remember(spec, linked, gesture) {
+        val flight = FlightSpec(spec, linked, gesture)
+        BoundsTransform { _, _ -> flight }
+    }
+}
+
+/**
+ * A swipe's flight follows the finger ([linked]), a tap's springs ([free]). Compose asks for a flight's spec
+ * once and keeps it when the flight is turned around, so this decides on each leg: a back swipe that catches
+ * media still flying open takes it under the finger.
+ */
+private class FlightSpec(
+    private val free: FiniteAnimationSpec<Rect>,
+    private val linked: FiniteAnimationSpec<Rect>,
+    private val gesture: State<Boolean>,
+) : FiniteAnimationSpec<Rect> {
+    override fun <V : AnimationVector> vectorize(converter: TwoWayConverter<Rect, V>): VectorizedFiniteAnimationSpec<V> =
+        (if (gesture.value) linked else free).vectorize(converter)
 }
 
 @Composable

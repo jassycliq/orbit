@@ -10,9 +10,7 @@ import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.core.FiniteAnimationSpec
-import androidx.compose.animation.core.SeekableTransitionState
 import androidx.compose.animation.core.createChildTransition
-import androidx.compose.animation.core.rememberTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
@@ -20,9 +18,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
@@ -33,6 +29,7 @@ import androidx.compose.ui.node.PointerInputModifierNode
 import androidx.compose.ui.unit.IntSize
 import com.jassycliq.orbit.core.designsystem.components.LocalNavigationGesture
 import com.jassycliq.orbit.core.designsystem.components.OverlayUnderlay
+import com.jassycliq.orbit.core.designsystem.components.rememberInterruptibleTransition
 import com.jassycliq.orbit.core.designsystem.theme.OrbitMotion
 import com.jassycliq.orbit.core.keyboard.KeyCommandsEnabled
 import com.jassycliq.orbit.core.navigation.BackHandlersEnabled
@@ -79,18 +76,11 @@ internal class OverlayNavDecoration(private val base: NavDecoration) : NavDecora
         val stack = if (overlay != null && behind != null) navStackListOf(args.forwardItems.toList(), behind, args.backwardItems.drop(1)) else args
         val current = remember(overlay) { OverlayState(overlay) }
         val closed = remember { OverlayState<T>(null) }
-        val seekable = remember { SeekableTransitionState(current) }
-        val gesture = remember { mutableStateOf(false) }
-        val settle = OrbitMotion.defaultSpatial<Float>()
         val fades = OverlayFades(OrbitMotion.defaultEffects(), OrbitMotion.fastEffects())
-
-        // Opening, closing, or finishing a back swipe: run the overlay to the navigator's state.
-        LaunchedEffect(current) {
-            if (gesture.value) seekable.animateTo(current, settle) else seekable.animateTo(current)
-            gesture.value = false
-        }
-
-        val transition = rememberTransition(seekable, label = "MediaOverlay") // not-ui-text: animation label
+        // Opening, closing, following a back swipe: one transition, which a dismiss can turn around half way in.
+        val motion = rememberInterruptibleTransition(current, label = "MediaOverlay", settle = OrbitMotion.defaultSpatial()) // not-ui-text: animation label
+        val transition = motion.transition
+        val gesture = motion.gesture
         val covered = transition.createChildTransition(
             label = "MediaOverlayCover", // not-ui-text: animation label
             transformToChildState = { state -> if (state.record == null) EnterExitState.Visible else EnterExitState.PostExit },
@@ -109,16 +99,9 @@ internal class OverlayNavDecoration(private val base: NavDecoration) : NavDecora
                 // wins; the overlay's own handlers (the viewer's comments sheet) are composed later and go first.
                 PredictiveBackEventHandler(
                     isEnabled = overlay != null,
-                    onBackProgress = { progress, _ ->
-                        if (progress != 0f) {
-                            gesture.value = true
-                            seekable.seekTo(abs(progress), closed)
-                        }
-                    },
-                    onBackCancelled = {
-                        seekable.animateTo(current, settle)
-                        gesture.value = false
-                    },
+                    // Neither waits: the transition follows the finger on its own, so the pop is never held up.
+                    onBackProgress = { progress, _ -> motion.seekTo(abs(progress), closed) },
+                    onBackCancelled = { motion.release() },
                     onBackCompleted = { currentNavigator.pop() },
                 )
                 // Once the overlay is off the stack, its flight home is just drawing: touches go through it to

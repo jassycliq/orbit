@@ -105,6 +105,9 @@ and fast tests. Read README.md for the module map.
   its flight home only draws: touches pass through it to the screen underneath. Screens keep
   taking input mid-transition; something that shouldn't start then (a sheet over a viewer flying home) checks
   `isScreenSettled` (designsystem).
+  Nav decorations a finger can drive (`OverlayNavDecoration`, `TabSlideNavDecoration`) run on
+  `rememberInterruptibleTransition` (designsystem), not a raw `SeekableTransitionState`: a dismiss or back swipe turns
+  a screen around while it's still on its way in. Awaiting `seekTo` in a gesture waits for the running animation to end.
 - Adaptive: read `LocalWindowAdaptiveInfo` (provided in `OrbitApp`) and feed `calculatePaneScaffoldDirective`.
 - Behavior target: Apollo's UX, catalogued in the project's apollo-behaviors checklist (gestures, media viewer,
   comments). Don't copy Apollo's assets or visual design.

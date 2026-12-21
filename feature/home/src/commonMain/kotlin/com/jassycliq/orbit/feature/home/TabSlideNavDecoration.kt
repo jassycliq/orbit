@@ -11,10 +11,8 @@ import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.core.FiniteAnimationSpec
-import androidx.compose.animation.core.SeekableTransitionState
 import androidx.compose.animation.core.Transition
 import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.rememberTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -28,17 +26,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.input.pointer.AwaitPointerEventScope
@@ -53,7 +46,9 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import com.jassycliq.orbit.core.designsystem.components.InterruptibleTransition
 import com.jassycliq.orbit.core.designsystem.components.LocalNavigationGesture
+import com.jassycliq.orbit.core.designsystem.components.rememberInterruptibleTransition
 import com.jassycliq.orbit.core.designsystem.theme.OrbitMotion
 import com.slack.circuit.foundation.NavDecoration
 import com.slack.circuit.foundation.animation.AnimatedNavEvent
@@ -67,14 +62,13 @@ import com.slack.circuit.runtime.navigation.navStackListOf
 import com.slack.circuit.sharedelements.ProvideAnimatedTransitionScope
 import com.slack.circuit.sharedelements.SharedElementTransitionScope.AnimatedScope.Navigation
 import kotlin.math.abs
-import kotlinx.coroutines.launch
 
 /**
  * Apollo's full-width pans for a tab's stack: the top screen slides in over a dimmed one, swipe right
  * anywhere to go back and left to go forward to the screen you just swiped away from. System back and
  * predictive back drive the same slide (and drop forward history, like `pop()`).
  *
- * Built on [AnimatedContent] with a [SeekableTransitionState], the way Circuit's own decorations are, so
+ * Built on [AnimatedContent] with an [InterruptibleTransition], the way Circuit's own decorations are, so
  * each screen gets a real `Navigation` scope and shared elements (titles, media) fly between screens. A
  * swipe seeks the transition to the finger's fraction with [OrbitMotion.seekLinked] specs (screens and
  * flights stay under the finger); a tap or release animates it on springs. CircuitX's
@@ -95,25 +89,10 @@ internal class TabSlideNavDecoration(private val swipeEnabled: @Composable () ->
         val current = remember(args) { SlideState(args) }
         val previous = remember(args) { args.backward()?.let(::SlideState) }
         val next = remember(args) { args.forward()?.let(::SlideState) }
-        val seekable = remember { SeekableTransitionState(current) }
-        val gesture = remember { mutableStateOf(false) }
-        val drag = remember { DragProgress() }
-        val settle = OrbitMotion.screenSlide<Float>()
-        val scope = rememberCoroutineScope()
-
-        // A tap, or the navigator call that ends a swipe: run (or finish) the slide to the new screen.
-        LaunchedEffect(current) {
-            if (gesture.value) seekable.animateTo(current, settle) else seekable.animateTo(current)
-            gesture.value = false
-            drag.reset()
-        }
-        // The finger's fraction, toward the screen behind (or ahead).
-        LaunchedEffect(previous, next) {
-            snapshotFlow { drag.fraction to drag.towardBack }.collect { (fraction, back) ->
-                val target = if (back) previous else next
-                if (fraction != 0f && target != null) seekable.seekTo(fraction, target)
-            }
-        }
+        // A tap, a swipe or system back: one slide, which can be turned around half way.
+        val motion = rememberInterruptibleTransition(current, label = "TabSlideNavDecoration", settle = OrbitMotion.screenSlide()) // not-ui-text: animation label
+        val transition = motion.transition
+        val gesture = motion.gesture
 
         val enabled = swipeEnabled()
         val minFling = MinFlingVelocity
@@ -128,49 +107,35 @@ internal class TabSlideNavDecoration(private val swipeEnabled: @Composable () ->
                 velocity.addPointerInputChange(claim.change)
                 val width = size.width.toFloat().coerceAtLeast(1f)
                 val back = claim.towardBack
+                val target = (if (back) previous else next) ?: return@awaitEachGesture
                 var offset = claim.dx
-                gesture.value = true
-                drag.towardBack = back
-                drag.fraction = progressOf(offset, width, back)
+                motion.seekTo(progressOf(offset, width, back), target)
                 horizontalDrag(claim.change.id) { change ->
                     offset += change.positionChange().x
                     velocity.addPointerInputChange(change)
                     change.consume()
-                    drag.fraction = progressOf(offset, width, back)
+                    motion.seekTo(progressOf(offset, width, back), target)
                 }
                 val vx = velocity.calculateVelocity().x
                 val fling = if (back) vx >= minFlingPx else vx <= -minFlingPx
                 val flingAway = if (back) vx <= -minFlingPx else vx >= minFlingPx
-                val commit = drag.fraction > 0f && (fling || (!flingAway && drag.fraction >= CommitFraction))
-                // Clear the drag before navigating, or the new stack's seek would pick it up and slide
-                // one screen further.
-                if (commit) drag.reset()
+                val fraction = progressOf(offset, width, back)
+                val commit = fraction > 0f && (fling || (!flingAway && fraction >= CommitFraction))
                 when {
                     commit && back -> currentNavigator.backward()
                     commit -> currentNavigator.forward()
-                    else -> scope.launch {
-                        seekable.animateTo(current, settle)
-                        gesture.value = false
-                        drag.reset()
-                    }
+                    else -> motion.release()
                 }
             }
         }
 
         PredictiveBackEventHandler(
             isEnabled = previous != null,
-            onBackProgress = { progress, _ ->
-                gesture.value = true
-                if (progress != 0f && previous != null) seekable.seekTo(abs(progress), previous)
-            },
-            onBackCancelled = {
-                seekable.animateTo(current, settle)
-                gesture.value = false
-            },
+            onBackProgress = { progress, _ -> if (previous != null) motion.seekTo(abs(progress), previous) },
+            onBackCancelled = { motion.release() },
             onBackCompleted = { currentNavigator.pop() },
         )
 
-        val transition = rememberTransition(seekable, label = "TabSlideNavDecoration") // not-ui-text: animation label
         var width by remember { mutableFloatStateOf(0f) }
         // A finger on this stack's slide, or on whatever opens over it (a back swipe on the media viewer):
         // flights in here follow either.
@@ -203,16 +168,6 @@ private class SlideState<T : NavArgument>(val args: NavStackList<T>) {
     override fun equals(other: Any?): Boolean = other is SlideState<*> && other.keys == keys
 
     override fun hashCode(): Int = keys.hashCode()
-}
-
-/** Where a drag is: how far toward the screen behind ([towardBack]) or ahead, as a fraction of the width. */
-private class DragProgress {
-    var fraction by mutableFloatStateOf(0f)
-    var towardBack by mutableStateOf(true)
-
-    fun reset() {
-        fraction = 0f
-    }
 }
 
 /** A drag claimed past the touch slop; [dx] is how far it has moved so far, slop included. */
