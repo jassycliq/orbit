@@ -35,6 +35,8 @@ internal class DataStoreSettingsRepository(private val dataStore: DataStore<Pref
             postLayout = prefs[POST_LAYOUT]?.let { runCatching { PostLayout.valueOf(it) }.getOrNull() } ?: defaults.postLayout,
             blurNsfw = prefs[BLUR_NSFW] ?: defaults.blurNsfw,
             blurSpoilers = prefs[BLUR_SPOILERS] ?: defaults.blurSpoilers,
+            autoplayMedia = prefs[AUTOPLAY_MEDIA] ?: defaults.autoplayMedia,
+            showMediaProgress = prefs[SHOW_MEDIA_PROGRESS] ?: defaults.showMediaProgress,
         )
     }.distinctUntilChanged()
 
@@ -54,12 +56,16 @@ internal class DataStoreSettingsRepository(private val dataStore: DataStore<Pref
                 postLayout = prefs[POST_LAYOUT]?.let { runCatching { PostLayout.valueOf(it) }.getOrNull() } ?: PostLayout.Large,
                 blurNsfw = prefs[BLUR_NSFW] ?: true,
                 blurSpoilers = prefs[BLUR_SPOILERS] ?: true,
+                autoplayMedia = prefs[AUTOPLAY_MEDIA] ?: true,
+                showMediaProgress = prefs[SHOW_MEDIA_PROGRESS] ?: true,
             )
             val next = transform(current)
             prefs[THEME_MODE] = next.themeMode.name
             prefs[POST_LAYOUT] = next.postLayout.name
             prefs[BLUR_NSFW] = next.blurNsfw
             prefs[BLUR_SPOILERS] = next.blurSpoilers
+            prefs[AUTOPLAY_MEDIA] = next.autoplayMedia
+            prefs[SHOW_MEDIA_PROGRESS] = next.showMediaProgress
         }
     }
 
@@ -72,5 +78,7 @@ internal class DataStoreSettingsRepository(private val dataStore: DataStore<Pref
         val POST_LAYOUT = stringPreferencesKey("post_layout")
         val BLUR_NSFW = booleanPreferencesKey("blur_nsfw")
         val BLUR_SPOILERS = booleanPreferencesKey("blur_spoilers")
+        val AUTOPLAY_MEDIA = booleanPreferencesKey("autoplay_media")
+        val SHOW_MEDIA_PROGRESS = booleanPreferencesKey("show_media_progress")
     }
 }

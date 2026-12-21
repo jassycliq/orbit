@@ -1,0 +1,29 @@
+package com.jassycliq.orbit.core.media
+
+/** "m:ss", or "h:mm:ss" past an hour. */
+fun formatPlaybackTime(ms: Long): String {
+    val totalSeconds = (ms.coerceAtLeast(0L) / 1000)
+    val hours = totalSeconds / 3600
+    val minutes = (totalSeconds % 3600) / 60
+    val seconds = totalSeconds % 60
+    val ss = seconds.toString().padStart(2, '0')
+    return if (hours > 0) "$hours:${minutes.toString().padStart(2, '0')}:$ss" else "$minutes:$ss"
+}
+
+/**
+ * Press-drag scrubbing: a drag across the full [widthPx] spans the whole video, starting from where the
+ * drag began. Clamped to the video.
+ */
+fun scrubTarget(startMs: Long, dragPx: Float, widthPx: Float, durationMs: Long): Long {
+    if (durationMs <= 0L || widthPx <= 0f) return startMs.coerceAtLeast(0L)
+    val delta = (dragPx / widthPx * durationMs).toLong()
+    return (startMs + delta).coerceIn(0L, durationMs)
+}
+
+/** Apollo's playback speeds (Normal = 1×). */
+val PlaybackSpeeds: List<Float> = listOf(0.25f, 0.5f, 1f, 1.5f, 2f)
+
+fun speedLabel(speed: Float): String = if (speed == 1f) "Normal" else "${speed.toString().removeSuffix(".0")}×"
+
+/** The host for "<host> error :(" cards: `https://v.redd.it/abc/x.m3u8` -> `v.redd.it`. */
+fun hostOf(url: String): String = url.substringAfter("://").substringBefore('/').substringBefore('?').removePrefix("www.")

@@ -1,0 +1,138 @@
+package com.jassycliq.orbit.core.media
+
+import android.content.Context
+import androidx.annotation.OptIn
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MimeTypes
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.PlaybackParameters
+import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.ui.compose.ContentFrame
+import androidx.media3.ui.compose.SURFACE_TYPE_TEXTURE_VIEW
+
+actual val inlineVideoSupported: Boolean = true
+
+@Composable
+internal actual fun rememberPlatformVideoPlayer(source: VideoSource, loop: Boolean, muted: Boolean, startPositionMs: Long): VideoPlayer {
+    val context = LocalContext.current.applicationContext
+    // Loop/mute are only the starting configuration; callers change mute through the player afterwards.
+    return remember(source) { ExoVideoPlayer(context, source, loop, muted, startPositionMs) }
+}
+
+@OptIn(UnstableApi::class)
+@Composable
+actual fun VideoSurface(player: VideoPlayer, modifier: Modifier, contentScale: ContentScale, shutter: @Composable () -> Unit) {
+    // TextureView, not SurfaceView: the frame has to clip, scale (pinch zoom) and scroll inside lazy lists.
+    ContentFrame(
+        player = (player as? ExoVideoPlayer)?.exo,
+        modifier = modifier,
+        surfaceType = SURFACE_TYPE_TEXTURE_VIEW,
+        contentScale = contentScale,
+        shutter = shutter,
+    )
+}
+
+internal class ExoVideoPlayer(
+    context: Context,
+    source: VideoSource,
+    loop: Boolean,
+    muted: Boolean,
+    startPositionMs: Long,
+) : VideoPlayer() {
+
+    private val listener = object : Player.Listener {
+        override fun onIsPlayingChanged(playing: Boolean) {
+            isPlaying = playing
+        }
+
+        override fun onPlaybackStateChanged(playbackState: Int) {
+            isBuffering = playbackState == Player.STATE_BUFFERING || playbackState == Player.STATE_IDLE
+            refresh()
+        }
+
+        override fun onRenderedFirstFrame() {
+            hasFirstFrame = true
+        }
+
+        override fun onPlayerError(e: PlaybackException) {
+            error = e.errorCodeName
+        }
+
+        override fun onPlaybackParametersChanged(playbackParameters: PlaybackParameters) {
+            speed = playbackParameters.speed
+        }
+    }
+
+    val exo: ExoPlayer = ExoPlayer.Builder(context).build().apply {
+        setMediaItem(source.toMediaItem(), startPositionMs)
+        repeatMode = if (loop) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
+        volume = if (muted) 0f else 1f
+        // Muted inline videos must not take audio focus (and pause the user's music).
+        setAudioAttributes(MOVIE_AUDIO, !muted)
+        playWhenReady = false
+        addListener(listener)
+        prepare()
+    }
+
+    init {
+        isMuted = muted
+        positionMs = startPositionMs
+    }
+
+    override fun play() {
+        if (exo.playbackState == Player.STATE_ENDED) exo.seekTo(0)
+        exo.play()
+    }
+
+    override fun pause() = exo.pause()
+
+    override fun updateMuted(muted: Boolean) {
+        if (muted == isMuted) return
+        isMuted = muted
+        exo.volume = if (muted) 0f else 1f
+        exo.setAudioAttributes(MOVIE_AUDIO, !muted)
+    }
+
+    override fun seekTo(positionMs: Long) {
+        exo.seekTo(positionMs)
+        this.positionMs = positionMs
+    }
+
+    override fun updateSpeed(speed: Float) = exo.setPlaybackSpeed(speed)
+
+    override fun refresh() {
+        positionMs = exo.currentPosition
+        val duration = exo.duration
+        if (duration != C.TIME_UNSET) durationMs = duration
+    }
+
+    override fun release() {
+        exo.removeListener(listener)
+        exo.release()
+    }
+
+    private companion object {
+        val MOVIE_AUDIO: AudioAttributes = AudioAttributes.Builder()
+            .setUsage(C.USAGE_MEDIA)
+            .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
+            .build()
+
+        fun VideoSource.toMediaItem(): MediaItem {
+            val hls = hlsUrl
+            return if (hls != null) {
+                MediaItem.Builder().setUri(hls).setMimeType(MimeTypes.APPLICATION_M3U8).build()
+            } else {
+                MediaItem.fromUri(url)
+            }
+        }
+    }
+}

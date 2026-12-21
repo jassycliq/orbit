@@ -12,9 +12,11 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -29,7 +31,8 @@ import kotlinx.coroutines.launch
 
 /**
  * Apollo-style media viewer: swipe sideways through albums, pinch or double-tap to zoom, and flick up or
- * down to dismiss (the backdrop fades with the drag; a short flick springs back).
+ * down to dismiss (the backdrop fades with the drag; a short flick springs back). Videos and GIFs play
+ * inline, picking up where the feed left them.
  */
 @CircuitInject(MediaViewerScreen::class, AppScope::class)
 @Composable
@@ -39,7 +42,10 @@ fun MediaViewerUi(state: MediaViewerState, modifier: Modifier = Modifier) {
     val scope = rememberCoroutineScope()
     var heightPx by remember { mutableStateOf(1f) }
     var zoomed by remember { mutableStateOf(false) }
+    // "Show Controls When Opened": chrome (and video controls) start visible; a tap toggles them.
     var chromeVisible by remember { mutableStateOf(true) }
+    // The chosen playback speed sticks for the rest of this viewer session, across pages.
+    var speed by rememberSaveable { mutableFloatStateOf(1f) }
     val progress = (abs(dismissOffset.value) / (heightPx * 0.5f)).coerceIn(0f, 1f)
 
     Box(
@@ -68,6 +74,10 @@ fun MediaViewerUi(state: MediaViewerState, modifier: Modifier = Modifier) {
         ) { page ->
             MediaPage(
                 item = state.items[page],
+                active = page == pager.currentPage,
+                controlsVisible = chromeVisible && progress < 0.2f,
+                speed = speed,
+                onSpeedChange = { speed = it },
                 onZoomChanged = { if (page == pager.currentPage) zoomed = it },
                 onTap = { chromeVisible = !chromeVisible },
             )

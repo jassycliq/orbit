@@ -1,22 +1,30 @@
 package com.jassycliq.orbit.feature.media
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculatePan
 import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PlayArrow
@@ -24,11 +32,16 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -46,14 +59,37 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
 import com.jassycliq.orbit.core.designsystem.components.RemoteImage
 import com.jassycliq.orbit.core.designsystem.theme.Dimens
+import com.jassycliq.orbit.core.media.MediaIcons
+import com.jassycliq.orbit.core.media.PlaybackMemory
+import com.jassycliq.orbit.core.media.PlaybackSpeeds
+import com.jassycliq.orbit.core.media.VideoPlayer
+import com.jassycliq.orbit.core.media.VideoSource
+import com.jassycliq.orbit.core.media.VideoSurface
+import com.jassycliq.orbit.core.media.formatPlaybackTime
+import com.jassycliq.orbit.core.media.hostOf
+import com.jassycliq.orbit.core.media.inlineVideoSupported
+import com.jassycliq.orbit.core.media.rememberVideoPlayer
+import com.jassycliq.orbit.core.media.scrubTarget
+import com.jassycliq.orbit.core.media.speedLabel
 import com.jassycliq.orbit.feature.media.screen.MediaItem
 
 /**
- * One page: a zoomable image, or a video poster. Pinch zooms; while zoomed, one-finger drags pan the image
- * (and the pager + dismiss gesture are disabled by the host). Double-tap toggles 1x / 2.5x.
+ * One page: a zoomable image, or a video. Pinch zooms; while zoomed, one-finger drags pan (and the pager +
+ * dismiss gesture are disabled by the host). Double-tap toggles 1x / 2.5x. Videos zoom like images, play
+ * while their page is [active], scrub with a horizontal press-drag anywhere on the frame, and long-press
+ * for the playback speed menu.
  */
 @Composable
-fun MediaPage(item: MediaItem, onZoomChanged: (Boolean) -> Unit, modifier: Modifier = Modifier, onTap: () -> Unit) {
+fun MediaPage(
+    item: MediaItem,
+    active: Boolean,
+    controlsVisible: Boolean,
+    speed: Float,
+    onSpeedChange: (Float) -> Unit,
+    onZoomChanged: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+    onTap: () -> Unit,
+) {
     var scale by remember { mutableFloatStateOf(1f) }
     var offset by remember { mutableStateOf(Offset.Zero) }
     fun setScale(value: Float) {
@@ -62,14 +98,20 @@ fun MediaPage(item: MediaItem, onZoomChanged: (Boolean) -> Unit, modifier: Modif
         onZoomChanged(scale > 1f)
     }
     val uriHandler = LocalUriHandler.current
+    val player = if (item.isVideo && inlineVideoSupported) rememberViewerPlayer(item, active, speed) else null
+    var menuOpen by remember { mutableStateOf(false) }
+    var scrubbing by remember { mutableStateOf(false) }
 
     Box(
         modifier
             .fillMaxSize()
-            .pointerInput(item.url) {
+            // Declared before the zoom handler so a zoomed pan (which that handler consumes) never scrubs.
+            .then(if (player != null) Modifier.scrubGesture(player, isZoomed = { scale > 1f }) { scrubbing = it } else Modifier)
+            .pointerInput(item.url, player) {
                 detectTapGestures(
                     onTap = { onTap() },
                     onDoubleTap = { setScale(if (scale > 1f) 1f else 2.5f) },
+                    onLongPress = if (player != null) { _ -> menuOpen = true } else null,
                 )
             }
             .pointerInput(item.url) {
@@ -90,24 +132,193 @@ fun MediaPage(item: MediaItem, onZoomChanged: (Boolean) -> Unit, modifier: Modif
             },
         contentAlignment = Alignment.Center,
     ) {
-        val imageModifier = Modifier.fillMaxSize().graphicsLayer {
+        val contentModifier = Modifier.fillMaxSize().graphicsLayer {
             scaleX = scale
             scaleY = scale
             translationX = offset.x
             translationY = offset.y
         }
-        if (item.isVideo) {
-            RemoteImage(item.posterUrl, null, imageModifier, contentScale = ContentScale.Fit)
-            // Inline playback is a follow-up (needs a platform player); hand the stream to the system for now.
-            FilledTonalButton(onClick = { uriHandler.openUri(item.url) }) {
-                Icon(Icons.Filled.PlayArrow, null)
-                Text("Play video")
+        when {
+            player != null -> {
+                VideoSurface(
+                    player = player,
+                    modifier = contentModifier,
+                    contentScale = ContentScale.Fit,
+                    shutter = { RemoteImage(item.posterUrl, null, Modifier.fillMaxSize().background(Color.Black), contentScale = ContentScale.Fit) },
+                )
+                when {
+                    player.error != null -> MediaErrorCard(item.url) { uriHandler.openUri(item.url) }
+                    player.isBuffering && !player.hasFirstFrame -> LoadingIndicator()
+                }
+                if (scrubbing) {
+                    Surface(shape = MaterialTheme.shapes.extraLarge, color = Color.Black.copy(alpha = 0.7f), contentColor = Color.White) {
+                        Text(
+                            "${formatPlaybackTime(player.positionMs)} / ${formatPlaybackTime(player.durationMs)}",
+                            Modifier.padding(horizontal = Dimens.space16, vertical = Dimens.space8),
+                            style = MaterialTheme.typography.titleMedium,
+                        )
+                    }
+                }
+                AnimatedVisibility(
+                    visible = controlsVisible && player.error == null,
+                    enter = fadeIn(),
+                    exit = fadeOut(),
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .navigationBarsPadding()
+                        .padding(start = Dimens.space16, end = Dimens.space16, bottom = CONTROLS_BOTTOM_INSET),
+                ) {
+                    VideoControls(
+                        player = player,
+                        hasAudio = !item.isGif,
+                        onToggleMute = {
+                            player.updateMuted(!player.isMuted)
+                            PlaybackMemory.viewerMuted = player.isMuted
+                        },
+                    )
+                }
+                Box(Modifier.align(Alignment.Center)) {
+                    VideoMenu(
+                        expanded = menuOpen,
+                        speed = speed,
+                        onSpeedChange = onSpeedChange,
+                        onOpenInBrowser = { uriHandler.openUri(item.url) },
+                        onDismiss = { menuOpen = false },
+                    )
+                }
             }
-        } else {
-            RemoteImage(item.url, item.caption, imageModifier, contentScale = ContentScale.Fit)
+            item.isVideo -> {
+                RemoteImage(item.posterUrl, null, contentModifier, contentScale = ContentScale.Fit)
+                // No inline player on this platform (desktop): hand the stream to the system.
+                FilledTonalButton(onClick = { uriHandler.openUri(item.url) }) {
+                    Icon(Icons.Filled.PlayArrow, null)
+                    Text("Play video")
+                }
+            }
+            else -> RemoteImage(item.url, item.caption, contentModifier, contentScale = ContentScale.Fit)
         }
     }
 }
+
+/**
+ * The viewer's player for [item]: plays only while its page is current, at the viewer-wide [speed], and
+ * starts with the viewer's remembered mute choice (GIFs have no audio, so they stay muted and never take
+ * audio focus). GIFs and videos both loop.
+ */
+@Composable
+private fun rememberViewerPlayer(item: MediaItem, active: Boolean, speed: Float): VideoPlayer {
+    val source = remember(item) { VideoSource(item.url, item.hlsUrl, item.isGif) }
+    val player = rememberVideoPlayer(source, loop = true, muted = item.isGif || PlaybackMemory.viewerMuted)
+    LaunchedEffect(player, active) { if (active) player.play() else player.pause() }
+    LaunchedEffect(player, speed) { player.updateSpeed(speed) }
+    return player
+}
+
+/** Apollo's press-drag scrub: a horizontal drag anywhere on the video; the full width spans the video. */
+private fun Modifier.scrubGesture(player: VideoPlayer, isZoomed: () -> Boolean, onScrubbing: (Boolean) -> Unit): Modifier =
+    pointerInput(player) {
+        var startMs = 0L
+        var dragPx = 0f
+        var resume = false
+        fun finish() {
+            onScrubbing(false)
+            if (resume) player.play()
+        }
+        detectHorizontalDragGestures(
+            onDragStart = {
+                startMs = player.positionMs
+                dragPx = 0f
+                resume = player.isPlaying
+                player.pause()
+                onScrubbing(true)
+            },
+            onDragEnd = { finish() },
+            onDragCancel = { finish() },
+            onHorizontalDrag = { change, amount ->
+                if (!isZoomed()) {
+                    change.consume()
+                    dragPx += amount
+                    player.seekTo(scrubTarget(startMs, dragPx, size.width.toFloat(), player.durationMs))
+                }
+            },
+        )
+    }
+
+@Composable
+private fun VideoControls(player: VideoPlayer, hasAudio: Boolean, onToggleMute: () -> Unit, modifier: Modifier = Modifier) {
+    Surface(
+        shape = MaterialTheme.shapes.extraLarge,
+        color = Color.Black.copy(alpha = 0.6f),
+        contentColor = Color.White,
+        modifier = modifier.fillMaxWidth().widthIn(max = 640.dp),
+    ) {
+        Row(Modifier.padding(horizontal = Dimens.space4), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = { player.togglePlay() }) {
+                Icon(if (player.isPlaying) MediaIcons.Pause else Icons.Filled.PlayArrow, if (player.isPlaying) "Pause" else "Play")
+            }
+            Text(formatPlaybackTime(player.positionMs), style = MaterialTheme.typography.labelMedium)
+            @Suppress("DEPRECATION") // The value overload maps straight onto the player's progress; no SliderState to sync.
+            Slider(
+                value = player.progress,
+                onValueChange = { player.seekTo((it * player.durationMs).toLong()) },
+                modifier = Modifier.weight(1f).padding(horizontal = Dimens.space8),
+            )
+            Text(formatPlaybackTime(player.durationMs), style = MaterialTheme.typography.labelMedium)
+            if (hasAudio) {
+                IconButton(onClick = onToggleMute) {
+                    Icon(if (player.isMuted) MediaIcons.VolumeOff else MediaIcons.VolumeUp, if (player.isMuted) "Unmute" else "Mute")
+                }
+            } else {
+                Spacer(Modifier.size(Dimens.space12))
+            }
+        }
+    }
+}
+
+/** Long-press menu on a video: Apollo's Playback Speed choices (current one checked) and Open in browser. */
+@Composable
+private fun VideoMenu(
+    expanded: Boolean,
+    speed: Float,
+    onSpeedChange: (Float) -> Unit,
+    onOpenInBrowser: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
+        Text(
+            "Playback speed",
+            Modifier.padding(horizontal = Dimens.space12, vertical = Dimens.space8),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.primary,
+        )
+        PlaybackSpeeds.forEach { option ->
+            DropdownMenuItem(
+                text = { Text(speedLabel(option)) },
+                trailingIcon = { if (option == speed) Icon(Icons.Filled.Check, "Current speed") },
+                onClick = {
+                    onDismiss()
+                    onSpeedChange(option)
+                },
+            )
+        }
+        HorizontalDivider()
+        DropdownMenuItem(text = { Text("Open in browser") }, onClick = { onDismiss(); onOpenInBrowser() })
+    }
+}
+
+/** Apollo's failed-media card: "<host> error :(" / "Tap to open in browser". */
+@Composable
+private fun MediaErrorCard(url: String, onOpen: () -> Unit) {
+    Surface(onClick = onOpen, shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+        Column(Modifier.padding(Dimens.space16), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text("${hostOf(url)} error :(", style = MaterialTheme.typography.titleMedium)
+            Text("Tap to open in browser", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+/** Keeps the video controls above the chrome's caption/Comments row. */
+private val CONTROLS_BOTTOM_INSET = 72.dp
 
 @Composable
 fun BoxScope.ViewerChrome(
