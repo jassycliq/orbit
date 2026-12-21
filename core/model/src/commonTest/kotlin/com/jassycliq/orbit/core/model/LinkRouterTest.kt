@@ -23,6 +23,21 @@ class LinkRouterTest {
     }
 
     @Test
+    fun mediaHostsOpenInTheViewer() {
+        assertEquals(
+            LinkTarget.Hosted(HostedMedia(MediaHost.ImgurAlbum, "AbC12dE"), "https://imgur.com/a/AbC12dE"),
+            LinkRouter.route("https://imgur.com/a/AbC12dE"),
+        )
+        assertEquals(
+            LinkTarget.Hosted(HostedMedia(MediaHost.RedGifs, "happyfluffycat"), "https://www.redgifs.com/watch/HappyFluffyCat"),
+            LinkRouter.route("https://www.redgifs.com/watch/HappyFluffyCat"),
+        )
+        assertEquals(LinkTarget.Video("https://i.imgur.com/AbC12dE.mp4", isGif = true), LinkRouter.route("https://i.imgur.com/AbC12dE.gifv"))
+        assertEquals(LinkTarget.Image("https://i.imgur.com/AbC12dE.jpg"), LinkRouter.route("https://imgur.com/AbC12dE"))
+        assertEquals(LinkTarget.External("https://youtu.be/dQw4w9WgXcQ"), LinkRouter.route("https://youtu.be/dQw4w9WgXcQ"))
+    }
+
+    @Test
     fun everythingElseIsExternal() {
         assertEquals(LinkTarget.External("https://example.com/r/x"), LinkRouter.route("https://example.com/r/x"))
         assertEquals(LinkTarget.External("mailto:a@b.c"), LinkRouter.route("mailto:a@b.c"))

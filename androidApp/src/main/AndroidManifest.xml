@@ -24,7 +24,7 @@
             </intent-filter>
         </activity>
         <!--
-            Reddit links from other apps. A task of its own (taskAffinity + singleTask) keeps links apart from
+            Reddit and Reddit-media links from other apps. A task of its own (taskAffinity + singleTask) keeps links apart from
             the launcher's Orbit; the linked screen is the root, so back on it returns to the calling app, and
             autoRemoveFromRecents clears the card once that happens. reddit.com can't be auto-verified for a
             third-party app, so the user turns these on in Android's "Open by default" settings (Orbit's
@@ -72,6 +72,28 @@
                 <data android:host="i.redd.it" />
                 <data android:host="preview.redd.it" />
                 <data android:host="reddit.app.link" />
+            </intent-filter>
+            <!-- Media hosts common on Reddit: open in the media viewer (mediaViewerScreenFor). -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="http" />
+                <data android:scheme="https" />
+                <data android:host="imgur.com" />
+                <data android:host="www.imgur.com" />
+                <data android:host="m.imgur.com" />
+                <data android:host="i.imgur.com" />
+                <data android:host="redgifs.com" />
+                <data android:host="www.redgifs.com" />
+                <data android:host="v3.redgifs.com" />
+                <data android:host="i.redgifs.com" />
+                <data android:host="streamable.com" />
+                <data android:host="www.streamable.com" />
+                <data android:host="giphy.com" />
+                <data android:host="www.giphy.com" />
+                <data android:host="i.giphy.com" />
+                <data android:host="media.giphy.com" />
             </intent-filter>
         </activity>
         <activity

@@ -3,6 +3,10 @@ package com.jassycliq.orbit.data.reddit
 import com.jassycliq.orbit.core.model.CommentNode
 import com.jassycliq.orbit.core.model.Friend
 import com.jassycliq.orbit.core.model.Media
+import com.jassycliq.orbit.core.model.HostedMedia
+import com.jassycliq.orbit.core.model.LinkTarget
+import com.jassycliq.orbit.core.model.MediaHost
+import com.jassycliq.orbit.core.model.MediaLinks
 import com.jassycliq.orbit.core.model.Page
 import com.jassycliq.orbit.core.model.Post
 import com.jassycliq.orbit.core.model.ProfileItem
@@ -274,6 +278,10 @@ internal object RedditJson {
     }
 
     internal fun media(data: JsonObject, url: String, isSelf: Boolean): Media {
+        // A crosspost's own url is the original's permalink: its media lives on the original post.
+        (data.arr("crosspost_parent_list")?.firstOrNull() as? JsonObject)?.let { parent ->
+            return media(parent, parent.str("url").orEmpty(), parent.bool("is_self") ?: false)
+        }
         gallery(data)?.let { return it }
 
         val redditVideo = (data.obj("secure_media") ?: data.obj("media"))?.obj("reddit_video")
@@ -281,6 +289,11 @@ internal object RedditJson {
         val previewSource = preview?.obj("source")
         val previewUrl = preview?.let(::bestResolution)
 
+        val hosted = MediaLinks.hosted(url)
+        fun hostedMedia(media: HostedMedia) =
+            Media.Hosted(url, media.host, media.id, previewUrl, previewSource?.int("width") ?: 0, previewSource?.int("height") ?: 0)
+        // Imgur albums load their images from Imgur when opened; Reddit's preview is only the cover.
+        if (hosted?.host == MediaHost.ImgurAlbum) return hostedMedia(hosted)
         if (redditVideo != null) {
             return Media.Video(
                 url = redditVideo.str("fallback_url").orEmpty(),
@@ -320,6 +333,8 @@ internal object RedditJson {
                 )
             }
         }
+        // RedGIFs or Streamable without Reddit's transcode: the viewer asks the host for the video.
+        if (hosted != null) return hostedMedia(hosted)
         if (data.str("post_hint") == "image" || IMAGE_EXT.any { url.substringBefore('?').endsWith(it, ignoreCase = true) }) {
             return Media.Image(
                 url = url,
@@ -329,6 +344,14 @@ internal object RedditJson {
             )
         }
         if (isSelf) return Media.None
+        // Imgur pages, Giphy and bare mp4 links map straight to a file.
+        val width = previewSource?.int("width") ?: 0
+        val height = previewSource?.int("height") ?: 0
+        when (val direct = MediaLinks.direct(url)) {
+            is LinkTarget.Image -> return Media.Image(direct.url, width, height, previewUrl)
+            is LinkTarget.Video -> return Media.Video(direct.url, null, width, height, previewUrl, direct.isGif)
+            else -> Unit
+        }
         return Media.Link(url, previewUrl)
     }
 

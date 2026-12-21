@@ -10,4 +10,7 @@ sealed interface MediaViewerEvent : CircuitUiEvent {
     /** Save to the gallery: one item, or a whole album ("Save All"). */
     data class Save(val items: List<MediaItem>) : MediaViewerEvent
     data object MessageShown : MediaViewerEvent
+
+    /** Look the hosted media up again after a failure. */
+    data object RetryHosted : MediaViewerEvent
 }

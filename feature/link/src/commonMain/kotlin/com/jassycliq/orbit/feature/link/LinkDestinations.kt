@@ -4,8 +4,7 @@ import com.jassycliq.orbit.core.model.LinkRouter
 import com.jassycliq.orbit.core.model.LinkTarget
 import com.jassycliq.orbit.feature.feed.screen.FeedScreen
 import com.jassycliq.orbit.feature.link.screen.LinkScreen
-import com.jassycliq.orbit.feature.media.screen.MediaItem
-import com.jassycliq.orbit.feature.media.screen.MediaViewerScreen
+import com.jassycliq.orbit.feature.media.screen.mediaViewerScreenFor
 import com.jassycliq.orbit.feature.post.screen.PostScreen
 import com.jassycliq.orbit.feature.profile.screen.ProfileScreen
 import com.slack.circuit.runtime.screen.Screen
@@ -24,7 +23,10 @@ fun screenFor(target: LinkTarget): Screen? = when (target) {
     )
     is LinkTarget.Subreddit -> FeedScreen(target.name)
     is LinkTarget.User -> ProfileScreen(target.name)
-    is LinkTarget.Image -> MediaViewerScreen(listOf(MediaItem(target.url, isVideo = false, width = 0, height = 0)))
+    // Images, Imgur, Giphy, RedGIFs and Streamable open in the viewer (lookups happen inside it).
+    is LinkTarget.Image -> mediaViewerScreenFor(target.url)
+    is LinkTarget.Video -> mediaViewerScreenFor(target.url)
+    is LinkTarget.Hosted -> mediaViewerScreenFor(target.url)
     is LinkTarget.ShareLink -> LinkScreen(target.url)
     is LinkTarget.External -> null
 }

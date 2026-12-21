@@ -1,0 +1,21 @@
+# The media options from Apollo: YouTube app handoff and Smart Rotation Lock show and toggle.
+appId: com.jassycliq.orbit
+name: Media settings
+tags:
+  - smoke
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "Settings"
+    timeout: 60000
+- tapOn: "Settings"
+- scrollUntilVisible:
+    element: "Smart rotation lock"
+    direction: DOWN
+- assertVisible: "Open videos in YouTube app"
+- assertVisible: "Keeps phones in portrait, except in the media viewer"
+# Turning the lock on keeps the app running in portrait.
+- tapOn: "Smart rotation lock"
+- tapOn: "Open videos in YouTube app"
+- assertVisible: "Smart rotation lock"

@@ -1,6 +1,7 @@
 package com.jassycliq.orbit.feature.settings
 
 import com.jassycliq.orbit.core.model.AutoplayMode
+import com.jassycliq.orbit.data.settings.AppearanceSettings
 import com.jassycliq.orbit.core.model.LongSwipeTrigger
 import com.jassycliq.orbit.data.settings.CommentSettings
 import com.jassycliq.orbit.data.settings.FeedSettings
@@ -19,6 +20,7 @@ sealed interface SettingsEvent : CircuitUiEvent {
     data class SetDynamicColor(val enabled: Boolean) : SettingsEvent
     data class SetPureBlack(val enabled: Boolean) : SettingsEvent
     data class SetLongSwipeTrigger(val trigger: LongSwipeTrigger) : SettingsEvent
+    data class UpdateAppearance(val transform: (AppearanceSettings) -> AppearanceSettings) : SettingsEvent
     data class UpdateComments(val transform: (CommentSettings) -> CommentSettings) : SettingsEvent
     data class UpdateFeed(val transform: (FeedSettings) -> FeedSettings) : SettingsEvent
 }

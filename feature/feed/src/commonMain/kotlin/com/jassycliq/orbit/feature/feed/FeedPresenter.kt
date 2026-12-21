@@ -26,8 +26,7 @@ import com.jassycliq.orbit.data.settings.SavedCategoryRepository
 import com.jassycliq.orbit.data.settings.SettingsRepository
 import com.jassycliq.orbit.feature.composer.screen.ComposerScreen
 import com.jassycliq.orbit.feature.feed.screen.FeedScreen
-import com.jassycliq.orbit.feature.media.screen.MediaViewerScreen
-import com.jassycliq.orbit.feature.media.screen.toViewerItems
+import com.jassycliq.orbit.feature.media.screen.toViewerScreen
 import com.jassycliq.orbit.feature.post.screen.PostScreen
 import com.slack.circuit.codegen.annotations.CircuitInject
 import com.slack.circuit.foundation.NavEvent
@@ -245,10 +244,8 @@ class FeedPresenter(
                 is FeedEvent.OpenPost ->
                     if (event.inline) selected = event.post.id else navigator.goTo(PostScreen(event.post.id, event.post.subreddit))
                 FeedEvent.ClosePostPane -> selected = null
-                is FeedEvent.OpenMedia -> {
-                    val items = event.post.media.toViewerItems()
-                    if (items != null) navigator.goTo(MediaViewerScreen(items, event.index, event.post.id))
-                }
+                is FeedEvent.OpenMedia ->
+                    event.post.media.toViewerScreen(event.index, event.post.id, event.origin)?.let { navigator.goTo(it) }
                 is FeedEvent.OpenSubreddit -> navigator.goTo(FeedScreen(event.name))
                 is FeedEvent.Vote -> mutate(
                     event.post,
