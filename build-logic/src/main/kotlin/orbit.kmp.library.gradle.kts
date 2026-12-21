@@ -47,15 +47,9 @@ fun hasAndroidResources(): Boolean {
         layout.projectDirectory.dir("src/androidMain/res").asFile.isDirectory
 }
 
-// Coroutine scopes, dispatchers and failure handling come from :core:coroutines via DI. The check runs with
-// the module's unit tests, like checkUiStrings, so `./gradlew jvmTest` (and CI) catches a new ad hoc scope.
+// Coroutine scopes, dispatchers and failure handling come from :core:coroutines via DI. The "coroutines" rule set
+// (build-logic/compile-checks) fails the compile on self-made scopes, raw Dispatchers and hand-rolled
+// CancellationException catches everywhere else; a site that really needs one takes `// coroutines-ok: <why>`.
 if (path != ":core:coroutines") {
-    val checkCoroutineScopes = tasks.register<com.jassycliq.orbit.buildlogic.CheckCoroutineScopesTask>("checkCoroutineScopes") {
-        group = "verification"
-        description = "Fails on self-made coroutine scopes, raw Dispatchers and hand-rolled coroutine try/catch."
-        sources.from(fileTree("src") { include("*Main/kotlin/**/*.kt") })
-        projectDir.set(layout.projectDirectory)
-        report.set(layout.buildDirectory.file("reports/checkCoroutineScopes.txt"))
-    }
-    tasks.matching { it.name == "jvmTest" || it.name == "check" }.configureEach { dependsOn(checkCoroutineScopes) }
+    extensions.configure<com.jassycliq.orbit.buildlogic.CompileChecksExtension> { ruleSet("coroutines") }
 }

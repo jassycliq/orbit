@@ -1,16 +1,11 @@
-package com.jassycliq.orbit.buildlogic
+package com.jassycliq.orbit.checks.designsystem
 
 /**
- * Finds imports of Material/foundation APIs that have an Orbit wrapper in `:core:designsystem`, so features
- * get the design system's behavior (throttleFirst on taps, loading states, ...) instead of the raw component.
- *
- * Add a component to [BANNED] when its wrapper lands. The wrappers themselves import the raw API with a
- * `// ds-wrapper` comment on the import line.
+ * Raw Material/foundation APIs that have an Orbit wrapper in `:core:designsystem`, and what to use instead.
+ * Add a component here when its wrapper lands; the wrapper's own import of the raw API takes `// ds-wrapper`.
  */
-object DesignSystemImports {
-    const val MARKER = "ds-wrapper"
-
-    /** Fully qualified raw API -> what to use instead. */
+object DesignSystemWrappers {
+    /** Fully qualified raw API (or `package.*`) -> what to use instead. */
     val BANNED: Map<String, String> = buildMap {
         // Buttons: throttleFirst on click plus a `loading` state (OrbitButtons.kt).
         put("androidx.compose.material3.Button", "OrbitButton")
@@ -91,17 +86,4 @@ object DesignSystemImports {
         put("$m3.*", "explicit imports")
         put("$m3.pulltorefresh.*", "OrbitPullToRefresh")
     }
-
-    private val import = Regex("""^\s*import\s+([\w.*]+)(\s+as\s+\w+)?\s*(//.*)?$""")
-
-    data class Finding(val line: Int, val raw: String, val replacement: String) {
-        override fun toString() = "$line: $raw (use $replacement)"
-    }
-
-    fun scan(source: String, banned: Map<String, String> = BANNED): List<Finding> =
-        source.lines().mapIndexedNotNull { index, line ->
-            val name = import.find(line)?.groupValues?.get(1) ?: return@mapIndexedNotNull null
-            val replacement = banned[name] ?: return@mapIndexedNotNull null
-            if (MARKER in line) null else Finding(index + 1, name, replacement)
-        }
 }

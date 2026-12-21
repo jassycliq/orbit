@@ -1,13 +1,5 @@
 package com.jassycliq.orbit.checks
 
-import org.jetbrains.kotlin.cli.common.ExitCode
-import org.jetbrains.kotlin.cli.common.messages.CompilerMessageSeverity
-import org.jetbrains.kotlin.cli.common.messages.CompilerMessageSourceLocation
-import org.jetbrains.kotlin.cli.common.messages.MessageCollector
-import org.jetbrains.kotlin.cli.jvm.K2JVMCompiler
-import org.jetbrains.kotlin.config.Services
-import java.io.File
-import kotlin.io.path.createTempDirectory
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -76,42 +68,8 @@ class OneLineSlotLambdaTest {
         assertEquals(emptyList(), result.errorLines, result.messages)
     }
 
-    private class Result(val errorLines: List<Int>, val messages: String)
-
-    private fun compile(code: String, disable: List<String> = emptyList()): Result {
-        val dir = createTempDirectory("checks").toFile()
-        val source = File(dir, "Test.kt").apply { writeText(PRELUDE + code.trimIndent()) }
-        val errors = mutableListOf<Int>()
-        val messages = StringBuilder()
-        val collector = object : MessageCollector {
-            override fun clear() = Unit
-            override fun hasErrors() = errors.isNotEmpty()
-            override fun report(severity: CompilerMessageSeverity, message: String, location: CompilerMessageSourceLocation?) {
-                if (severity.isError) {
-                    messages.appendLine("${location?.line}: $message")
-                    errors += (location?.line ?: 0) - PRELUDE_LINES
-                }
-            }
-        }
-        val args = buildList {
-            add(source.path)
-            add("-d"); add(File(dir, "out").path)
-            add("-classpath"); add(System.getProperty("java.class.path"))
-            add("-no-stdlib"); add("-no-reflect")
-            add("-Xplugin=" + pluginPath())
-            disable.forEach { add("-P"); add("plugin:$PLUGIN_ID:disable=$it") }
-        }
-        val exit = K2JVMCompiler().exec(collector, Services.EMPTY, K2JVMCompiler().createArguments().also {
-            K2JVMCompiler().parseArguments(args.toTypedArray(), it)
-        })
-        if (errors.isEmpty()) assertEquals(ExitCode.OK, exit, messages.toString())
-        return Result(errors.sorted(), messages.toString())
-    }
-
-    /** The plugin's own classes and service files, as the build produced them for this test run. */
-    private fun pluginPath(): String = System.getProperty("java.class.path").split(File.pathSeparator)
-        .filter { "/compile-checks/checks-" in it && "/test" !in it }
-        .joinToString(",")
+    private fun compile(code: String, disable: List<String> = emptyList()) =
+        CheckHarness.compile(code, header = PRELUDE, disable = disable)
 
     private companion object {
         const val OneLineSlotLambdaName = "one-line-slot-lambda"
@@ -126,7 +84,6 @@ class OneLineSlotLambdaTest {
             @Composable fun Effect(key: Any?, block: suspend () -> Unit) {}
             @Composable fun <T> remember(calculation: () -> T): T = calculation()
 
-        """.trimIndent() + "\n"
-        val PRELUDE_LINES = PRELUDE.lines().size - 1
+        """
     }
 }
