@@ -33,6 +33,7 @@ source, and each instance, keeps its own accounts.
 | `design/` | `DESIGN.md` (design spec), `orbit.tokens.json` (W3C DTCG tokens, the source of truth), `AUDIT.md` |
 | `:core:designsystem` | M3 Expressive theme generated from the design tokens, swipe actions, vote controls, state views, peek-able media, window-size local |
 | `:core:navigation` | `@CommonParcelize`, predictive-back bridge, `DeepLinkResolver` |
+| `:core:keyboard` | Hardware-keyboard shortcuts: `KeyCommand`s and their keys, the `KeyCommandDispatcher` that hands them to the screen on show (deepest first), the root `KeyboardShortcutsHost` and keyboard back |
 | `:core:coroutines` | Coroutine plumbing from DI: `OrbitDispatchers`, the `@AppCoroutineScope` app scope, `PresenterScopes` (presenter scopes whose failures go to the screen's `onError` instead of crashing) and the shared `CoroutineErrors` handler |
 | `:core:permissions` | The permissions framework's API: `Permission` (each entry names its `<uses-permission>` with `@AndroidManifest`), `PermissionStatus` (Granted, Denied(canAsk), Unavailable(NotSetUp/Unsupported/NotDeclared)) and the injected `Permissions` (status, observe, suspend `request`, and the rationale/open-settings `prompt` that `PermissionPrompts` in `:feature:app` shows). Used by app lock, media saving and the updater |
 | `:core:media` | Inline video/GIF player (Media3 ExoPlayer on Android, poster fallback on desktop) and playback memory |

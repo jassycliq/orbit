@@ -17,6 +17,8 @@ kotlin {
         implementation(libs.circuit.sharedelements)
         // RecordLifecycle: scroll-to-top follows the screen on show.
         implementation(libs.circuit.foundation)
+        // Keyboard list cursors (KeyboardList.kt) take commands from the shared shortcut plumbing.
+        api(project(":core:keyboard"))
     }
 }
 
