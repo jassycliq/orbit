@@ -116,7 +116,7 @@ class FeedPresenter(
     @Composable
     override fun present(): FeedState {
         val capabilities by source.capabilities.collectAsState()
-        val savedAppearance by settings.appearance.collectAsState(AppearanceSettings())
+        val savedAppearance by settings.appearance.collectAsRetainedState(AppearanceSettings())
         // Null until read: the feed's first sort depends on them, and loading with a placeholder would load twice.
         val loadedFeedSettings: FeedSettings? by settings.feed.collectAsRetainedState(null)
         val feedSettings = loadedFeedSettings ?: FeedSettings()
@@ -124,12 +124,12 @@ class FeedPresenter(
         // Adding keys in Settings › API keys reloads the feed on the way back. Retained so coming back to the
         // feed starts from the keys it loaded with instead of null, which would look like a change and reload.
         val credentials by settings.credentials.collectAsRetainedState(null)
-        val readList by readHistory.readPostIds.collectAsState(emptyList())
+        val readList by readHistory.readPostIds.collectAsRetainedState(emptyList())
         val readIds = remember(readList) { readList.toHashSet() }
         // Page loads run in long-lived effects; read the latest history there, not the one they started with.
         val latestReadIds by rememberUpdatedState(readIds)
-        val categories by savedCategories.categories.collectAsState(emptyList())
-        val categoryOf by savedCategories.assignments.collectAsState(emptyMap())
+        val categories by savedCategories.categories.collectAsRetainedState(emptyList())
+        val categoryOf by savedCategories.assignments.collectAsRetainedState(emptyMap())
         // Switching accounts reloads from page 1 (subscriptions, votes and hidden posts are per account).
         val accounts by auth.accounts.collectAsState()
         val activeAccount = accounts.active
@@ -183,7 +183,7 @@ class FeedPresenter(
         val signedIn = activeAccount != null
         val singleCommunity = FeedTarget.singleCommunity(screen.subreddit)
         val isAggregate = FeedTarget.isAggregate(screen.subreddit)
-        val favorites by communityPrefs.favorites.collectAsState(emptyList())
+        val favorites by communityPrefs.favorites.collectAsRetainedState(emptyList())
         var community by rememberRetained { mutableStateOf<CommunityInfo?>(null) }
         var subscribing by remember { mutableStateOf(false) }
         var multiPicker by remember { mutableStateOf<List<Multireddit>?>(null) }

@@ -18,6 +18,7 @@ import com.jassycliq.orbit.feature.feed.screen.FeedScreen
 import com.jassycliq.orbit.feature.profile.screen.ProfileScreen
 import com.jassycliq.orbit.feature.search.screen.SearchScreen
 import com.slack.circuit.codegen.annotations.CircuitInject
+import com.slack.circuit.retained.collectAsRetainedState
 import com.slack.circuit.runtime.Navigator
 import com.slack.circuit.runtime.presenter.Presenter
 import dev.zacsweers.metro.AppScope
@@ -43,7 +44,7 @@ class SearchPresenter(
     override fun present(): SearchState {
         val capabilities by source.capabilities.collectAsState()
         val account = auth.accounts.collectAsState().value.active
-        val recent by history.recent.collectAsState(emptyList())
+        val recent by history.recent.collectAsRetainedState(emptyList())
         var query by rememberSaveable { mutableStateOf("") }
         var results by remember { mutableStateOf(emptyList<Subreddit>()) }
         var users by remember { mutableStateOf(emptyList<UserProfile>()) }

@@ -62,6 +62,7 @@ import com.jassycliq.orbit.feature.profile.screen.ProfileScreen
 import com.slack.circuit.codegen.annotations.CircuitInject
 import com.slack.circuit.foundation.NavEvent
 import com.slack.circuit.foundation.onNavEvent
+import com.slack.circuit.retained.collectAsRetainedState
 import com.slack.circuit.runtime.Navigator
 import com.slack.circuit.runtime.presenter.Presenter
 import com.slack.circuit.runtime.rememberAnsweringNavigator
@@ -88,11 +89,11 @@ class ProfilePresenter(
     @Composable
     override fun present(): ProfileState {
         val capabilities by source.capabilities.collectAsState()
-        val appearance by settings.appearance.collectAsState(AppearanceSettings())
+        val appearance by settings.appearance.collectAsRetainedState(AppearanceSettings())
         val accounts by auth.accounts.collectAsState()
         val activeAccount = accounts.active
-        val categories by savedCategories.categories.collectAsState(emptyList())
-        val categoryOf by savedCategories.assignments.collectAsState(emptyMap())
+        val categories by savedCategories.categories.collectAsRetainedState(emptyList())
+        val categoryOf by savedCategories.assignments.collectAsRetainedState(emptyMap())
         val isSelf = activeAccount?.equals(screen.username, ignoreCase = true) == true
         val sections = ProfileSection.visibleFor(isSelf, capabilities.profileSections)
 
