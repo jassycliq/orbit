@@ -15,4 +15,8 @@ kotlin {
         // Settings › Media: the media cache's size and Clear media cache.
         implementation(project(":core:mediacache"))
     }
+    sourceSets.commonTest.dependencies {
+        implementation(project(":data:settings:testing"))
+        implementation(project(":data:source:testing"))
+    }
 }

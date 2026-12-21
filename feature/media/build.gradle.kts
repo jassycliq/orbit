@@ -12,4 +12,8 @@ kotlin {
         implementation(project(":feature:media:screen"))
         implementation(project(":feature:post:screen"))
     }
+    sourceSets.commonTest.dependencies {
+        implementation(project(":data:settings:testing"))
+        implementation(project(":data:source:testing"))
+    }
 }

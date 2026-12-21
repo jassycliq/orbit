@@ -1,12 +1,10 @@
 package com.jassycliq.orbit.feature.settings
 
+import com.jassycliq.orbit.data.settings.testing.InMemorySettingsRepository
 import com.jassycliq.orbit.core.coroutines.OrbitDispatchers
 import com.jassycliq.orbit.core.coroutines.PresenterScopes
 import com.jassycliq.orbit.core.model.ApiCredentials
 import com.jassycliq.orbit.core.model.SourceKind
-import com.jassycliq.orbit.data.settings.AppearanceSettings
-import com.jassycliq.orbit.data.settings.CommentSettings
-import com.jassycliq.orbit.data.settings.FeedSettings
 import com.jassycliq.orbit.data.settings.SettingsRepository
 import com.jassycliq.orbit.feature.settings.screen.ApiKeysScreen
 import com.slack.circuit.test.FakeNavigator
@@ -17,9 +15,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
 
@@ -49,7 +45,7 @@ class ApiKeysPresenterTest {
     @Test
     fun formWaitsForTheStoredKeys() = runTest {
         val stored = ApiCredentials(redditClientId = "stored-id")
-        val settings = object : SettingsRepository by SlowSettings() {
+        val settings = object : SettingsRepository by InMemorySettingsRepository() {
             // A cold DataStore read on a slow device: the screen is up well before the keys are.
             override val credentials: Flow<ApiCredentials> = flow {
                 delay(500)
@@ -69,20 +65,13 @@ class ApiKeysPresenterTest {
         }
     }
 
-    /** Settings whose credential write takes a while, like a DataStore write on a busy disk. */
-    private class SlowSettings : SettingsRepository {
-        override val credentials = MutableStateFlow(ApiCredentials())
-        override val appearance: Flow<AppearanceSettings> = flowOf(AppearanceSettings())
-        override val comments: Flow<CommentSettings> = flowOf(CommentSettings())
-        override val feed: Flow<FeedSettings> = flowOf(FeedSettings())
+    /** The in-memory settings with a credential write that takes a while, like a DataStore write on a busy disk. */
+    private class SlowSettings(private val settings: InMemorySettingsRepository = InMemorySettingsRepository()) : SettingsRepository by settings {
+        override val credentials = settings.credentials
 
         override suspend fun updateCredentials(credentials: ApiCredentials) {
             delay(1_000)
-            this.credentials.value = credentials
+            settings.updateCredentials(credentials)
         }
-
-        override suspend fun updateAppearance(transform: (AppearanceSettings) -> AppearanceSettings) = Unit
-        override suspend fun updateComments(transform: (CommentSettings) -> CommentSettings) = Unit
-        override suspend fun updateFeed(transform: (FeedSettings) -> FeedSettings) = Unit
     }
 }

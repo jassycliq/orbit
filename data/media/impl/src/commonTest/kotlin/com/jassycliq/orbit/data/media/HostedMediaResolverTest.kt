@@ -1,12 +1,9 @@
 package com.jassycliq.orbit.data.media
 
+import com.jassycliq.orbit.data.settings.testing.InMemorySettingsRepository
 import com.jassycliq.orbit.core.model.ApiCredentials
 import com.jassycliq.orbit.core.model.HostedMedia
 import com.jassycliq.orbit.core.model.MediaHost
-import com.jassycliq.orbit.data.settings.AppearanceSettings
-import com.jassycliq.orbit.data.settings.CommentSettings
-import com.jassycliq.orbit.data.settings.FeedSettings
-import com.jassycliq.orbit.data.settings.SettingsRepository
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.MockRequestHandleScope
@@ -23,8 +20,6 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.TestTimeSource
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 
@@ -33,7 +28,7 @@ class HostedMediaResolverTest {
     private val jsonHeaders = headersOf(HttpHeaders.ContentType, "application/json")
 
     private fun resolver(imgurKey: String = "my-id", handler: suspend MockRequestHandleScope.(HttpRequestData) -> HttpResponseData) =
-        HostedMediaResolver(HttpClient(MockEngine(handler)), FakeSettings(imgurKey), json)
+        HostedMediaResolver(HttpClient(MockEngine(handler)), settings(imgurKey), json)
 
     private fun MockRequestHandleScope.ok(body: String, status: HttpStatusCode = HttpStatusCode.OK) = respond(body, status, jsonHeaders)
 
@@ -157,14 +152,5 @@ class HostedMediaResolverTest {
         assertEquals(MediaError.StillProcessing, processing.failure.error)
     }
 
-    private class FakeSettings(imgur: String) : SettingsRepository {
-        override val credentials: Flow<ApiCredentials> = flowOf(ApiCredentials(imgurClientId = imgur))
-        override val appearance: Flow<AppearanceSettings> = flowOf(AppearanceSettings())
-        override val comments: Flow<CommentSettings> = flowOf(CommentSettings())
-        override val feed: Flow<FeedSettings> = flowOf(FeedSettings())
-        override suspend fun updateCredentials(credentials: ApiCredentials) = Unit
-        override suspend fun updateAppearance(transform: (AppearanceSettings) -> AppearanceSettings) = Unit
-        override suspend fun updateComments(transform: (CommentSettings) -> CommentSettings) = Unit
-        override suspend fun updateFeed(transform: (FeedSettings) -> FeedSettings) = Unit
-    }
+    private fun settings(clientId: String) = InMemorySettingsRepository().apply { credentials.value = ApiCredentials(imgurClientId = clientId) }
 }

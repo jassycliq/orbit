@@ -16,8 +16,8 @@ and fast tests. Read README.md for the module map.
   `:screen` modules depend on `:core:*` only. Only `:shared` (the app root) may depend on feature or data impls,
   so no catch-all modules (tests go in the module they cover). `ModuleGraph` in build-logic, applied to every
   project, fails the build on a forbidden edge.
-- Test stand-ins: one in-memory version per data API interface, in `:data:<name>:testing` (`InMemorySettingsRepository`
-  in `:data:settings:testing`), not a private fake per test. Only the test source sets of features and data impls may
+- Test stand-ins: one in-memory version per data API interface, in `:data:<name>:testing` (`InMemorySettingsRepository`,
+  `InMemoryContentRepository`), not a private fake per test; for an odd case (a slow write) delegate to it and override. Only the test source sets of features and data impls may
   depend on one (`ModuleGraph`), and `orbit.app-root` skips them. Presenter tests get their presenter from a small
   `@DependencyGraph(AppScope::class)` in the module's `commonTest` (`FeedTestGraph`), which picks up the module's own
   contributions plus the stand-ins; it leaves out `CoroutinesBindings` and takes the test's `OrbitDispatchers`.
