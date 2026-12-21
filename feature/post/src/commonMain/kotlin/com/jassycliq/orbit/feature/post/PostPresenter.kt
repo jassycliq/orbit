@@ -29,9 +29,8 @@ import com.jassycliq.orbit.data.settings.SavedCategoryRepository
 import com.jassycliq.orbit.data.settings.SettingsRepository
 import com.jassycliq.orbit.feature.composer.screen.ComposerScreen
 import com.jassycliq.orbit.feature.feed.screen.FeedScreen
-import com.jassycliq.orbit.feature.media.screen.MediaItem
-import com.jassycliq.orbit.feature.media.screen.MediaViewerScreen
-import com.jassycliq.orbit.feature.media.screen.toViewerItems
+import com.jassycliq.orbit.feature.media.screen.mediaViewerScreenFor
+import com.jassycliq.orbit.feature.media.screen.toViewerScreen
 import com.jassycliq.orbit.feature.post.screen.PostScreen
 import com.jassycliq.orbit.feature.profile.screen.ProfileScreen
 import com.slack.circuit.codegen.annotations.CircuitInject
@@ -329,13 +328,14 @@ class PostPresenter(
                 is PostEvent.OpenLink -> when (val target = LinkRouter.route(event.url)) {
                     is LinkTarget.Subreddit -> navigator.goTo(FeedScreen(target.name))
                     is LinkTarget.Post -> navigator.goTo(PostScreen(target.postId, commentId = target.commentId))
-                    is LinkTarget.Image -> navigator.goTo(MediaViewerScreen(listOf(MediaItem(target.url, isVideo = false, width = 0, height = 0))))
+                    // Images, Imgur, Giphy, RedGIFs and Streamable links open in the viewer.
+                    is LinkTarget.Image, is LinkTarget.Video, is LinkTarget.Hosted -> mediaViewerScreenFor(event.url)?.let { navigator.goTo(it) }
                     is LinkTarget.User -> externalUrl = "https://www.reddit.com/user/${target.name}"
                     is LinkTarget.External -> externalUrl = target.url
                 }
                 PostEvent.ExternalLinkOpened -> externalUrl = null
                 is PostEvent.OpenMedia -> post?.let { p ->
-                    p.media.toViewerItems()?.let { navigator.goTo(MediaViewerScreen(it, event.index, p.id)) }
+                    p.media.toViewerScreen(event.index, p.id, event.origin)?.let { navigator.goTo(it) }
                 }
                 is PostEvent.OpenSubreddit -> navigator.goTo(FeedScreen(event.name))
                 is PostEvent.OpenUser -> {

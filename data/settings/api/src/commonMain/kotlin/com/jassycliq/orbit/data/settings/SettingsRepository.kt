@@ -25,6 +25,13 @@ data class AppearanceSettings(
     val autoplayMedia: AutoplayMode = AutoplayMode.Always,
     /** Apollo's "Show GIF Progress": a thin progress line along inline videos and GIFs. */
     val showMediaProgress: Boolean = true,
+    /** Apollo's "Open Videos in YouTube App": YouTube links hand off to the YouTube app instead of the browser. */
+    val openYouTubeInApp: Boolean = true,
+    /**
+     * Apollo's "Smart Rotation Lock": on phones the app stays in portrait, except the media viewer, which
+     * follows the device into landscape.
+     */
+    val smartRotationLock: Boolean = false,
 )
 
 /** Apollo's Mark Read / Hiding Posts and General › Other feed options, plus per-subreddit post size and filters. */

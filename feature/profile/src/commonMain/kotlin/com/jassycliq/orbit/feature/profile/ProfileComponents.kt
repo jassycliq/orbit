@@ -97,6 +97,8 @@ import com.jassycliq.orbit.core.model.relativeAge
 import com.jassycliq.orbit.data.settings.AppearanceSettings
 import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
+import com.jassycliq.orbit.feature.media.screen.MediaOrigin
+import androidx.compose.ui.geometry.Rect
 
 @Composable
 fun ProfileListPane(state: ProfileState, listState: LazyListState, twoPane: Boolean, modifier: Modifier = Modifier) {
@@ -333,7 +335,7 @@ fun ProfilePostRow(
                 }
                 val thumb = post.thumbnailUrl ?: previewUrl(post.media)
                 if (thumb != null) {
-                    PeekableMedia(peekUrl = fullUrl(post.media) ?: thumb, onOpen = { openMedia(post, onEvent) }) {
+                    PeekableMedia(peekUrl = fullUrl(post.media) ?: thumb, onOpen = { openMedia(post, onEvent, it) }) {
                         RemoteImage(
                             url = thumb,
                             contentDescription = null,
@@ -503,8 +505,12 @@ private fun emptyLabel(state: ProfileState): String = when {
     else -> "Nothing ${state.section.label.lowercase()} yet"
 }
 
-private fun openMedia(post: Post, onEvent: (ProfileEvent) -> Unit) {
-    if (post.media is Media.Link || post.media == Media.None) onEvent(ProfileEvent.OpenPost(post, inline = false)) else onEvent(ProfileEvent.OpenMedia(post))
+private fun openMedia(post: Post, onEvent: (ProfileEvent) -> Unit, thumbnail: Rect) {
+    if (post.media is Media.Link || post.media == Media.None) {
+        onEvent(ProfileEvent.OpenPost(post, inline = false))
+    } else {
+        onEvent(ProfileEvent.OpenMedia(post, MediaOrigin(thumbnail.left, thumbnail.top, thumbnail.width, thumbnail.height)))
+    }
 }
 
 private fun previewUrl(media: Media): String? = when (media) {
@@ -512,6 +518,7 @@ private fun previewUrl(media: Media): String? = when (media) {
     is Media.Gallery -> media.images.firstOrNull()?.let { it.previewUrl ?: it.url }
     is Media.Video -> media.posterUrl
     is Media.Link -> media.previewUrl
+    is Media.Hosted -> media.previewUrl
     Media.None -> null
 }
 
@@ -519,6 +526,7 @@ private fun fullUrl(media: Media): String? = when (media) {
     is Media.Image -> media.url
     is Media.Gallery -> media.images.firstOrNull()?.url
     is Media.Video -> media.posterUrl
+    is Media.Hosted -> media.previewUrl
     else -> null
 }
 

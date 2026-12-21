@@ -15,7 +15,11 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
+import com.jassycliq.orbit.core.model.MediaLinks
+import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.compose.ContentFrame
 import androidx.media3.ui.compose.SURFACE_TYPE_TEXTURE_VIEW
 
@@ -41,6 +45,7 @@ actual fun VideoSurface(player: VideoPlayer, modifier: Modifier, contentScale: C
     )
 }
 
+@OptIn(UnstableApi::class)
 internal class ExoVideoPlayer(
     context: Context,
     source: VideoSource,
@@ -72,7 +77,14 @@ internal class ExoVideoPlayer(
         }
     }
 
-    val exo: ExoPlayer = ExoPlayer.Builder(context).build().apply {
+    // RedGIFs signs its file links for the user agent that looked them up, so the player sends the same one.
+    val exo: ExoPlayer = ExoPlayer.Builder(context)
+        .setMediaSourceFactory(
+            DefaultMediaSourceFactory(context).setDataSourceFactory(
+                DefaultDataSource.Factory(context, DefaultHttpDataSource.Factory().setUserAgent(MediaLinks.MEDIA_USER_AGENT)),
+            ),
+        )
+        .build().apply {
         setMediaItem(source.toMediaItem(), startPositionMs)
         repeatMode = if (loop) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
         volume = if (muted) 0f else 1f

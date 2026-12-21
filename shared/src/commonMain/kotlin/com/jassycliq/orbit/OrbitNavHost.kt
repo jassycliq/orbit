@@ -19,6 +19,7 @@ import dev.zacsweers.metro.SingleIn
 /**
  * Circuit navigation over a saveable stack rooted at the tab shell. The CircuitX gesture decorator owns
  * back (predictive back on Android 14+), so the navigator's own back handler is off to avoid double pops.
+ * The media viewer opens and closes over the current screen instead (see [MediaViewerNavDecoratorFactory]).
  */
 @Inject
 @SingleIn(AppScope::class)
@@ -26,7 +27,7 @@ class OrbitNavHost(private val circuit: Circuit) {
     @Composable
     operator fun invoke(modifier: Modifier = Modifier) {
         val decorated = remember(circuit) {
-            circuit.newBuilder().setAnimatedNavDecoratorFactory(GestureNavigationDecorationFactory()).build()
+            circuit.newBuilder().setAnimatedNavDecoratorFactory(MediaViewerNavDecoratorFactory(GestureNavigationDecorationFactory())).build()
         }
         // The saveable nav stack reads LocalCircuitSaver, so it must be remembered inside the locals.
         CircuitCompositionLocals(decorated) {

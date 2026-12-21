@@ -64,6 +64,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -89,6 +90,13 @@ import com.jassycliq.orbit.core.media.rememberOnUnmeteredNetwork
 import com.jassycliq.orbit.core.media.VideoSource
 import com.jassycliq.orbit.core.model.FeedSort
 import com.jassycliq.orbit.core.model.Media
+import com.jassycliq.orbit.core.model.MediaHost
+import com.jassycliq.orbit.core.model.MediaLinks
+import com.jassycliq.orbit.feature.feed.resources.Res
+import com.jassycliq.orbit.feature.feed.resources.feed_badge_album
+import com.jassycliq.orbit.feature.feed.resources.feed_youtube_video
+import com.jassycliq.orbit.feature.media.screen.MediaOrigin
+import org.jetbrains.compose.resources.stringResource
 import com.jassycliq.orbit.core.model.Post
 import com.jassycliq.orbit.core.model.TimeRange
 import com.jassycliq.orbit.core.model.VoteDirection
@@ -360,7 +368,7 @@ private fun CompactPost(post: Post, isRead: Boolean, appearance: AppearanceSetti
         }
         val thumb = post.thumbnailUrl ?: previewUrl(post.media)
         if (thumb != null) {
-            PeekableMedia(peekUrl = fullUrl(post.media) ?: thumb, onOpen = { openMedia(post, onEvent) }) {
+            PeekableMedia(peekUrl = fullUrl(post.media) ?: thumb, onOpen = { openMedia(post, onEvent, it) }) {
                 RemoteImage(
                     url = thumb,
                     contentDescription = null,
@@ -384,7 +392,18 @@ private fun PostMediaPreview(post: Post, appearance: AppearanceSettings, playbac
         ) {
             Row(Modifier.padding(Dimens.space12), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Dimens.space12)) {
                 if (media.previewUrl != null) {
-                    RemoteImage(media.previewUrl, null, Modifier.size(56.dp).clip(MaterialTheme.shapes.medium), blurred = shouldBlur(post, appearance))
+                    Box(contentAlignment = Alignment.Center) {
+                        RemoteImage(media.previewUrl, null, Modifier.size(56.dp).clip(MaterialTheme.shapes.medium), blurred = shouldBlur(post, appearance))
+                        // YouTube links hand off to the YouTube app: mark them as playable.
+                        if (MediaLinks.isYouTube(media.url)) {
+                            Icon(
+                                Icons.Filled.PlayArrow,
+                                stringResource(Res.string.feed_youtube_video),
+                                tint = MaterialTheme.colorScheme.inverseOnSurface,
+                                modifier = Modifier.clip(MaterialTheme.shapes.extraLarge).background(MaterialTheme.colorScheme.inverseSurface.copy(alpha = 0.8f)),
+                            )
+                        }
+                    }
                 }
                 Column(Modifier.weight(1f)) {
                     Text(post.domain, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
@@ -397,7 +416,7 @@ private fun PostMediaPreview(post: Post, appearance: AppearanceSettings, playbac
             val blurred = shouldBlur(post, appearance)
             // Blurred (NSFW/spoiler) media never autoplays: it stays hidden until opened.
             val playing = media is Media.Video && playback.activeId == post.id && !blurred
-            PeekableMedia(peekUrl = fullUrl(media), onOpen = { openMedia(post, onEvent) }) {
+            PeekableMedia(peekUrl = fullUrl(media), onOpen = { openMedia(post, onEvent, it) }) {
                 Box(Modifier.fillMaxWidth().heightIn(max = 520.dp).aspectRatio(aspect).clip(MaterialTheme.shapes.large)) {
                     val poster = @Composable {
                         RemoteImage(
@@ -432,10 +451,11 @@ private fun MediaBadge(media: Media, playing: Boolean, modifier: Modifier = Modi
     val label = when (media) {
         is Media.Gallery -> "${media.images.size} images"
         is Media.Video -> if (media.isGif) "GIF" else null
+        is Media.Hosted -> if (media.host == MediaHost.ImgurAlbum) stringResource(Res.string.feed_badge_album) else null
         else -> null
     }
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(Dimens.space4)) {
-        if (media is Media.Video && !media.isGif && !playing) {
+        if ((media is Media.Video && !media.isGif && !playing) || (media is Media.Hosted && media.host != MediaHost.ImgurAlbum)) {
             Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.inverseSurface.copy(alpha = 0.8f)) {
                 Icon(Icons.Filled.PlayArrow, "Video", Modifier.padding(Dimens.space8), tint = MaterialTheme.colorScheme.inverseOnSurface)
             }
@@ -592,8 +612,12 @@ private fun sortLabel(sort: FeedSort, time: TimeRange?): String =
 private fun shouldBlur(post: Post, appearance: AppearanceSettings): Boolean =
     (post.isNsfw && appearance.blurNsfw) || (post.isSpoiler && appearance.blurSpoilers)
 
-private fun openMedia(post: Post, onEvent: (FeedEvent) -> Unit) {
-    if (post.media is Media.Link || post.media == Media.None) onEvent(FeedEvent.OpenPost(post, inline = false)) else onEvent(FeedEvent.OpenMedia(post))
+private fun openMedia(post: Post, onEvent: (FeedEvent) -> Unit, thumbnail: Rect) {
+    if (post.media is Media.Link || post.media == Media.None) {
+        onEvent(FeedEvent.OpenPost(post, inline = false))
+    } else {
+        onEvent(FeedEvent.OpenMedia(post, origin = MediaOrigin(thumbnail.left, thumbnail.top, thumbnail.width, thumbnail.height)))
+    }
 }
 
 private fun previewUrl(media: Media): String? = when (media) {
@@ -601,6 +625,7 @@ private fun previewUrl(media: Media): String? = when (media) {
     is Media.Gallery -> media.images.firstOrNull()?.let { it.previewUrl ?: it.url }
     is Media.Video -> media.posterUrl
     is Media.Link -> media.previewUrl
+    is Media.Hosted -> media.previewUrl
     Media.None -> null
 }
 
@@ -608,6 +633,7 @@ private fun fullUrl(media: Media): String? = when (media) {
     is Media.Image -> media.url
     is Media.Gallery -> media.images.firstOrNull()?.url
     is Media.Video -> media.posterUrl
+    is Media.Hosted -> media.previewUrl
     else -> null
 }
 
@@ -616,6 +642,7 @@ private fun aspectOf(media: Media): Float {
         is Media.Image -> media.width to media.height
         is Media.Gallery -> media.images.firstOrNull()?.let { it.width to it.height } ?: (0 to 0)
         is Media.Video -> media.width to media.height
+        is Media.Hosted -> media.width to media.height
         else -> 0 to 0
     }
     return if (w > 0 && h > 0) w.toFloat() / h else 16f / 9f

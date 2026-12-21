@@ -19,6 +19,20 @@ sealed interface Media {
         val isGif: Boolean,
     ) : Media
 
+    /**
+     * Media on a host that needs a lookup (an Imgur album, a RedGIFs or Streamable video Reddit didn't
+     * transcode): it loads from the host when it opens in the viewer. Reddit only gives the cover's preview,
+     * so the feed shows that with an album or play badge.
+     */
+    data class Hosted(
+        val url: String,
+        val host: MediaHost,
+        val id: String,
+        val previewUrl: String?,
+        val width: Int,
+        val height: Int,
+    ) : Media
+
     /** External link with an optional preview image. */
     data class Link(val url: String, val previewUrl: String?) : Media
 }

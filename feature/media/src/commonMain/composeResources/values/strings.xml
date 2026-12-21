@@ -1,0 +1,18 @@
+<resources>
+    <string name="host_imgur">Imgur</string>
+    <string name="host_redgifs">RedGIFs</string>
+    <string name="host_streamable">Streamable</string>
+    <string name="hosted_album_failed_title">Couldn't load the album</string>
+    <string name="hosted_video_failed_title">Couldn't load the video</string>
+    <string name="hosted_open_in_browser">Open in browser</string>
+    <string name="hosted_try_again">Try again</string>
+    <string name="hosted_error_missing_imgur_key">Add an Imgur client ID in Settings › API keys to view Imgur albums.</string>
+    <string name="hosted_error_key_rejected">Imgur didn't accept your client ID. Check it in Settings › API keys.</string>
+    <string name="hosted_error_removed">This was removed from %1$s.</string>
+    <string name="hosted_error_rate_limited">%1$s's rate limit was reached. Try again later.</string>
+    <string name="hosted_error_still_processing">This %1$s video is still processing. Try again in a moment.</string>
+    <string name="hosted_error_unreachable">Couldn't reach %1$s. Check your connection.</string>
+    <string name="hosted_error_empty">This %1$s album is empty.</string>
+    <string name="hosted_error_failed">%1$s couldn't load this.</string>
+    <string name="hosted_error_failed_status">%1$s couldn't load this (%2$d).</string>
+</resources>

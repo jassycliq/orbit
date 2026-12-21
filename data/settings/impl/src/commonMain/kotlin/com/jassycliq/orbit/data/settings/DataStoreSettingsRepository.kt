@@ -65,6 +65,8 @@ internal class DataStoreSettingsRepository(
                 ?: this[AUTOPLAY_MEDIA]?.let { if (it) AutoplayMode.Always else AutoplayMode.Never }
                 ?: d.autoplayMedia,
             showMediaProgress = this[SHOW_MEDIA_PROGRESS] ?: d.showMediaProgress,
+            openYouTubeInApp = this[OPEN_YOUTUBE_IN_APP] ?: d.openYouTubeInApp,
+            smartRotationLock = this[SMART_ROTATION_LOCK] ?: d.smartRotationLock,
         )
     }
 
@@ -154,6 +156,8 @@ internal class DataStoreSettingsRepository(
             prefs[AUTOPLAY_MODE] = next.autoplayMedia.name
             prefs.remove(AUTOPLAY_MEDIA)
             prefs[SHOW_MEDIA_PROGRESS] = next.showMediaProgress
+            prefs[OPEN_YOUTUBE_IN_APP] = next.openYouTubeInApp
+            prefs[SMART_ROTATION_LOCK] = next.smartRotationLock
         }
     }
 
@@ -174,6 +178,8 @@ internal class DataStoreSettingsRepository(
         val AUTOPLAY_MEDIA = booleanPreferencesKey("autoplay_media")
         val AUTOPLAY_MODE = stringPreferencesKey("autoplay_mode")
         val SHOW_MEDIA_PROGRESS = booleanPreferencesKey("show_media_progress")
+        val OPEN_YOUTUBE_IN_APP = booleanPreferencesKey("open_youtube_in_app")
+        val SMART_ROTATION_LOCK = booleanPreferencesKey("smart_rotation_lock")
         val SHOW_JUMP = booleanPreferencesKey("comments_show_jump")
         val JUMP_MODE = stringPreferencesKey("comments_jump_mode")
         val JUMP_H = stringPreferencesKey("comments_jump_horizontal")

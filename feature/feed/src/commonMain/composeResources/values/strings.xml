@@ -1,0 +1,4 @@
+<resources>
+    <string name="feed_badge_album">Album</string>
+    <string name="feed_youtube_video">YouTube video</string>
+</resources>

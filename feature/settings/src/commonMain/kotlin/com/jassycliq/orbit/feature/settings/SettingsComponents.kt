@@ -56,9 +56,10 @@ fun NavigationRow(title: String, subtitle: String?, modifier: Modifier = Modifie
 }
 
 @Composable
-fun SwitchRow(title: String, checked: Boolean, modifier: Modifier = Modifier, onChange: (Boolean) -> Unit) {
+fun SwitchRow(title: String, checked: Boolean, modifier: Modifier = Modifier, subtitle: String? = null, onChange: (Boolean) -> Unit) {
     ListItem(
         headlineContent = { Text(title) },
+        supportingContent = subtitle?.let { { Text(it) } },
         trailingContent = { Switch(checked = checked, onCheckedChange = null) },
         modifier = modifier
             .semantics { role = Role.Switch }

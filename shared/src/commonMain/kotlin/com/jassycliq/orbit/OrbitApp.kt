@@ -12,12 +12,15 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalUriHandler
 import coil3.ImageLoader
 import coil3.compose.setSingletonImageLoaderFactory
 import coil3.request.crossfade
 import com.jassycliq.orbit.core.designsystem.components.LocalWindowAdaptiveInfo
 import com.jassycliq.orbit.core.designsystem.components.windowSizeClassFor
 import com.jassycliq.orbit.core.designsystem.theme.OrbitTheme
+import com.jassycliq.orbit.core.media.SmartRotationLock
+import com.jassycliq.orbit.core.media.rememberLinkHandoff
 import com.jassycliq.orbit.data.settings.AppearanceSettings
 import com.jassycliq.orbit.data.settings.ThemeMode
 import com.jassycliq.orbit.di.AppGraph
@@ -32,13 +35,16 @@ fun OrbitApp(graph: AppGraph) {
         ThemeMode.Light -> false
         ThemeMode.Dark -> true
     }
+    SmartRotationLock(appearance.smartRotationLock)
     OrbitTheme(darkTheme = dark) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             // Window size from the root constraints (tracks desktop resizes too), posture from the platform
             // (fold/hinge awareness on foldables).
             BoxWithConstraints(Modifier.fillMaxSize()) {
                 val info = WindowAdaptiveInfo(windowSizeClassFor(maxWidth, maxHeight), currentWindowAdaptiveInfoV2().windowPosture)
-                CompositionLocalProvider(LocalWindowAdaptiveInfo provides info) {
+                // YouTube links honor "Open videos in YouTube app" wherever a screen opens a link.
+                val links = rememberLinkHandoff(appearance.openYouTubeInApp, LocalUriHandler.current)
+                CompositionLocalProvider(LocalWindowAdaptiveInfo provides info, LocalUriHandler provides links) {
                     graph.navHost()
                 }
             }

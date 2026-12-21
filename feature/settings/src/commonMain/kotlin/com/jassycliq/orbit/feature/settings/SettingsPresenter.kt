@@ -48,6 +48,7 @@ class SettingsPresenter(
                 is SettingsEvent.SetBlurSpoilers -> scope.launch { settings.updateAppearance { it.copy(blurSpoilers = event.enabled) } }
                 is SettingsEvent.SetAutoplayMedia -> scope.launch { settings.updateAppearance { it.copy(autoplayMedia = event.mode) } }
                 is SettingsEvent.SetShowMediaProgress -> scope.launch { settings.updateAppearance { it.copy(showMediaProgress = event.enabled) } }
+                is SettingsEvent.UpdateAppearance -> scope.launch { settings.updateAppearance(event.transform) }
                 is SettingsEvent.UpdateComments -> scope.launch { settings.updateComments(event.transform) }
                 is SettingsEvent.UpdateFeed -> scope.launch { settings.updateFeed(event.transform) }
             }

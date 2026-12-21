@@ -27,8 +27,13 @@ import com.jassycliq.orbit.data.settings.FeedSettings
 import com.jassycliq.orbit.data.settings.PostLayout
 import com.jassycliq.orbit.data.settings.ThemeMode
 import com.jassycliq.orbit.feature.settings.screen.SettingsScreen
+import com.jassycliq.orbit.feature.settings.resources.Res
+import com.jassycliq.orbit.feature.settings.resources.settings_open_youtube_in_app
+import com.jassycliq.orbit.feature.settings.resources.settings_smart_rotation_lock
+import com.jassycliq.orbit.feature.settings.resources.settings_smart_rotation_lock_summary
 import com.slack.circuit.codegen.annotations.CircuitInject
 import dev.zacsweers.metro.AppScope
+import org.jetbrains.compose.resources.stringResource
 
 @CircuitInject(SettingsScreen::class, AppScope::class)
 @Composable
@@ -80,6 +85,20 @@ fun SettingsUi(state: SettingsState, modifier: Modifier = Modifier) {
                 }
                 item {
                     SwitchRow("Show GIF progress", state.appearance.showMediaProgress) { state.eventSink(SettingsEvent.SetShowMediaProgress(it)) }
+                }
+                item {
+                    SwitchRow(stringResource(Res.string.settings_open_youtube_in_app), state.appearance.openYouTubeInApp) { on ->
+                        state.eventSink(SettingsEvent.UpdateAppearance { it.copy(openYouTubeInApp = on) })
+                    }
+                }
+                item {
+                    SwitchRow(
+                        stringResource(Res.string.settings_smart_rotation_lock),
+                        state.appearance.smartRotationLock,
+                        subtitle = stringResource(Res.string.settings_smart_rotation_lock_summary),
+                    ) { on ->
+                        state.eventSink(SettingsEvent.UpdateAppearance { it.copy(smartRotationLock = on) })
+                    }
                 }
                 commentSettings(state.comments) { state.eventSink(SettingsEvent.UpdateComments(it)) }
                 item { SectionHeader("Filters") }
