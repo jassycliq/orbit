@@ -228,6 +228,9 @@ import com.jassycliq.orbit.feature.feed.resources.feed_badge_album
 import com.jassycliq.orbit.feature.feed.resources.feed_badge_gif
 import com.jassycliq.orbit.feature.feed.resources.feed_empty_message
 import com.jassycliq.orbit.feature.feed.resources.feed_empty_title
+import com.jassycliq.orbit.feature.feed.resources.feed_home_shows_all
+import com.jassycliq.orbit.feature.feed.resources.feed_no_posts_message
+import com.jassycliq.orbit.feature.feed.resources.feed_no_posts_title
 import com.jassycliq.orbit.feature.feed.resources.feed_hide_read
 import com.jassycliq.orbit.feature.feed.resources.feed_image_count
 import com.jassycliq.orbit.feature.feed.resources.feed_options
@@ -306,8 +309,8 @@ fun FeedListPane(state: FeedState, listState: LazyListState, twoPane: Boolean, m
     // exactly one list item, so item indexes are post indexes.
     if (state.feedSettings.markReadOnScroll) {
         val sink by rememberUpdatedState(state.eventSink)
-        // The community header, when shown, is item 0, so post indexes start one later.
-        val headerRows by rememberUpdatedState(if (state.community != null) 1 else 0)
+        // The community header or the Home-shows-All note, when shown, come before the posts.
+        val headerRows by rememberUpdatedState(state.leadingRows())
         LaunchedEffect(listState) {
             var last = listState.firstVisibleItemIndex
             snapshotFlow { listState.firstVisibleItemIndex }.collect { now ->
@@ -334,7 +337,7 @@ fun FeedListPane(state: FeedState, listState: LazyListState, twoPane: Boolean, m
     val onToggleMute = remember { { id: String -> unmutedVideoId = if (unmutedVideoId == id) null else id } }
     val playback = FeedPlayback(activeVideoId, unmutedVideoId, state.appearance.showMediaProgress, onToggleMute)
     // Hardware keyboard: ↓/↑ walk the posts, Return opens one (in the detail pane on wide windows), M its media.
-    val postRows = if (state.community != null) 1 else 0
+    val postRows = state.leadingRows()
     val keyboard = rememberKeyboardList(
         listState = listState,
         rows = postRows until postRows + state.posts.size,
@@ -477,6 +480,19 @@ fun FeedListPane(state: FeedState, listState: LazyListState, twoPane: Boolean, m
                                     }
                                 }
                             }
+                            if (state.homeShowsAll) {
+                                item(key = "home-shows-all") {
+                                    Column {
+                                        Text(
+                                            text = stringResource(Res.string.feed_home_shows_all),
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.padding(horizontal = Dimens.space16, vertical = Dimens.space12),
+                                        )
+                                        OrbitDivider(style = OrbitDividerStyle.ListRow)
+                                    }
+                                }
+                            }
                             val searched = state.search?.query
                             if (state.posts.isEmpty() && searched != null) {
                                 item(key = "empty") {
@@ -486,12 +502,16 @@ fun FeedListPane(state: FeedState, listState: LazyListState, twoPane: Boolean, m
                                         modifier = Modifier.fillParentMaxSize(),
                                     )
                                 }
+                            } else if (state.emptyReason == FeedEmptyReason.LookingFurther) {
+                                // Everything so far was hidden or filtered; the next pages are on their way.
+                                item(key = "empty", content = { LoadingState(Modifier.fillParentMaxSize()) })
                             } else if (state.posts.isEmpty()) {
+                                val filtered = state.emptyReason == FeedEmptyReason.Filtered
                                 // Inside the list so pull to refresh still works.
                                 item(key = "empty") {
                                     EmptyState(
-                                        title = stringResource(Res.string.feed_empty_title),
-                                        message = stringResource(Res.string.feed_empty_message),
+                                        title = stringResource(if (filtered) Res.string.feed_empty_title else Res.string.feed_no_posts_title),
+                                        message = stringResource(if (filtered) Res.string.feed_empty_message else Res.string.feed_no_posts_message),
                                         actionLabel = stringResource(DsRes.string.action_refresh),
                                         onAction = { state.eventSink(FeedEvent.Refresh) },
                                         modifier = Modifier.fillParentMaxSize(),
@@ -1255,6 +1275,9 @@ private fun rememberActiveVideoId(state: FeedState, listState: LazyListState): S
 private fun Media.Video.toVideoSource() = VideoSource(url = url, hlsUrl = hlsUrl, isGif = isGif)
 
 /** The feed's whole-body states, which [OrbitCrossfade] fades between. */
+/** List rows above the first post: the community header, or the note that Home is showing All. */
+private fun FeedState.leadingRows(): Int = (if (community != null) 1 else 0) + (if (homeShowsAll) 1 else 0)
+
 private enum class FeedBody { Loading, MissingKey, Error, Posts }
 
 private fun FeedState.bodyKind(): FeedBody = when {

@@ -119,7 +119,15 @@ class FeedScreenshots : ScreenshotTest() {
 
     /** Everything hidden or filtered: the shared empty state, with Refresh. */
     @Test
-    fun empty() = snapshot("feed_empty", content = { FeedUi(feed(posts = emptyList())) })
+    fun empty() = snapshot("feed_empty", content = { FeedUi(feed(posts = emptyList()).copy(emptyReason = FeedEmptyReason.Filtered)) })
+
+    /** The source sent no posts at all: says so, instead of blaming hides and filters. */
+    @Test
+    fun noPosts() = snapshot("feed_no_posts", content = { FeedUi(feed(posts = emptyList()).copy(emptyReason = FeedEmptyReason.NoPosts)) })
+
+    /** A Lemmy or PieFed account with no subscriptions: Home shows All, with a note saying why. */
+    @Test
+    fun homeShowsAll() = snapshot("feed_home_shows_all", content = { FeedUi(feed().copy(homeShowsAll = true)) })
 
     @Test
     fun compact() = snapshot("feed_compact", content = { FeedUi(feed(layout = PostLayout.Compact)) })
