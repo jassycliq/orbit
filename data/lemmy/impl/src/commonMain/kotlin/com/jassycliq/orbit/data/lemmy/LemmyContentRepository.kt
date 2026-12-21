@@ -1,6 +1,5 @@
 package com.jassycliq.orbit.data.lemmy
 
-import com.jassycliq.orbit.core.coroutines.AppCoroutineScope
 import com.jassycliq.orbit.core.coroutines.runSuspendCatching
 import com.jassycliq.orbit.core.model.CommentNode
 import com.jassycliq.orbit.core.model.CommentSort
@@ -28,6 +27,7 @@ import com.jassycliq.orbit.core.model.UserProfile
 import com.jassycliq.orbit.core.model.VoteDirection
 import com.jassycliq.orbit.data.source.ContentRepository
 import com.jassycliq.orbit.data.source.NotSignedInException
+import com.jassycliq.orbit.data.source.SessionCoroutineScope
 import com.jassycliq.orbit.data.source.SourceSessionScope
 import com.jassycliq.orbit.data.source.UnsupportedBySourceException
 import dev.zacsweers.metro.Inject
@@ -53,7 +53,7 @@ import kotlinx.serialization.json.putJsonArray
 internal class LemmyContentRepository(
     private val api: LemmyApiClient,
     session: LemmySession,
-    @AppCoroutineScope appScope: CoroutineScope,
+    @SessionCoroutineScope sessionScope: CoroutineScope,
 ) : ContentRepository {
 
     /** The session's instance (`https://lemmy.world`), or null before one is picked. */
@@ -66,7 +66,7 @@ internal class LemmyContentRepository(
     // Instances can turn downvotes off; the site settings say so. Until they load (or if they can't), assume on.
     override val capabilities: StateFlow<SourceCapabilities> =
         flow { emit(lemmyCapabilities(dialect.capabilities, baseUrl?.let { runSuspendCatching { api.getOrNull("/site") }.getOrNull() })) }
-            .stateIn(appScope, SharingStarted.Eagerly, dialect.capabilities)
+            .stateIn(sessionScope, SharingStarted.Eagerly, dialect.capabilities)
 
     override fun route(url: String): LinkTarget = LemmyLinks.route(url, baseUrl)
 

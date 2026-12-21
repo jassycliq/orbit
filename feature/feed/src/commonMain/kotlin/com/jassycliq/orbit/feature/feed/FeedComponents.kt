@@ -57,6 +57,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -168,6 +169,7 @@ import com.jassycliq.orbit.core.designsystem.theme.animateListItem
 import com.jassycliq.orbit.core.media.InlineVideo
 import com.jassycliq.orbit.core.media.VideoSource
 import com.jassycliq.orbit.core.media.rememberOnUnmeteredNetwork
+import com.jassycliq.orbit.core.media.settledAutoplay
 import com.jassycliq.orbit.core.model.FeedSort
 import com.jassycliq.orbit.core.model.Media
 import com.jassycliq.orbit.core.model.MediaHost
@@ -938,14 +940,16 @@ data class FeedPlayback(
 )
 
 /**
- * The id of the video post whose row is closest to the middle of the list viewport, or null when autoplay
- * is off (or set to Wi-Fi only while on a metered network) or the feed uses compact rows (thumbnails only). Blurred posts are skipped by the row itself.
+ * The id of the video post that plays inline: the one whose row is closest to the middle of the list viewport,
+ * once it has stayed there for a moment ([settledAutoplay]), so a fling past many videos never builds a player
+ * per row. Null when autoplay is off (or set to Wi-Fi only while on a metered network) or the feed uses compact
+ * rows (thumbnails only). Blurred posts are skipped by the row itself.
  */
 @Composable
 private fun rememberActiveVideoId(state: FeedState, listState: LazyListState): State<String?> {
     val videoIds = remember(state.posts) { state.posts.filter { it.media is Media.Video }.mapTo(HashSet<Any>()) { it.id } }
     val enabled = state.appearance.autoplayMedia.allows(rememberOnUnmeteredNetwork()) && state.layout == PostLayout.Large
-    return remember(videoIds, enabled) {
+    val nearestMiddle = remember(videoIds, enabled) {
         derivedStateOf {
             if (!enabled || videoIds.isEmpty()) return@derivedStateOf null
             val info = listState.layoutInfo
@@ -956,6 +960,7 @@ private fun rememberActiveVideoId(state: FeedState, listState: LazyListState): S
                 ?.key as? String
         }
     }
+    return remember(nearestMiddle) { snapshotFlow { nearestMiddle.value }.settledAutoplay() }.collectAsState(null)
 }
 
 private fun Media.Video.toVideoSource() = VideoSource(url = url, hlsUrl = hlsUrl, isGif = isGif)

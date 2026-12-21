@@ -4,9 +4,10 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import java.io.File
 import java.io.IOException
+import kotlinx.coroutines.CoroutineScope
 
-actual fun createDataStore(context: PlatformContext, fileName: String): DataStore<Preferences> =
-    createDataStoreWithPath { File(orbitDataDir(), fileName).absolutePath }
+actual fun createDataStore(context: PlatformContext, fileName: String, scope: CoroutineScope?): DataStore<Preferences> =
+    createDataStoreWithPath(scope) { File(orbitDataDir(), fileName).absolutePath }
 
 /** `~/.orbit`, created on first use. */
 internal fun orbitDataDir(): File {

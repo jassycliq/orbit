@@ -19,29 +19,21 @@ import com.slack.circuit.codegen.annotations.CircuitInject
 import com.slack.circuit.runtime.Navigator
 import com.slack.circuit.runtime.presenter.Presenter
 import dev.zacsweers.metro.AppScope
-import dev.zacsweers.metro.Assisted
-import dev.zacsweers.metro.AssistedFactory
-import dev.zacsweers.metro.AssistedInject
+import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.delay
 
 /**
  * The Jump Bar. Typing filters your favorites and subscriptions at once (inline autocomplete), then adds the
  * source's community search after a short pause. Picks go out as `goTo(FeedScreen)`; the host places them.
  */
-@AssistedInject
+@CircuitInject(CommunitySwitcherScreen::class, AppScope::class)
+@Inject
 class CommunitySwitcherPresenter(
-    @Assisted private val navigator: Navigator,
+    private val navigator: Navigator,
     private val source: ContentRepository,
     private val prefs: CommunityPrefsRepository,
     private val scopes: PresenterScopes,
 ) : Presenter<CommunitySwitcherState> {
-
-    @CircuitInject(CommunitySwitcherScreen::class, AppScope::class)
-    @AssistedFactory
-    fun interface Factory {
-        fun create(navigator: Navigator): CommunitySwitcherPresenter
-    }
-
     @Composable
     override fun present(): CommunitySwitcherState {
         val favoriteNames by prefs.favorites.collectAsState(emptyList())

@@ -51,6 +51,13 @@ class SettingsScreenshots : ScreenshotTest() {
     @Test
     fun settingsSearchEmpty() = snapshot("settings_search_empty", content = { SettingsUi(listState(query = "zzz")) })
 
+    /** General ends with Check for updates on release builds; its subtitle shows this build's version. */
+    @Test
+    fun generalPage() = snapshot(
+        "settings_general",
+        content = { SettingsCategoryUi(pageState(SettingsCategory.General).copy(values = values.copy(updates = UpdateCheckStatus("0.1.42")))) },
+    )
+
     @Test
     fun appearancePage() = snapshot("settings_appearance", content = { SettingsCategoryUi(pageState(SettingsCategory.Appearance)) })
 

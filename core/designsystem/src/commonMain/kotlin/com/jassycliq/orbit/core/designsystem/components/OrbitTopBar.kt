@@ -1,5 +1,6 @@
 package com.jassycliq.orbit.core.designsystem.components
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -9,16 +10,29 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LargeFlexibleTopAppBar // ds-wrapper
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.TopAppBar // ds-wrapper
+import androidx.compose.material3.TopAppBarDefaults // ds-wrapper
 import androidx.compose.material3.TopAppBarScrollBehavior
+import androidx.compose.material3.TwoRowsTopAppBar // ds-wrapper
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.ui.layout.AlignmentLine
+import androidx.compose.ui.layout.LastBaseline
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import com.jassycliq.orbit.core.designsystem.resources.Res
 import com.jassycliq.orbit.core.designsystem.resources.action_back
 import com.jassycliq.orbit.core.designsystem.resources.action_close
@@ -74,9 +88,12 @@ fun OrbitTopBar(
             actions = actions,
             scrollBehavior = scrollBehavior,
         )
-        OrbitTopBarSize.Large -> LargeFlexibleTopAppBar(
-            title = { titleText(2) },
-            subtitle = subtitle?.let { { Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis) } },
+        OrbitTopBarSize.Large -> LargeTopBar(
+            title = title,
+            subtitle = subtitle,
+            titleModifier = titleModifier,
+            onTitleClick = onTitleClick,
+            titleClickLabel = titleClickLabel,
             modifier = modifier,
             navigationIcon = navigationIcon,
             actions = actions,
@@ -84,6 +101,113 @@ fun OrbitTopBar(
         )
     }
 }
+
+/**
+ * M3 Expressive's large flexible bar, whose title travels into the toolbar row as it collapses
+ * ([CollapsingTitle]) instead of crossfading with a second copy.
+ */
+@Composable
+private fun LargeTopBar(
+    title: String,
+    subtitle: String?,
+    titleModifier: Modifier,
+    onTitleClick: (() -> Unit)?,
+    titleClickLabel: String?,
+    modifier: Modifier,
+    navigationIcon: @Composable () -> Unit,
+    actions: @Composable RowScope.() -> Unit,
+    scrollBehavior: TopAppBarScrollBehavior?,
+) {
+    val travel = scrollBehavior?.let { rememberCollapsingTitle(it.state) }
+    val typography = MaterialTheme.typography
+    val dropDown = if (onTitleClick != null) rememberVectorPainter(Icons.Filled.ArrowDropDown) else null
+    TwoRowsTopAppBar(
+        title = { expanded ->
+            TitleSlot(travel, travel?.title, expanded, if (expanded) typography.displaySmall else typography.titleLarge, last = subtitle == null) {
+                TitleText(
+                    title = title,
+                    maxLines = if (expanded) 2 else 1,
+                    modifier = titleModifier.then(travel?.title?.modifier(expanded) ?: Modifier),
+                    onClick = onTitleClick,
+                    clickLabel = titleClickLabel,
+                    iconModifier = travel?.icon?.modifier(expanded) ?: Modifier,
+                    onLines = if (expanded && travel != null) { lines -> travel.expandedTitleLines = lines } else null,
+                )
+            }
+        },
+        subtitle = subtitle?.let {
+            { expanded ->
+                TitleSlot(
+                    travel = travel,
+                    part = travel?.subtitle,
+                    expanded = expanded,
+                    style = if (expanded) typography.titleMedium else typography.labelMedium,
+                    last = true,
+                    // The expanded title's line sits above the subtitle in the same row.
+                    row = SubtitleRowHeight,
+                    above = with(LocalDensity.current) { typography.displaySmall.lineHeight.toDp() },
+                    content = { Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = travel?.subtitle?.modifier(expanded) ?: Modifier) },
+                )
+            }
+        },
+        modifier = if (travel != null) modifier.collapsingTitle(travel, title, subtitle, dropDown) else modifier,
+        navigationIcon = navigationIcon,
+        actions = actions,
+        collapsedHeight = TopAppBarDefaults.LargeAppBarCollapsedHeight,
+        expandedHeight = if (subtitle != null) {
+            TopAppBarDefaults.LargeFlexibleAppBarWithSubtitleExpandedHeight
+        } else {
+            TopAppBarDefaults.LargeFlexibleAppBarWithoutSubtitleExpandedHeight
+        },
+        scrollBehavior = scrollBehavior,
+    )
+}
+
+/**
+ * One row's copy of the title or subtitle in [style]: it tells [travel] how it looks there, and hides while the
+ * travelling copy draws. The [last] line of the expanded row keeps M3's spacing from its baseline to the bar's edge.
+ */
+@Composable
+private fun TitleSlot(
+    travel: CollapsingTitle?,
+    part: CollapsingTitle.Slot?,
+    expanded: Boolean,
+    style: TextStyle,
+    last: Boolean,
+    row: Dp = TitleRowHeight,
+    above: Dp = 0.dp,
+    content: @Composable () -> Unit,
+) {
+    val color = LocalContentColor.current
+    if (part != null) SideEffect { part.style(expanded, style.merge(color = color)) }
+    Box(
+        modifier = Modifier
+            .then(if (travel != null) Modifier.hiddenWhileTravelling(travel) else Modifier)
+            .then(if (expanded && last) Modifier.largeTitleBottomPadding(row, above) else Modifier),
+        content = { ProvideTextStyle(style, content) },
+    )
+}
+
+/**
+ * M3's large-bar spacing from the expanded title's (or subtitle's) baseline to the bar's bottom edge, shrunk
+ * when the row has no room for it, as M3's own large bar does. It's added below the text in the slot's size, so
+ * the bar's row (which bottom-aligns its title) never grows to fit it. This line may take the expanded [row]'s
+ * height less the text [above] it.
+ */
+private fun Modifier.largeTitleBottomPadding(row: Dp, above: Dp): Modifier = layout { measurable, constraints ->
+    val placeable = measurable.measure(constraints)
+    val baseline = placeable[LastBaseline].takeIf { it != AlignmentLine.Unspecified } ?: placeable.height
+    val padding = (LargeTitleBottomPadding.roundToPx() - (placeable.height - baseline)).coerceAtLeast(0)
+    val room = row.roundToPx() - above.roundToPx()
+    val height = (placeable.height + padding).coerceAtMost(maxOf(room, placeable.height))
+    layout(placeable.width, height) { placeable.place(0, 0) }
+}
+
+private val LargeTitleBottomPadding = 28.dp
+
+/** The expanded row's height (the whole expanded bar minus its toolbar row), without and with a subtitle. */
+private val TitleRowHeight = TopAppBarDefaults.LargeFlexibleAppBarWithoutSubtitleExpandedHeight - TopAppBarDefaults.LargeAppBarCollapsedHeight
+private val SubtitleRowHeight = TopAppBarDefaults.LargeFlexibleAppBarWithSubtitleExpandedHeight - TopAppBarDefaults.LargeAppBarCollapsedHeight
 
 /** The bar's title; tappable with a trailing ▾ when [onClick] is set (48dp tall, so it's a real touch target). */
 @Composable
@@ -93,9 +217,12 @@ private fun TitleText(
     modifier: Modifier,
     onClick: (() -> Unit)?,
     clickLabel: String?,
+    iconModifier: Modifier = Modifier,
+    onLines: ((Int) -> Unit)? = null,
 ) {
+    val reportLines: (TextLayoutResult) -> Unit = { onLines?.invoke(it.lineCount) }
     if (onClick == null) {
-        Text(title, maxLines = maxLines, overflow = TextOverflow.Ellipsis, modifier = modifier)
+        Text(title, maxLines = maxLines, overflow = TextOverflow.Ellipsis, modifier = modifier, onTextLayout = reportLines)
         return
     }
     Row(
@@ -109,8 +236,9 @@ private fun TitleText(
             maxLines = maxLines,
             overflow = TextOverflow.Ellipsis,
             modifier = modifier.weight(1f, fill = false),
+            onTextLayout = reportLines,
         )
-        Icon(Icons.Filled.ArrowDropDown, contentDescription = null)
+        Icon(Icons.Filled.ArrowDropDown, contentDescription = null, modifier = iconModifier)
     }
 }
 

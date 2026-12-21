@@ -1,6 +1,5 @@
 package com.jassycliq.orbit.data.reddit
 
-import com.jassycliq.orbit.core.coroutines.AppCoroutineScope
 import com.jassycliq.orbit.core.model.ApiCredentials
 import com.jassycliq.orbit.core.model.CommentNode
 import com.jassycliq.orbit.core.model.CommentSort
@@ -31,10 +30,10 @@ import com.jassycliq.orbit.core.model.VoteDirection
 import com.jassycliq.orbit.data.settings.SettingsRepository
 import com.jassycliq.orbit.data.source.ContentRepository
 import com.jassycliq.orbit.data.source.NotSignedInException
+import com.jassycliq.orbit.data.source.SessionCoroutineScope
 import com.jassycliq.orbit.data.source.SourceKey
 import com.jassycliq.orbit.data.source.SourceSessionScope
 import dev.zacsweers.metro.ContributesIntoMap
-import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import dev.zacsweers.metro.binding
 import io.ktor.http.HttpMethod
@@ -47,19 +46,18 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
-@Inject
 @SingleIn(SourceSessionScope::class)
 @ContributesIntoMap(SourceSessionScope::class, binding = binding<ContentRepository>())
 @SourceKey(SourceKind.Reddit)
 internal class RedditRepositoryImpl(
     private val api: RedditApiClient,
     settings: SettingsRepository,
-    @AppCoroutineScope appScope: CoroutineScope,
+    @SessionCoroutineScope sessionScope: CoroutineScope,
 ) : ContentRepository {
 
     override val status: StateFlow<SourceStatus> = settings.credentials
         .map { SourceStatus(SourceKind.Reddit, redditSetup(it)) }
-        .stateIn(appScope, SharingStarted.Eagerly, SourceStatus(SourceKind.Reddit, SourceSetup.Ready))
+        .stateIn(sessionScope, SharingStarted.Eagerly, SourceStatus(SourceKind.Reddit, SourceSetup.Ready))
 
     override val capabilities: StateFlow<SourceCapabilities> = MutableStateFlow(SourceCapabilities.All)
 

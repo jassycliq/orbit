@@ -42,7 +42,13 @@ fun SettingsCategoryUi(state: SettingsCategoryState, modifier: Modifier = Modifi
         },
     ) { padding ->
         Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background), contentAlignment = Alignment.TopCenter) {
-            val items = settingItems(state.category, state.values, linkHandling) { state.eventSink(SettingsCategoryEvent.Change(it)) }
+            val items = settingItems(
+                category = state.category,
+                values = state.values,
+                linkHandling = linkHandling,
+                onCheckForUpdates = { state.eventSink(SettingsCategoryEvent.CheckForUpdates) },
+                onChange = { state.eventSink(SettingsCategoryEvent.Change(it)) },
+            )
             LazyColumn(Modifier.widthIn(max = Dimens.contentMaxWidth).fillMaxWidth(), contentPadding = padding) {
                 items(items, key = { it.key }, itemContent = { item -> Box(animateListItem(), content = { item.content() }) })
             }

@@ -18,10 +18,12 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.job
 
 /**
- * The active source session's graph, following Settings › API keys. Each session's graph is made once and
- * kept, so switching back to a source finds the same singletons (and never opens a DataStore file twice).
+ * The active source session's graph, following Settings › API keys. Switching source closes the old session's
+ * graph, which cancels its work, and waits for that work to end before making the next one; so an inactive
+ * session holds nothing, and switching back reopens its DataStore file only after the old one let go of it.
  */
 @SingleIn(AppScope::class)
 class SourceSessions internal constructor(
@@ -33,12 +35,15 @@ class SourceSessions internal constructor(
     constructor(settings: SettingsRepository, factory: SourceSessionGraph.Factory, @AppCoroutineScope appScope: CoroutineScope) :
         this(settings.credentials.map(SourceSession::of), factory, appScope)
 
-    // Only this flow's single collector touches the cache, so it needs no lock.
-    private val graphs = HashMap<SourceSession, SourceSessionGraph>()
+    // Only this flow's single collector touches it, so it needs no lock.
+    private var open: SourceSessionGraph? = null
 
     val current: SharedFlow<SourceSessionGraph> = sessions
         .distinctUntilChanged()
-        .map { session -> graphs.getOrPut(session) { factory.createSourceSessionGraph(session) } }
+        .map { session ->
+            open?.let { closeAndAwait(it) }
+            factory.createSourceSessionGraph(session).also { open = it }
+        }
         .shareIn(appScope, SharingStarted.Eagerly, replay = 1)
 
     /** The active session's graph right now, for one-shot calls. */
@@ -46,6 +51,11 @@ class SourceSessions internal constructor(
 
     /** The active session's graph if settings have loaded, for calls that can't suspend (routing a tapped link). */
     fun now(): SourceSessionGraph? = current.replayCache.lastOrNull()
+
+    private suspend fun closeAndAwait(graph: SourceSessionGraph) {
+        graph.close()
+        graph.coroutineScope.coroutineContext.job.join()
+    }
 
     /** [select]'s flow on the active session's graph, following switches, as a hot StateFlow. */
     @OptIn(ExperimentalCoroutinesApi::class)

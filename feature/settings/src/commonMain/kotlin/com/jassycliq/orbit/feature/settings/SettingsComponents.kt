@@ -35,6 +35,7 @@ import com.jassycliq.orbit.core.designsystem.components.SheetAction
 import com.jassycliq.orbit.core.designsystem.components.OrbitIconButton
 import com.jassycliq.orbit.core.designsystem.components.OrbitInputChip
 import com.jassycliq.orbit.core.designsystem.components.OrbitListItem
+import com.jassycliq.orbit.core.designsystem.components.OrbitLoadingIndicator
 import com.jassycliq.orbit.core.designsystem.components.OrbitSwitch
 import com.jassycliq.orbit.core.designsystem.components.OrbitTextField
 import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
@@ -174,6 +175,18 @@ fun NavigationRow(title: String, subtitle: String?, modifier: Modifier = Modifie
         headline = title,
         supporting = subtitle,
         trailing = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
+        modifier = modifier,
+        onClick = onClick,
+    )
+}
+
+/** A row that runs a check when tapped, with the loading indicator in place of a chevron while it runs. */
+@Composable
+fun UpdateCheckRow(title: String, subtitle: String, checking: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    OrbitListItem(
+        headline = title,
+        supporting = subtitle,
+        trailing = if (checking) ({ OrbitLoadingIndicator() }) else null,
         modifier = modifier,
         onClick = onClick,
     )

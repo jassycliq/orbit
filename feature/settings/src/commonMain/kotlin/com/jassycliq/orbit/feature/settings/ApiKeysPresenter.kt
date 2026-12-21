@@ -17,29 +17,21 @@ import com.slack.circuit.codegen.annotations.CircuitInject
 import com.slack.circuit.runtime.Navigator
 import com.slack.circuit.runtime.presenter.Presenter
 import dev.zacsweers.metro.AppScope
-import dev.zacsweers.metro.Assisted
-import dev.zacsweers.metro.AssistedFactory
-import dev.zacsweers.metro.AssistedInject
+import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
 import org.jetbrains.compose.resources.getString
 
-@AssistedInject
+@CircuitInject(ApiKeysScreen::class, AppScope::class)
+@Inject
 class ApiKeysPresenter(
-    @Assisted private val screen: ApiKeysScreen,
-    @Assisted private val navigator: Navigator,
+    private val screen: ApiKeysScreen,
+    private val navigator: Navigator,
     private val settings: SettingsRepository,
     private val scopes: PresenterScopes,
     @AppCoroutineScope private val appScope: CoroutineScope,
 ) : Presenter<ApiKeysState> {
-
-    @CircuitInject(ApiKeysScreen::class, AppScope::class)
-    @AssistedFactory
-    fun interface Factory {
-        fun create(screen: ApiKeysScreen, navigator: Navigator): ApiKeysPresenter
-    }
-
     @Composable
     override fun present(): ApiKeysState {
         var saved by remember { mutableStateOf<ApiCredentials?>(null) }

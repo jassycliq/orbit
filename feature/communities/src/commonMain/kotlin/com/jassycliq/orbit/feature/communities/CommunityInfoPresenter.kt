@@ -31,28 +31,20 @@ import com.slack.circuit.codegen.annotations.CircuitInject
 import com.slack.circuit.runtime.Navigator
 import com.slack.circuit.runtime.presenter.Presenter
 import dev.zacsweers.metro.AppScope
-import dev.zacsweers.metro.Assisted
-import dev.zacsweers.metro.AssistedFactory
-import dev.zacsweers.metro.AssistedInject
+import dev.zacsweers.metro.Inject
 import org.jetbrains.compose.resources.getString
 
 /** A community's Sidebar screen: about (with Subscribe/Favorite), rules and moderators, each loaded on its own. */
-@AssistedInject
+@CircuitInject(CommunityInfoScreen::class, AppScope::class)
+@Inject
 class CommunityInfoPresenter(
-    @Assisted private val screen: CommunityInfoScreen,
-    @Assisted private val navigator: Navigator,
+    private val screen: CommunityInfoScreen,
+    private val navigator: Navigator,
     private val source: ContentRepository,
     private val prefs: CommunityPrefsRepository,
     private val auth: AuthRepository,
     private val scopes: PresenterScopes,
 ) : Presenter<CommunityInfoState> {
-
-    @CircuitInject(CommunityInfoScreen::class, AppScope::class)
-    @AssistedFactory
-    fun interface Factory {
-        fun create(screen: CommunityInfoScreen, navigator: Navigator): CommunityInfoPresenter
-    }
-
     @Composable
     override fun present(): CommunityInfoState {
         val capabilities by source.capabilities.collectAsState()

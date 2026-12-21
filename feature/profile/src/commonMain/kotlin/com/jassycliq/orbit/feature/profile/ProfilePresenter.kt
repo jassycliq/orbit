@@ -56,17 +56,16 @@ import com.slack.circuit.foundation.onNavEvent
 import com.slack.circuit.runtime.Navigator
 import com.slack.circuit.runtime.presenter.Presenter
 import dev.zacsweers.metro.AppScope
-import dev.zacsweers.metro.Assisted
-import dev.zacsweers.metro.AssistedFactory
-import dev.zacsweers.metro.AssistedInject
+import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.flow.first
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
 
-@AssistedInject
+@CircuitInject(ProfileScreen::class, AppScope::class)
+@Inject
 class ProfilePresenter(
-    @Assisted private val screen: ProfileScreen,
-    @Assisted private val navigator: Navigator,
+    private val screen: ProfileScreen,
+    private val navigator: Navigator,
     private val source: ContentRepository,
     private val auth: AuthRepository,
     private val settings: SettingsRepository,
@@ -75,13 +74,6 @@ class ProfilePresenter(
     private val savedCategories: SavedCategoryRepository,
     private val scopes: PresenterScopes,
 ) : Presenter<ProfileState> {
-
-    @CircuitInject(ProfileScreen::class, AppScope::class)
-    @AssistedFactory
-    fun interface Factory {
-        fun create(screen: ProfileScreen, navigator: Navigator): ProfilePresenter
-    }
-
     @Composable
     override fun present(): ProfileState {
         val capabilities by source.capabilities.collectAsState()

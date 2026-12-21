@@ -40,29 +40,21 @@ import com.slack.circuit.codegen.annotations.CircuitInject
 import com.slack.circuit.runtime.Navigator
 import com.slack.circuit.runtime.presenter.Presenter
 import dev.zacsweers.metro.AppScope
-import dev.zacsweers.metro.Assisted
-import dev.zacsweers.metro.AssistedFactory
-import dev.zacsweers.metro.AssistedInject
+import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.Job
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 
-@AssistedInject
+@CircuitInject(ComposerScreen::class, AppScope::class)
+@Inject
 class ComposerPresenter(
-    @Assisted private val screen: ComposerScreen,
-    @Assisted private val navigator: Navigator,
+    private val screen: ComposerScreen,
+    private val navigator: Navigator,
     private val source: ContentRepository,
     private val submitLookups: SubmitRepository,
     private val uploader: ImageUploader,
     private val scopes: PresenterScopes,
 ) : Presenter<ComposerState> {
-
-    @CircuitInject(ComposerScreen::class, AppScope::class)
-    @AssistedFactory
-    fun interface Factory {
-        fun create(screen: ComposerScreen, navigator: Navigator): ComposerPresenter
-    }
-
     @Composable
     override fun present(): ComposerState {
         val mode = screen.mode
