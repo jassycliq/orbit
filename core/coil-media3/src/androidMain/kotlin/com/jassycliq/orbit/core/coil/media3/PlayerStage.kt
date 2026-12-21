@@ -1,0 +1,166 @@
+package com.jassycliq.orbit.core.coil.media3
+
+import android.content.Context
+import android.graphics.SurfaceTexture
+import android.view.Surface
+import android.view.TextureView
+import android.widget.FrameLayout
+import androidx.annotation.OptIn
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
+import androidx.media3.common.Tracks
+import androidx.media3.common.VideoSize
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.ui.compose.modifiers.resizeWithContentScale
+
+/**
+ * [player]'s picture, on one surface for as long as the stage lives. The player is given that surface once and never
+ * hears about views: when the picture moves, the surface leaves one TextureView and joins the next in the same step,
+ * so the decoder keeps going and no new "first frame" is needed.
+ *
+ * Main thread only. Whoever builds it calls [close] before releasing the player.
+ */
+@Stable
+class PlayerStage(private val player: Player) : VideoStage, AutoCloseable {
+    // Starts detached from any GL context, which is what TextureView.setSurfaceTexture takes.
+    private val texture = SurfaceTexture(false)
+    private val surface = Surface(texture)
+    private val places = ArrayList<StagePlace>()
+    private var closed = false
+
+    /** The place holding the picture: the one that joined last. */
+    internal var current by mutableStateOf<StagePlace?>(null)
+        private set
+
+    /** True once the surface has a frame of the player's current video. */
+    var hasFrame by mutableStateOf(false)
+        private set
+
+    private var videoSize by mutableStateOf(player.videoSize.toSquarePixels())
+
+    private val listener = object : Player.Listener {
+        override fun onRenderedFirstFrame() {
+            hasFrame = true
+        }
+
+        override fun onVideoSizeChanged(size: VideoSize) {
+            // Players report an unknown size as they stop; the last frame is still there at its own size.
+            size.toSquarePixels()?.let { videoSize = it }
+        }
+
+        // A loop keeps its last frame until the next; another video must not start behind this one's.
+        override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            if (reason != Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT) hasFrame = false
+        }
+
+        override fun onTracksChanged(tracks: Tracks) {
+            if (!tracks.isEmpty && !tracks.isTypeSelected(C.TRACK_TYPE_VIDEO)) hasFrame = false
+        }
+    }
+
+    init {
+        player.addListener(listener)
+        player.setVideoSurface(surface)
+    }
+
+    @OptIn(UnstableApi::class)
+    @Composable
+    override fun Content(modifier: Modifier, contentScale: ContentScale, onShowing: (Boolean) -> Unit) {
+        // Compose the view even without a frame, so the surface is in place when the first one comes.
+        val report by rememberUpdatedState(onShowing)
+        AndroidView(
+            factory = { context -> StagePlace(context) },
+            modifier = modifier.clipToBounds().resizeWithContentScale(contentScale, videoSize),
+            update = { place -> place.join(this) { report(it) } },
+            onRelease = { place -> place.leave() },
+        )
+        LaunchedEffect(this, current, hasFrame) { places.forEach { it.report(it === current && hasFrame) } }
+    }
+
+    /** Puts the picture in [place]; a place already in the list keeps its turn. */
+    internal fun join(place: StagePlace) {
+        if (closed || place in places) return
+        places += place
+        moveToLast()
+    }
+
+    internal fun leave(place: StagePlace) {
+        if (places.remove(place)) moveToLast()
+    }
+
+    private fun moveToLast() {
+        val next = places.lastOrNull()
+        if (next === current) return
+        // The old view has to let go first: a SurfaceTexture can only be in one.
+        current?.dropPicture()
+        next?.takePicture(texture)
+        current = next
+    }
+
+    override fun close() {
+        if (closed) return
+        closed = true
+        player.removeListener(listener)
+        player.clearVideoSurface(surface)
+        places.clear()
+        moveToLast()
+        surface.release()
+        texture.release()
+    }
+}
+
+/** One place a [PlayerStage]'s picture can be. Its TextureView exists only while the picture is here. */
+internal class StagePlace(context: Context) : FrameLayout(context) {
+    private var stage: PlayerStage? = null
+    private var onShowing: (Boolean) -> Unit = {}
+
+    fun join(stage: PlayerStage, onShowing: (Boolean) -> Unit) {
+        this.onShowing = onShowing
+        if (this.stage === stage) return
+        leave()
+        this.stage = stage
+        stage.join(this)
+    }
+
+    fun leave() {
+        stage?.leave(this)
+        stage = null
+    }
+
+    fun report(showing: Boolean) = onShowing(showing)
+
+    fun takePicture(texture: SurfaceTexture) {
+        val view = TextureView(context)
+        view.surfaceTextureListener = KeepSurface
+        view.setSurfaceTexture(texture)
+        addView(view, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+    }
+
+    /** Detaches the TextureView right away, which makes it let go of the surface. */
+    fun dropPicture() = removeAllViews()
+}
+
+/** The stage owns the surface, so a TextureView going away must not release it. */
+private object KeepSurface : TextureView.SurfaceTextureListener {
+    override fun onSurfaceTextureDestroyed(surface: SurfaceTexture): Boolean = false
+    override fun onSurfaceTextureAvailable(surface: SurfaceTexture, width: Int, height: Int) = Unit
+    override fun onSurfaceTextureSizeChanged(surface: SurfaceTexture, width: Int, height: Int) = Unit
+    override fun onSurfaceTextureUpdated(surface: SurfaceTexture) = Unit
+}
+
+/** The picture's shape with square pixels, or null while the player doesn't know it. */
+private fun VideoSize.toSquarePixels(): Size? =
+    if (width == 0 || height == 0) null else Size(width * pixelWidthHeightRatio, height.toFloat())
