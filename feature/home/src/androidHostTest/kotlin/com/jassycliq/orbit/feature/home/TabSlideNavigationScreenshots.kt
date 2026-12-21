@@ -178,7 +178,7 @@ class TabSlideNavigationScreenshots : ScreenshotTest() {
                         SharedElementTransitionLayout {
                             val stack = rememberSaveableNavStack(SettingsScreen)
                             navigator = rememberCircuitNavigator(stack, onRootPop = {}, enableBackHandler = false)
-                            val decoration = rememberTabNavDecoration()
+                            val decoration = rememberTabNavDecoration(stack)
                             NavigableCircuitContent(navigator = navigator, navStack = stack, decoration = decoration)
                         }
                     }

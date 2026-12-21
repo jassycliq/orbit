@@ -9,18 +9,18 @@ tags:
 ---
 - launchApp:
     clearState: true
-# Posts opens on the default feed (signed out without a key: an explanation), pushed over the subreddit list.
+# Posts opens on the default feed (signed out without a key: an explanation), with the subreddit list beside it.
 - extendedWaitUntil:
     visible: "Reddit needs an API key"
     timeout: 60000
-# Swipe right across the empty top of the feed: back to the subreddit list.
+# Swipe right across the empty top of the feed: the subreddit list slides in.
 - swipe:
     start: 15%, 30%
     end: 90%, 30%
     duration: 500
 - assertVisible: "No subscriptions yet"
 - assertNotVisible: "Reddit needs an API key"
-# Swipe left across the empty bottom of the list: forward to the feed again.
+# Swipe left across the empty bottom of the list: the list hides again.
 - swipe:
     start: 85%, 75%
     end: 10%, 75%

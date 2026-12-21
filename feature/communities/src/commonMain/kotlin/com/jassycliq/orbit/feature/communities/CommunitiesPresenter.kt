@@ -36,7 +36,6 @@ import com.slack.circuit.runtime.Navigator
 import com.slack.circuit.runtime.presenter.Presenter
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
-import kotlinx.coroutines.flow.first
 import org.jetbrains.compose.resources.getString
 
 @CircuitInject(CommunitiesScreen::class, AppScope::class)
@@ -69,17 +68,6 @@ class CommunitiesPresenter(
         var reloadKey by rememberRetained { mutableIntStateOf(0) }
         val scope = scopes.rememberScope { message = it.userMessage() }
         val signedIn = accounts.active != null
-
-        // Apollo pushes the default feed over this list at launch. Saved with the tab, so coming back to the
-        // list (back, or re-tapping the tab) leaves it showing.
-        var launched by rememberSaveable { mutableStateOf(false) }
-        scope.LaunchedEffect(Unit) {
-            if (!launched) {
-                launched = true
-                val feed = prefs.defaultFeed.first()
-                navigator.goTo(FeedScreen(feed.community, feed.title))
-            }
-        }
 
         scope.LaunchedRetainedEffect(
             accounts.active,
@@ -126,7 +114,9 @@ class CommunitiesPresenter(
         ) { event ->
             when (event) {
                 is CommunitiesEvent.QueryChanged -> query = event.query
-                is CommunitiesEvent.Open -> navigator.goTo(FeedScreen(event.feed, event.title))
+                // The default feed is the tab's root already: go to it instead of opening a second one.
+                is CommunitiesEvent.Open ->
+                    navigator.goTo(if (event.feed == defaultFeed.community) FeedScreen(isDefaultFeed = true) else FeedScreen(event.feed, event.title))
                 CommunitiesEvent.GoToQuery -> FeedTarget.normalize(query)?.let { navigator.goTo(FeedScreen(it)) }
                 is CommunitiesEvent.OpenAbout -> navigator.goTo(CommunityInfoScreen(event.name))
                 is CommunitiesEvent.SetFavorite -> scope.launch { prefs.setFavorite(event.name, event.favorite) }

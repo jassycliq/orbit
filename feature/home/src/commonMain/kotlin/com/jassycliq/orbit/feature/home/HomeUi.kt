@@ -60,7 +60,8 @@ import org.jetbrains.compose.resources.stringResource
  * Tab shell. Material 3 Expressive navigation suite: a short bottom bar on phones, a navigation rail on
  * tablets/unfolded foldables/desktop. Each tab keeps its own back stack (and saveable state) while you switch
  * tabs; back pops the selected tab's stack, back on another tab's first screen goes to Posts, and back on
- * Posts' first screen leaves the app. Within a tab, full-width swipes go back and forward
+ * Posts' first screen, the default feed, leaves the app. The subreddit list is a page beside that feed
+ * ([TabStack]): swipe right on the feed to show it, left to hide it. Within a tab, full-width swipes go back and forward
  * ([rememberTabNavDecoration]); sliding along the tab bar switches tabs.
  */
 @CircuitInject(HomeScreen::class, AppScope::class)
@@ -83,12 +84,12 @@ fun HomeUi(state: HomeState, modifier: Modifier = Modifier) {
     OrbitBackHandler(enabled = tab != HomeTab.Posts && stack.isAtRoot) { state.eventSink(HomeEvent.TabRootBack) }
     // One scroll-to-top target per tab: re-tapping the tab at its first screen, or tapping the top bar, scrolls.
     val scrollHosts = remember { HomeTab.entries.associateWith { ScrollToTopHost() } }
-    val decoration = rememberTabNavDecoration()
+    val decoration = rememberTabNavDecoration(stack)
     // Hardware keyboard: what the tab's screen doesn't take. Back and forward move through the tab's stack like
     // the swipes (back keeps the screen as forward history), Ctrl+1–5 pick a tab, Ctrl+K opens the Jump Bar.
     KeyCommandHandler { command ->
         when (command) {
-            KeyCommand.Back -> !stack.isAtRoot && navigator.backward()
+            KeyCommand.Back -> navigator.backward()
             KeyCommand.Forward -> navigator.forward()
             KeyCommand.JumpBar -> true.also { state.eventSink(HomeEvent.OpenFeedSwitcher) }
             KeyCommand.ScrollToTop -> scrollHosts.getValue(tab).scrollToTop()
