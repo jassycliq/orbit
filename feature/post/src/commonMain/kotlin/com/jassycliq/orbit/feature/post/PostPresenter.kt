@@ -7,11 +7,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import com.jassycliq.orbit.core.designsystem.resources.error_generic
+import com.jassycliq.orbit.core.coroutines.PresenterScopes
+import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
 import com.jassycliq.orbit.core.designsystem.resources.toast_reply_posted
+import com.jassycliq.orbit.core.designsystem.userMessage
 import com.jassycliq.orbit.core.model.AuthState
 import com.jassycliq.orbit.core.model.CommentMarks
 import com.jassycliq.orbit.core.model.CommentNode
@@ -53,10 +54,7 @@ import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
 import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
-import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
 
 @AssistedInject
 class PostPresenter(
@@ -68,6 +66,7 @@ class PostPresenter(
     private val visits: PostVisitRepository,
     private val readHistory: ReadHistoryRepository,
     private val savedCategories: SavedCategoryRepository,
+    private val scopes: PresenterScopes,
 ) : Presenter<PostState> {
 
     @CircuitInject(PostScreen::class, AppScope::class)
@@ -80,7 +79,6 @@ class PostPresenter(
     @Composable
     override fun present(): PostState {
         val capabilities by source.capabilities.collectAsState()
-        val scope = rememberCoroutineScope()
         var sort by rememberSaveable { mutableStateOf(CommentSort.Confidence) }
         val categories by savedCategories.categories.collectAsState(emptyList())
         val categoryOf by savedCategories.assignments.collectAsState(emptyMap())
@@ -104,6 +102,7 @@ class PostPresenter(
         var loadingMore by remember { mutableStateOf(emptySet<String>()) }
         var error by remember { mutableStateOf<String?>(null) }
         var message by remember { mutableStateOf<String?>(null) }
+        val scope = scopes.rememberScope { message = it.userMessage() }
         var externalUrl by remember { mutableStateOf<String?>(null) }
         val authState by auth.authState.collectAsState()
         val username = (authState as? AuthState.SignedIn)?.username
@@ -115,37 +114,44 @@ class PostPresenter(
         // The context view doesn't count as a visit, so opening the full thread afterwards still highlights.
         var previousVisit by rememberRetained { mutableStateOf<Long?>(null) }
         var visitRecorded by rememberRetained { mutableStateOf(false) }
-        LaunchedEffect(Unit) {
+        // Without a stored visit nothing is highlighted, which is also what a failed lookup should show.
+        scope.LaunchedEffect(Unit, onError = { visitRecorded = true }) {
             if (visitRecorded || isContextView) return@LaunchedEffect
-            previousVisit = runCatching { visits.recordVisit(screen.postId, Clock.System.now().epochSeconds) }.getOrNull()
+            previousVisit = visits.recordVisit(screen.postId, Clock.System.now().epochSeconds)
             visitRecorded = true
         }
 
-        // Opening a post's comments counts as reading it (feeds Recently Read and, later, read dimming).
-        LaunchedEffect(screen.postId) {
-            runCatching { readHistory.markRead(screen.postId) }
+        // Opening a post's comments counts as reading it (feeds Recently Read and, later, read dimming). Read
+        // history is a nicety, so a failed write stays quiet.
+        scope.LaunchedEffect(screen.postId, onError = {}) {
+            readHistory.markRead(screen.postId)
         }
 
-        LaunchedEffect(sort, reloadKey, anchor) {
+        fun loaded() {
+            loading = false
+            refreshing = false
+            loadingParents = false
+        }
+
+        scope.LaunchedEffect(
+            sort,
+            reloadKey,
+            anchor,
+            onError = {
+                error = it.userMessage(Res.string.post_load_failed)
+                loaded()
+            },
+        ) {
             val key = LoadKey(sort, reloadKey, anchor)
             if (loadedKey == key) return@LaunchedEffect
-            try {
-                val at = anchor
-                val result = source.postWithComments(screen.postId, sort, at?.commentId, at?.context ?: 0)
-                post = result.post
-                tree = result.comments
-                hasMoreParents = result.hasMoreParents
-                loadedKey = key
-                error = null
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                error = e.message ?: getString(Res.string.post_load_failed)
-            } finally {
-                loading = false
-                refreshing = false
-                loadingParents = false
-            }
+            val at = anchor
+            val result = source.postWithComments(screen.postId, sort, at?.commentId, at?.context ?: 0)
+            post = result.post
+            tree = result.comments
+            hasMoreParents = result.hasMoreParents
+            loadedKey = key
+            error = null
+            loaded()
         }
 
         // Apollo's auto-collapse settings apply once, when the full thread first loads.
@@ -200,16 +206,12 @@ class PostPresenter(
         }
 
         fun guarded(rollback: () -> Unit, block: suspend () -> Unit) {
-            scope.launch {
-                try {
-                    block()
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
+            scope.launch(
+                onError = {
                     rollback()
-                    message = e.message ?: getString(DsRes.string.error_generic)
-                }
-            }
+                    message = it.userMessage()
+                },
+            ) { block() }
         }
 
         val cs = commentSettings ?: CommentSettings()
@@ -272,17 +274,15 @@ class PostPresenter(
                 is PostEvent.LoadMore -> {
                     val more = event.more
                     loadingMore = loadingMore + more.id
-                    scope.launch {
-                        try {
-                            val loaded = source.moreComments(screen.postId, more, sort)
-                            tree = CommentTree.replaceMore(tree, more.id, loaded)
-                        } catch (e: CancellationException) {
-                            throw e
-                        } catch (e: Exception) {
-                            message = e.message ?: getString(Res.string.post_load_more_failed)
-                        } finally {
+                    scope.launch(
+                        onError = {
+                            message = it.userMessage(Res.string.post_load_more_failed)
                             loadingMore = loadingMore - more.id
-                        }
+                        },
+                    ) {
+                        val loaded = source.moreComments(screen.postId, more, sort)
+                        tree = CommentTree.replaceMore(tree, more.id, loaded)
+                        loadingMore = loadingMore - more.id
                     }
                 }
                 is PostEvent.VotePost -> post?.let { before ->

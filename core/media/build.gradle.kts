@@ -10,6 +10,7 @@ plugins {
 kotlin {
     sourceSets.commonMain.dependencies {
         implementation(project(":core:model"))
+        implementation(project(":core:coroutines"))
         implementation(libs.kotlinx.coroutinesCore)
     }
     sourceSets.androidMain.dependencies {

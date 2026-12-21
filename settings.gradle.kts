@@ -42,6 +42,7 @@ include(":core:model")
 include(":core:designsystem")
 include(":core:navigation")
 include(":core:media")
+include(":core:coroutines")
 include(":core:screenshots")
 
 include(":data:platform")

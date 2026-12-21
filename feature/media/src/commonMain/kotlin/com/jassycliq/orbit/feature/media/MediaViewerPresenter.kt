@@ -1,15 +1,16 @@
 package com.jassycliq.orbit.feature.media
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import com.jassycliq.orbit.core.coroutines.PresenterScopes
+import com.jassycliq.orbit.core.coroutines.runSuspendCatching
 import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
 import com.jassycliq.orbit.core.designsystem.resources.toast_saved
+import com.jassycliq.orbit.core.designsystem.userMessage
 import com.jassycliq.orbit.core.media.MediaSaver
 import com.jassycliq.orbit.core.media.SaveKind
 import com.jassycliq.orbit.core.media.SaveRequest
@@ -38,8 +39,6 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 
@@ -48,6 +47,7 @@ class MediaViewerPresenter(
     @Assisted private val screen: MediaViewerScreen,
     @Assisted private val navigator: Navigator,
     private val resolver: MediaResolver,
+    private val scopes: PresenterScopes,
 ) : Presenter<MediaViewerState> {
 
     @CircuitInject(MediaViewerScreen::class, AppScope::class)
@@ -58,27 +58,28 @@ class MediaViewerPresenter(
 
     @Composable
     override fun present(): MediaViewerState {
-        val scope = rememberCoroutineScope()
         val saver = rememberMediaSaver()
         var saving by remember { mutableStateOf(false) }
         var message by remember { mutableStateOf<String?>(null) }
+        val scope = scopes.rememberScope {
+            message = it.userMessage()
+            saving = false
+        }
         var items by rememberRetained { mutableStateOf(screen.items) }
         var hostedFailure by rememberRetained { mutableStateOf<MediaFailure?>(null) }
         var hostedAttempt by rememberRetained { mutableIntStateOf(0) }
         val hosted = screen.hosted
         // Apollo shows Imgur albums, RedGIFs and Streamable natively: look the files up on the host.
-        LaunchedEffect(hosted, hostedAttempt) {
+        scope.LaunchedEffect(
+            hosted,
+            hostedAttempt,
+            onError = { error ->
+                hosted?.let { hostedFailure = (error as? MediaResolveException)?.failure ?: MediaFailure(MediaError.Failed, it.host) }
+            },
+        ) {
             if (hosted == null || items.isNotEmpty()) return@LaunchedEffect
             hostedFailure = null
-            try {
-                items = resolver.resolve(HostedMedia(hosted.host, hosted.id)).map { it.toMediaItem() }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: MediaResolveException) {
-                hostedFailure = e.failure
-            } catch (e: Exception) {
-                hostedFailure = MediaFailure(MediaError.Failed, hosted.host)
-            }
+            items = resolver.resolve(HostedMedia(hosted.host, hosted.id)).map { it.toMediaItem() }
         }
 
         return MediaViewerState(
@@ -118,14 +119,9 @@ private suspend fun saveAll(saver: MediaSaver, items: List<MediaItem>): String {
     var lastError: String? = null
     var saved = 0
     for (item in items) {
-        try {
-            saver.save(item.toSaveRequest())
-            saved++
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            lastError = e.message
-        }
+        runSuspendCatching { saver.save(item.toSaveRequest()) }
+            .onSuccess { saved++ }
+            .onFailure { lastError = it.message }
     }
     return when {
         saved == items.size -> getString(DsRes.string.toast_saved)

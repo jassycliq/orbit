@@ -8,12 +8,13 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import com.jassycliq.orbit.core.coroutines.PresenterScopes
 import com.jassycliq.orbit.core.designsystem.components.labelRes
-import com.jassycliq.orbit.core.designsystem.resources.error_generic
+import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
 import com.jassycliq.orbit.core.designsystem.resources.error_load_more
+import com.jassycliq.orbit.core.designsystem.userMessage
 import com.jassycliq.orbit.core.model.ContentRef
 import com.jassycliq.orbit.core.model.Friend
 import com.jassycliq.orbit.core.model.Page
@@ -58,12 +59,9 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
-import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
 
 @AssistedInject
 class ProfilePresenter(
@@ -75,6 +73,7 @@ class ProfilePresenter(
     private val inbox: InboxRepository,
     private val readHistory: ReadHistoryRepository,
     private val savedCategories: SavedCategoryRepository,
+    private val scopes: PresenterScopes,
 ) : Presenter<ProfileState> {
 
     @CircuitInject(ProfileScreen::class, AppScope::class)
@@ -86,7 +85,6 @@ class ProfilePresenter(
     @Composable
     override fun present(): ProfileState {
         val capabilities by source.capabilities.collectAsState()
-        val scope = rememberCoroutineScope()
         val appearance by settings.appearance.collectAsState(AppearanceSettings())
         val accounts by auth.accounts.collectAsState()
         val activeAccount = accounts.active
@@ -110,6 +108,7 @@ class ProfilePresenter(
         var appending by remember { mutableStateOf(false) }
         var error by remember { mutableStateOf<String?>(null) }
         var message by remember { mutableStateOf<String?>(null) }
+        val scope = scopes.rememberScope { message = it.userMessage() }
         var selected by rememberSaveable { mutableStateOf<String?>(null) }
         // Set when the pane shows a comment's thread (Apollo's isolated context view) instead of the whole post.
         var selectedComment by rememberSaveable { mutableStateOf<String?>(null) }
@@ -121,14 +120,9 @@ class ProfilePresenter(
         val overrides = remember { mutableStateMapOf<ContentRef, ProfileItem>() }
         val removed = remember { mutableStateMapOf<ContentRef, Boolean>() }
 
-        LaunchedEffect(screen.username, reloadKey, activeAccount) {
-            profile = try {
-                source.user(screen.username)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                null
-            }
+        // No header is fine (deleted or suspended users): the listing below says what went wrong.
+        scope.LaunchedEffect(screen.username, reloadKey, activeAccount, onError = { profile = null }) {
+            profile = source.user(screen.username)
         }
 
         // One page of the current section. Recently Read pages through the on-device history (the cursor is an
@@ -141,51 +135,54 @@ class ProfilePresenter(
             else -> source.userListing(screen.username, section, sort, timeRange, after = cursor)
         }
 
-        LaunchedEffect(section, sort, timeRange, reloadKey, activeAccount) {
+        scope.LaunchedEffect(
+            section,
+            sort,
+            timeRange,
+            reloadKey,
+            activeAccount,
+            onError = {
+                items = emptyList()
+                error = it.message?.takeIf(String::isNotBlank)
+                    ?: getString(Res.string.profile_load_failed, getString(section.labelRes).lowercase())
+                loading = false
+                refreshing = false
+            },
+        ) {
             error = null
-            try {
-                if (section == ProfileSection.Friends) {
-                    friends = source.friends()
-                    items = emptyList()
-                    after = null
-                    endReached = true
-                    return@LaunchedEffect
-                }
+            if (section == ProfileSection.Friends) {
+                friends = source.friends()
+                items = emptyList()
+                after = null
+                endReached = true
+            } else {
                 val page = fetch(cursor = null)
                 items = page.items
                 after = page.after
                 endReached = page.after == null
                 overrides.clear()
                 removed.clear()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                items = emptyList()
-                error = e.message ?: getString(Res.string.profile_load_failed, getString(section.labelRes).lowercase())
-            } finally {
-                loading = false
-                refreshing = false
             }
+            loading = false
+            refreshing = false
         }
 
         fun loadMore() {
             val cursor = after ?: return
             if (appending || endReached) return
             appending = true
-            scope.launch {
-                try {
-                    val page = fetch(cursor)
-                    val known = items.mapTo(HashSet()) { it.ref }
-                    items = items + page.items.filter { it.ref !in known }
-                    after = page.after
-                    endReached = page.after == null
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    message = e.message ?: getString(DsRes.string.error_load_more)
-                } finally {
+            scope.launch(
+                onError = {
+                    message = it.userMessage(DsRes.string.error_load_more)
                     appending = false
-                }
+                },
+            ) {
+                val page = fetch(cursor)
+                val known = items.mapTo(HashSet()) { it.ref }
+                items = items + page.items.filter { it.ref !in known }
+                after = page.after
+                endReached = page.after == null
+                appending = false
             }
         }
 
@@ -195,29 +192,17 @@ class ProfilePresenter(
             val before = current(item)
             val updated = change(before)
             overrides[item.ref] = updated
-            scope.launch {
-                try {
-                    call(updated)
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
+            scope.launch(
+                onError = {
                     overrides[item.ref] = before
                     removed.remove(item.ref)
-                    message = e.message ?: getString(DsRes.string.error_generic)
-                }
-            }
+                    message = it.userMessage()
+                },
+            ) { call(updated) }
         }
 
         fun launchAction(failure: StringResource, block: suspend () -> Unit) {
-            scope.launch {
-                try {
-                    block()
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    message = e.message ?: getString(failure)
-                }
-            }
+            scope.launch(onError = { message = it.userMessage(failure) }) { block() }
         }
 
         /** Optimistically flips a relationship on the header's profile, reverting if Reddit refuses. [success] may use the username as %1$s. */
@@ -225,16 +210,14 @@ class ProfilePresenter(
             val before = profile ?: return
             val updated = change(before)
             profile = updated
-            scope.launch {
-                try {
-                    call(updated)
-                    message = getString(success, screen.username)
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
+            scope.launch(
+                onError = {
                     profile = before
-                    message = e.message ?: getString(DsRes.string.error_generic)
-                }
+                    message = it.userMessage()
+                },
+            ) {
+                call(updated)
+                message = getString(success, screen.username)
             }
         }
 
@@ -374,17 +357,15 @@ class ProfilePresenter(
                 ProfileEvent.ComposeMessage -> dialog = ProfileDialog.Message()
                 is ProfileEvent.SendMessage -> {
                     dialog = ProfileDialog.Message(sending = true)
-                    scope.launch {
-                        try {
-                            inbox.sendMessage(screen.username, event.subject.trim(), event.text)
-                            dialog = null
-                            message = getString(Res.string.profile_message_sent)
-                        } catch (e: CancellationException) {
-                            throw e
-                        } catch (e: Exception) {
+                    scope.launch(
+                        onError = {
                             dialog = ProfileDialog.Message(sending = false)
-                            message = e.message ?: getString(Res.string.profile_message_failed)
-                        }
+                            message = it.userMessage(Res.string.profile_message_failed)
+                        },
+                    ) {
+                        inbox.sendMessage(screen.username, event.subject.trim(), event.text)
+                        dialog = null
+                        message = getString(Res.string.profile_message_sent)
                     }
                 }
                 ProfileEvent.DismissDialog -> if ((dialog as? ProfileDialog.Message)?.sending != true) dialog = null
@@ -392,16 +373,14 @@ class ProfilePresenter(
                 is ProfileEvent.RemoveFriend -> {
                     val before = friends
                     friends = friends.filterNot { it.name == event.username }
-                    scope.launch {
-                        try {
-                            source.setFriend(event.username, false)
-                            message = getString(Res.string.profile_friend_removed_named, event.username)
-                        } catch (e: CancellationException) {
-                            throw e
-                        } catch (e: Exception) {
+                    scope.launch(
+                        onError = {
                             friends = before
-                            message = e.message ?: getString(Res.string.profile_remove_friend_failed)
-                        }
+                            message = it.userMessage(Res.string.profile_remove_friend_failed)
+                        },
+                    ) {
+                        source.setFriend(event.username, false)
+                        message = getString(Res.string.profile_friend_removed_named, event.username)
                     }
                 }
                 is ProfileEvent.PickCategory -> dialog = ProfileDialog.CategoryPicker(event.key)

@@ -15,6 +15,7 @@ kotlin {
         implementation(project(":core:model"))
         implementation(project(":core:designsystem"))
         implementation(project(":core:navigation"))
+        implementation(project(":core:coroutines"))
         implementation(libs.findLibrary("kotlinx-coroutinesCore").get())
         implementation(libs.findLibrary("material3-adaptive").get())
         implementation(libs.findLibrary("material3-adaptive-layout").get())
