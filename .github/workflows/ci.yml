@@ -41,6 +41,22 @@ jobs:
       - name: Android debug APK
         run: ./gradlew :androidApp:assembleDebug
 
+      # Launch the APK in apksim (droidsim, the in-process simulator in Google's `android` CLI: no emulator,
+      # no KVM) for 20 seconds. Exit 124 = still running at the timeout; 1 = crash, 3 = ANR.
+      - name: Launch smoke test (apksim)
+        env:
+          ANDROID_CLI_APKSIM: '1'
+        run: |
+          curl -fsSL -o /tmp/clt.zip https://dl.google.com/android/repository/commandlinetools-linux-17093898_latest.zip
+          unzip -q -o /tmp/clt.zip -d /tmp/clt
+          set +e
+          /tmp/clt/cmdline-tools/bin/android --sdk="$ANDROID_HOME" --no-metrics apksim -- \
+            androidApp/build/outputs/apk/debug/androidApp-debug.apk --headless --fresh --timeout 20 > apksim.log 2>&1
+          code=$?
+          set -e
+          grep -E "AndroidRuntime|ComposeInternal|FATAL" -A20 apksim.log | head -80 || true
+          if [ "$code" != "124" ]; then echo "apksim exited $code (1 = crash, 3 = ANR)"; exit 1; fi
+
       - name: Desktop compile
         run: ./gradlew :desktopApp:compileKotlin
 
@@ -61,7 +77,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: test-reports
-          path: '**/build/reports/tests/'
+          path: |
+            **/build/reports/tests/
+            apksim.log
           retention-days: 7
 
       # The new rendering of each changed screen (*_actual.png) and a side-by-side diff (*_compare.png).

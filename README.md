@@ -52,6 +52,8 @@ CI builds the debug APK on every push; grab it from the workflow run's artifacts
 ./gradlew :screenshot-tests:recordRoborazziDebug   # accept a UI change: rewrite the goldens, then commit them
 maestro test .maestro                              # e2e flows on a running emulator/phone with the debug APK
 maestro test .maestro --exclude-tags=network       # what CI runs (reddit.com blocks most CI IPs)
+ANDROID_CLI_APKSIM=1 android apksim -- androidApp/build/outputs/apk/debug/androidApp-debug.apk --headless --fresh --timeout 20
+                                                   # launch smoke test in apksim (no emulator); exit 124 = no crash
 ```
 
 Screenshot tests build a screen's `<Name>Ui` from a hand-made State (see `Fixtures.kt`), so add one per new
