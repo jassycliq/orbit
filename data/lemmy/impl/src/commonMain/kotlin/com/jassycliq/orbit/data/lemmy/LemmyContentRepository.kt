@@ -175,6 +175,14 @@ internal class LemmyContentRepository(
         }
     }
 
+    override suspend fun report(target: ContentRef, reason: String) {
+        when (target) {
+            is ContentRef.Post -> api.write("/post/report", buildJsonObject { put("post_id", target.lemmyId); put("reason", reason) })
+            is ContentRef.Comment -> api.write("/comment/report", buildJsonObject { put("comment_id", target.lemmyId); put("reason", reason) })
+            is ContentRef.Message -> api.write("/private_message/report", buildJsonObject { put("private_message_id", target.lemmyId); put("reason", reason) })
+        }
+    }
+
     override suspend fun setHidden(target: ContentRef.Post, hidden: Boolean) = hide(listOf(target), hidden)
 
     override suspend fun hideAll(targets: List<ContentRef.Post>) = targets.chunked(HIDE_BATCH).forEach { hide(it, hidden = true) }
