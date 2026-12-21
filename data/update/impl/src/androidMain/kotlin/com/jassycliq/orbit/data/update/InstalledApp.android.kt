@@ -32,8 +32,10 @@ internal class AndroidInstalledApp(
 ) : InstalledApp {
 
     // Debug builds are signed with a per-machine debug key, so a release APK could never install over them.
-    override val versionCode: Long? = app.packageManager.getPackageInfo(app.packageName, 0).longVersionCode
-        .takeIf { app.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE == 0 }
+    private val selfUpdates = app.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE == 0
+    private val packageInfo = app.packageManager.getPackageInfo(app.packageName, 0)
+    override val versionCode: Long? = packageInfo.longVersionCode.takeIf { selfUpdates }
+    override val versionName: String? = packageInfo.versionName.takeIf { selfUpdates }
 
     private val statusAction = "${app.packageName}.UPDATE_INSTALL_STATUS" // not-ui-text: broadcast action
     private val statusReceiver by lazy {
