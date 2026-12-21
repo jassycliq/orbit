@@ -31,7 +31,8 @@ fun OrbitAlertDialog(
         onDismissRequest = onDismiss,
         modifier = modifier,
         title = { Text(title) },
-        text = content ?: message?.let { { Text(it) } },
+        // Its own window, like a sheet: nothing in it takes part in shared element flights.
+        text = (content ?: message?.let { { Text(it) } })?.let { text -> { NoSharedElements(content = text) } },
         confirmButton = {
             OrbitTextButton(
                 onClick = onConfirm,

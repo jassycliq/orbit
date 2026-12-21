@@ -83,6 +83,8 @@ object DesignSystemWrappers {
         put("$m3.pulltorefresh.PullToRefreshBox", "OrbitPullToRefresh")
         put("$m3.pulltorefresh.PullToRefreshDefaults", "OrbitPullToRefresh")
         put("$m3.pulltorefresh.rememberPullToRefreshState", "OrbitPullToRefresh")
+        // Shared element host: keeps flights out of sheets, dialogs and popups (SharedElements.kt).
+        put("com.slack.circuit.sharedelements.SharedElementTransitionLayout", "OrbitSharedElementLayout")
         // A star import would hide every name above from this check.
         put("$m3.*", "explicit imports")
         put("$m3.pulltorefresh.*", "OrbitPullToRefresh")
