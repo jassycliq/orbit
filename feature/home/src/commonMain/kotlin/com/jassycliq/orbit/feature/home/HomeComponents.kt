@@ -20,7 +20,6 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import com.jassycliq.orbit.core.navigation.LocalNavigationGestures
 import com.slack.circuit.foundation.NavDecoration
-import com.slack.circuit.runtime.navigation.isAtRoot
 import kotlin.math.abs
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -31,7 +30,6 @@ import com.jassycliq.orbit.core.navigation.FullWindowScreen
 import com.jassycliq.orbit.feature.communities.screen.CommunitySwitcherScreen
 import com.slack.circuit.foundation.CircuitContent
 import com.slack.circuit.foundation.NavEvent
-import com.slack.circuit.foundation.navstack.rememberSaveableNavStack
 import com.slack.circuit.foundation.rememberCircuitNavigator
 import com.slack.circuit.runtime.Navigator
 import com.slack.circuit.runtime.navigation.NavStack
@@ -39,8 +37,8 @@ import com.slack.circuit.runtime.screen.Screen
 
 /** One saveable back stack per tab, each rooted at its tab's screen, kept while you switch tabs. */
 @Composable
-internal fun rememberTabStacks(): Map<HomeTab, NavStack<out NavStack.Record>> =
-    HomeTab.entries.associateWith { tab -> key(tab, block = { rememberSaveableNavStack(root = tab.screen) }) }
+internal fun rememberTabStacks(): Map<HomeTab, TabStack> =
+    HomeTab.entries.associateWith { tab -> key(tab, block = { rememberTabStack(tab) }) }
 
 /**
  * The navigator for one tab's [stack]. Screens push onto the tab; [FullWindowScreen]s go to [openFullWindow]
@@ -66,23 +64,16 @@ internal fun rememberTabNavigator(
 }
 
 /**
- * Apollo: tapping the tab you're on goes back to that tab's first screen. The stack can hold forward screens
- * (swiped back from) above the current one; popping drops them too.
- */
-internal fun NavStack<out NavStack.Record>.popToRoot() {
-    while (!isAtRoot) pop()
-}
-
-/**
  * How a tab's screens move: Apollo's full-width pans. Swipe right anywhere to go back, and left to go forward
  * to the screen you just swiped away from (kept until you open something new). A drag that a row's swipe
  * actions or a horizontal list takes stays theirs, and a direction with nowhere to go is left alone. Off with
  * "Disable Navigation Gestures" and while the keyboard is up (text fields need horizontal drags); system back
- * and predictive back drive the same slide either way.
+ * and predictive back drive the same slide either way, except on the tab's own root ([stack]'s): back leaves
+ * the tab there, even with a side page to swipe to.
  */
 @Composable
-internal fun rememberTabNavDecoration(): NavDecoration = remember {
-    TabSlideNavDecoration(swipeEnabled = { LocalNavigationGestures.current && WindowInsets.ime.getBottom(LocalDensity.current) == 0 })
+internal fun rememberTabNavDecoration(stack: NavStack<out NavStack.Record>): NavDecoration = remember(stack) {
+    TabSlideNavDecoration(rootKey = { stack.rootRecord?.key }, swipeEnabled = { LocalNavigationGestures.current && WindowInsets.ime.getBottom(LocalDensity.current) == 0 })
 }
 
 /**

@@ -5,6 +5,7 @@ package com.jassycliq.orbit.feature.feed
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -50,11 +51,13 @@ import com.jassycliq.orbit.core.model.missingSourceRequirement
 import com.jassycliq.orbit.data.auth.AuthRepository
 import com.jassycliq.orbit.data.settings.AppearanceSettings
 import com.jassycliq.orbit.data.settings.CommunityPrefsRepository
+import com.jassycliq.orbit.data.settings.DefaultFeed
 import com.jassycliq.orbit.data.settings.FeedSettings
 import com.jassycliq.orbit.data.settings.ReadHistoryRepository
 import com.jassycliq.orbit.data.settings.SavedCategoryRepository
 import com.jassycliq.orbit.data.settings.SettingsRepository
 import com.jassycliq.orbit.data.source.ContentRepository
+import com.jassycliq.orbit.feature.communities.screen.CommunitiesScreen
 import com.jassycliq.orbit.feature.communities.screen.CommunityInfoScreen
 import com.jassycliq.orbit.feature.composer.screen.ComposerScreen
 import com.jassycliq.orbit.feature.feed.resources.Res
@@ -115,6 +118,16 @@ class FeedPresenter(
 ) : Presenter<FeedState> {
     @Composable
     override fun present(): FeedState {
+        if (!screen.isDefaultFeed) return present(remember { DefaultFeed(screen.subreddit, screen.title) })
+        // The Posts tab's root. Null until read; a new default (or source) starts a fresh feed.
+        val feed by communityPrefs.defaultFeed.collectAsRetainedState(null)
+        return key(feed?.community, block = { present(feed) })
+    }
+
+    /** The screen's state on [feed]; null while the default feed is still being read, which loads nothing yet. */
+    @Composable
+    private fun present(feed: DefaultFeed?): FeedState {
+        val feedSpec = feed?.community
         val capabilities by source.capabilities.collectAsState()
         val savedAppearance by settings.appearance.collectAsRetainedState(AppearanceSettings())
         // Null until read: the feed's first sort depends on them, and loading with a placeholder would load twice.
@@ -133,10 +146,10 @@ class FeedPresenter(
         // Switching accounts reloads from page 1 (subscriptions, votes and hidden posts are per account).
         val accounts by auth.accounts.collectAsState()
         val activeAccount = accounts.active
-        val feedKey = FeedSettings.feedKey(screen.subreddit)
+        val feedKey = FeedSettings.feedKey(feedSpec)
         // The sort the feed opens on (remembered for this feed, else the default posts sort), fixed once settings are
         // read; a sort picked here replaces it.
-        val sortsReady = loadedFeedSettings != null && rememberedSorts != null
+        val sortsReady = feed != null && loadedFeedSettings != null && rememberedSorts != null
         val openingSort by rememberRetained(sortsReady) {
             val remembered = rememberedSorts?.get(feedKey)?.takeIf { feedSettings.rememberSubredditSort }
             mutableStateOf(if (sortsReady) FeedSortChoice.initial(remembered, feedSettings.defaultSort, capabilities.feedSorts) else null)
@@ -181,8 +194,8 @@ class FeedPresenter(
         // too, so they stay gone after a reload.
         var hiddenIds by rememberRetained { mutableStateOf(emptySet<String>()) }
         val signedIn = activeAccount != null
-        val singleCommunity = FeedTarget.singleCommunity(screen.subreddit)
-        val isAggregate = FeedTarget.isAggregate(screen.subreddit)
+        val singleCommunity = FeedTarget.singleCommunity(feedSpec)
+        val isAggregate = FeedTarget.isAggregate(feedSpec)
         val favorites by communityPrefs.favorites.collectAsRetainedState(emptyList())
         var community by rememberRetained { mutableStateOf<CommunityInfo?>(null) }
         var subscribing by remember { mutableStateOf(false) } // presenter-state-ok: in flight, cancelled with the screen
@@ -239,14 +252,14 @@ class FeedPresenter(
         // Home on Lemmy and PieFed lists only your subscriptions, so a new account's Home is empty (Reddit fills
         // an empty front page itself). With no subscriptions Home shows All instead, and says so.
         var homeShowsAll by rememberRetained { mutableStateOf(false) }
-        val shownFeed = if (homeShowsAll) FeedTarget.ALL else screen.subreddit
+        val shownFeed = if (homeShowsAll) FeedTarget.ALL else feedSpec
         // Pages in a row that filters and hides left empty, so looking further for posts stops somewhere.
         var emptyPages by rememberRetained { mutableIntStateOf(0) }
 
         // A page of the feed, or of the search it's showing.
         suspend fun page(key: FeedLoadKey, choice: FeedSortChoice, cursor: String?, feed: String? = shownFeed): Page<Post> = when (val search = key.search) {
             null -> source.feed(feed, choice.sort, choice.timeRange, after = cursor)
-            else -> source.searchPosts(search.query, screen.subreddit, search.sort, search.timeRange, after = cursor)
+            else -> source.searchPosts(search.query, feedSpec, search.sort, search.timeRange, after = cursor)
         }
 
         /** Swaps what the feed shows (a new search or sort): the list empties and page 1 loads for the new key. */
@@ -270,8 +283,8 @@ class FeedPresenter(
             error = null
             missingKeyFor = null
             emptyPages = 0
-            var page = page(loadKey, choice, cursor = null, feed = screen.subreddit)
-            val fallBack = screen.subreddit == null && loadKey.search == null && loadKey.account != null && page.items.isEmpty() &&
+            var page = page(loadKey, choice, cursor = null, feed = feedSpec)
+            val fallBack = feedSpec == null && loadKey.search == null && loadKey.account != null && page.items.isEmpty() &&
                 capabilities.canSubscribe && runSuspendCatching { source.subscriptions().isEmpty() }.getOrDefault(false)
             if (fallBack) page = page(loadKey, choice, cursor = null, feed = FeedTarget.ALL)
             homeShowsAll = fallBack
@@ -368,7 +381,8 @@ class FeedPresenter(
 
         return FeedState(
             capabilities = capabilities,
-            title = screen.title ?: when (val sub = screen.subreddit) {
+            title = feed?.title ?: when (val sub = feedSpec) {
+                null if feed == null -> ""
                 null if screen.query != null -> stringResource(Res.string.feed_title_search)
                 null -> stringResource(Res.string.feed_title_home)
                 "all" -> stringResource(Res.string.feed_title_all)
@@ -393,9 +407,9 @@ class FeedPresenter(
             readIds = readIds,
             hasReadPosts = ReadMarking.readPosts(visible, readIds).isNotEmpty(),
             subreddit = singleSubreddit,
-            canFilterSubreddits = FeedFilters.appliesSubredditFilters(screen.subreddit),
+            canFilterSubreddits = FeedFilters.appliesSubredditFilters(feedSpec),
             selectedPost = selectedPost,
-            canGoBack = true,
+            canGoBack = !screen.isDefaultFeed,
             community = community,
             isFavorite = singleCommunity != null && CommunityList.isFavorite(favorites, singleCommunity),
             subscribing = subscribing,
@@ -603,7 +617,7 @@ class FeedPresenter(
                     composer.goTo(ComposerScreen(ComposerScreen.Crosspost(p.id, p.title, p.subreddit, p.author, p.isNsfw)))
                 }
                 FeedEvent.NewPost -> {
-                    val sub = screen.subreddit?.takeIf { it.isNotBlank() && '+' !in it && it !in setOf("all", "popular") }
+                    val sub = feedSpec?.takeIf { it.isNotBlank() && '+' !in it && it !in setOf("all", "popular") }
                     composer.goTo(ComposerScreen(ComposerScreen.NewPost(sub.orEmpty())))
                 }
                 FeedEvent.OpenPosted -> posted?.let {
@@ -655,6 +669,7 @@ class FeedPresenter(
                 }
                 FeedEvent.MessageShown -> message = null
                 FeedEvent.Back -> navigator.pop()
+                FeedEvent.OpenCommunities -> navigator.goTo(CommunitiesScreen)
             }
         }
     }

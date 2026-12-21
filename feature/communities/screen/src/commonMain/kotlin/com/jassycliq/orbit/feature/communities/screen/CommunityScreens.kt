@@ -5,8 +5,8 @@ import com.jassycliq.orbit.core.navigation.CommonParcelize
 import com.slack.circuit.runtime.screen.Screen
 
 /**
- * Apollo's subreddit list, the root of the Posts tab: Home, Popular and All, then Favorites, Multireddits and
- * your subscriptions A-Z. The default feed ("Default Reddit to Load") is pushed over it at launch.
+ * Apollo's subreddit list, a page to the left of the Posts tab's feed: Home, Popular and All, then Favorites,
+ * Multireddits and your subscriptions A-Z. Swipe right on the feed to show it, left to hide it.
  */
 @CommonParcelize
 data object CommunitiesScreen : Screen, CommonParcelable
