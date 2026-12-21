@@ -81,7 +81,7 @@ private sealed interface RowMenu {
 }
 
 /**
- * Apollo's subreddit list (the Posts tab's root). Rows open feeds; long-press opens a row's menu; Edit reorders
+ * Apollo's subreddit list, the page beside the Posts tab's feed. Rows open feeds; long-press opens a row's menu; Edit reorders
  * favorites and removes rows; the letter strip on the right jumps through the A-Z subscriptions.
  */
 @CircuitInject(CommunitiesScreen::class, AppScope::class)

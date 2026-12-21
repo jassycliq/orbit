@@ -75,9 +75,15 @@ import kotlin.math.abs
  * `SlideOverNavDecoration` hosted every screen in one `SubcomposeLayout` instead, and shared elements
  * measured their end points wrong there.
  *
+ * [rootKey] is the key of the tab's root. Back goes toward it: system back is off on the root itself, and on a page
+ * to its left ([TabStack]'s side page) it slides forward to the root.
+ *
  * [swipeEnabled] pauses the swipe (not system back), e.g. while the keyboard is up.
  */
-internal class TabSlideNavDecoration(private val swipeEnabled: @Composable () -> Boolean) : NavDecoration {
+internal class TabSlideNavDecoration(
+    private val rootKey: () -> String?,
+    private val swipeEnabled: @Composable () -> Boolean,
+) : NavDecoration {
 
     @Composable
     override fun <T : NavArgument> DecoratedContent(
@@ -129,9 +135,11 @@ internal class TabSlideNavDecoration(private val swipeEnabled: @Composable () ->
             }
         }
 
+        // Where system back goes, which isn't always where a back swipe does (see rootKey).
+        val backTarget = if (args.active.key == rootKey()) null else previous ?: next
         PredictiveBackEventHandler(
-            isEnabled = previous != null,
-            onBackProgress = { progress, _ -> if (previous != null) motion.seekTo(abs(progress), previous) },
+            isEnabled = backTarget != null,
+            onBackProgress = { progress, _ -> if (backTarget != null) motion.seekTo(abs(progress), backTarget) },
             onBackCancelled = { motion.release() },
             onBackCompleted = { currentNavigator.pop() },
         )

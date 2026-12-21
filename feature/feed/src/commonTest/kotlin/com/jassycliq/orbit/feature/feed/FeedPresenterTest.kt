@@ -17,6 +17,7 @@ import com.jassycliq.orbit.core.model.Subreddit
 import com.jassycliq.orbit.core.model.TimeRange
 import com.jassycliq.orbit.core.model.VoteDirection
 import com.jassycliq.orbit.data.settings.AppearanceSettings
+import com.jassycliq.orbit.data.settings.DefaultFeed
 import com.jassycliq.orbit.data.settings.FeedSettings
 import com.jassycliq.orbit.data.settings.PostLayout
 import com.jassycliq.orbit.feature.feed.screen.FeedScreen
@@ -80,6 +81,23 @@ class FeedPresenterTest {
             assertEquals(PostLayout.Compact, awaitItem().layout)
             cancelAndIgnoreRemainingEvents()
         }
+    }
+
+    @Test
+    fun theTabRootShowsTheDefaultFeedAndFollowsIt() = runTest {
+        val graph = graph()
+        graph.communityPrefs.defaultFeed.value = DefaultFeed("popular")
+        graph.presenter(FeedScreen(isDefaultFeed = true)).test(LocalDensity provides Density(1f)) {
+            val state = awaitLoaded()
+            assertFalse(state.canGoBack)
+            assertTrue(state.isAggregate)
+            // Only the default feed loaded: nothing was requested before the setting was read.
+            assertEquals(listOf<String?>("popular"), graph.content.feedRequests.map { it.community })
+            graph.communityPrefs.defaultFeed.value = DefaultFeed("kotlin")
+            testScheduler.advanceUntilIdle()
+            cancelAndIgnoreRemainingEvents()
+        }
+        assertEquals("kotlin", graph.content.feedRequests.last().community)
     }
 
     @Test

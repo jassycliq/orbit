@@ -146,6 +146,7 @@ import com.jassycliq.orbit.core.designsystem.components.OrbitDividerStyle
 import com.jassycliq.orbit.core.designsystem.components.OrbitExtendedFab
 import com.jassycliq.orbit.core.designsystem.components.OrbitLoadingRow
 import com.jassycliq.orbit.core.designsystem.components.OrbitPullToRefresh
+import com.jassycliq.orbit.core.designsystem.components.OrbitNavigation
 import com.jassycliq.orbit.core.designsystem.components.OrbitScaffold
 import com.jassycliq.orbit.core.designsystem.components.OrbitTagChip
 import com.jassycliq.orbit.core.designsystem.components.OrbitTopBar
@@ -385,7 +386,8 @@ fun FeedListPane(state: FeedState, listState: LazyListState, twoPane: Boolean, m
                     ?: sortLabel(state.sort, state.timeRange),
                 titleModifier = sharedFeedTitle(state.subreddit),
                 size = if (hideBars) OrbitTopBarSize.Small else OrbitTopBarSize.Large,
-                onNavigate = if (state.canGoBack) ({ state.eventSink(FeedEvent.Back) }) else null,
+                navigation = if (state.canGoBack) OrbitNavigation.Back else OrbitNavigation.Communities,
+                onNavigate = { state.eventSink(if (state.canGoBack) FeedEvent.Back else FeedEvent.OpenCommunities) },
                 scrollBehavior = scrollBehavior,
                 // Apollo's Jump Bar: tap the title to switch feeds.
                 onTitleClick = { state.eventSink(FeedEvent.OpenSwitcher) },

@@ -111,4 +111,7 @@ sealed interface FeedEvent : CircuitUiEvent {
     data class PaneNavigation(val event: NavEvent) : FeedEvent
     data object MessageShown : FeedEvent
     data object Back : FeedEvent
+
+    /** Shows the community list, the page beside the default feed. */
+    data object OpenCommunities : FeedEvent
 }

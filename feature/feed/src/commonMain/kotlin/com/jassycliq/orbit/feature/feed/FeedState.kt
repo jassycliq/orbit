@@ -48,6 +48,7 @@ data class FeedState(
     val canFilterSubreddits: Boolean,
     /** The post shown in the detail pane on two-pane windows (tablets, unfolded foldables). */
     val selectedPost: PostScreen?,
+    /** False on the default feed, the Posts tab's root: its bar opens the community list instead of going back. */
     val canGoBack: Boolean,
     val message: String?,
     /** Set right after submitting a post; drives the "Posted!" banner. */
