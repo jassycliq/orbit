@@ -1,5 +1,7 @@
 package com.jassycliq.orbit.core.media
 
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.RememberObserver
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -15,12 +17,13 @@ import dev.zacsweers.metro.SingleIn
  * player to the fullscreen viewer the same way). Views borrow a player through a [SharedVideo] lease;
  * the view that joined last owns it. A player lives exactly as long as its leases: when the last one goes,
  * it is released and its position saved in [memory], so a later view of the stream starts where this one
- * stopped. Touched from the main thread only (composition and its effects). The app graph holds the one
- * instance and OrbitApp provides it as [LocalSharedVideoPlayers].
+ * stopped. Players come from the platform's [engine], which also preloads streams no view plays yet
+ * ([preload], [PreloadVideo]). Touched from the main thread only (composition and its effects). The app graph
+ * holds the one instance and OrbitApp provides it as [LocalSharedVideoPlayers].
  */
 @Inject
 @SingleIn(AppScope::class)
-class SharedVideoPlayers(private val memory: PlaybackMemory) {
+class SharedVideoPlayers(private val memory: PlaybackMemory, private val engine: VideoEngine) {
     private val streams = HashMap<String, Stream>()
 
     /** How many streams have a live player right now. */
@@ -34,6 +37,17 @@ class SharedVideoPlayers(private val memory: PlaybackMemory) {
         val stream = streams.getOrPut(key) { Stream(create(memory.position(key))) }
         return SharedVideo(key, stream.player, this).also { stream.leases += it }
     }
+
+    /** Borrows [source]'s player, building it with the [engine] if no view has it. */
+    internal fun lease(source: VideoSource, loop: Boolean, muted: Boolean): SharedVideo =
+        lease(source.key) { start -> engine.createPlayer(source, loop, muted, start) }
+
+    /**
+     * Fetches the start of [source] ahead of any player, from where a player would start (its remembered
+     * position), so building one later plays at once. A stream with a live player is already loading itself.
+     */
+    fun preload(source: VideoSource): VideoPreload =
+        if (source.key in streams) VideoPreload.None else engine.preload(source, memory.position(source.key))
 
     /** [video] becomes the owner: the view on top (composed last) is the one the user is looking at. */
     internal fun claim(video: SharedVideo) {
@@ -85,5 +99,23 @@ class SharedVideo internal constructor(
     override fun onAbandoned() = players.giveBack(this)
 }
 
-/** The app's [SharedVideoPlayers]. Without OrbitApp around it (tests, previews) each read gets its own. */
-val LocalSharedVideoPlayers = staticCompositionLocalOf { SharedVideoPlayers(PlaybackMemory()) }
+/**
+ * The app's [SharedVideoPlayers]. Without OrbitApp around it (tests, previews) each read gets its own, with no
+ * player (views show their poster).
+ */
+val LocalSharedVideoPlayers = staticCompositionLocalOf { SharedVideoPlayers(PlaybackMemory(), UnsupportedVideoEngine) }
+
+/**
+ * Preloads [source] while this call site is in composition, the way a row's poster image loads as soon as the
+ * list composes the row (lazy lists compose rows just before they scroll into view). Leaving composition stops
+ * a preload that hasn't finished. Call it wherever a video will probably play soon, and only when it may: not
+ * while autoplay is off (or Wi-Fi only on a metered network), and not for media hidden behind a blur.
+ */
+@Composable
+fun PreloadVideo(source: VideoSource) {
+    val players = LocalSharedVideoPlayers.current
+    DisposableEffect(source, players) {
+        val preload = players.preload(source)
+        onDispose { preload.cancel() }
+    }
+}

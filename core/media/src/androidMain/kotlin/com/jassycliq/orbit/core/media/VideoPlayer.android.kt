@@ -3,10 +3,8 @@ package com.jassycliq.orbit.core.media
 import android.content.Context
 import androidx.annotation.OptIn
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -15,22 +13,12 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
-import com.jassycliq.orbit.core.model.MediaLinks
-import androidx.media3.datasource.DefaultDataSource
-import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
-import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.ui.compose.ContentFrame
 import androidx.media3.ui.compose.SURFACE_TYPE_TEXTURE_VIEW
 
 actual val inlineVideoSupported: Boolean = true
-
-@Composable
-internal actual fun rememberPlatformPlayerFactory(): PlatformPlayerFactory {
-    val context = LocalContext.current.applicationContext
-    // Loop/mute are only the starting configuration; the owning view changes them through the player afterwards.
-    return remember(context) { PlatformPlayerFactory { source, loop, muted, start -> ExoVideoPlayer(context, source, loop, muted, start) } }
-}
 
 @OptIn(UnstableApi::class)
 @Composable
@@ -48,6 +36,7 @@ actual fun VideoSurface(player: VideoPlayer, modifier: Modifier, contentScale: C
 @OptIn(UnstableApi::class)
 internal class ExoVideoPlayer(
     context: Context,
+    mediaSources: MediaSource.Factory,
     source: VideoSource,
     loop: Boolean,
     muted: Boolean,
@@ -77,14 +66,8 @@ internal class ExoVideoPlayer(
         }
     }
 
-    // RedGIFs signs its file links for the user agent that looked them up, so the player sends the same one.
-    val exo: ExoPlayer = ExoPlayer.Builder(context)
-        .setMediaSourceFactory(
-            DefaultMediaSourceFactory(context).setDataSourceFactory(
-                DefaultDataSource.Factory(context, DefaultHttpDataSource.Factory().setUserAgent(MediaLinks.MEDIA_USER_AGENT)),
-            ),
-        )
-        .build()
+    // [mediaSources] reads through the engine's video cache (preloaded and already-watched bytes).
+    val exo: ExoPlayer = ExoPlayer.Builder(context).setMediaSourceFactory(mediaSources).build()
 
     // Set up only once `exo` is assigned: prepare() tells the listener about the new state right away, and the
     // listener reads `exo` (doing this inside the initializer above crashed every inline video with a NPE).
@@ -148,14 +131,15 @@ internal class ExoVideoPlayer(
             .setUsage(C.USAGE_MEDIA)
             .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
             .build()
-
-        fun VideoSource.toMediaItem(): MediaItem {
-            val hls = hlsUrl
-            return if (hls != null) {
-                MediaItem.Builder().setUri(hls).setMimeType(MimeTypes.APPLICATION_M3U8).build()
-            } else {
-                MediaItem.fromUri(url)
-            }
-        }
     }
+}
+
+/** The item a player plays and a preload caches: the same URI (the cache key) and type for both. */
+internal fun VideoSource.toMediaItem(): MediaItem {
+    val hls = hlsUrl
+    return MediaItem.Builder()
+        .setMediaId(key)
+        .setUri(hls ?: url)
+        .apply { if (hls != null) setMimeType(MimeTypes.APPLICATION_M3U8) }
+        .build()
 }

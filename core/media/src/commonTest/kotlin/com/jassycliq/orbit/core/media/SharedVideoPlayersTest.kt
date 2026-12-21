@@ -8,7 +8,17 @@ import kotlin.test.assertTrue
 
 class SharedVideoPlayersTest {
     private val memory = PlaybackMemory()
-    private val players = SharedVideoPlayers(memory)
+    private val preloads = mutableListOf<Pair<String, Long>>()
+    private val engine = object : VideoEngine {
+        override fun createPlayer(source: VideoSource, loop: Boolean, muted: Boolean, startPositionMs: Long): VideoPlayer =
+            FakePlayer(startPositionMs).also { built += it }
+
+        override fun preload(source: VideoSource, startPositionMs: Long): VideoPreload {
+            preloads += source.key to startPositionMs
+            return VideoPreload.None
+        }
+    }
+    private val players = SharedVideoPlayers(memory, engine)
     private val built = mutableListOf<FakePlayer>()
 
     private fun lease(key: String = "clip"): SharedVideo =
@@ -94,6 +104,23 @@ class SharedVideoPlayersTest {
         viewer.onForgotten()
         assertTrue(feed.isOwner)
         assertFalse(built.single().released)
+    }
+
+    @Test
+    fun preloadingStartsWhereAPlayerWouldStart() {
+        memory.save("clip", 3_000)
+        players.preload(VideoSource("clip"))
+        assertEquals(listOf("clip" to 3_000L), preloads)
+    }
+
+    @Test
+    fun aStreamWithALivePlayerIsNotPreloaded() {
+        val feed = players.lease(VideoSource("clip"), loop = true, muted = true).also { it.onRemembered() }
+        players.preload(VideoSource("clip"))
+        assertTrue(preloads.isEmpty())
+        feed.onForgotten()
+        players.preload(VideoSource("clip"))
+        assertEquals(1, preloads.size)
     }
 
     private class FakePlayer(start: Long) : VideoPlayer() {
