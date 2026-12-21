@@ -23,6 +23,57 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <!--
+            Reddit links from other apps. A task of its own (taskAffinity + singleTask) keeps links apart from
+            the launcher's Orbit; the linked screen is the root, so back on it returns to the calling app, and
+            autoRemoveFromRecents clears the card once that happens. reddit.com can't be auto-verified for a
+            third-party app, so the user turns these on in Android's "Open by default" settings (Orbit's
+            Settings links there). See links/DeepLinkActivity.kt.
+        -->
+        <activity
+            android:name=".links.DeepLinkActivity"
+            android:autoRemoveFromRecents="true"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|density|uiMode"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:resizeableActivity="true"
+            android:taskAffinity="${applicationId}.links"
+            android:windowSoftInputMode="adjustResize">
+            <!-- Posts, comments, subreddits, users, galleries and share links on reddit.com. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="http" />
+                <data android:scheme="https" />
+                <data android:host="reddit.com" />
+                <data android:host="www.reddit.com" />
+                <data android:host="old.reddit.com" />
+                <data android:host="new.reddit.com" />
+                <data android:host="np.reddit.com" />
+                <data android:host="m.reddit.com" />
+                <data android:host="sh.reddit.com" />
+                <data android:pathPrefix="/r/" />
+                <data android:pathPrefix="/u/" />
+                <data android:pathPrefix="/user/" />
+                <data android:pathPrefix="/comments/" />
+                <data android:pathPrefix="/gallery/" />
+                <data android:pathPrefix="/s/" />
+            </intent-filter>
+            <!-- Short links (redd.it/<id>, v.redd.it/<id>), Reddit-hosted images and the app's share links. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="http" />
+                <data android:scheme="https" />
+                <data android:host="redd.it" />
+                <data android:host="v.redd.it" />
+                <data android:host="i.redd.it" />
+                <data android:host="preview.redd.it" />
+                <data android:host="reddit.app.link" />
+            </intent-filter>
+        </activity>
         <activity
             android:name=".auth.OAuthActivity"
             android:exported="false"

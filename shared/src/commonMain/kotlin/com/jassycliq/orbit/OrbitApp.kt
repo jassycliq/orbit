@@ -21,10 +21,15 @@ import com.jassycliq.orbit.core.designsystem.theme.OrbitTheme
 import com.jassycliq.orbit.data.settings.AppearanceSettings
 import com.jassycliq.orbit.data.settings.ThemeMode
 import com.jassycliq.orbit.di.AppGraph
+import com.jassycliq.orbit.feature.home.screen.HomeScreen
+import com.slack.circuit.runtime.screen.Screen
 
-/** Root composable shared by Android and desktop. */
+/**
+ * Root composable shared by Android and desktop. [root] is the first screen (the tab shell, or a deep
+ * link's destination) and [onRootPop] closes the host when that root is popped.
+ */
 @Composable
-fun OrbitApp(graph: AppGraph) {
+fun OrbitApp(graph: AppGraph, root: Screen = HomeScreen, onRootPop: () -> Unit = {}) {
     setSingletonImageLoaderFactory { context -> ImageLoader.Builder(context).crossfade(true).build() }
     val appearance by graph.settings.appearance.collectAsState(AppearanceSettings())
     val dark = when (appearance.themeMode) {
@@ -39,7 +44,7 @@ fun OrbitApp(graph: AppGraph) {
             BoxWithConstraints(Modifier.fillMaxSize()) {
                 val info = WindowAdaptiveInfo(windowSizeClassFor(maxWidth, maxHeight), currentWindowAdaptiveInfoV2().windowPosture)
                 CompositionLocalProvider(LocalWindowAdaptiveInfo provides info) {
-                    graph.navHost()
+                    graph.navHost(root = root, onRootPop = onRootPop)
                 }
             }
         }

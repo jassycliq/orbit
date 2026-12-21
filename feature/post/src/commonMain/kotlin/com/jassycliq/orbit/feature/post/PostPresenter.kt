@@ -29,6 +29,7 @@ import com.jassycliq.orbit.data.settings.SavedCategoryRepository
 import com.jassycliq.orbit.data.settings.SettingsRepository
 import com.jassycliq.orbit.feature.composer.screen.ComposerScreen
 import com.jassycliq.orbit.feature.feed.screen.FeedScreen
+import com.jassycliq.orbit.feature.link.screen.LinkScreen
 import com.jassycliq.orbit.feature.media.screen.MediaItem
 import com.jassycliq.orbit.feature.media.screen.MediaViewerScreen
 import com.jassycliq.orbit.feature.media.screen.toViewerItems
@@ -331,6 +332,7 @@ class PostPresenter(
                     is LinkTarget.Post -> navigator.goTo(PostScreen(target.postId, commentId = target.commentId))
                     is LinkTarget.Image -> navigator.goTo(MediaViewerScreen(listOf(MediaItem(target.url, isVideo = false, width = 0, height = 0))))
                     is LinkTarget.User -> externalUrl = "https://www.reddit.com/user/${target.name}"
+                    is LinkTarget.ShareLink -> navigator.goTo(LinkScreen(target.url))
                     is LinkTarget.External -> externalUrl = target.url
                 }
                 PostEvent.ExternalLinkOpened -> externalUrl = null

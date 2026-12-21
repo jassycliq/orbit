@@ -34,6 +34,12 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import com.jassycliq.orbit.core.designsystem.theme.Dimens
+import com.jassycliq.orbit.feature.settings.resources.Res
+import com.jassycliq.orbit.feature.settings.resources.settings_links_off
+import com.jassycliq.orbit.feature.settings.resources.settings_links_on
+import com.jassycliq.orbit.feature.settings.resources.settings_links_partial
+import com.jassycliq.orbit.feature.settings.resources.settings_links_title
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun SectionHeader(title: String, modifier: Modifier = Modifier) {
@@ -52,6 +58,21 @@ fun NavigationRow(title: String, subtitle: String?, modifier: Modifier = Modifie
         supportingContent = subtitle?.let { { Text(it) } },
         trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
         modifier = modifier.clickable(onClick = onClick),
+    )
+}
+
+/** Whether Android sends Reddit links to Orbit, with a jump to the system page that changes it. */
+@Composable
+fun LinkHandlingRow(links: LinkHandling, modifier: Modifier = Modifier) {
+    NavigationRow(
+        title = stringResource(Res.string.settings_links_title),
+        subtitle = when (links.enabledHosts) {
+            0 -> stringResource(Res.string.settings_links_off)
+            links.totalHosts -> stringResource(Res.string.settings_links_on)
+            else -> stringResource(Res.string.settings_links_partial, links.enabledHosts, links.totalHosts)
+        },
+        modifier = modifier,
+        onClick = links.openSettings,
     )
 }
 

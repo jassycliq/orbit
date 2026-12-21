@@ -30,6 +30,12 @@ interface RedditRepository {
      */
     suspend fun postWithComments(postId: String, sort: CommentSort, commentId: String? = null, context: Int = 0): PostWithComments
 
+    /**
+     * Follows a Reddit share link (`/r/<sub>/s/<id>`, `reddit.app.link/...`) to the permalink it hides and
+     * returns that URL. Throws when Reddit doesn't redirect anywhere.
+     */
+    suspend fun resolveShareLink(url: String): String
+
     /** Expands a "load more comments" stub into its comments (re-nested under their parents). */
     suspend fun moreComments(postId: String, more: CommentNode.More, sort: CommentSort): List<CommentNode>
 
