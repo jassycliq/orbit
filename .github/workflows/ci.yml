@@ -60,10 +60,11 @@ jobs:
       - name: Desktop compile
         run: ./gradlew :desktopApp:compileKotlin
 
-      # Fails when a screen no longer matches its golden in screenshot-tests/src/test/screenshots.
-      # Intended UI change? Run ./gradlew :screenshot-tests:recordRoborazziDebug and commit the PNGs.
+      # Every module's screenshot tests (orbit.screenshots). Fails when a screen no longer matches its golden in
+      # <module>/src/androidHostTest/screenshots. Intended UI change? Run
+      # ./gradlew :<module>:recordRoborazziAndroidHostTest and commit the PNGs.
       - name: Screenshot tests
-        run: ./gradlew :screenshot-tests:verifyRoborazziDebug
+        run: ./gradlew verifyRoborazziAndroidHostTest --continue
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
@@ -89,10 +90,10 @@ jobs:
         with:
           name: screenshot-diffs
           path: |
-            screenshot-tests/src/test/screenshots/*_actual.png
-            screenshot-tests/src/test/screenshots/*_compare.png
-            screenshot-tests/build/outputs/roborazzi/
-            screenshot-tests/build/reports/roborazzi/
+            **/src/androidHostTest/screenshots/*_actual.png
+            **/src/androidHostTest/screenshots/*_compare.png
+            **/build/outputs/roborazzi/
+            **/build/reports/roborazzi/
           retention-days: 7
 
   e2e:
