@@ -84,20 +84,21 @@ internal class ExoVideoPlayer(
                 DefaultDataSource.Factory(context, DefaultHttpDataSource.Factory().setUserAgent(MediaLinks.MEDIA_USER_AGENT)),
             ),
         )
-        .build().apply {
-        setMediaItem(source.toMediaItem(), startPositionMs)
-        repeatMode = if (loop) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
-        volume = if (muted) 0f else 1f
-        // Muted inline videos must not take audio focus (and pause the user's music).
-        setAudioAttributes(MOVIE_AUDIO, !muted)
-        playWhenReady = false
-        addListener(listener)
-        prepare()
-    }
+        .build()
 
+    // Set up only once `exo` is assigned: prepare() tells the listener about the new state right away, and the
+    // listener reads `exo` (doing this inside the initializer above crashed every inline video with a NPE).
     init {
         isMuted = muted
         positionMs = startPositionMs
+        exo.setMediaItem(source.toMediaItem(), startPositionMs)
+        exo.repeatMode = if (loop) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
+        exo.volume = if (muted) 0f else 1f
+        // Muted inline videos must not take audio focus (and pause the user's music).
+        exo.setAudioAttributes(MOVIE_AUDIO, !muted)
+        exo.playWhenReady = false
+        exo.addListener(listener)
+        exo.prepare()
     }
 
     override fun play() {
