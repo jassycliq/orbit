@@ -15,6 +15,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import com.jassycliq.orbit.core.coroutines.LocalOrbitDispatchers
 import com.jassycliq.orbit.core.model.MediaLinks
+import com.jassycliq.orbit.core.model.SaveKind
+import com.jassycliq.orbit.core.model.SaveRequest
 import java.io.File
 import java.io.IOException
 import java.net.HttpURLConnection

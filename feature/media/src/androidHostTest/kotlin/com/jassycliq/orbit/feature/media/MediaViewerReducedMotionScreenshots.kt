@@ -30,6 +30,7 @@ class MediaViewerReducedMotionScreenshots : ScreenshotTest() {
         hasComments = true,
         isSaving = false,
         message = null,
+        playback = ViewerPlayback(),
         eventSink = {},
     )
 

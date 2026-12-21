@@ -20,8 +20,14 @@ fun scrubTarget(startMs: Long, dragPx: Float, widthPx: Float, durationMs: Long):
     return (startMs + delta).coerceIn(0L, durationMs)
 }
 
-/** Apollo's playback speeds (Normal = 1×). */
-val PlaybackSpeeds: List<Float> = listOf(0.25f, 0.5f, 1f, 1.5f, 2f)
+/** Apollo's playback speeds (Normal = 1×), with Apollo-Reborn's 0.75× and 1.25×. */
+val PlaybackSpeeds: List<Float> = listOf(0.25f, 0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f)
+
+/** Holding the right third of a fullscreen video plays it at this speed until you let go. */
+const val HOLD_SPEED: Float = 2f
+
+/** Whether a press at [x] on a [width]-wide video is in the right third, where holding speeds it up. */
+fun isFastHoldZone(x: Float, width: Float): Boolean = width > 0f && x >= width * 2f / 3f
 
 /** "0.25×", "2×"; the UI shows its own "Normal" label for 1×. */
 fun speedLabel(speed: Float): String = "${speed.toString().removeSuffix(".0")}×"

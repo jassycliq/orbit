@@ -23,6 +23,11 @@ data class MediaViewerScreen(
      * thumbnail as the shared element `PostMediaKey(postId)`.
      */
     val fromPostMedia: Boolean = false,
+    /**
+     * Opened from a link in [postId]'s self text, on its comments page: the viewer keeps that post's toolbar
+     * (votes, save, comments, share), and Comments goes back to the page it came from (Apollo's linked albums).
+     */
+    val fromPostLink: Boolean = false,
 ) : Screen, CommonParcelable, FullWindowScreen
 
 @CommonParcelize
@@ -76,10 +81,21 @@ fun Media.toViewerScreen(startIndex: Int = 0, postId: String? = null): MediaView
  * The viewer for a media link (in a comment, or opened from another app): images, Imgur pages and
  * gifv, Giphy and mp4 files directly; Imgur albums, RedGIFs and Streamable after a lookup in the viewer.
  * Null when [url] isn't media the viewer shows (v.redd.it needs its post; YouTube goes to its app).
+ * [linkedPostId] is the post whose self text holds the link: the viewer then keeps that post's toolbar.
  */
-fun mediaViewerScreenFor(url: String, postId: String? = null): MediaViewerScreen? = when (val target = LinkRouter.route(url)) {
-    is LinkTarget.Image -> MediaViewerScreen(listOf(MediaItem(target.url, isVideo = false, width = 0, height = 0)), postId = postId)
-    is LinkTarget.Video -> MediaViewerScreen(listOf(MediaItem(target.url, isVideo = true, width = 0, height = 0, isGif = target.isGif)), postId = postId)
-    is LinkTarget.Hosted -> MediaViewerScreen(emptyList(), postId = postId, hosted = HostedSource(target.media.host, target.media.id, target.url))
-    else -> null
+fun mediaViewerScreenFor(url: String, linkedPostId: String? = null): MediaViewerScreen? {
+    val linked = linkedPostId != null
+    return when (val target = LinkRouter.route(url)) {
+        is LinkTarget.Image ->
+            MediaViewerScreen(listOf(MediaItem(target.url, isVideo = false, width = 0, height = 0)), postId = linkedPostId, fromPostLink = linked)
+        is LinkTarget.Video ->
+            MediaViewerScreen(listOf(MediaItem(target.url, isVideo = true, width = 0, height = 0, isGif = target.isGif)), postId = linkedPostId, fromPostLink = linked)
+        is LinkTarget.Hosted -> MediaViewerScreen(
+            emptyList(),
+            postId = linkedPostId,
+            hosted = HostedSource(target.media.host, target.media.id, target.url),
+            fromPostLink = linked,
+        )
+        else -> null
+    }
 }

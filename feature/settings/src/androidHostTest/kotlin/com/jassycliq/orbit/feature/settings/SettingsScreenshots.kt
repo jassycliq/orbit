@@ -67,6 +67,10 @@ class SettingsScreenshots : ScreenshotTest() {
     @Test
     fun commentsPage() = snapshot("settings_comments", content = { SettingsCategoryUi(pageState(SettingsCategory.Comments)) })
 
+    /** General › Media: autoplay, the viewer's controls, mute and loop options. */
+    @Test
+    fun mediaPage() = snapshot("settings_media", content = { SettingsCategoryUi(pageState(SettingsCategory.Media)) })
+
     @Test
     fun filtersPage() = snapshot("settings_filters", content = { SettingsCategoryUi(pageState(SettingsCategory.Filters)) })
 

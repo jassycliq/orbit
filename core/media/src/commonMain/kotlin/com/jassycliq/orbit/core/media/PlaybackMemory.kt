@@ -10,15 +10,13 @@ import dev.zacsweers.metro.SingleIn
  * instance and OrbitApp provides it as [LocalPlaybackMemory].
  *
  * Positions let the fullscreen viewer pick up a feed video where it was (Apollo hands the same player
- * over) and let the feed continue from where the viewer left off. [viewerMuted] is Apollo's "Unmute
- * Videos When Opened: Remember": the viewer reuses the last mute choice made in it.
+ * over) and let the feed continue from where the viewer left off. (The viewer's last mute choice is a
+ * setting, `AppearanceSettings.viewerMuted`, so it survives a restart.)
  */
 @Inject
 @SingleIn(AppScope::class)
 class PlaybackMemory {
     private val positions = LinkedHashMap<String, Long>()
-
-    var viewerMuted: Boolean = false
 
     fun position(key: String): Long = positions[key] ?: 0L
 

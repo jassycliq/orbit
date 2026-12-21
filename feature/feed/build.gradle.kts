@@ -16,5 +16,6 @@ kotlin {
         implementation(project(":data:source:api"))
         implementation(project(":data:auth:api"))
         implementation(project(":data:settings:api"))
+        implementation(project(":data:media:api"))
     }
 }

@@ -147,6 +147,12 @@ import com.jassycliq.orbit.core.designsystem.theme.OrbitColors
 import com.jassycliq.orbit.core.designsystem.theme.OrbitPopVisibility
 import com.jassycliq.orbit.core.designsystem.theme.pressScale
 import com.jassycliq.orbit.core.media.InlineVideo
+import com.jassycliq.orbit.core.media.MediaHoldSheet
+import com.jassycliq.orbit.core.media.postMediaActions
+import com.jassycliq.orbit.core.model.MediaHost
+import com.jassycliq.orbit.core.model.albumLink
+import com.jassycliq.orbit.core.model.mediaLink
+import com.jassycliq.orbit.core.model.saveKind
 import com.jassycliq.orbit.core.media.VideoSource
 import com.jassycliq.orbit.core.media.inlineVideoSupported
 import com.jassycliq.orbit.core.media.rememberOnUnmeteredNetwork
@@ -193,6 +199,8 @@ fun PostHeader(
     modifier: Modifier = Modifier,
     capabilities: SourceCapabilities = SourceCapabilities.All,
     onFollowUp: (PostFollowUp) -> Unit = {},
+    showMedia: Boolean = true,
+    isSavingMedia: Boolean = false,
 ) {
     val uriHandler = LocalUriHandler.current
     val now = Clock.System.now().epochSeconds
@@ -254,10 +262,10 @@ fun PostHeader(
                     Text(media.url, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
             }
-            else -> PostHeaderMedia(post, media, appearance, onOpen = { onEvent(PostEvent.OpenMedia()) })
+            else -> if (showMedia) PostHeaderMedia(post, media, appearance, onOpen = { onEvent(PostEvent.OpenMedia()) }, onEvent = onEvent)
         }
         if (post.selfText.isNotBlank()) {
-            MarkdownText(post.selfText, style = MaterialTheme.typography.bodyLarge, onLinkClick = { onEvent(PostEvent.OpenLink(it)) })
+            MarkdownText(post.selfText, style = MaterialTheme.typography.bodyLarge, onLinkClick = { onEvent(PostEvent.OpenLink(it, fromSelfText = true)) })
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             VoteControls(
@@ -284,7 +292,7 @@ fun PostHeader(
                 onClick = { onFollowUp(PostFollowUp.Share(post.shareContent(), post.title)) },
                 content = { Icon(Icons.Filled.Share, stringResource(DsRes.string.action_share)) },
             )
-            PostHeaderMenu(post, isMine, allCollapsed, capabilities, onEvent, onRequestDelete, onFollowUp)
+            PostHeaderMenu(post, isMine, allCollapsed, isSavingMedia, capabilities, onEvent, onRequestDelete, onFollowUp)
         }
     }
 }
@@ -292,10 +300,11 @@ fun PostHeader(
 /**
  * The header's image, album cover or video. A video plays inline, muted and looping (Apollo's header
  * video), when autoplay allows it, and pauses once its midpoint scrolls out of view; tapping opens the
- * viewer, which continues from the same spot. Blurred (NSFW/spoiler) media never autoplays.
+ * viewer, which continues from the same spot. Blurred (NSFW/spoiler) media never autoplays. Holding an
+ * image peeks at it; holding a video or GIF opens Apollo's Copy Link / Save / Share menu.
  */
 @Composable
-private fun PostHeaderMedia(post: Post, media: Media, appearance: AppearanceSettings, onOpen: () -> Unit) {
+private fun PostHeaderMedia(post: Post, media: Media, appearance: AppearanceSettings, onOpen: () -> Unit, onEvent: (PostEvent) -> Unit) {
     val preview = when (media) {
         is Media.Image -> media.previewUrl ?: media.url
         is Media.Gallery -> media.images.first().let { it.previewUrl ?: it.url }
@@ -312,7 +321,24 @@ private fun PostHeaderMedia(post: Post, media: Media, appearance: AppearanceSett
     }
     var inView by remember { mutableStateOf(true) }
     var muted by remember { mutableStateOf(true) }
-    PeekableMedia(peekUrl = preview, onOpen = onOpen) {
+    var holdMenu by remember { mutableStateOf(false) }
+    val video = media is Media.Video || (media is Media.Hosted && media.host != MediaHost.ImgurAlbum)
+    val holdLink = media.mediaLink()
+    val holdKind = media.saveKind()
+    if (holdMenu && holdLink != null && holdKind != null) {
+        MediaHoldSheet(
+            link = holdLink,
+            kind = holdKind,
+            onSave = { onEvent(PostEvent.SaveMedia) },
+            onCopied = { onEvent(PostEvent.Copied) },
+            onDismiss = { holdMenu = false },
+        )
+    }
+    PeekableMedia(
+        peekUrl = preview.takeIf { !video },
+        onOpen = onOpen,
+        onHold = if (video && holdLink != null) { { holdMenu = true } } else null,
+    ) {
         Box(
             Modifier
                 .fillMaxWidth()
@@ -706,6 +732,7 @@ private fun PostHeaderMenu(
     post: Post,
     isMine: Boolean,
     allCollapsed: Boolean,
+    isSavingMedia: Boolean,
     capabilities: SourceCapabilities,
     onEvent: (PostEvent) -> Unit,
     onRequestDelete: () -> Unit,
@@ -731,6 +758,8 @@ private fun PostHeaderMenu(
                 ) { onEvent(PostEvent.ToggleCollapseAll) },
             )
             if (capabilities.canCrosspost) add(SheetAction(stringResource(DsRes.string.action_crosspost), Icons.Filled.Refresh) { onEvent(PostEvent.Crosspost) })
+            // Apollo's Save Image / Save GIF / Download Video and Share Album Link; hidden while a save runs.
+            if (!isSavingMedia) addAll(postMediaActions(post.media, post.albumLink(), onSave = { onEvent(PostEvent.SaveMedia) }))
             add(SheetAction(stringResource(Res.string.find_in_comments), Icons.Filled.Search) { onEvent(PostEvent.OpenFind) })
             add(SheetAction(stringResource(DsRes.string.action_go_to_subreddit, post.subreddit), Icons.AutoMirrored.Filled.ArrowForward) { onEvent(PostEvent.OpenSubreddit(post.subreddit)) })
             add(SheetAction(stringResource(DsRes.string.action_open_in_browser), Icons.AutoMirrored.Filled.ExitToApp) { uriHandler.openUri(post.webUrl) })

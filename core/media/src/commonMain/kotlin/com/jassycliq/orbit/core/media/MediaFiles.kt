@@ -1,5 +1,7 @@
 package com.jassycliq.orbit.core.media
 
+import com.jassycliq.orbit.core.model.SaveKind
+
 private val KNOWN_EXTENSIONS = setOf("jpg", "jpeg", "png", "gif", "webp", "mp4")
 
 /**

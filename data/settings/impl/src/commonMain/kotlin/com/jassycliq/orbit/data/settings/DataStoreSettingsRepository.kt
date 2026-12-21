@@ -11,6 +11,7 @@ import com.jassycliq.orbit.core.coroutines.AppCoroutineScope
 import com.jassycliq.orbit.core.coroutines.OrbitDispatchers
 import com.jassycliq.orbit.core.model.ApiCredentials
 import com.jassycliq.orbit.core.model.AutoplayMode
+import com.jassycliq.orbit.core.model.UnmuteVideos
 import com.jassycliq.orbit.core.model.FeedFilters
 import com.jassycliq.orbit.core.model.FeedSortChoice
 import com.jassycliq.orbit.core.model.JumpHorizontal
@@ -91,6 +92,10 @@ internal class DataStoreSettingsRepository(
             disableNavigationGestures = this[DISABLE_NAV_GESTURES] ?: d.disableNavigationGestures,
             openYouTubeInApp = this[OPEN_YOUTUBE_IN_APP] ?: d.openYouTubeInApp,
             smartRotationLock = this[SMART_ROTATION_LOCK] ?: d.smartRotationLock,
+            showControlsWhenOpened = this[SHOW_CONTROLS_WHEN_OPENED] ?: d.showControlsWhenOpened,
+            unmuteVideos = enumOrNull<UnmuteVideos>(this[UNMUTE_VIDEOS]) ?: d.unmuteVideos,
+            viewerMuted = this[VIEWER_MUTED] ?: d.viewerMuted,
+            loopVideosWithAudio = this[LOOP_VIDEOS_WITH_AUDIO] ?: d.loopVideosWithAudio,
             hapticFeedback = this[HAPTIC_FEEDBACK] ?: d.hapticFeedback,
         )
     }
@@ -217,6 +222,10 @@ internal class DataStoreSettingsRepository(
             prefs[DISABLE_NAV_GESTURES] = next.disableNavigationGestures
             prefs[OPEN_YOUTUBE_IN_APP] = next.openYouTubeInApp
             prefs[SMART_ROTATION_LOCK] = next.smartRotationLock
+            prefs[SHOW_CONTROLS_WHEN_OPENED] = next.showControlsWhenOpened
+            prefs[UNMUTE_VIDEOS] = next.unmuteVideos.name
+            prefs[VIEWER_MUTED] = next.viewerMuted
+            prefs[LOOP_VIDEOS_WITH_AUDIO] = next.loopVideosWithAudio
             prefs[HAPTIC_FEEDBACK] = next.hapticFeedback
         }
     }
@@ -256,6 +265,10 @@ internal class DataStoreSettingsRepository(
         val SHOW_MEDIA_PROGRESS = booleanPreferencesKey("show_media_progress")
         val OPEN_YOUTUBE_IN_APP = booleanPreferencesKey("open_youtube_in_app")
         val SMART_ROTATION_LOCK = booleanPreferencesKey("smart_rotation_lock")
+        val SHOW_CONTROLS_WHEN_OPENED = booleanPreferencesKey("show_controls_when_opened")
+        val UNMUTE_VIDEOS = stringPreferencesKey("unmute_videos")
+        val VIEWER_MUTED = booleanPreferencesKey("viewer_muted")
+        val LOOP_VIDEOS_WITH_AUDIO = booleanPreferencesKey("loop_videos_with_audio")
         val HAPTIC_FEEDBACK = booleanPreferencesKey("haptic_feedback")
         val SHOW_JUMP = booleanPreferencesKey("comments_show_jump")
         val JUMP_MODE = stringPreferencesKey("comments_jump_mode")
