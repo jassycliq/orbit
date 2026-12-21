@@ -4,6 +4,7 @@ import com.jassycliq.orbit.core.navigation.DeepLinkResolver
 import com.jassycliq.orbit.data.auth.OAuthLauncher
 import com.jassycliq.orbit.data.platform.PlatformContext
 import com.jassycliq.orbit.feature.app.OrbitApp
+import com.slack.circuit.foundation.Circuit
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.DependencyGraph
 import dev.zacsweers.metro.Provides
@@ -17,6 +18,8 @@ import dev.zacsweers.metro.createGraphFactory
  */
 @DependencyGraph(AppScope::class)
 interface AppGraph : OrbitRoot {
+    /** The app's [Circuit], exposed so AppGraphTest can check that generated presenter/UI factories resolve. */
+    val circuit: Circuit
 
     @DependencyGraph.Factory
     fun interface Factory {

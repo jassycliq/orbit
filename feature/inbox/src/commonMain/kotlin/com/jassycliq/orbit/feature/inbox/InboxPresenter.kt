@@ -35,26 +35,18 @@ import com.slack.circuit.runtime.Navigator
 import com.slack.circuit.runtime.presenter.Presenter
 import com.slack.circuit.runtime.screen.Screen
 import dev.zacsweers.metro.AppScope
-import dev.zacsweers.metro.Assisted
-import dev.zacsweers.metro.AssistedFactory
-import dev.zacsweers.metro.AssistedInject
+import dev.zacsweers.metro.Inject
 import org.jetbrains.compose.resources.getString
 
-@AssistedInject
+@CircuitInject(InboxScreen::class, AppScope::class)
+@Inject
 class InboxPresenter(
-    @Assisted private val navigator: Navigator,
+    private val navigator: Navigator,
     private val inbox: InboxRepository,
     private val source: ContentRepository,
     private val auth: AuthRepository,
     private val scopes: PresenterScopes,
 ) : Presenter<InboxState> {
-
-    @CircuitInject(InboxScreen::class, AppScope::class)
-    @AssistedFactory
-    fun interface Factory {
-        fun create(navigator: Navigator): InboxPresenter
-    }
-
     @Composable
     override fun present(): InboxState {
         val capabilities by source.capabilities.collectAsState()

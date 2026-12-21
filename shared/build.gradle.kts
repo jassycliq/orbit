@@ -29,5 +29,6 @@ kotlin {
     }
     sourceSets.jvmTest.dependencies {
         implementation(projects.feature.post.screen)
+        implementation(projects.feature.inbox.screen)
     }
 }

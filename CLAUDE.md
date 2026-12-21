@@ -5,8 +5,9 @@ and fast tests. Read README.md for the module map.
 
 ## Conventions
 - Each screen = `:feature:<name>:screen` (the `@CommonParcelize` Circuit `Screen`) + `:feature:<name>` with
-  one class per file: `<Name>State`, `<Name>Event`, `<Name>Presenter` (`@AssistedInject` class with a nested
-  `@CircuitInject @AssistedFactory fun interface Factory`), `<Name>Ui` (`@CircuitInject` composable), and
+  one class per file: `<Name>State`, `<Name>Event`, `<Name>Presenter` (`@CircuitInject(Screen, AppScope) @Inject`
+  class that takes `Navigator`/its `Screen` as plain constructor params, which Metro's Circuit codegen fills from
+  `Presenter.Factory.create()`; no `@Assisted`/`@AssistedFactory`), `<Name>Ui` (`@CircuitInject` composable), and
   `<Name>Components` for helper composables. No central screen factory: Metro aggregates them.
 - Data sources: features talk to `:data:source:api` (`ContentRepository` etc.) and never to Reddit directly, so
   Reddit, Lemmy or another backend can sit behind it. Address items with `ContentRef`, keep API names (fullnames,
