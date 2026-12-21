@@ -6,8 +6,11 @@ import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import com.jassycliq.orbit.data.auth.OAuthLaunchResult
 import com.jassycliq.orbit.data.auth.OAuthLauncher
+import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
+import com.jassycliq.orbit.core.designsystem.resources.orbit_app_icon
 import com.jassycliq.orbit.data.platform.PlatformContext
 import com.jassycliq.orbit.di.createAppGraph
+import org.jetbrains.compose.resources.painterResource
 import java.awt.Desktop
 import java.net.URI
 
@@ -25,6 +28,7 @@ fun main() {
         Window(
             onCloseRequest = ::exitApplication,
             title = "Orbit",
+            icon = painterResource(DsRes.drawable.orbit_app_icon),
             state = rememberWindowState(width = 1100.dp, height = 800.dp),
             content = { graph.app() },
         )

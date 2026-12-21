@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Launch-screen colors, taken from the app icon's deep-space background (ic_launcher_background). -->
+    <color name="splash_background">#FF141A3A</color>
+    <color name="splash_icon_background">#FF2A3168</color>
+</resources>

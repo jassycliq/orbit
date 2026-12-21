@@ -11,6 +11,9 @@ orbitChecks { ruleSet("compose") }
 
 dependencies {
     implementation(projects.shared)
+    // Window icon (Orbit's vector app icon lives with the design system's resources).
+    implementation(projects.core.designsystem)
+    implementation(libs.compose.components.resources)
     implementation(compose.desktop.currentOs)
     implementation(libs.kotlinx.coroutinesSwing)
 }
