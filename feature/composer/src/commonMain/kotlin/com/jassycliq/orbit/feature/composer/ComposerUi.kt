@@ -68,7 +68,10 @@ fun ComposerUi(state: ComposerState, modifier: Modifier = Modifier) {
             TopAppBar(
                 title = { Text(state.title, maxLines = 1) },
                 navigationIcon = {
-                    IconButton(onClick = { state.eventSink(ComposerEvent.Close) }) { Icon(Icons.Filled.Close, stringResource(DsRes.string.action_close)) }
+                    IconButton(
+                        onClick = { state.eventSink(ComposerEvent.Close) },
+                        content = { Icon(Icons.Filled.Close, stringResource(DsRes.string.action_close)) },
+                    )
                 },
                 actions = {
                     if (state.isSubmitting) {
@@ -78,7 +81,8 @@ fun ComposerUi(state: ComposerState, modifier: Modifier = Modifier) {
                             onClick = { state.eventSink(ComposerEvent.Submit) },
                             enabled = state.canSubmit,
                             modifier = Modifier.padding(end = Dimens.space8),
-                        ) { Text(state.submitLabel) }
+                            content = { Text(state.submitLabel) },
+                        )
                     }
                 },
             )
@@ -128,8 +132,18 @@ fun ComposerUi(state: ComposerState, modifier: Modifier = Modifier) {
             onDismissRequest = { state.eventSink(ComposerEvent.DismissError) },
             title = { Text(stringResource(Res.string.composer_send_failed)) },
             text = { Text(message) },
-            confirmButton = { TextButton(onClick = { state.eventSink(ComposerEvent.Submit) }) { Text(stringResource(DsRes.string.action_retry)) } },
-            dismissButton = { TextButton(onClick = { state.eventSink(ComposerEvent.DismissError) }) { Text(stringResource(DsRes.string.action_cancel)) } },
+            confirmButton = {
+                TextButton(
+                    onClick = { state.eventSink(ComposerEvent.Submit) },
+                    content = { Text(stringResource(DsRes.string.action_retry)) },
+                )
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { state.eventSink(ComposerEvent.DismissError) },
+                    content = { Text(stringResource(DsRes.string.action_cancel)) },
+                )
+            },
         )
     }
     state.uploadError?.let { message ->
@@ -137,15 +151,30 @@ fun ComposerUi(state: ComposerState, modifier: Modifier = Modifier) {
             onDismissRequest = { state.eventSink(ComposerEvent.DismissUploadError) },
             title = { Text(stringResource(Res.string.composer_upload_failed_title)) },
             text = { Text(message) },
-            confirmButton = { TextButton(onClick = { state.eventSink(ComposerEvent.DismissUploadError) }) { Text(stringResource(DsRes.string.action_ok)) } },
+            confirmButton = {
+                TextButton(
+                    onClick = { state.eventSink(ComposerEvent.DismissUploadError) },
+                    content = { Text(stringResource(DsRes.string.action_ok)) },
+                )
+            },
         )
     }
     if (state.confirmDiscard) {
         AlertDialog(
             onDismissRequest = { state.eventSink(ComposerEvent.KeepEditing) },
             title = { Text(stringResource(Res.string.composer_discard_title)) },
-            confirmButton = { TextButton(onClick = { state.eventSink(ComposerEvent.ConfirmDiscard) }) { Text(stringResource(DsRes.string.action_discard)) } },
-            dismissButton = { TextButton(onClick = { state.eventSink(ComposerEvent.KeepEditing) }) { Text(stringResource(Res.string.composer_keep_editing)) } },
+            confirmButton = {
+                TextButton(
+                    onClick = { state.eventSink(ComposerEvent.ConfirmDiscard) },
+                    content = { Text(stringResource(DsRes.string.action_discard)) },
+                )
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { state.eventSink(ComposerEvent.KeepEditing) },
+                    content = { Text(stringResource(Res.string.composer_keep_editing)) },
+                )
+            },
         )
     }
 }

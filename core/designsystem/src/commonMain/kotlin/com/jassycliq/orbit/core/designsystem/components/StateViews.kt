@@ -26,9 +26,7 @@ import org.jetbrains.compose.resources.stringResource
 /** Full-area expressive loading indicator (the M3E morphing shape). */
 @Composable
 fun LoadingState(modifier: Modifier = Modifier) {
-    Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        LoadingIndicator(Modifier.size(Dimens.loadingIndicator))
-    }
+    Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center, content = { LoadingIndicator(Modifier.size(Dimens.loadingIndicator)) })
 }
 
 /** Full-area error: say what happened and what to do, with a retry when one makes sense. */
@@ -40,7 +38,7 @@ fun ErrorState(message: String, onRetry: (() -> Unit)?, modifier: Modifier = Mod
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(message, style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
-        if (onRetry != null) Button(onClick = onRetry) { Text(stringResource(Res.string.action_try_again)) }
+        if (onRetry != null) Button(onClick = onRetry, content = { Text(stringResource(Res.string.action_try_again)) })
     }
 }
 
@@ -71,7 +69,7 @@ fun EmptyState(
             )
         }
         if (actionLabel != null && onAction != null) {
-            FilledTonalButton(onClick = onAction, modifier = Modifier.padding(top = Dimens.space8)) { Text(actionLabel) }
+            FilledTonalButton(onClick = onAction, modifier = Modifier.padding(top = Dimens.space8), content = { Text(actionLabel) })
         }
     }
 }

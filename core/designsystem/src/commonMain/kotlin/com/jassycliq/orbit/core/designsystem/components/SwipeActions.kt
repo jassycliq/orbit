@@ -182,8 +182,7 @@ fun SwipeActions(
                         fired?.onTrigger?.invoke()
                     },
                 ),
-        ) {
-            content()
-        }
+            content = { content() },
+        )
     }
 }

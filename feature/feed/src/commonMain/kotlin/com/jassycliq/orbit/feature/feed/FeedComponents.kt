@@ -238,9 +238,10 @@ fun FeedListPane(state: FeedState, listState: LazyListState, twoPane: Boolean, m
         topBar = {
             val navigationIcon = @Composable {
                 if (state.canGoBack) {
-                    IconButton(onClick = { state.eventSink(FeedEvent.Back) }) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(DsRes.string.action_back))
-                    }
+                    IconButton(
+                        onClick = { state.eventSink(FeedEvent.Back) },
+                        content = { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(DsRes.string.action_back)) },
+                    )
                 }
             }
             val actions: @Composable RowScope.() -> Unit = {
@@ -353,7 +354,13 @@ fun FeedListPane(state: FeedState, listState: LazyListState, twoPane: Boolean, m
                         }
                     }
                     if (state.isAppending) {
-                        item { Box(Modifier.fillMaxWidth().padding(Dimens.space16), contentAlignment = Alignment.Center) { LoadingIndicator() } }
+                        item {
+                            Box(
+                                Modifier.fillMaxWidth().padding(Dimens.space16),
+                                contentAlignment = Alignment.Center,
+                                content = { LoadingIndicator() },
+                            )
+                        }
                     }
                 }
             }
@@ -539,14 +546,18 @@ private fun MediaBadge(media: Media, playing: Boolean, modifier: Modifier = Modi
     }
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(Dimens.space4)) {
         if ((media is Media.Video && !media.isGif && !playing) || (media is Media.Hosted && media.host != MediaHost.ImgurAlbum)) {
-            Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.inverseSurface.copy(alpha = 0.8f)) {
-                Icon(Icons.Filled.PlayArrow, stringResource(DsRes.string.video), Modifier.padding(Dimens.space8), tint = MaterialTheme.colorScheme.inverseOnSurface)
-            }
+            Surface(
+                shape = MaterialTheme.shapes.extraLarge,
+                color = MaterialTheme.colorScheme.inverseSurface.copy(alpha = 0.8f),
+                content = { Icon(Icons.Filled.PlayArrow, stringResource(DsRes.string.video), Modifier.padding(Dimens.space8), tint = MaterialTheme.colorScheme.inverseOnSurface) },
+            )
         }
         if (label != null) {
-            Surface(shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.inverseSurface.copy(alpha = 0.8f)) {
-                Text(label, Modifier.padding(horizontal = Dimens.space8, vertical = Dimens.space4), color = MaterialTheme.colorScheme.inverseOnSurface, style = MaterialTheme.typography.labelMedium)
-            }
+            Surface(
+                shape = MaterialTheme.shapes.small,
+                color = MaterialTheme.colorScheme.inverseSurface.copy(alpha = 0.8f),
+                content = { Text(label, Modifier.padding(horizontal = Dimens.space8, vertical = Dimens.space4), color = MaterialTheme.colorScheme.inverseOnSurface, style = MaterialTheme.typography.labelMedium) },
+            )
         }
     }
 }
@@ -554,7 +565,7 @@ private fun MediaBadge(media: Media, playing: Boolean, modifier: Modifier = Modi
 @Composable
 private fun PostFooter(post: Post, menu: PostMenuOptions, onEvent: (FeedEvent) -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) { PostMeta(post, showSubreddit = true) { onEvent(FeedEvent.OpenSubreddit(post.subreddit)) } }
+        Column(Modifier.weight(1f), content = { PostMeta(post, showSubreddit = true) { onEvent(FeedEvent.OpenSubreddit(post.subreddit)) } })
         VoteControls(post.score, post.vote, onVote = { onEvent(FeedEvent.Vote(post, it)) })
         PostOverflowMenu(post, menu, onEvent)
     }
@@ -595,9 +606,10 @@ private fun PostFlags(post: Post) {
         post.flair?.let(::add)
     }
     if (flags.isEmpty()) return
-    Row(horizontalArrangement = Arrangement.spacedBy(Dimens.space8)) {
-        flags.forEach { AssistChip(onClick = {}, label = { Text(it, maxLines = 1) }) }
-    }
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(Dimens.space8),
+        content = { flags.forEach { AssistChip(onClick = {}, label = { Text(it, maxLines = 1) }) } },
+    )
 }
 
 @Composable

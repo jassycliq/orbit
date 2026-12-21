@@ -26,6 +26,15 @@ and fast tests. Read README.md for the module map.
   so map them to resources in the module that shows them. `checkUiStrings` (runs with `jvmTest`) fails on new
   literals; a line that really isn't UI text (icon vector name, HTTP header) takes `// not-ui-text`.
 - `:core:model` stays pure (no Compose/DI) and gets unit tests for logic.
+- Lambda style: trailing-lambda syntax is for multi-line UI blocks; a one-line lambda for a `@Composable` slot goes
+  in as a named argument (`OrbitButton(onClick = save, content = { Text(label) })`). Non-UI lambdas (`launch`,
+  `map`, `remember`, `LaunchedEffect`, click handlers) are unaffected. The `one-line-slot-lambda` compile check
+  enforces it.
+- Compile checks: repo rules that need types belong in `build-logic/compile-checks`, a Kotlin compiler plugin
+  (FIR checkers) that every module gets through `orbit.kmp.library` (app shells apply `orbit.compile-checks`), so a
+  break fails `compileKotlin*` in the IDE and CI. One `CompileCheck` per rule in `rules/`, listed in
+  `CompileChecks.all`, tested in that build (runs with `./gradlew jvmTest`). Opt a module out with
+  `orbitChecks { disable("<rule>") }`, one site with `@Suppress("<DIAGNOSTIC>")`. Its Kotlin version is the app's.
 - Material 3 Expressive everywhere (`MaterialExpressiveTheme`, flexible app bars, LoadingIndicator, button
   groups). Expressive/experimental opt-ins are set project-wide in `orbit.compose`.
 - Design system: `design/DESIGN.md` is the spec and `design/orbit.tokens.json` (W3C DTCG) the source of

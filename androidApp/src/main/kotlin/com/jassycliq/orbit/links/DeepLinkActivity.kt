@@ -43,9 +43,7 @@ class DeepLinkActivity : ComponentActivity() {
                 val current = root ?: return@CompositionLocalProvider
                 // A new key means a fresh saveable nav stack; the same key restores it after rotation or
                 // process death.
-                key(generation) {
-                    graph.app(root = current, onRootPop = ::finish)
-                }
+                key(generation, block = { graph.app(root = current, onRootPop = ::finish) })
             }
         }
     }

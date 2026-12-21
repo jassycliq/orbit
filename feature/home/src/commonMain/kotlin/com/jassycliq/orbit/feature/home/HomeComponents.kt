@@ -15,7 +15,7 @@ import com.slack.circuit.runtime.screen.Screen
 /** One saveable back stack per tab, each rooted at its tab's screen, kept while you switch tabs. */
 @Composable
 internal fun rememberTabStacks(): Map<HomeTab, NavStack<out NavStack.Record>> =
-    HomeTab.entries.associateWith { tab -> key(tab) { rememberSaveableNavStack(root = tab.screen) } }
+    HomeTab.entries.associateWith { tab -> key(tab, block = { rememberSaveableNavStack(root = tab.screen) }) }
 
 /**
  * The navigator for one tab's [stack]. Screens push onto the tab; [FullWindowScreen]s go to [openFullWindow]

@@ -55,9 +55,7 @@ fun InboxUi(state: InboxState, modifier: Modifier = Modifier) {
             directive = directive,
             scaffoldState = paneNavigator.scaffoldState,
             listPane = {
-                AnimatedPane {
-                    InboxListPane(state = state, listState = listState, twoPane = twoPane)
-                }
+                AnimatedPane(content = { InboxListPane(state = state, listState = listState, twoPane = twoPane) })
             },
             detailPane = {
                 AnimatedPane {

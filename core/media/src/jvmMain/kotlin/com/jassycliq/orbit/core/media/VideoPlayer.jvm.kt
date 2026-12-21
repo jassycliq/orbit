@@ -16,7 +16,7 @@ internal actual fun rememberPlatformVideoPlayer(source: VideoSource, loop: Boole
 
 @Composable
 actual fun VideoSurface(player: VideoPlayer, modifier: Modifier, contentScale: ContentScale, shutter: @Composable () -> Unit) {
-    Box(modifier) { shutter() }
+    Box(modifier, content = { shutter() })
 }
 
 private class UnsupportedVideoPlayer(muted: Boolean) : VideoPlayer() {

@@ -53,9 +53,10 @@ class OrbitNavHost(private val circuit: Circuit) {
             val tabRouter = remember { TabRouter() }
             val navigator = remember(circuitNavigator, tabRouter) { TabAwareNavigator(circuitNavigator, navStack, tabRouter) }
             ProvideNavigationBackDispatcher {
-                CompositionLocalProvider(LocalTabRouter provides tabRouter) {
-                    NavigableCircuitContent(navigator = navigator, navStack = navStack, modifier = modifier.fillMaxSize())
-                }
+                CompositionLocalProvider(
+                    LocalTabRouter provides tabRouter,
+                    content = { NavigableCircuitContent(navigator = navigator, navStack = navStack, modifier = modifier.fillMaxSize()) },
+                )
             }
         }
     }

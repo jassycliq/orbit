@@ -176,10 +176,14 @@ fun PostHeader(
         Row(verticalAlignment = Alignment.CenterVertically) {
             VoteControls(post.score, post.vote, onVote = { onEvent(PostEvent.VotePost(it)) })
             Spacer(Modifier.weight(1f))
-            IconButton(onClick = { onEvent(PostEvent.ToggleSavePost) }) {
-                Icon(Icons.Filled.Star, stringResource(if (post.isSaved) DsRes.string.action_unsave else DsRes.string.action_save), tint = if (post.isSaved) OrbitColors.Save else MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            IconButton(onClick = { onEvent(PostEvent.Reply(null)) }) { Icon(Icons.Filled.Edit, stringResource(DsRes.string.action_reply)) }
+            IconButton(
+                onClick = { onEvent(PostEvent.ToggleSavePost) },
+                content = { Icon(Icons.Filled.Star, stringResource(if (post.isSaved) DsRes.string.action_unsave else DsRes.string.action_save), tint = if (post.isSaved) OrbitColors.Save else MaterialTheme.colorScheme.onSurfaceVariant) },
+            )
+            IconButton(
+                onClick = { onEvent(PostEvent.Reply(null)) },
+                content = { Icon(Icons.Filled.Edit, stringResource(DsRes.string.action_reply)) },
+            )
             PostHeaderMenu(post, isMine, allCollapsed, onEvent, onRequestDelete)
         }
     }
@@ -315,9 +319,11 @@ fun CommentItem(
                         if (comment.isSaved) Icon(Icons.Filled.Star, stringResource(DsRes.string.saved), Modifier.size(14.dp), tint = OrbitColors.Save)
                         if (row.isCollapsed && row.hiddenCount > 0) {
                             Spacer(Modifier.weight(1f))
-                            Surface(shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.secondaryContainer) {
-                                Text("+${row.hiddenCount}", Modifier.padding(horizontal = Dimens.space8), style = MaterialTheme.typography.labelMedium)
-                            }
+                            Surface(
+                                shape = MaterialTheme.shapes.small,
+                                color = MaterialTheme.colorScheme.secondaryContainer,
+                                content = { Text("+${row.hiddenCount}", Modifier.padding(horizontal = Dimens.space8), style = MaterialTheme.typography.labelMedium) },
+                            )
                         }
                     }
                     if (!row.isCollapsed) {
@@ -338,9 +344,10 @@ fun MoreItem(more: CommentNode.More, loading: Boolean, modifier: Modifier = Modi
             if (loading) {
                 LoadingIndicator(Modifier.size(32.dp))
             } else {
-                TextButton(onClick = onClick) {
-                    Text(if (more.count > 0) stringResource(Res.string.post_load_more, more.count) else stringResource(Res.string.post_continue_thread))
-                }
+                TextButton(
+                    onClick = onClick,
+                    content = { Text(if (more.count > 0) stringResource(Res.string.post_load_more, more.count) else stringResource(Res.string.post_continue_thread)) },
+                )
             }
         }
     }
@@ -353,7 +360,7 @@ fun LoadParentsRow(loading: Boolean, modifier: Modifier = Modifier, onClick: () 
         if (loading) {
             LoadingIndicator(Modifier.size(32.dp).align(Alignment.CenterStart))
         } else {
-            TextButton(onClick = onClick) { Text(stringResource(Res.string.post_load_parents)) }
+            TextButton(onClick = onClick, content = { Text(stringResource(Res.string.post_load_parents)) })
         }
     }
     HorizontalDivider(color = MaterialTheme.colorScheme.surfaceContainerHigh)
@@ -362,8 +369,14 @@ fun LoadParentsRow(loading: Boolean, modifier: Modifier = Modifier, onClick: () 
 /** Context view footer: leave the isolated thread for the whole post. */
 @Composable
 fun ViewAllCommentsRow(commentCount: Int, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    Box(modifier.fillMaxWidth().padding(Dimens.space16), contentAlignment = Alignment.Center) {
-        FilledTonalButton(onClick = onClick) { Text(pluralStringResource(Res.plurals.post_view_all_comments, commentCount, compactCount(commentCount))) }
+    Box(
+        modifier.fillMaxWidth().padding(Dimens.space16),
+        contentAlignment = Alignment.Center,
+    ) {
+        FilledTonalButton(
+            onClick = onClick,
+            content = { Text(pluralStringResource(Res.plurals.post_view_all_comments, commentCount, compactCount(commentCount))) },
+        )
     }
 }
 
@@ -376,7 +389,7 @@ fun ViewAllCommentsRow(commentCount: Int, modifier: Modifier = Modifier, onClick
 fun JumpButton(newCount: Int, onJump: () -> Unit, onJumpBack: () -> Unit, modifier: Modifier = Modifier) {
     val haptics = LocalHapticFeedback.current
     BadgedBox(
-        badge = { if (newCount > 0) Badge { Text(compactCount(newCount)) } },
+        badge = { if (newCount > 0) Badge(content = { Text(compactCount(newCount)) }) },
         modifier = modifier,
     ) {
         Surface(
@@ -398,9 +411,8 @@ fun JumpButton(newCount: Int, onJump: () -> Unit, onJumpBack: () -> Unit, modifi
                         onClick = onJump,
                     ),
                 contentAlignment = Alignment.Center,
-            ) {
-                Icon(Icons.Filled.KeyboardArrowDown, contentDescription = stringResource(Res.string.post_next_comment))
-            }
+                content = { Icon(Icons.Filled.KeyboardArrowDown, contentDescription = stringResource(Res.string.post_next_comment)) },
+            )
         }
     }
 }
@@ -422,7 +434,7 @@ private fun ThreadRails(depth: Int) {
 @Composable
 fun CommentSortMenu(current: CommentSort, options: List<CommentSort>, onSelect: (CommentSort) -> Unit) {
     var open by remember { mutableStateOf(false) }
-    TextButton(onClick = { open = true }) { Text(current.label()) }
+    TextButton(onClick = { open = true }, content = { Text(current.label()) })
     if (open) {
         ActionSheet(
             title = stringResource(Res.string.sort_comments_by),

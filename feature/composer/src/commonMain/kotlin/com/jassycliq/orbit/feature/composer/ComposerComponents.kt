@@ -178,7 +178,8 @@ fun PostFieldsEditor(
                         onClick = { onEvent(ComposerEvent.KindChanged(kind)) },
                         shape = SegmentedButtonDefaults.itemShape(index, PostKind.selectable.size),
                         enabled = enabled,
-                    ) { Text(kind.name) }
+                        label = { Text(kind.name) },
+                    )
                 }
             }
         }
@@ -324,9 +325,11 @@ fun ImagePostField(
                     modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(MaterialTheme.shapes.large),
                 )
                 if (image.status == UploadStatus.Uploading) {
-                    Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.85f)) {
-                        LoadingIndicator(Modifier.padding(Dimens.space8).size(48.dp))
-                    }
+                    Surface(
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.85f),
+                        content = { LoadingIndicator(Modifier.padding(Dimens.space8).size(48.dp)) },
+                    )
                 }
             }
             Row(
@@ -343,10 +346,18 @@ fun ImagePostField(
                     Text(status, style = MaterialTheme.typography.bodySmall, color = color)
                 }
                 if (image.status is UploadStatus.Failed) {
-                    TextButton(onClick = { onEvent(ComposerEvent.RetryImageUpload) }, enabled = enabled) { Text(stringResource(DsRes.string.action_retry)) }
+                    TextButton(
+                        onClick = { onEvent(ComposerEvent.RetryImageUpload) },
+                        enabled = enabled,
+                        content = { Text(stringResource(DsRes.string.action_retry)) },
+                    )
                 }
-                TextButton(onClick = onPickImage, enabled = enabled) { Text(stringResource(Res.string.composer_change)) }
-                IconButton(onClick = { onEvent(ComposerEvent.RemoveImage) }, enabled = enabled) { Icon(Icons.Filled.Close, stringResource(Res.string.composer_remove_image)) }
+                TextButton(onClick = onPickImage, enabled = enabled, content = { Text(stringResource(Res.string.composer_change)) })
+                IconButton(
+                    onClick = { onEvent(ComposerEvent.RemoveImage) },
+                    enabled = enabled,
+                    content = { Icon(Icons.Filled.Close, stringResource(Res.string.composer_remove_image)) },
+                )
             }
         }
     }
@@ -397,8 +408,11 @@ private fun FlairSheet(picker: FlairPicker, onDismiss: () -> Unit, onSelect: (Po
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    TextButton(onClick = { editing = null }) { Text(stringResource(DsRes.string.action_back)) }
-                    Button(onClick = { onSelect(PostFlair(current.id, editText.ifBlank { current.text })) }) { Text(stringResource(Res.string.composer_use_flair)) }
+                    TextButton(onClick = { editing = null }, content = { Text(stringResource(DsRes.string.action_back)) })
+                    Button(
+                        onClick = { onSelect(PostFlair(current.id, editText.ifBlank { current.text })) },
+                        content = { Text(stringResource(Res.string.composer_use_flair)) },
+                    )
                 }
             }
         } else {
@@ -470,7 +484,8 @@ fun BodyEditor(state: ComposerState, modifier: Modifier = Modifier) {
                     selected = state.showPreview == preview,
                     onClick = { state.eventSink(ComposerEvent.ShowPreview(preview)) },
                     shape = SegmentedButtonDefaults.itemShape(index, 2),
-                ) { Text(label) }
+                    label = { Text(label) },
+                )
             }
         }
         if (state.showPreview) {
@@ -530,7 +545,7 @@ fun MarkdownBar(
         if (isUploadingPhoto) {
             LoadingIndicator(Modifier.padding(horizontal = Dimens.space8).size(32.dp))
         } else {
-            IconButton(onClick = onPhoto, enabled = enabled) { Icon(PhotoIcon, stringResource(Res.string.composer_add_photo)) }
+            IconButton(onClick = onPhoto, enabled = enabled, content = { Icon(PhotoIcon, stringResource(Res.string.composer_add_photo)) })
         }
         val linkLabel = stringResource(Res.string.markdown_link)
         MarkdownAction.entries.forEach { action ->
@@ -539,9 +554,8 @@ fun MarkdownBar(
                 onClick = { onAction(action) },
                 enabled = enabled,
                 modifier = Modifier.semantics { contentDescription = label },
-            ) {
-                Text(barLabel(action, linkLabel), style = MaterialTheme.typography.titleSmall)
-            }
+                content = { Text(barLabel(action, linkLabel), style = MaterialTheme.typography.titleSmall) },
+            )
         }
     }
 }

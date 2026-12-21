@@ -61,9 +61,8 @@ class OrbitApp(private val settings: SettingsRepository, private val navHost: Or
                         LocalWindowAdaptiveInfo provides info,
                         LocalLongSwipeTrigger provides appearance.longSwipeTrigger,
                         LocalUriHandler provides links,
-                    ) {
-                        navHost(root = root, onRootPop = onRootPop)
-                    }
+                        content = { navHost(root = root, onRootPop = onRootPop) },
+                    )
                 }
             }
         }

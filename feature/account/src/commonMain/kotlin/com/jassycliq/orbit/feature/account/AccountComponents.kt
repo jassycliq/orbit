@@ -68,8 +68,8 @@ fun SignedOutCard(working: Boolean, onSignIn: () -> Unit, modifier: Modifier = M
                 style = MaterialTheme.typography.bodyMedium,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(Dimens.space8), verticalAlignment = Alignment.CenterVertically) {
-                Button(onClick = onSignIn, enabled = !working) { Text(stringResource(Res.string.account_sign_in)) }
-                OutlinedButton(onClick = onOpenKeys) { Text(stringResource(Res.string.account_api_keys)) }
+                Button(onClick = onSignIn, enabled = !working, content = { Text(stringResource(Res.string.account_sign_in)) })
+                OutlinedButton(onClick = onOpenKeys, content = { Text(stringResource(Res.string.account_api_keys)) })
                 if (working) LoadingIndicator(Modifier.size(40.dp))
             }
         }
@@ -93,7 +93,7 @@ fun SignedInCard(username: String, accountCount: Int, modifier: Modifier = Modif
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            OutlinedButton(onClick = onOpenSwitcher) { Text(stringResource(DsRes.string.accounts)) }
+            OutlinedButton(onClick = onOpenSwitcher, content = { Text(stringResource(DsRes.string.accounts)) })
         }
     }
 }
@@ -137,7 +137,11 @@ fun PasteRedirectCard(working: Boolean, modifier: Modifier = Modifier, onSubmit:
                 style = MaterialTheme.typography.bodyMedium,
             )
             OutlinedTextField(url, { url = it }, label = { Text(stringResource(Res.string.account_redirect_url)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            Button(onClick = { onSubmit(url) }, enabled = url.isNotBlank() && !working) { Text(stringResource(Res.string.account_finish)) }
+            Button(
+                onClick = { onSubmit(url) },
+                enabled = url.isNotBlank() && !working,
+                content = { Text(stringResource(Res.string.account_finish)) },
+            )
         }
     }
 }
