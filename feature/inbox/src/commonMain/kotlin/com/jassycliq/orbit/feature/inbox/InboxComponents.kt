@@ -1,5 +1,10 @@
 package com.jassycliq.orbit.feature.inbox
 
+import com.jassycliq.orbit.feature.inbox.resources.Res
+import com.jassycliq.orbit.feature.inbox.resources.inbox_empty_box
+import com.jassycliq.orbit.feature.inbox.resources.inbox_empty_unread
+import com.jassycliq.orbit.feature.inbox.resources.inbox_empty_unread_message
+import org.jetbrains.compose.resources.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -65,6 +70,7 @@ import com.jassycliq.orbit.core.designsystem.components.LoadingState
 import com.jassycliq.orbit.core.designsystem.components.SwipeAction
 import com.jassycliq.orbit.core.designsystem.components.SwipeActions
 import com.jassycliq.orbit.core.designsystem.components.tint
+import com.jassycliq.orbit.core.designsystem.components.EmptyState
 import com.jassycliq.orbit.core.designsystem.theme.Dimens
 import com.jassycliq.orbit.core.designsystem.theme.OrbitColors
 import com.jassycliq.orbit.core.model.InboxBox
@@ -284,12 +290,9 @@ private fun kindLabel(kind: InboxItem.Kind): String = when (kind) {
 
 @Composable
 private fun EmptyBox(box: InboxBox) {
-    Text(
-        text = if (box == InboxBox.Unread) "No unread messages." else "Nothing in ${box.label} yet.",
-        style = MaterialTheme.typography.bodyLarge,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        textAlign = TextAlign.Center,
-        modifier = Modifier.fillMaxWidth().padding(Dimens.space24),
+    EmptyState(
+        title = if (box == InboxBox.Unread) stringResource(Res.string.inbox_empty_unread) else stringResource(Res.string.inbox_empty_box, box.label),
+        message = if (box == InboxBox.Unread) stringResource(Res.string.inbox_empty_unread_message) else null,
     )
 }
 

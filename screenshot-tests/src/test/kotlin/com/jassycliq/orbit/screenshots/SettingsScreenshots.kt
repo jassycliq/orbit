@@ -13,7 +13,16 @@ import org.junit.Test
 class SettingsScreenshots : ScreenshotTest() {
     @Test
     fun settings() = snapshot("settings") {
-        SettingsUi(SettingsState(appearance = AppearanceSettings(), redditKeyConfigured = false, comments = CommentSettings(), feed = FeedSettings(), eventSink = {}))
+        SettingsUi(
+            SettingsState(
+                appearance = AppearanceSettings(),
+                redditKeyConfigured = false,
+                dynamicColorAvailable = true,
+                comments = CommentSettings(),
+                feed = FeedSettings(),
+                eventSink = {},
+            ),
+        )
     }
 
     @Test

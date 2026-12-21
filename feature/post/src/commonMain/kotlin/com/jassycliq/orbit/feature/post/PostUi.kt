@@ -1,5 +1,8 @@
 package com.jassycliq.orbit.feature.post
 
+import com.jassycliq.orbit.feature.post.resources.Res
+import com.jassycliq.orbit.feature.post.resources.comment_sheet_title
+import org.jetbrains.compose.resources.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -16,7 +19,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
@@ -39,6 +41,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalUriHandler
+import com.jassycliq.orbit.core.designsystem.components.ActionSheet
 import com.jassycliq.orbit.core.designsystem.components.ErrorState
 import com.jassycliq.orbit.core.designsystem.components.LoadingState
 import com.jassycliq.orbit.core.designsystem.components.SavedCategoryDialog
@@ -215,16 +218,17 @@ fun PostUi(state: PostState, modifier: Modifier = Modifier) {
     actionsFor?.let { row ->
         val comment = row.node as? CommentNode.Comment
         if (comment != null) {
-            ModalBottomSheet(onDismissRequest = { actionsFor = null }) {
-                CommentActions(
+            ActionSheet(
+                title = stringResource(Res.string.comment_sheet_title, comment.author),
+                onDismiss = { actionsFor = null },
+                actions = commentActions(
                     comment = comment,
                     topLevelId = row.topLevelId,
                     isMine = state.isMine(comment.author),
                     onEvent = state.eventSink,
                     onRequestDelete = { confirmDeleteComment = comment },
-                    onDismiss = { actionsFor = null },
-                )
-            }
+                ),
+            )
         }
     }
     confirmDeleteComment?.let { comment ->

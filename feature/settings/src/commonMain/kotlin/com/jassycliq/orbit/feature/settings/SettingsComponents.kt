@@ -1,6 +1,7 @@
 package com.jassycliq.orbit.feature.settings
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -31,8 +32,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.semantics
 import com.jassycliq.orbit.core.designsystem.theme.Dimens
 import com.jassycliq.orbit.feature.settings.resources.Res
 import com.jassycliq.orbit.feature.settings.resources.settings_links_off
@@ -76,14 +75,20 @@ fun LinkHandlingRow(links: LinkHandling, modifier: Modifier = Modifier) {
     )
 }
 
+/** A whole-row switch: the row is the toggle, so TalkBack reads the title with its on/off state. */
 @Composable
-fun SwitchRow(title: String, checked: Boolean, modifier: Modifier = Modifier, onChange: (Boolean) -> Unit) {
+fun SwitchRow(
+    title: String,
+    checked: Boolean,
+    modifier: Modifier = Modifier,
+    subtitle: String? = null,
+    onChange: (Boolean) -> Unit,
+) {
     ListItem(
         headlineContent = { Text(title) },
+        supportingContent = subtitle?.let { { Text(it) } },
         trailingContent = { Switch(checked = checked, onCheckedChange = null) },
-        modifier = modifier
-            .semantics { role = Role.Switch }
-            .clickable { onChange(!checked) },
+        modifier = modifier.toggleable(value = checked, role = Role.Switch, onValueChange = onChange),
     )
 }
 

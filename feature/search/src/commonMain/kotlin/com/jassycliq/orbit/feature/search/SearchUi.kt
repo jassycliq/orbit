@@ -1,5 +1,10 @@
 package com.jassycliq.orbit.feature.search
 
+import com.jassycliq.orbit.feature.search.resources.Res
+import com.jassycliq.orbit.feature.search.resources.search_go_to_subreddit
+import com.jassycliq.orbit.feature.search.resources.search_no_matches_message
+import com.jassycliq.orbit.feature.search.resources.search_no_matches_title
+import org.jetbrains.compose.resources.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -15,6 +20,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.jassycliq.orbit.core.designsystem.components.EmptyState
 import com.jassycliq.orbit.core.designsystem.theme.Dimens
 import com.jassycliq.orbit.feature.search.screen.SearchScreen
 import com.slack.circuit.codegen.annotations.CircuitInject
@@ -47,6 +53,17 @@ fun SearchUi(state: SearchState, modifier: Modifier = Modifier) {
                     }
                 }
             } else {
+                if (state.results.isEmpty() && !state.isLoading && state.error == null) {
+                    val name = state.query.trim().removePrefix("r/")
+                    item(key = "empty") {
+                        EmptyState(
+                            title = stringResource(Res.string.search_no_matches_title),
+                            message = stringResource(Res.string.search_no_matches_message, name),
+                            actionLabel = stringResource(Res.string.search_go_to_subreddit, name),
+                            onAction = { state.eventSink(SearchEvent.Open(name)) },
+                        )
+                    }
+                }
                 items(state.results, key = { "res-" + it.name }) { sub ->
                     SubredditRow(sub) { state.eventSink(SearchEvent.Open(sub.name)) }
                 }

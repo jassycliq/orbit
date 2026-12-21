@@ -72,6 +72,8 @@ dependencies {
     testImplementation(libs.compose.runtime)
     testImplementation(libs.compose.ui)
     testImplementation(libs.compose.material3)
+    testImplementation(libs.compose.material.icons.core)
+    testImplementation(libs.androidx.activity.compose)
     testImplementation(libs.material3.adaptive)
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)
