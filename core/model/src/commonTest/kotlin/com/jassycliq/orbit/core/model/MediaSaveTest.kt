@@ -12,6 +12,8 @@ class MediaSaveTest {
     @Test
     fun kindsFollowApollosLabels() {
         assertEquals(SaveKind.Image, image.saveKind())
+        assertEquals(SaveKind.Gif, image.copy(animated = true).saveKind())
+        assertEquals(listOf(SaveRequest(image.url, SaveKind.Gif)), image.copy(animated = true).directSaveRequests())
         assertEquals(SaveKind.Gif, Media.Video("u", null, 1, 1, null, isGif = true).saveKind())
         assertEquals(SaveKind.Video, Media.Video("u", "h", 1, 1, null, isGif = false).saveKind())
         assertEquals(SaveKind.Gif, Media.Hosted("u", MediaHost.RedGifs, "id", null, 0, 0).saveKind())

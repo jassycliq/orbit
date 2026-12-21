@@ -7,6 +7,7 @@ import com.jassycliq.orbit.core.model.Media
 import com.jassycliq.orbit.core.model.VoteDirection
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -85,6 +86,10 @@ class LemmyJsonTest {
     fun imagesAndVideosComeFromTheContentTypeOrExtension() {
         assertIs<Media.Image>(mapper.post(postView(url = "https://lemmy.world/pictrs/image/a.avif", contentType = "image/avif")).media)
         assertIs<Media.Image>(mapper.post(postView(url = "https://files.example/pic.PNG")).media)
+        // GIF files have no transcode on Lemmy: they're animated images, by extension or by content type.
+        assertTrue(assertIs<Media.Image>(mapper.post(postView(url = "https://lemmy.world/pictrs/image/a.gif")).media).animated)
+        assertTrue(assertIs<Media.Image>(mapper.post(postView(url = "https://lemmy.world/pictrs/image/abc", contentType = "image/gif")).media).animated)
+        assertFalse(assertIs<Media.Image>(mapper.post(postView(url = "https://files.example/pic.PNG")).media).animated)
         assertIs<Media.Video>(mapper.post(postView(url = "https://files.example/clip.webm")).media)
         // Known hosts go through the shared media links, like on Reddit.
         assertIs<Media.Hosted>(mapper.post(postView(url = "https://imgur.com/a/abc12")).media)

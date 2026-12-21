@@ -4,7 +4,17 @@ package com.jassycliq.orbit.core.model
 sealed interface Media {
     data object None : Media
 
-    data class Image(val url: String, val width: Int, val height: Int, val previewUrl: String? = null) : Media
+    /**
+     * A still or [animated] image. Animated ones (GIF files no host transcoded to mp4, as Lemmy and PieFed
+     * serve them) play inline under the same autoplay rules as videos, and loop in the viewer.
+     */
+    data class Image(
+        val url: String,
+        val width: Int,
+        val height: Int,
+        val previewUrl: String? = null,
+        val animated: Boolean = false,
+    ) : Media
 
     /** A Reddit gallery or multi-image post: swiped horizontally in the viewer. */
     data class Gallery(val images: List<Image>, val captions: List<String?> = emptyList()) : Media

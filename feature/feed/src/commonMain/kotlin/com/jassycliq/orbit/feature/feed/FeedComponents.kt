@@ -214,6 +214,7 @@ import com.jassycliq.orbit.core.model.VoteDirection
 import com.jassycliq.orbit.core.model.aspectRatio
 import com.jassycliq.orbit.core.model.compactCount
 import com.jassycliq.orbit.core.model.peekImageUrl
+import com.jassycliq.orbit.core.model.playsInline
 import com.jassycliq.orbit.core.model.previewImageUrl
 import com.jassycliq.orbit.core.model.relativeAge
 import com.jassycliq.orbit.core.navigation.PostMediaKey
@@ -599,7 +600,7 @@ fun PostRow(
 @Composable
 private fun rememberMediaHold(post: Post, onEvent: (FeedEvent) -> Unit): (() -> Unit)? {
     val media = post.media
-    val isVideo = media is Media.Video || (media is Media.Hosted && media.host != MediaHost.ImgurAlbum)
+    val isVideo = media.playsInline() || (media is Media.Hosted && media.host != MediaHost.ImgurAlbum)
     val link = media.mediaLink()
     val kind = media.saveKind()
     if (!isVideo || link == null || kind == null) return null
@@ -812,7 +813,7 @@ private fun PostMediaPreview(
             val aspect = media.aspectRatio().coerceIn(0.6f, 2.2f)
             val blurred = blur.blurred
             // Blurred (NSFW/spoiler) media never autoplays: it stays hidden until revealed.
-            val playing = media is Media.Video && playback.activeId == post.id && !blurred
+            val playing = media.playsInline() && playback.activeId == post.id && !blurred
             val poster = @Composable { posterModifier: Modifier ->
                 RemoteImage(
                     url = media.previewImageUrl(),
@@ -855,7 +856,10 @@ private fun PostMediaPreview(
             ) {
                 Box(Modifier.fillMaxWidth().heightIn(max = 520.dp).aspectRatio(aspect).clip(MaterialTheme.shapes.large)) {
                     sharedPoster(Modifier.fillMaxSize())
-                    if (playing) {
+                    if (playing && media is Media.Image) {
+                        // A GIF file plays as an animated image over its still poster.
+                        RemoteImage(media.url, post.title, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, animate = true)
+                    } else if (playing && media is Media.Video) {
                         InlineVideo(
                             source = media.toVideoSource(),
                             muted = playback.unmutedId != post.id,
@@ -878,6 +882,7 @@ private fun MediaBadge(media: Media, playing: Boolean, modifier: Modifier = Modi
     val label = when (media) {
         is Media.Gallery -> pluralStringResource(Res.plurals.feed_image_count, media.images.size, media.images.size)
         is Media.Video -> if (media.isGif) stringResource(Res.string.feed_badge_gif) else null
+        is Media.Image -> if (media.animated) stringResource(Res.string.feed_badge_gif) else null
         is Media.Hosted -> if (media.host == MediaHost.ImgurAlbum) stringResource(Res.string.feed_badge_album) else null
         else -> null
     }
@@ -1229,14 +1234,14 @@ data class FeedPlayback(
 )
 
 /**
- * The id of the video post that plays inline: the one whose row is closest to the middle of the list viewport,
+ * The id of the video or GIF post that plays inline: the one whose row is closest to the middle of the list viewport,
  * once it has stayed there for a moment ([settledAutoplay]), so a fling past many videos never builds a player
  * per row. Null when autoplay is off (or set to Wi-Fi only while on a metered network) or the feed uses compact
  * rows (thumbnails only). Blurred posts are skipped by the row itself.
  */
 @Composable
 private fun rememberActiveVideoId(state: FeedState, listState: LazyListState): State<String?> {
-    val videoIds = remember(state.posts) { state.posts.filter { it.media is Media.Video }.mapTo(HashSet<Any>()) { it.id } }
+    val videoIds = remember(state.posts) { state.posts.filter { it.media.playsInline() }.mapTo(HashSet<Any>()) { it.id } }
     val enabled = state.appearance.autoplayMedia.allows(rememberOnUnmeteredNetwork()) && state.layout == PostLayout.Large
     val nearestMiddle = remember(videoIds, enabled) {
         derivedStateOf {

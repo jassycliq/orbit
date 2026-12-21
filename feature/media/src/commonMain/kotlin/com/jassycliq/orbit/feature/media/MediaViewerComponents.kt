@@ -60,6 +60,9 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import coil3.compose.LocalPlatformContext
+import coil3.request.ImageRequest
+import com.jassycliq.orbit.core.designsystem.components.animate
 import coil3.compose.rememberAsyncImagePainter
 import com.jassycliq.orbit.core.designsystem.components.ActionSheet
 import com.jassycliq.orbit.core.designsystem.components.OrbitButton
@@ -649,11 +652,14 @@ private const val COMMENTS_SHEET_HEIGHT = 0.9f
 /**
  * A full-size image on the black backdrop. The feed's preview ([MediaItem.posterUrl], usually already
  * cached) stands in until the full image arrives, so the opening zoom never shows an empty frame.
+ * Animated images (GIF files) play, looping.
  */
 @Composable
 private fun ViewerImage(item: MediaItem, modifier: Modifier) {
+    val context = LocalPlatformContext.current
+    val request = remember(item.url, context) { ImageRequest.Builder(context).data(item.url).animate(true).build() }
     AsyncImage(
-        model = item.url,
+        model = request,
         contentDescription = item.caption,
         placeholder = item.posterUrl?.let { rememberAsyncImagePainter(it) },
         contentScale = ContentScale.Fit,
