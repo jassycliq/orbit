@@ -33,4 +33,7 @@ tags:
     duration: 800
 - assertVisible: "Search settings"
 - tapOn: "Gestures"
-- assertVisible: "Disable navigation gestures"
+# The swipe-action slots come first; the navigation switch is further down the page.
+- scrollUntilVisible:
+    element: "Disable navigation gestures"
+    direction: DOWN

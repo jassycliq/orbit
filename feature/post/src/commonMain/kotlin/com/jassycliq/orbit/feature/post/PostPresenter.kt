@@ -44,6 +44,11 @@ import com.jassycliq.orbit.feature.composer.screen.ComposerScreen
 import com.jassycliq.orbit.feature.feed.screen.FeedScreen
 import com.jassycliq.orbit.feature.link.screen.LinkScreen
 import com.jassycliq.orbit.feature.media.screen.mediaViewerScreenFor
+import com.jassycliq.orbit.core.media.message
+import com.jassycliq.orbit.core.media.rememberMediaSaver
+import com.jassycliq.orbit.core.media.saveAll
+import com.jassycliq.orbit.data.media.MediaResolver
+import com.jassycliq.orbit.data.media.saveRequests
 import com.jassycliq.orbit.feature.media.screen.toViewerScreen
 import com.jassycliq.orbit.feature.post.resources.Res
 import com.jassycliq.orbit.feature.post.resources.post_comment_deleted
@@ -77,6 +82,7 @@ class PostPresenter(
     private val readHistory: ReadHistoryRepository,
     private val savedCategories: SavedCategoryRepository,
     private val sortMemory: CommentSortMemoryRepository,
+    private val mediaResolver: MediaResolver,
     private val scopes: PresenterScopes,
 ) : Presenter<PostState> {
     @OptIn(ExperimentalTime::class)
@@ -116,6 +122,8 @@ class PostPresenter(
         var message by remember { mutableStateOf<String?>(null) }
         val scope = scopes.rememberScope { message = it.userMessage() }
         var externalUrl by remember { mutableStateOf<String?>(null) }
+        val mediaSaver = rememberMediaSaver()
+        var savingMedia by remember { mutableStateOf(false) }
         val authState by auth.authState.collectAsState()
         val username = (authState as? AuthState.SignedIn)?.username
         val commentSettings by settings.comments.collectAsState(null)
@@ -326,6 +334,8 @@ class PostPresenter(
             categoryOf = categoryOf,
             commentSettings = cs,
             appearance = appearance,
+            showMedia = screen.showMedia,
+            isSavingMedia = savingMedia,
         ) { event ->
             when (event) {
                 PostEvent.Refresh -> {
@@ -459,7 +469,9 @@ class PostPresenter(
                     is LinkTarget.Subreddit -> navigator.goTo(FeedScreen(target.name))
                     is LinkTarget.Post -> navigator.goTo(PostScreen(target.postId, commentId = target.commentId))
                     // Images, Imgur, Giphy, RedGIFs and Streamable links open in the viewer.
-                    is LinkTarget.Image, is LinkTarget.Video, is LinkTarget.Hosted -> mediaViewerScreenFor(event.url)?.let { navigator.goTo(it) }
+                    // From the self text, the viewer keeps this post's toolbar (Apollo's linked albums).
+                    is LinkTarget.Image, is LinkTarget.Video, is LinkTarget.Hosted ->
+                        mediaViewerScreenFor(event.url, linkedPostId = screen.postId.takeIf { event.fromSelfText })?.let { navigator.goTo(it) }
                     is LinkTarget.User -> navigator.goTo(ProfileScreen(target.name))
                     is LinkTarget.ShareLink -> navigator.goTo(LinkScreen(target.url))
                     is LinkTarget.External -> externalUrl = target.url
@@ -481,6 +493,20 @@ class PostPresenter(
                 PostEvent.DismissCategoryPicker -> categoryPicker = null
                 PostEvent.SavedPromptShown -> savedPrompt = null
                 PostEvent.MessageShown -> message = null
+                // Save Image / Save GIF / Download Video from the post menu or the header media's hold menu.
+                PostEvent.SaveMedia -> post?.let { p ->
+                    if (savingMedia) return@let
+                    savingMedia = true
+                    scope.launch(
+                        onError = {
+                            savingMedia = false
+                            message = it.userMessage()
+                        },
+                    ) {
+                        message = mediaSaver.saveAll(mediaResolver.saveRequests(p.media)).message()
+                        savingMedia = false
+                    }
+                }
                 PostEvent.Back -> navigator.pop()
             }
         }

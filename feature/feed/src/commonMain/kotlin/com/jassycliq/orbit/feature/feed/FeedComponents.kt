@@ -185,6 +185,11 @@ import com.jassycliq.orbit.core.designsystem.theme.OrbitCrossfade
 import com.jassycliq.orbit.core.designsystem.theme.OrbitPopVisibility
 import com.jassycliq.orbit.core.designsystem.theme.animateListItem
 import com.jassycliq.orbit.core.media.InlineVideo
+import com.jassycliq.orbit.core.media.MediaHoldSheet
+import com.jassycliq.orbit.core.media.postMediaActions
+import com.jassycliq.orbit.core.model.albumLink
+import com.jassycliq.orbit.core.model.mediaLink
+import com.jassycliq.orbit.core.model.saveKind
 import com.jassycliq.orbit.core.media.VideoSource
 import com.jassycliq.orbit.core.media.rememberOnUnmeteredNetwork
 import com.jassycliq.orbit.core.media.settledAutoplay
@@ -542,6 +547,31 @@ fun PostRow(
     }
 }
 
+/**
+ * Apollo's hold menu for a feed video or GIF (Copy Link, Save GIF / Download Video, Share): the hold action
+ * that opens it, or null for other media (images peek instead). The sheet shows while it's open.
+ */
+@Composable
+private fun rememberMediaHold(post: Post, onEvent: (FeedEvent) -> Unit): (() -> Unit)? {
+    val media = post.media
+    val isVideo = media is Media.Video || (media is Media.Hosted && media.host != MediaHost.ImgurAlbum)
+    val link = media.mediaLink()
+    val kind = media.saveKind()
+    if (!isVideo || link == null || kind == null) return null
+    var open by remember { mutableStateOf(false) }
+    if (open) {
+        MediaHoldSheet(
+            link = link,
+            kind = kind,
+            title = post.title,
+            onSave = { onEvent(FeedEvent.SaveMedia(post)) },
+            onCopied = { onEvent(FeedEvent.Copied) },
+            onDismiss = { open = false },
+        )
+    }
+    return remember { { open = true } }
+}
+
 /** A sheet or dialog that a post's ••• menu leads to. */
 private enum class PostFollowUp { Share, ShareImage, Report }
 
@@ -621,9 +651,11 @@ private fun CompactPost(
     val thumbnail: (@Composable () -> Unit)? = when {
         thumb != null -> {
             {
+                val hold = rememberMediaHold(post, onEvent)
                 PeekableMedia(
-                    peekUrl = if (blur.blurred) null else post.media.peekImageUrl() ?: thumb,
+                    peekUrl = if (blur.blurred || hold != null) null else post.media.peekImageUrl() ?: thumb,
                     onOpen = { if (blur.blurred) blur.onReveal() else openMedia(post, onEvent) },
+                    onHold = hold?.takeIf { !blur.blurred },
                 ) {
                     SharedRowElement(
                         key = PostMediaKey(post.id, blur.blurred),
@@ -762,9 +794,12 @@ private fun PostMediaPreview(
                 }
                 return
             }
+            // Images peek on hold; videos and GIFs open Apollo's Copy Link / Save / Share menu instead.
+            val hold = rememberMediaHold(post, onEvent)
             PeekableMedia(
-                peekUrl = if (blurred) null else media.peekImageUrl(),
+                peekUrl = if (blurred || hold != null) null else media.peekImageUrl(),
                 onOpen = { if (blurred) blur.onReveal() else openMedia(post, onEvent) },
+                onHold = hold?.takeIf { !blurred },
             ) {
                 Box(Modifier.fillMaxWidth().heightIn(max = 520.dp).aspectRatio(aspect).clip(MaterialTheme.shapes.large)) {
                     sharedPoster(Modifier.fillMaxSize())
@@ -921,6 +956,8 @@ private fun postActions(post: Post, menu: PostMenuOptions, onEvent: (FeedEvent) 
         add(SheetAction(stringResource(Res.string.hide_posts_above), Icons.Filled.KeyboardArrowUp) { onEvent(FeedEvent.HidePostsAbove(post)) })
         add(SheetAction(stringResource(DsRes.string.action_share), Icons.Filled.Share) { onFollowUp(PostFollowUp.Share) })
         add(SheetAction(stringResource(DsRes.string.action_share_as_image), Icons.Filled.Face) { onFollowUp(PostFollowUp.ShareImage) })
+        // Apollo's Save Image / Save GIF / Download Video and Share Album Link.
+        addAll(postMediaActions(post.media, post.albumLink(), onSave = { onEvent(FeedEvent.SaveMedia(post)) }))
         if (can.canCrosspost) add(SheetAction(stringResource(DsRes.string.action_crosspost), Icons.Filled.Refresh) { onEvent(FeedEvent.Crosspost(post)) })
         if (can.canReport) add(SheetAction(stringResource(DsRes.string.action_report), Icons.Filled.Warning, destructive = true) { onFollowUp(PostFollowUp.Report) })
         if (menu.canFilterSubreddit) {

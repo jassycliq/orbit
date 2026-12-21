@@ -2,4 +2,12 @@
 <resources>
     <string name="media_mute">Mute</string>
     <string name="media_unmute">Unmute</string>
+    <string name="media_saved_some">Saved %1$d of %2$d</string>
+    <string name="media_save_failed">Couldn't save</string>
+    <string name="media_save_failed_reason">Couldn't save: %1$s</string>
+    <string name="media_save_image">Save image</string>
+    <string name="media_save_images">Save all images</string>
+    <string name="media_save_gif">Save GIF</string>
+    <string name="media_download_video">Download video</string>
+    <string name="media_share_album_link">Share album link</string>
 </resources>

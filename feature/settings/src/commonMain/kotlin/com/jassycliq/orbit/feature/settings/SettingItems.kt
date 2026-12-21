@@ -53,6 +53,7 @@ import com.jassycliq.orbit.data.settings.CommentSettings
 import com.jassycliq.orbit.data.settings.DefaultFeed
 import com.jassycliq.orbit.data.settings.FeedSettings
 import com.jassycliq.orbit.core.model.AutoplayMode
+import com.jassycliq.orbit.core.model.UnmuteVideos
 import com.jassycliq.orbit.core.model.CommentsTheme
 import com.jassycliq.orbit.core.model.FeedFilters
 import com.jassycliq.orbit.core.model.JumpHorizontal
@@ -107,6 +108,10 @@ import com.jassycliq.orbit.feature.settings.resources.settings_reset_post_sizes
 import com.jassycliq.orbit.feature.settings.resources.settings_show_gif_progress
 import com.jassycliq.orbit.feature.settings.resources.settings_show_hide_read_button
 import com.jassycliq.orbit.feature.settings.resources.settings_show_jump_button
+import com.jassycliq.orbit.feature.settings.resources.settings_show_controls_when_opened
+import com.jassycliq.orbit.feature.settings.resources.settings_unmute_videos
+import com.jassycliq.orbit.feature.settings.resources.settings_loop_videos_with_audio
+import com.jassycliq.orbit.feature.settings.resources.settings_loop_videos_with_audio_summary
 import com.jassycliq.orbit.feature.settings.resources.settings_smart_rotation_lock
 import com.jassycliq.orbit.feature.settings.resources.settings_smart_rotation_lock_summary
 import com.jassycliq.orbit.feature.settings.resources.settings_theme
@@ -260,6 +265,11 @@ fun settingItems(
         SettingsCategory.Media -> listOf(
             choiceItem(Res.string.settings_autoplay, AutoplayMode.entries, appearance.autoplayMedia, { it.label() }) { mode -> editAppearance { it.copy(autoplayMedia = mode) } },
             switchItem(Res.string.settings_show_gif_progress, appearance.showMediaProgress) { on -> editAppearance { it.copy(showMediaProgress = on) } },
+            switchItem(Res.string.settings_show_controls_when_opened, appearance.showControlsWhenOpened) { on -> editAppearance { it.copy(showControlsWhenOpened = on) } },
+            choiceItem(Res.string.settings_unmute_videos, UnmuteVideos.entries, appearance.unmuteVideos, { it.label() }) { mode -> editAppearance { it.copy(unmuteVideos = mode) } },
+            switchItem(Res.string.settings_loop_videos_with_audio, appearance.loopVideosWithAudio, Res.string.settings_loop_videos_with_audio_summary) { on ->
+                editAppearance { it.copy(loopVideosWithAudio = on) }
+            },
             switchItem(Res.string.settings_open_youtube_in_app, appearance.openYouTubeInApp) { on -> editAppearance { it.copy(openYouTubeInApp = on) } },
             switchItem(Res.string.settings_smart_rotation_lock, appearance.smartRotationLock, Res.string.settings_smart_rotation_lock_summary) { on ->
                 editAppearance { it.copy(smartRotationLock = on) }

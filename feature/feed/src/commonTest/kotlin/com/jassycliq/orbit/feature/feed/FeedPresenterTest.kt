@@ -31,7 +31,10 @@ import com.jassycliq.orbit.core.model.Subreddit
 import com.jassycliq.orbit.core.model.TimeRange
 import com.jassycliq.orbit.core.model.UserProfile
 import com.jassycliq.orbit.core.model.VoteDirection
+import com.jassycliq.orbit.core.model.HostedMedia
 import com.jassycliq.orbit.data.auth.AuthRepository
+import com.jassycliq.orbit.data.media.MediaResolver
+import com.jassycliq.orbit.data.media.ResolvedMedia
 import com.jassycliq.orbit.data.auth.AuthorizationRequest
 import com.jassycliq.orbit.data.settings.AppearanceSettings
 import com.jassycliq.orbit.data.settings.CommentSettings
@@ -230,6 +233,7 @@ class FeedPresenterTest {
         readHistory = readHistory,
         savedCategories = FakeSavedCategories(),
         communityPrefs = prefs,
+        mediaResolver = NoMediaLookups,
         scopes = PresenterScopes.forTest(OrbitDispatchers.single(UnconfinedTestDispatcher(testScheduler))),
     )
 
@@ -292,6 +296,10 @@ class FeedPresenterTest {
         override suspend fun editText(target: ContentRef, markdown: String): String = unused()
         override suspend fun delete(target: ContentRef) = unused()
         override suspend fun submitPost(submission: PostSubmission): String = unused()
+    }
+
+    private object NoMediaLookups : MediaResolver {
+        override suspend fun resolve(media: HostedMedia): List<ResolvedMedia> = unused()
     }
 
     private class FakeSettings : SettingsRepository {

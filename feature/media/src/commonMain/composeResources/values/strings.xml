@@ -25,11 +25,9 @@
     <string name="media_host_error">%1$s error :(</string>
     <string name="media_tap_to_open">Tap to open in browser</string>
     <string name="media_page_position">%1$d / %2$d</string>
-    <string name="media_saved_some">Saved %1$d of %2$d</string>
-    <string name="media_save_failed">Couldn't save</string>
-    <string name="media_save_failed_reason">Couldn't save: %1$s</string>
     <string name="media_save_image">Save image</string>
     <string name="media_save_gif">Save GIF</string>
     <string name="media_download_video">Download video</string>
     <string name="media_speed_normal">Normal</string>
+    <string name="media_hold_speed">%1$s while held</string>
 </resources>

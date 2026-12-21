@@ -46,6 +46,9 @@ sealed interface FeedEvent : CircuitUiEvent {
     /** A link or text went to the clipboard (Copy, or a desktop share): confirm it. */
     data object Copied : FeedEvent
 
+    /** Save the post's media to the gallery (every image of a gallery or album). */
+    data class SaveMedia(val post: Post) : FeedEvent
+
     /** Share as Image couldn't render or hand off the image. */
     data object ShareImageFailed : FeedEvent
 

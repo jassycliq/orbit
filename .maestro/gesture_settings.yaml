@@ -19,5 +19,7 @@ tags:
 - scrollUntilVisible:
     element: "Restore default swipe actions"
     direction: DOWN
+# A tap while the list is still settling only stops the scroll.
+- waitForAnimationToEnd
 - tapOn: "Restore default swipe actions"
 - assertVisible: "Every list has its original swipes"

@@ -53,6 +53,10 @@ data class PostState(
     val findIndex: Int? = null,
     /** Comments the Live sort has added so far; the UI counts the ones you haven't scrolled up to. */
     val liveArrivals: Int = 0,
+    /** False in the media viewer's comments sheet: the header leaves the media out. */
+    val showMedia: Boolean = true,
+    /** The post's media is being saved; the save rows wait for it. */
+    val isSavingMedia: Boolean = false,
     val eventSink: (PostEvent) -> Unit,
 ) : CircuitUiState {
     fun isMine(author: String): Boolean = username != null && author.equals(username, ignoreCase = true)

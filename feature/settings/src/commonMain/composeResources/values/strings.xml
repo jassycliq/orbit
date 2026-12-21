@@ -41,6 +41,10 @@
     <string name="section_media">Media</string>
     <string name="settings_autoplay">Autoplay GIFs &amp; videos</string>
     <string name="settings_show_gif_progress">Show GIF progress</string>
+    <string name="settings_show_controls_when_opened">Show controls when opened</string>
+    <string name="settings_unmute_videos">Unmute videos when opened</string>
+    <string name="settings_loop_videos_with_audio">Loop videos with audio</string>
+    <string name="settings_loop_videos_with_audio_summary">GIFs and silent videos always loop</string>
     <string name="section_filters">Filters &amp; blocks</string>
     <string name="settings_blur_nsfw">Blur NSFW previews</string>
     <string name="settings_blur_spoilers">Blur spoiler previews</string>
@@ -91,6 +95,9 @@
     <string name="autoplay_always">Always</string>
     <string name="autoplay_wifi_only">Wi-Fi only</string>
     <string name="autoplay_never">Never</string>
+    <string name="unmute_videos_never">Never</string>
+    <string name="unmute_videos_remember">Remember</string>
+    <string name="unmute_videos_always">Always</string>
     <string name="jump_mode_threads">Threads</string>
     <string name="jump_mode_new_comments">New comments</string>
     <string name="jump_left">Left</string>

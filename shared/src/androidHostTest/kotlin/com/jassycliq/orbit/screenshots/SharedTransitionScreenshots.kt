@@ -28,6 +28,7 @@ import com.jassycliq.orbit.data.settings.PostLayout
 import com.jassycliq.orbit.feature.feed.FeedState
 import com.jassycliq.orbit.feature.feed.FeedUi
 import com.jassycliq.orbit.feature.media.MediaViewerState
+import com.jassycliq.orbit.feature.media.ViewerPlayback
 import com.jassycliq.orbit.feature.media.MediaViewerUi
 import com.jassycliq.orbit.feature.media.screen.MediaItem
 import com.jassycliq.orbit.feature.post.PostState
@@ -119,6 +120,7 @@ class SharedTransitionScreenshots : ScreenshotTest() {
         isSaving = false,
         message = null,
         sharedPostId = mediaPost.id,
+        playback = ViewerPlayback(),
         eventSink = {},
     )
 

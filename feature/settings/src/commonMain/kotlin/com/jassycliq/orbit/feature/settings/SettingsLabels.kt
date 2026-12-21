@@ -43,6 +43,7 @@ import com.jassycliq.orbit.feature.settings.resources.tap_collapse_header
 import com.jassycliq.orbit.feature.settings.resources.tap_collapse_off
 import androidx.compose.runtime.Composable
 import com.jassycliq.orbit.core.model.AutoplayMode
+import com.jassycliq.orbit.core.model.UnmuteVideos
 import com.jassycliq.orbit.core.model.CommentsTheme
 import com.jassycliq.orbit.core.model.JumpHorizontal
 import com.jassycliq.orbit.core.model.JumpMode
@@ -58,6 +59,9 @@ import com.jassycliq.orbit.data.settings.ThemeMode
 import com.jassycliq.orbit.feature.settings.resources.Res
 import com.jassycliq.orbit.feature.settings.resources.autoplay_always
 import com.jassycliq.orbit.feature.settings.resources.autoplay_never
+import com.jassycliq.orbit.feature.settings.resources.unmute_videos_never
+import com.jassycliq.orbit.feature.settings.resources.unmute_videos_remember
+import com.jassycliq.orbit.feature.settings.resources.unmute_videos_always
 import com.jassycliq.orbit.feature.settings.resources.autoplay_wifi_only
 import com.jassycliq.orbit.feature.settings.resources.comments_theme_ocean
 import com.jassycliq.orbit.feature.settings.resources.comments_theme_spectrum
@@ -133,6 +137,15 @@ fun AutoplayMode.label(): String = stringResource(
         AutoplayMode.Always -> Res.string.autoplay_always
         AutoplayMode.WifiOnly -> Res.string.autoplay_wifi_only
         AutoplayMode.Never -> Res.string.autoplay_never
+    },
+)
+
+@Composable
+fun UnmuteVideos.label(): String = stringResource(
+    when (this) {
+        UnmuteVideos.Never -> Res.string.unmute_videos_never
+        UnmuteVideos.Remember -> Res.string.unmute_videos_remember
+        UnmuteVideos.Always -> Res.string.unmute_videos_always
     },
 )
 

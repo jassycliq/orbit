@@ -64,9 +64,10 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
 
 /**
- * Apollo-style media viewer: swipe sideways through albums, pinch or double-tap to zoom, and flick up or
- * down to dismiss (the backdrop fades with the drag; a short flick springs back). Videos and GIFs play
- * inline, picking up where the feed left them. A flick carries the media off screen before the viewer closes.
+ * Apollo-style media viewer: swipe sideways through albums, pinch or double-tap to zoom, and flick down to
+ * dismiss (the backdrop fades with the drag; a short flick springs back). A flick up opens the post's
+ * comments in a sheet over the still-playing media (or dismisses too, when there's no post). Videos and GIFs
+ * play inline, picking up where the feed left them. A flick carries the media off screen before the viewer closes.
  */
 @CircuitInject(MediaViewerScreen::class, AppScope::class)
 @Composable
@@ -82,8 +83,19 @@ fun MediaViewerUi(state: MediaViewerState, modifier: Modifier = Modifier) {
     val sharedKey = state.sharedPostId?.let { PostMediaKey(it) }
     val flying = sharedKey != null && isScreenTransitionRunning
     var zoomed by remember { mutableStateOf(false) }
-    // "Show Controls When Opened": chrome (and video controls) start visible; a tap toggles them.
-    var chromeVisible by remember { mutableStateOf(true) }
+    // "Show Controls When Opened": chrome (and video controls) start visible or hidden per the setting once
+    // it loads; a tap toggles them.
+    val playback = state.playback
+    var chromeVisible by remember { mutableStateOf(false) }
+    var chromeDecided by remember { mutableStateOf(false) }
+    LaunchedEffect(playback) {
+        if (playback != null && !chromeDecided) {
+            chromeVisible = playback.showControls
+            chromeDecided = true
+        }
+    }
+    // Apollo-Reborn's upward flick: the post's comments in a sheet over the media.
+    var commentsOpen by rememberSaveable { mutableStateOf(false) }
     // The chosen playback speed sticks for the rest of this viewer session, across pages.
     var speed by rememberSaveable { mutableFloatStateOf(1f) }
     var unmuteRequests by remember { mutableIntStateOf(0) }
@@ -146,7 +158,12 @@ fun MediaViewerUi(state: MediaViewerState, modifier: Modifier = Modifier) {
                 enabled = !zoomed && exitFrom == null,
                 state = rememberDraggableState { delta -> scope.launch { dismissOffset.snapTo(dismissOffset.value + delta) } },
                 onDragStopped = { velocity ->
-                    if (abs(dismissOffset.value) > heightPx * DISMISS_FRACTION || abs(velocity) > DISMISS_VELOCITY) {
+                    val flicked = abs(dismissOffset.value) > heightPx * DISMISS_FRACTION || abs(velocity) > DISMISS_VELOCITY
+                    val upward = velocity < 0f || (velocity == 0f && dismissOffset.value < 0f)
+                    if (flicked && upward && state.commentsPostId != null) {
+                        commentsOpen = true
+                        scope.launch { dismissOffset.animateTo(0f, settle, initialVelocity = velocity) }
+                    } else if (flicked) {
                         dismissWithFling(velocity)
                     } else {
                         scope.launch { dismissOffset.animateTo(0f, settle, initialVelocity = velocity) }
@@ -161,24 +178,29 @@ fun MediaViewerUi(state: MediaViewerState, modifier: Modifier = Modifier) {
         if (state.items.isEmpty()) {
             HostedPlaceholder(state, pageModifier)
         }
-        HorizontalPager(
-            state = pager,
-            userScrollEnabled = !zoomed,
-            beyondViewportPageCount = 1,
-            modifier = pageModifier,
-        ) { page ->
-            MediaPage(
-                item = state.items[page],
-                active = page == pager.currentPage,
-                controlsVisible = chromeVisible && progress < 0.2f,
-                speed = speed,
-                onSpeedChange = { speed = it },
-                onZoomChanged = { if (page == pager.currentPage) zoomed = it },
-                unmuteRequests = unmuteRequests,
-                onSave = { state.eventSink(MediaViewerEvent.Save(listOf(state.items[page]))) },
-                onShare = { shareLink(state.items[page]) },
-                onTap = { chromeVisible = !chromeVisible },
-            )
+        // Pages wait for the media settings (a frame or two), so a video never starts with the wrong mute state.
+        if (playback != null) {
+            HorizontalPager(
+                state = pager,
+                userScrollEnabled = !zoomed,
+                beyondViewportPageCount = 1,
+                modifier = pageModifier,
+            ) { page ->
+                MediaPage(
+                    item = state.items[page],
+                    active = page == pager.currentPage,
+                    controlsVisible = chromeVisible && progress < 0.2f,
+                    speed = speed,
+                    playback = playback,
+                    onSpeedChange = { speed = it },
+                    onMuteChosen = { state.eventSink(MediaViewerEvent.MuteChosen(it)) },
+                    onZoomChanged = { if (page == pager.currentPage) zoomed = it },
+                    unmuteRequests = unmuteRequests,
+                    onSave = { state.eventSink(MediaViewerEvent.Save(listOf(state.items[page]))) },
+                    onShare = { shareLink(state.items[page]) },
+                    onTap = { chromeVisible = !chromeVisible },
+                )
+            }
         }
         if (sharedKey != null) {
             FlightImage(
@@ -209,12 +231,24 @@ fun MediaViewerUi(state: MediaViewerState, modifier: Modifier = Modifier) {
                     count = state.items.size,
                     item = state.items.getOrNull(pager.currentPage),
                     hasComments = state.hasComments,
+                    linkedPost = state.linkedPost,
+                    capabilities = state.capabilities,
+                    onLinkedPostEvent = state.eventSink,
                     isSaving = state.isSaving,
                     onClose = { state.eventSink(MediaViewerEvent.Dismiss) },
                     onComments = { state.eventSink(MediaViewerEvent.OpenComments) },
                     onSave = { state.items.getOrNull(pager.currentPage)?.let { state.eventSink(MediaViewerEvent.Save(listOf(it))) } },
                     onSaveAll = { state.eventSink(MediaViewerEvent.Save(state.items)) },
                     onShare = { state.items.getOrNull(pager.currentPage)?.let(::shareLink) },
+                )
+            }
+        }
+        if (commentsOpen) {
+            state.commentsPostId?.let { postId ->
+                CommentsSheet(
+                    postId = postId,
+                    onGoTo = { state.eventSink(MediaViewerEvent.GoTo(it)) },
+                    onDismiss = { commentsOpen = false },
                 )
             }
         }
