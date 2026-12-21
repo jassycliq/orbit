@@ -61,6 +61,15 @@ default" page: Add link, select all).
 
 CI builds the debug APK on every push; grab it from the workflow run's artifacts.
 
+Build speed: the Gradle build cache, configuration cache (stored and loaded in parallel), parallel project
+execution and Kotlin incremental compilation (common sources included) are all on in `gradle.properties`.
+A module whose sources and dependencies didn't change gets its compile and `jvmTest` results from the cache, so
+only the tests of changed modules (and modules that depend on them) run, locally and in CI. CI runs the JVM and
+Android work as parallel jobs (`jvm`, `android`, then `smoke` and `e2e` on the APK), each with a single Gradle
+call; the `build` job is the required check and passes when `jvm`, `android` and `smoke` do. PR branches save
+their own Gradle cache, and with the `GRADLE_ENCRYPTION_KEY` repository secret set, CI also reuses the
+configuration cache between runs.
+
 ## Tests
 
 ```bash
