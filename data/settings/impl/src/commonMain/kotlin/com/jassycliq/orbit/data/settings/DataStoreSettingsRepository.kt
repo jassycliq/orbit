@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.jassycliq.orbit.core.model.ApiCredentials
+import com.jassycliq.orbit.core.model.AutoplayMode
 import com.jassycliq.orbit.core.model.JumpHorizontal
 import com.jassycliq.orbit.core.model.JumpMode
 import com.jassycliq.orbit.core.model.JumpVertical
@@ -48,17 +49,22 @@ internal class DataStoreSettingsRepository(
         )
     }.distinctUntilChanged().flowOn(Dispatchers.Default) // Keystore calls stay off the main thread.
 
-    override val appearance: Flow<AppearanceSettings> = dataStore.data.map { prefs ->
-        val defaults = AppearanceSettings()
-        AppearanceSettings(
-            themeMode = prefs[THEME_MODE]?.let { runCatching { ThemeMode.valueOf(it) }.getOrNull() } ?: defaults.themeMode,
-            postLayout = prefs[POST_LAYOUT]?.let { runCatching { PostLayout.valueOf(it) }.getOrNull() } ?: defaults.postLayout,
-            blurNsfw = prefs[BLUR_NSFW] ?: defaults.blurNsfw,
-            blurSpoilers = prefs[BLUR_SPOILERS] ?: defaults.blurSpoilers,
-            autoplayMedia = prefs[AUTOPLAY_MEDIA] ?: defaults.autoplayMedia,
-            showMediaProgress = prefs[SHOW_MEDIA_PROGRESS] ?: defaults.showMediaProgress,
+    override val appearance: Flow<AppearanceSettings> = dataStore.data.map { it.appearanceSettings() }.distinctUntilChanged()
+
+    private fun Preferences.appearanceSettings(): AppearanceSettings {
+        val d = AppearanceSettings()
+        return AppearanceSettings(
+            themeMode = enumOrNull<ThemeMode>(this[THEME_MODE]) ?: d.themeMode,
+            postLayout = enumOrNull<PostLayout>(this[POST_LAYOUT]) ?: d.postLayout,
+            blurNsfw = this[BLUR_NSFW] ?: d.blurNsfw,
+            blurSpoilers = this[BLUR_SPOILERS] ?: d.blurSpoilers,
+            // Before Wi-Fi Only existed autoplay was an on/off switch; an old "off" reads as Never.
+            autoplayMedia = enumOrNull<AutoplayMode>(this[AUTOPLAY_MODE])
+                ?: this[AUTOPLAY_MEDIA]?.let { if (it) AutoplayMode.Always else AutoplayMode.Never }
+                ?: d.autoplayMedia,
+            showMediaProgress = this[SHOW_MEDIA_PROGRESS] ?: d.showMediaProgress,
         )
-    }.distinctUntilChanged()
+    }
 
     override val comments: Flow<CommentSettings> = dataStore.data.map { it.commentSettings() }.distinctUntilChanged()
 
@@ -104,20 +110,14 @@ internal class DataStoreSettingsRepository(
 
     override suspend fun updateAppearance(transform: (AppearanceSettings) -> AppearanceSettings) {
         dataStore.edit { prefs ->
-            val current = AppearanceSettings(
-                themeMode = prefs[THEME_MODE]?.let { runCatching { ThemeMode.valueOf(it) }.getOrNull() } ?: ThemeMode.Dark,
-                postLayout = prefs[POST_LAYOUT]?.let { runCatching { PostLayout.valueOf(it) }.getOrNull() } ?: PostLayout.Large,
-                blurNsfw = prefs[BLUR_NSFW] ?: true,
-                blurSpoilers = prefs[BLUR_SPOILERS] ?: true,
-                autoplayMedia = prefs[AUTOPLAY_MEDIA] ?: true,
-                showMediaProgress = prefs[SHOW_MEDIA_PROGRESS] ?: true,
-            )
+            val current = prefs.appearanceSettings()
             val next = transform(current)
             prefs[THEME_MODE] = next.themeMode.name
             prefs[POST_LAYOUT] = next.postLayout.name
             prefs[BLUR_NSFW] = next.blurNsfw
             prefs[BLUR_SPOILERS] = next.blurSpoilers
-            prefs[AUTOPLAY_MEDIA] = next.autoplayMedia
+            prefs[AUTOPLAY_MODE] = next.autoplayMedia.name
+            prefs.remove(AUTOPLAY_MEDIA)
             prefs[SHOW_MEDIA_PROGRESS] = next.showMediaProgress
         }
     }
@@ -135,7 +135,9 @@ internal class DataStoreSettingsRepository(
         val POST_LAYOUT = stringPreferencesKey("post_layout")
         val BLUR_NSFW = booleanPreferencesKey("blur_nsfw")
         val BLUR_SPOILERS = booleanPreferencesKey("blur_spoilers")
+        /** Legacy on/off autoplay switch, migrated to [AUTOPLAY_MODE] on the next appearance write. */
         val AUTOPLAY_MEDIA = booleanPreferencesKey("autoplay_media")
+        val AUTOPLAY_MODE = stringPreferencesKey("autoplay_mode")
         val SHOW_MEDIA_PROGRESS = booleanPreferencesKey("show_media_progress")
         val SHOW_JUMP = booleanPreferencesKey("comments_show_jump")
         val JUMP_MODE = stringPreferencesKey("comments_jump_mode")

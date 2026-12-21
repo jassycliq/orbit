@@ -9,6 +9,7 @@ import kotlin.test.assertIs
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
 
 class RedditJsonTest {
     private val json = Json { ignoreUnknownKeys = true }
@@ -33,6 +34,21 @@ class RedditJsonTest {
         val video = assertIs<Media.Video>(page.items[2].media)
         assertEquals("https://v.redd.it/vid/DASH_720.mp4", video.url)
         assertTrue(!video.isGif)
+    }
+
+    @Test
+    fun offSiteVideoHostsUseRedditsTranscode() {
+        val data = json.parseToJsonElement(
+            """
+            {"url":"https://www.redgifs.com/watch/abc","preview":{"images":[],
+              "reddit_video_preview":{"fallback_url":"https://v.redd.it/t/DASH_480.mp4","hls_url":"https://v.redd.it/t/HLS.m3u8",
+                "width":480,"height":854,"is_gif":true}}}
+            """.trimIndent(),
+        ).jsonObject
+        val video = assertIs<Media.Video>(RedditJson.media(data, "https://www.redgifs.com/watch/abc", isSelf = false))
+        assertEquals("https://v.redd.it/t/DASH_480.mp4", video.url)
+        assertEquals("https://v.redd.it/t/HLS.m3u8", video.hlsUrl)
+        assertTrue(video.isGif)
     }
 
     @Test
