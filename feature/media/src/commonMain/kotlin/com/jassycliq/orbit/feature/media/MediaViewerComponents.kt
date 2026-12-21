@@ -48,6 +48,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -766,7 +768,9 @@ private val ZOOM_LIMITS = ZoomLimits(min = 1f, max = 5f, underTravel = 0.2f, ove
  * The image that flies between the tapped thumbnail and the viewer (shared element [key]): the item's
  * preview (a video's poster, never its surface, which can't be drawn mid-flight), cropped like the
  * thumbnail and fitted to the media's shape. It's only drawn while [visible] (a flight is running); at rest
- * the pager shows the real media in the same place.
+ * the pager shows the real media in the same place. When the source gives no size (Lemmy and PieFed often
+ * don't), the shape comes from the image itself once it loads, so the flight lands where the page shows the
+ * media instead of filling the screen and then shrinking.
  */
 @Composable
 fun FlightImage(key: Any, item: MediaItem?, hosted: HostedSource?, visible: Boolean, modifier: Modifier = Modifier) {
@@ -776,11 +780,24 @@ fun FlightImage(key: Any, item: MediaItem?, hosted: HostedSource?, visible: Bool
         hosted != null -> hosted.coverWidth to hosted.coverHeight
         else -> 0 to 0
     }
+    var loaded by remember(url) { mutableStateOf<Size?>(null) }
+    val ratio = when {
+        w > 0 && h > 0 -> w.toFloat() / h
+        else -> loaded?.takeIf { it.isSpecified && it.width > 0f && it.height > 0f }?.let { it.width / it.height }
+    }
     Box(modifier, contentAlignment = Alignment.Center) {
-        val fit = if (w > 0 && h > 0) Modifier.aspectRatio(w.toFloat() / h) else Modifier.fillMaxSize()
+        val fit = if (ratio != null) Modifier.aspectRatio(ratio) else Modifier.fillMaxSize()
         Box(
             fit.orbitSharedElement(key).graphicsLayer { alpha = if (visible) 1f else 0f },
-            content = { RemoteImage(url, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) },
+            content = {
+                RemoteImage(
+                    url,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                    onLoaded = { loaded = it },
+                )
+            },
         )
     }
 }

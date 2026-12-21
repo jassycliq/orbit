@@ -20,6 +20,9 @@ import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.material3.TwoRowsTopAppBar // ds-wrapper
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
@@ -121,6 +124,9 @@ private fun LargeTopBar(
     scrollBehavior: TopAppBarScrollBehavior?,
 ) {
     val travel = scrollBehavior?.let { rememberCollapsingTitle(it.state) }
+    // The bar composes both titles (one hidden); only the one showing carries [titleModifier], so a shared
+    // element flies to the big title on an expanded bar instead of the hidden toolbar one.
+    val showsExpanded by remember(scrollBehavior) { derivedStateOf { (scrollBehavior?.state?.collapsedFraction ?: 0f) < 0.5f } }
     val typography = MaterialTheme.typography
     val dropDown = if (onTitleClick != null) rememberVectorPainter(Icons.Filled.ArrowDropDown) else null
     TwoRowsTopAppBar(
@@ -129,7 +135,7 @@ private fun LargeTopBar(
                 TitleText(
                     title = title,
                     maxLines = if (expanded) 2 else 1,
-                    modifier = titleModifier.then(travel?.title?.modifier(expanded) ?: Modifier),
+                    modifier = (if (expanded == showsExpanded) titleModifier else Modifier).then(travel?.title?.modifier(expanded) ?: Modifier),
                     onClick = onTitleClick,
                     clickLabel = titleClickLabel,
                     iconModifier = travel?.icon?.modifier(expanded) ?: Modifier,

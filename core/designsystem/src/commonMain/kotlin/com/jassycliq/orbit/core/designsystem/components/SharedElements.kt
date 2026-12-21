@@ -16,6 +16,8 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.State
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
@@ -78,6 +80,13 @@ class SharedElementSources {
     internal fun isClaimed(key: Any, source: Any): Boolean = claimed[key] == source
 }
 
+/**
+ * True while a finger (a swipe, predictive back) drives the navigation transition rather than time. The
+ * nav decoration that runs the gesture provides it; flights then use [OrbitMotion.seekLinked] so they stay
+ * under the finger along with the screens.
+ */
+val LocalNavigationGesture = staticCompositionLocalOf<State<Boolean>> { mutableStateOf(false) }
+
 /** The nav host's [SharedElementSources]. Without a nav host (tests, previews) each read gets an empty one. */
 val LocalSharedElementSources = staticCompositionLocalOf { SharedElementSources() }
 
@@ -129,8 +138,9 @@ fun Modifier.orbitSharedBounds(
     if (source != null && !LocalSharedElementSources.current.isClaimed(key, source)) return this
     val animated = shared.activeScope() ?: return this
     val bounds = orbitBoundsTransform()
-    val enter = fadeIn(OrbitMotion.defaultEffects())
-    val exit = fadeOut(OrbitMotion.fastEffects())
+    val gesture = LocalNavigationGesture.current.value
+    val enter = fadeIn(if (gesture) OrbitMotion.seekLinked() else OrbitMotion.defaultEffects())
+    val exit = fadeOut(if (gesture) OrbitMotion.seekLinked() else OrbitMotion.fastEffects())
     return with(shared) {
         this@orbitSharedBounds.sharedBounds(
             sharedContentState = rememberSharedContentState(key),
@@ -221,7 +231,10 @@ private object NoClip : SharedTransitionScope.OverlayClip {
 @Composable
 private fun orbitBoundsTransform(): BoundsTransform {
     val spec = OrbitMotion.defaultSpatial<Rect>()
-    return BoundsTransform { _, _ -> spec }
+    val linked = OrbitMotion.seekLinked<Rect>()
+    val gesture = LocalNavigationGesture.current
+    // Read when the flight starts: a swipe's flight follows the finger, a tap's springs.
+    return BoundsTransform { _, _ -> if (gesture.value) linked else spec }
 }
 
 @Composable

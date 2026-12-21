@@ -21,7 +21,6 @@ import androidx.compose.ui.platform.LocalDensity
 import com.jassycliq.orbit.core.navigation.LocalNavigationGestures
 import com.slack.circuit.foundation.NavDecoration
 import com.slack.circuit.runtime.navigation.isAtRoot
-import com.slack.circuitx.gesturenavigation.SlideOverNavDecoration
 import kotlin.math.abs
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -83,7 +82,7 @@ internal fun NavStack<out NavStack.Record>.popToRoot() {
  */
 @Composable
 internal fun rememberTabNavDecoration(): NavDecoration = remember {
-    SlideOverNavDecoration(swipeEnabled = { LocalNavigationGestures.current && WindowInsets.ime.getBottom(LocalDensity.current) == 0 })
+    TabSlideNavDecoration(swipeEnabled = { LocalNavigationGestures.current && WindowInsets.ime.getBottom(LocalDensity.current) == 0 })
 }
 
 /**
