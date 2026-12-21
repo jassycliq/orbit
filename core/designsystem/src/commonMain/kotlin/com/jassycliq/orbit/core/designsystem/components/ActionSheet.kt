@@ -120,7 +120,7 @@ private fun ActionSheetRow(action: SheetAction, onClick: () -> Unit) {
 
 /**
  * The ••• button that opens an [ActionSheet]. [actions] is built only when the sheet opens, so it can read
- * the latest state.
+ * the latest state; it is composable so labels can come from string resources.
  */
 @Composable
 fun ActionSheetButton(
@@ -128,7 +128,7 @@ fun ActionSheetButton(
     modifier: Modifier = Modifier,
     icon: ImageVector = Icons.Filled.MoreVert,
     title: String? = null,
-    actions: () -> List<SheetAction>,
+    actions: @Composable () -> List<SheetAction>,
 ) {
     var open by remember { mutableStateOf(false) }
     IconButton(onClick = { open = true }, modifier = modifier) { Icon(icon, contentDescription) }

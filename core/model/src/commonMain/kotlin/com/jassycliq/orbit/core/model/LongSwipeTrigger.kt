@@ -4,10 +4,10 @@ package com.jassycliq.orbit.core.model
  * Apollo's "Long Swipe Trigger Point" (default Normal): how far a row has to be dragged before the long
  * swipe action replaces the short one.
  */
-enum class LongSwipeTrigger(val label: String, private val fraction: Float, private val capDp: Float) {
-    Short("Short", 0.4f, 160f),
-    Normal("Normal", 0.5f, 220f),
-    Far("Far", 0.6f, 300f),
+enum class LongSwipeTrigger(private val fraction: Float, private val capDp: Float) {
+    Short(0.4f, 160f),
+    Normal(0.5f, 220f),
+    Far(0.6f, 300f),
     ;
 
     /**

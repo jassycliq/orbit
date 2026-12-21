@@ -1,5 +1,35 @@
 package com.jassycliq.orbit.feature.feed
 
+import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
+import com.jassycliq.orbit.core.designsystem.resources.action_crosspost
+import com.jassycliq.orbit.core.designsystem.resources.action_downvote
+import com.jassycliq.orbit.core.designsystem.resources.action_go_to_subreddit
+import com.jassycliq.orbit.core.designsystem.resources.action_hide
+import com.jassycliq.orbit.core.designsystem.resources.action_more
+import com.jassycliq.orbit.core.designsystem.resources.action_open_in_browser
+import com.jassycliq.orbit.core.designsystem.resources.action_refresh
+import com.jassycliq.orbit.core.designsystem.resources.action_reply
+import com.jassycliq.orbit.core.designsystem.resources.action_save
+import com.jassycliq.orbit.core.designsystem.resources.action_undo_downvote
+import com.jassycliq.orbit.core.designsystem.resources.action_undo_upvote
+import com.jassycliq.orbit.core.designsystem.resources.action_unsave
+import com.jassycliq.orbit.core.designsystem.resources.action_upvote
+import com.jassycliq.orbit.feature.feed.resources.Res
+import com.jassycliq.orbit.feature.feed.resources.compact_posts
+import com.jassycliq.orbit.feature.feed.resources.feed_empty_message
+import com.jassycliq.orbit.feature.feed.resources.feed_empty_title
+import com.jassycliq.orbit.feature.feed.resources.feed_options
+import com.jassycliq.orbit.feature.feed.resources.filter_named_subreddit
+import com.jassycliq.orbit.feature.feed.resources.filter_subreddit
+import com.jassycliq.orbit.feature.feed.resources.filter_subreddit_summary
+import com.jassycliq.orbit.feature.feed.resources.hide_posts_above
+import com.jassycliq.orbit.feature.feed.resources.hide_read_posts
+import com.jassycliq.orbit.feature.feed.resources.large_posts
+import com.jassycliq.orbit.feature.feed.resources.layout_for_home
+import com.jassycliq.orbit.feature.feed.resources.layout_for_subreddit
+import com.jassycliq.orbit.feature.feed.resources.new_post
+import com.jassycliq.orbit.feature.feed.resources.unfilter_subreddit
+import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.background
@@ -263,9 +293,9 @@ fun FeedListPane(state: FeedState, listState: LazyListState, twoPane: Boolean, m
                         // Inside the list so pull to refresh still works.
                         item(key = "empty") {
                             EmptyState(
-                                title = "Nothing left to read",
-                                message = "Posts you hid and filtered subreddits and keywords stay out of this feed.",
-                                actionLabel = "Refresh",
+                                title = stringResource(Res.string.feed_empty_title),
+                                message = stringResource(Res.string.feed_empty_message),
+                                actionLabel = stringResource(DsRes.string.action_refresh),
                                 onAction = { state.eventSink(FeedEvent.Refresh) },
                                 modifier = Modifier.fillParentMaxSize(),
                             )
@@ -520,28 +550,28 @@ private fun PostFlags(post: Post) {
 @Composable
 private fun PostOverflowMenu(post: Post, menu: PostMenuOptions, onEvent: (FeedEvent) -> Unit) {
     val uriHandler = LocalUriHandler.current
-    ActionSheetButton(contentDescription = "More", title = post.title) {
+    ActionSheetButton(contentDescription = stringResource(DsRes.string.action_more), title = post.title) {
         buildList {
             add(
-                SheetAction(if (post.vote == VoteDirection.Up) "Undo upvote" else "Upvote", Icons.Filled.KeyboardArrowUp) {
+                SheetAction(if (post.vote == VoteDirection.Up) stringResource(DsRes.string.action_undo_upvote) else stringResource(DsRes.string.action_upvote), Icons.Filled.KeyboardArrowUp) {
                     onEvent(FeedEvent.Vote(post, post.vote.toggled(VoteDirection.Up)))
                 },
             )
             add(
-                SheetAction(if (post.vote == VoteDirection.Down) "Undo downvote" else "Downvote", Icons.Filled.KeyboardArrowDown) {
+                SheetAction(if (post.vote == VoteDirection.Down) stringResource(DsRes.string.action_undo_downvote) else stringResource(DsRes.string.action_downvote), Icons.Filled.KeyboardArrowDown) {
                     onEvent(FeedEvent.Vote(post, post.vote.toggled(VoteDirection.Down)))
                 },
             )
-            add(SheetAction(if (post.isSaved) "Unsave" else "Save", Icons.Filled.Star) { onEvent(FeedEvent.ToggleSave(post)) })
-            add(SheetAction("Reply", Icons.Filled.Edit) { onEvent(FeedEvent.Reply(post)) })
-            add(SheetAction("Hide", Icons.Filled.Close) { onEvent(FeedEvent.Hide(post)) })
-            add(SheetAction("Hide posts above", Icons.Filled.KeyboardArrowUp) { onEvent(FeedEvent.HidePostsAbove(post)) })
-            add(SheetAction("Crosspost", Icons.Filled.Share) { onEvent(FeedEvent.Crosspost(post)) })
+            add(SheetAction(if (post.isSaved) stringResource(DsRes.string.action_unsave) else stringResource(DsRes.string.action_save), Icons.Filled.Star) { onEvent(FeedEvent.ToggleSave(post)) })
+            add(SheetAction(stringResource(DsRes.string.action_reply), Icons.Filled.Edit) { onEvent(FeedEvent.Reply(post)) })
+            add(SheetAction(stringResource(DsRes.string.action_hide), Icons.Filled.Close) { onEvent(FeedEvent.Hide(post)) })
+            add(SheetAction(stringResource(Res.string.hide_posts_above), Icons.Filled.KeyboardArrowUp) { onEvent(FeedEvent.HidePostsAbove(post)) })
+            add(SheetAction(stringResource(DsRes.string.action_crosspost), Icons.Filled.Share) { onEvent(FeedEvent.Crosspost(post)) })
             if (menu.canFilterSubreddit) {
-                add(SheetAction("Filter r/${post.subreddit}", Icons.Filled.Clear) { onEvent(FeedEvent.SetSubredditFiltered(post.subreddit, filtered = true)) })
+                add(SheetAction(stringResource(Res.string.filter_named_subreddit, post.subreddit), Icons.Filled.Clear) { onEvent(FeedEvent.SetSubredditFiltered(post.subreddit, filtered = true)) })
             }
-            add(SheetAction("Go to r/${post.subreddit}", Icons.AutoMirrored.Filled.ArrowForward) { onEvent(FeedEvent.OpenSubreddit(post.subreddit)) })
-            add(SheetAction("Open in browser", Icons.AutoMirrored.Filled.ExitToApp) { uriHandler.openUri("https://www.reddit.com${post.permalink}") })
+            add(SheetAction(stringResource(DsRes.string.action_go_to_subreddit, post.subreddit), Icons.AutoMirrored.Filled.ArrowForward) { onEvent(FeedEvent.OpenSubreddit(post.subreddit)) })
+            add(SheetAction(stringResource(DsRes.string.action_open_in_browser), Icons.AutoMirrored.Filled.ExitToApp) { uriHandler.openUri("https://www.reddit.com${post.permalink}") })
         }
     }
 }
@@ -556,25 +586,25 @@ data class PostMenuOptions(val canFilterSubreddit: Boolean)
  */
 @Composable
 private fun FeedMenu(state: FeedState) {
-    ActionSheetButton(contentDescription = "Feed options", title = state.title) {
+    ActionSheetButton(contentDescription = stringResource(Res.string.feed_options), title = state.title) {
         buildList {
-            add(SheetAction("New post", Icons.Filled.Add) { state.eventSink(FeedEvent.NewPost) })
-            if (state.hasReadPosts) add(SheetAction("Hide read posts", Icons.Filled.Check) { state.eventSink(FeedEvent.HideRead) })
+            add(SheetAction(stringResource(Res.string.new_post), Icons.Filled.Add) { state.eventSink(FeedEvent.NewPost) })
+            if (state.hasReadPosts) add(SheetAction(stringResource(Res.string.hide_read_posts), Icons.Filled.Check) { state.eventSink(FeedEvent.HideRead) })
             val other = if (state.layout == PostLayout.Large) PostLayout.Compact else PostLayout.Large
             add(
                 SheetAction(
-                    label = if (other == PostLayout.Compact) "Compact posts" else "Large posts",
+                    label = if (other == PostLayout.Compact) stringResource(Res.string.compact_posts) else stringResource(Res.string.large_posts),
                     icon = Icons.AutoMirrored.Filled.List,
-                    supportingText = state.subreddit?.let { "For r/$it" } ?: "For Home",
+                    supportingText = state.subreddit?.let { stringResource(Res.string.layout_for_subreddit, it) } ?: stringResource(Res.string.layout_for_home),
                 ) { state.eventSink(FeedEvent.SetLayout(other)) },
             )
             state.subreddit?.let { sub ->
                 val filtered = state.feedSettings.filters.isSubredditFiltered(sub)
                 add(
                     SheetAction(
-                        label = if (filtered) "Unfilter subreddit" else "Filter subreddit",
+                        label = if (filtered) stringResource(Res.string.unfilter_subreddit) else stringResource(Res.string.filter_subreddit),
                         icon = Icons.Filled.Clear,
-                        supportingText = "Leave r/$sub out of r/all and r/popular".takeUnless { filtered },
+                        supportingText = if (filtered) null else stringResource(Res.string.filter_subreddit_summary, sub),
                     ) { state.eventSink(FeedEvent.SetSubredditFiltered(sub, filtered = !filtered)) },
                 )
             }

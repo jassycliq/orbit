@@ -1,5 +1,12 @@
 package com.jassycliq.orbit.feature.media
 
+import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
+import com.jassycliq.orbit.core.designsystem.resources.action_open_in_browser
+import com.jassycliq.orbit.core.designsystem.resources.action_share_link
+import com.jassycliq.orbit.feature.media.resources.Res
+import com.jassycliq.orbit.feature.media.resources.media_playback_speed
+import com.jassycliq.orbit.feature.media.resources.media_save_all
+import org.jetbrains.compose.resources.stringResource
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -312,20 +319,20 @@ private fun MediaMenu(
         onDismiss = onDismiss,
         actions = buildList {
             add(SheetAction(saveLabel(item), Icons.Filled.Done, onClick = onSave))
-            add(SheetAction("Share link", Icons.Filled.Share, onClick = onShare))
+            add(SheetAction(stringResource(DsRes.string.action_share_link), Icons.Filled.Share, onClick = onShare))
             speed?.let { current ->
                 PlaybackSpeeds.forEach { option ->
                     add(
                         SheetAction(
                             label = speedLabel(option),
                             icon = Icons.Filled.PlayArrow,
-                            supportingText = "Playback speed".takeIf { option == PlaybackSpeeds.first() },
+                            supportingText = if (option == PlaybackSpeeds.first()) stringResource(Res.string.media_playback_speed) else null,
                             selected = option == current,
                         ) { onSpeedChange(option) },
                     )
                 }
             }
-            add(SheetAction("Open in browser", Icons.AutoMirrored.Filled.ExitToApp, onClick = onOpenInBrowser))
+            add(SheetAction(stringResource(DsRes.string.action_open_in_browser), Icons.AutoMirrored.Filled.ExitToApp, onClick = onOpenInBrowser))
         },
     )
 }
@@ -382,10 +389,10 @@ fun BoxScope.ViewerChrome(
                         if (!isSaving) {
                             add(SheetAction(saveLabel(item), Icons.Filled.Done, onClick = onSave))
                             // Apollo's Save All Media for galleries.
-                            if (count > 1) add(SheetAction("Save all $count", Icons.Filled.Done, onClick = onSaveAll))
+                            if (count > 1) add(SheetAction(stringResource(Res.string.media_save_all, count), Icons.Filled.Done, onClick = onSaveAll))
                         }
-                        add(SheetAction("Share link", Icons.Filled.Share, onClick = onShare))
-                        add(SheetAction("Open in browser", Icons.AutoMirrored.Filled.ExitToApp) { uriHandler.openUri(item.url) })
+                        add(SheetAction(stringResource(DsRes.string.action_share_link), Icons.Filled.Share, onClick = onShare))
+                        add(SheetAction(stringResource(DsRes.string.action_open_in_browser), Icons.AutoMirrored.Filled.ExitToApp) { uriHandler.openUri(item.url) })
                     },
                 )
             }

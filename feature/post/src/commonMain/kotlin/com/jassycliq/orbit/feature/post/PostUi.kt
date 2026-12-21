@@ -1,5 +1,8 @@
 package com.jassycliq.orbit.feature.post
 
+import com.jassycliq.orbit.feature.post.resources.Res
+import com.jassycliq.orbit.feature.post.resources.comment_sheet_title
+import org.jetbrains.compose.resources.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -216,7 +219,7 @@ fun PostUi(state: PostState, modifier: Modifier = Modifier) {
         val comment = row.node as? CommentNode.Comment
         if (comment != null) {
             ActionSheet(
-                title = "u/${comment.author}",
+                title = stringResource(Res.string.comment_sheet_title, comment.author),
                 onDismiss = { actionsFor = null },
                 actions = commentActions(
                     comment = comment,

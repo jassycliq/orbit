@@ -1,5 +1,10 @@
 package com.jassycliq.orbit.feature.inbox
 
+import com.jassycliq.orbit.feature.inbox.resources.Res
+import com.jassycliq.orbit.feature.inbox.resources.message_done_selecting
+import com.jassycliq.orbit.feature.inbox.resources.message_mark_unread
+import com.jassycliq.orbit.feature.inbox.resources.message_select_text
+import org.jetbrains.compose.resources.stringResource
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -70,8 +75,8 @@ fun MessageBubble(message: InboxItem, mine: Boolean, onMarkUnread: () -> Unit, m
                     ActionSheet(
                         onDismiss = { menuOpen = false },
                         actions = buildList {
-                            add(SheetAction(if (selecting) "Done selecting" else "Select text", Icons.Filled.Edit) { selecting = !selecting })
-                            if (!mine) add(SheetAction("Mark unread", Icons.Filled.Email, onClick = onMarkUnread))
+                            add(SheetAction(if (selecting) stringResource(Res.string.message_done_selecting) else stringResource(Res.string.message_select_text), Icons.Filled.Edit) { selecting = !selecting })
+                            if (!mine) add(SheetAction(stringResource(Res.string.message_mark_unread), Icons.Filled.Email, onClick = onMarkUnread))
                         },
                     )
                 }

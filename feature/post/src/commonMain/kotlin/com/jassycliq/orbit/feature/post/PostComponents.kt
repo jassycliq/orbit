@@ -1,5 +1,25 @@
 package com.jassycliq.orbit.feature.post
 
+import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
+import com.jassycliq.orbit.core.designsystem.resources.action_crosspost
+import com.jassycliq.orbit.core.designsystem.resources.action_delete
+import com.jassycliq.orbit.core.designsystem.resources.action_downvote
+import com.jassycliq.orbit.core.designsystem.resources.action_edit
+import com.jassycliq.orbit.core.designsystem.resources.action_go_to_subreddit
+import com.jassycliq.orbit.core.designsystem.resources.action_more
+import com.jassycliq.orbit.core.designsystem.resources.action_open_in_browser
+import com.jassycliq.orbit.core.designsystem.resources.action_reply
+import com.jassycliq.orbit.core.designsystem.resources.action_save
+import com.jassycliq.orbit.core.designsystem.resources.action_undo_downvote
+import com.jassycliq.orbit.core.designsystem.resources.action_undo_upvote
+import com.jassycliq.orbit.core.designsystem.resources.action_unsave
+import com.jassycliq.orbit.core.designsystem.resources.action_upvote
+import com.jassycliq.orbit.feature.post.resources.Res
+import com.jassycliq.orbit.feature.post.resources.collapse_child_comments
+import com.jassycliq.orbit.feature.post.resources.collapse_to_top
+import com.jassycliq.orbit.feature.post.resources.expand_child_comments
+import com.jassycliq.orbit.feature.post.resources.sort_comments_by
+import org.jetbrains.compose.resources.stringResource
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -392,7 +412,7 @@ fun CommentSortMenu(current: CommentSort, onSelect: (CommentSort) -> Unit) {
     TextButton(onClick = { open = true }) { Text(current.label) }
     if (open) {
         ActionSheet(
-            title = "Sort comments by",
+            title = stringResource(Res.string.sort_comments_by),
             onDismiss = { open = false },
             actions = CommentSort.entries.map { sort -> SheetAction(sort.label, selected = sort == current) { onSelect(sort) } },
         )
@@ -402,27 +422,27 @@ fun CommentSortMenu(current: CommentSort, onSelect: (CommentSort) -> Unit) {
 @Composable
 private fun PostHeaderMenu(post: Post, isMine: Boolean, allCollapsed: Boolean, onEvent: (PostEvent) -> Unit, onRequestDelete: () -> Unit) {
     val uriHandler = LocalUriHandler.current
-    ActionSheetButton(contentDescription = "More", title = post.title) {
+    ActionSheetButton(contentDescription = stringResource(DsRes.string.action_more), title = post.title) {
         buildList {
-            if (isMine && post.isSelf) add(SheetAction("Edit", Icons.Filled.Edit) { onEvent(PostEvent.EditPost) })
-            if (isMine) add(SheetAction("Delete", Icons.Filled.Delete, destructive = true, onClick = onRequestDelete))
+            if (isMine && post.isSelf) add(SheetAction(stringResource(DsRes.string.action_edit), Icons.Filled.Edit) { onEvent(PostEvent.EditPost) })
+            if (isMine) add(SheetAction(stringResource(DsRes.string.action_delete), Icons.Filled.Delete, destructive = true, onClick = onRequestDelete))
             add(
                 SheetAction(
-                    if (allCollapsed) "Expand child comments" else "Collapse child comments",
+                    if (allCollapsed) stringResource(Res.string.expand_child_comments) else stringResource(Res.string.collapse_child_comments),
                     if (allCollapsed) Icons.Filled.KeyboardArrowDown else Icons.Filled.KeyboardArrowUp,
                 ) { onEvent(PostEvent.ToggleCollapseAll) },
             )
-            add(SheetAction("Crosspost", Icons.Filled.Share) { onEvent(PostEvent.Crosspost) })
-            add(SheetAction("Go to r/${post.subreddit}", Icons.AutoMirrored.Filled.ArrowForward) { onEvent(PostEvent.OpenSubreddit(post.subreddit)) })
-            add(SheetAction("Open in browser", Icons.AutoMirrored.Filled.ExitToApp) { uriHandler.openUri("https://www.reddit.com${post.permalink}") })
+            add(SheetAction(stringResource(DsRes.string.action_crosspost), Icons.Filled.Share) { onEvent(PostEvent.Crosspost) })
+            add(SheetAction(stringResource(DsRes.string.action_go_to_subreddit, post.subreddit), Icons.AutoMirrored.Filled.ArrowForward) { onEvent(PostEvent.OpenSubreddit(post.subreddit)) })
+            add(SheetAction(stringResource(DsRes.string.action_open_in_browser), Icons.AutoMirrored.Filled.ExitToApp) { uriHandler.openUri("https://www.reddit.com${post.permalink}") })
         }
     }
 }
 
 /**
- * The comment ••• sheet (long-press), in Apollo's order; Edit/Delete only on your own comments. The same
- * list backs the comment row's TalkBack actions.
+ * The comment ••• sheet (long-press), in Apollo's order; Edit/Delete only on your own comments.
  */
+@Composable
 fun commentActions(
     comment: CommentNode.Comment,
     topLevelId: String,
@@ -431,21 +451,21 @@ fun commentActions(
     onRequestDelete: () -> Unit,
 ): List<SheetAction> = buildList {
     add(
-        SheetAction(if (comment.vote == VoteDirection.Up) "Undo upvote" else "Upvote", Icons.Filled.KeyboardArrowUp) {
+        SheetAction(if (comment.vote == VoteDirection.Up) stringResource(DsRes.string.action_undo_upvote) else stringResource(DsRes.string.action_upvote), Icons.Filled.KeyboardArrowUp) {
             onEvent(PostEvent.VoteComment(comment, comment.vote.toggled(VoteDirection.Up)))
         },
     )
     add(
-        SheetAction(if (comment.vote == VoteDirection.Down) "Undo downvote" else "Downvote", Icons.Filled.KeyboardArrowDown) {
+        SheetAction(if (comment.vote == VoteDirection.Down) stringResource(DsRes.string.action_undo_downvote) else stringResource(DsRes.string.action_downvote), Icons.Filled.KeyboardArrowDown) {
             onEvent(PostEvent.VoteComment(comment, comment.vote.toggled(VoteDirection.Down)))
         },
     )
-    add(SheetAction(if (comment.isSaved) "Unsave" else "Save", Icons.Filled.Star) { onEvent(PostEvent.ToggleSaveComment(comment)) })
-    add(SheetAction("Reply", Icons.Filled.Edit) { onEvent(PostEvent.Reply(comment)) })
-    add(SheetAction("Collapse to top", Icons.Filled.KeyboardArrowUp) { onEvent(PostEvent.CollapseToTop(topLevelId)) })
+    add(SheetAction(if (comment.isSaved) stringResource(DsRes.string.action_unsave) else stringResource(DsRes.string.action_save), Icons.Filled.Star) { onEvent(PostEvent.ToggleSaveComment(comment)) })
+    add(SheetAction(stringResource(DsRes.string.action_reply), Icons.Filled.Edit) { onEvent(PostEvent.Reply(comment)) })
+    add(SheetAction(stringResource(Res.string.collapse_to_top), Icons.Filled.KeyboardArrowUp) { onEvent(PostEvent.CollapseToTop(topLevelId)) })
     if (isMine) {
-        add(SheetAction("Edit", Icons.Filled.Create) { onEvent(PostEvent.EditComment(comment)) })
-        add(SheetAction("Delete", Icons.Filled.Delete, destructive = true, onClick = onRequestDelete))
+        add(SheetAction(stringResource(DsRes.string.action_edit), Icons.Filled.Create) { onEvent(PostEvent.EditComment(comment)) })
+        add(SheetAction(stringResource(DsRes.string.action_delete), Icons.Filled.Delete, destructive = true, onClick = onRequestDelete))
     }
 }
 

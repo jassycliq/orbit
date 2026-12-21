@@ -33,7 +33,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import com.jassycliq.orbit.core.designsystem.resources.Res
+import com.jassycliq.orbit.core.designsystem.resources.account_move_down
+import com.jassycliq.orbit.core.designsystem.resources.account_move_up
+import com.jassycliq.orbit.core.designsystem.resources.account_options
+import com.jassycliq.orbit.core.designsystem.resources.account_sign_out
 import com.jassycliq.orbit.core.designsystem.theme.Dimens
+import org.jetbrains.compose.resources.stringResource
 import com.jassycliq.orbit.core.model.Accounts
 
 /**
@@ -115,11 +121,11 @@ private fun AccountRowMenu(
 ) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         if (active) Icon(Icons.Filled.Check, "Active", tint = MaterialTheme.colorScheme.primary)
-        ActionSheetButton(contentDescription = "Account options") {
+        ActionSheetButton(contentDescription = stringResource(Res.string.account_options)) {
             buildList {
-                if (canMoveUp) add(SheetAction("Move up", Icons.Filled.KeyboardArrowUp, onClick = onMoveUp))
-                if (canMoveDown) add(SheetAction("Move down", Icons.Filled.KeyboardArrowDown, onClick = onMoveDown))
-                add(SheetAction("Sign out", Icons.AutoMirrored.Filled.ExitToApp, destructive = true, onClick = onRemove))
+                if (canMoveUp) add(SheetAction(stringResource(Res.string.account_move_up), Icons.Filled.KeyboardArrowUp, onClick = onMoveUp))
+                if (canMoveDown) add(SheetAction(stringResource(Res.string.account_move_down), Icons.Filled.KeyboardArrowDown, onClick = onMoveDown))
+                add(SheetAction(stringResource(Res.string.account_sign_out), Icons.AutoMirrored.Filled.ExitToApp, destructive = true, onClick = onRemove))
             }
         }
     }

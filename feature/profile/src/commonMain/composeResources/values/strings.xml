@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="profile_saved_category">Saved category…</string>
+    <string name="profile_private_message">Private message</string>
+    <string name="profile_follow">Follow</string>
+    <string name="profile_unfollow">Unfollow</string>
+    <string name="profile_add_friend">Add friend</string>
+    <string name="profile_remove_friend">Remove friend</string>
+    <string name="profile_block">Block</string>
+    <string name="profile_unblock">Unblock</string>
+    <string name="profile_link_copied">Link copied</string>
+    <string name="profile_sheet_title">u/%1$s</string>
+    <string name="profile_empty_friends">No friends yet</string>
+    <string name="profile_empty_recently_read">Posts you open show up here</string>
+    <string name="profile_empty_category">Nothing saved in %1$s</string>
+    <string name="profile_empty_section">Nothing %1$s yet</string>
+</resources>

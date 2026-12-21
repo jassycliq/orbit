@@ -1,5 +1,10 @@
 package com.jassycliq.orbit.feature.search
 
+import com.jassycliq.orbit.feature.search.resources.Res
+import com.jassycliq.orbit.feature.search.resources.search_go_to_subreddit
+import com.jassycliq.orbit.feature.search.resources.search_no_matches_message
+import com.jassycliq.orbit.feature.search.resources.search_no_matches_title
+import org.jetbrains.compose.resources.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -52,9 +57,9 @@ fun SearchUi(state: SearchState, modifier: Modifier = Modifier) {
                     val name = state.query.trim().removePrefix("r/")
                     item(key = "empty") {
                         EmptyState(
-                            title = "No subreddits match",
-                            message = "Check the spelling, or go straight to r/$name if you know it exists.",
-                            actionLabel = "Go to r/$name",
+                            title = stringResource(Res.string.search_no_matches_title),
+                            message = stringResource(Res.string.search_no_matches_message, name),
+                            actionLabel = stringResource(Res.string.search_go_to_subreddit, name),
                             onAction = { state.eventSink(SearchEvent.Open(name)) },
                         )
                     }
