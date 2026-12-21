@@ -3,9 +3,12 @@ package com.jassycliq.orbit.feature.home
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountCircle
+import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteItem
@@ -38,7 +41,15 @@ fun HomeUi(state: HomeState, modifier: Modifier = Modifier) {
                 NavigationSuiteItem(
                     selected = tab == state.selectedTab,
                     onClick = { state.eventSink(HomeEvent.SelectTab(tab)) },
-                    icon = { Icon(tab.icon(), contentDescription = null) },
+                    icon = {
+                        if (tab == HomeTab.Inbox && state.unreadCount > 0) {
+                            BadgedBox(badge = { Badge { Text(if (state.unreadCount > 99) "99+" else "${state.unreadCount}") } }) {
+                                Icon(tab.icon(), contentDescription = null)
+                            }
+                        } else {
+                            Icon(tab.icon(), contentDescription = null)
+                        }
+                    },
                     label = { Text(tab.label) },
                     navigationSuiteType = suiteType,
                 )
@@ -57,6 +68,7 @@ fun HomeUi(state: HomeState, modifier: Modifier = Modifier) {
 
 private fun HomeTab.icon(): ImageVector = when (this) {
     HomeTab.Posts -> Icons.Filled.Home
+    HomeTab.Inbox -> Icons.Filled.Email
     HomeTab.Search -> Icons.Filled.Search
     HomeTab.Account -> Icons.Filled.AccountCircle
     HomeTab.Settings -> Icons.Filled.Settings

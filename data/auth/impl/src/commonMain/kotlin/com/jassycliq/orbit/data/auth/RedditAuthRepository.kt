@@ -7,6 +7,9 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.jassycliq.orbit.core.model.ApiCredentials
 import com.jassycliq.orbit.core.model.AuthState
+import com.jassycliq.orbit.data.platform.SecretCipher
+import com.jassycliq.orbit.data.platform.encryptLegacySecrets
+import com.jassycliq.orbit.data.platform.open
 import com.jassycliq.orbit.data.settings.SettingsRepository
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
@@ -37,7 +40,8 @@ import kotlinx.serialization.json.Json
 
 /**
  * Reddit OAuth2 for an "installed app" (no client secret). Handles the user code flow, refresh, and the
- * app-only `installed_client` grant used for browsing while signed out. Tokens live in the app DataStore.
+ * app-only `installed_client` grant used for browsing while signed out. Tokens live in the app DataStore,
+ * encrypted with [SecretCipher].
  */
 @OptIn(ExperimentalTime::class)
 @Inject
@@ -49,6 +53,7 @@ internal class RedditAuthRepository(
     private val dataStore: DataStore<Preferences>,
     private val settings: SettingsRepository,
     private val json: Json,
+    private val cipher: SecretCipher,
     appScope: CoroutineScope,
 ) : AuthRepository, AccessTokenProvider {
 
@@ -62,9 +67,11 @@ internal class RedditAuthRepository(
 
     init {
         appScope.launch {
+            // Tokens saved before encryption existed are re-written encrypted.
+            runCatching { dataStore.encryptLegacySecrets(cipher, SECRET_KEYS) }
             val prefs = dataStore.data.first()
             val username = prefs[USERNAME]
-            if (username != null && prefs[REFRESH_TOKEN] != null) {
+            if (username != null && cipher.open(prefs[REFRESH_TOKEN]) != null) {
                 _authState.value = AuthState.SignedIn(username)
             }
         }
@@ -105,8 +112,8 @@ internal class RedditAuthRepository(
         mutex.withLock {
             userToken = CachedToken(access, expiryFrom(token.expiresIn))
             dataStore.edit {
-                it[REFRESH_TOKEN] = refresh
-                it[ACCESS_TOKEN] = access
+                it[REFRESH_TOKEN] = cipher.encrypt(refresh)
+                it[ACCESS_TOKEN] = cipher.encrypt(access)
                 it[EXPIRES_AT] = expiryFrom(token.expiresIn)
                 it[USERNAME] = username
             }
@@ -147,8 +154,8 @@ internal class RedditAuthRepository(
     private suspend fun userAccessToken(creds: ApiCredentials): String? {
         userToken?.takeIf { it.isFresh() }?.let { return it.value }
         val prefs = dataStore.data.first()
-        val refresh = prefs[REFRESH_TOKEN] ?: return null
-        val stored = prefs[ACCESS_TOKEN]
+        val refresh = cipher.open(prefs[REFRESH_TOKEN]) ?: return null
+        val stored = cipher.open(prefs[ACCESS_TOKEN])
         val storedExpiry = prefs[EXPIRES_AT] ?: 0
         if (stored != null && CachedToken(stored, storedExpiry).isFresh()) {
             return stored.also { userToken = CachedToken(stored, storedExpiry) }
@@ -168,9 +175,9 @@ internal class RedditAuthRepository(
         val expiresAt = expiryFrom(response.expiresIn)
         userToken = CachedToken(access, expiresAt)
         dataStore.edit {
-            it[ACCESS_TOKEN] = access
+            it[ACCESS_TOKEN] = cipher.encrypt(access)
             it[EXPIRES_AT] = expiresAt
-            response.refreshToken?.let { r -> it[REFRESH_TOKEN] = r }
+            response.refreshToken?.let { r -> it[REFRESH_TOKEN] = cipher.encrypt(r) }
         }
         return access
     }
@@ -226,6 +233,9 @@ internal class RedditAuthRepository(
         val EXPIRES_AT = longPreferencesKey("auth_expires_at")
         val USERNAME = stringPreferencesKey("auth_username")
         val DEVICE_ID = stringPreferencesKey("auth_device_id")
+
+        /** Stored encrypted via [SecretCipher]. Username and device id are not secrets. */
+        val SECRET_KEYS = listOf(REFRESH_TOKEN, ACCESS_TOKEN)
 
         private const val ALPHABET = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
 
