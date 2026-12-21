@@ -19,6 +19,15 @@ class MediaPreviewTest {
     }
 
     @Test
+    fun posterlessVideosOfferTheirFileForAFrame() {
+        val video = Media.Video("https://media.example/v.mp4", null, 0, 0, posterUrl = null, isGif = false)
+        assertEquals("https://media.example/v.mp4", video.posterlessVideoUrl())
+        assertNull(video.copy(posterUrl = "poster.jpg").posterlessVideoUrl())
+        assertNull(image.posterlessVideoUrl())
+        assertNull(Media.None.posterlessVideoUrl())
+    }
+
+    @Test
     fun peekUsesFullImageAndSkipsLinks() {
         assertEquals("https://i.redd.it/full.jpg", image.peekImageUrl())
         assertEquals("https://i.redd.it/full.jpg", Media.Gallery(listOf(image)).peekImageUrl())

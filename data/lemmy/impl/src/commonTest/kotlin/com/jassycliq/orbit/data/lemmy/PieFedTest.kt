@@ -5,12 +5,15 @@ import com.jassycliq.orbit.core.model.InboxItem
 import com.jassycliq.orbit.core.model.LinkTarget
 import com.jassycliq.orbit.core.model.Media
 import com.jassycliq.orbit.core.model.ProfileSort
+import com.jassycliq.orbit.core.model.posterlessVideoUrl
+import com.jassycliq.orbit.core.model.previewImageUrl
 import com.jassycliq.orbit.core.model.SourceFeature
 import com.jassycliq.orbit.core.model.SourceKind
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -138,5 +141,25 @@ class PieFedTest {
         assertEquals(169, media.height)
         // A still image post stays still.
         assertFalse(assertIs<Media.Image>(mapper.post(postView).media).animated)
+    }
+
+    @Test
+    fun aVideoLinkWithNoThumbnailOffersItsFileForAFrame() {
+        // A PieFed Video post linking a RedGIFs .mp4: no thumbnail_url and no size, so the feed has no image to show.
+        val view = obj(
+            """
+            {"post": {"id": 1045300, "user_id": 95371, "community_id": 9908, "title": "A video", "nsfw": true,
+                      "published": "2026-12-21T15:43:13.181175Z", "post_type": "Video",
+                      "url": "https://media.redgifs.com/DrearyIdenticalBighornsheep.mp4"},
+             "counts": {"post_id": 1045300, "comments": 0, "score": 1},
+             "creator": {"id": 95371, "user_name": "someone", "actor_id": "https://fedinsfw.app/u/someone"},
+             "community": {"id": 9908, "name": "videos", "nsfw": true, "actor_id": "https://fedinsfw.app/c/videos"}}
+            """,
+        )
+        val post = mapper.post(view)
+        val media = assertIs<Media.Video>(post.media)
+        assertNull(post.thumbnailUrl)
+        assertNull(media.previewImageUrl())
+        assertEquals("https://media.redgifs.com/DrearyIdenticalBighornsheep.mp4", media.posterlessVideoUrl())
     }
 }

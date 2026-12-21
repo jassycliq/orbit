@@ -24,6 +24,7 @@ import com.jassycliq.orbit.core.coroutines.LocalOrbitDispatchers
 import com.jassycliq.orbit.core.coroutines.OrbitDispatchers
 import com.jassycliq.orbit.core.designsystem.components.LocalLongSwipeTrigger
 import com.jassycliq.orbit.core.designsystem.components.animatedImages
+import com.jassycliq.orbit.core.designsystem.components.videoFrames
 import com.jassycliq.orbit.core.designsystem.components.LocalSwipeSides
 import com.jassycliq.orbit.core.designsystem.components.SwipeSides
 import com.jassycliq.orbit.core.navigation.LocalNavigationGestures
@@ -70,7 +71,7 @@ class OrbitApp(
 ) {
     @Composable
     operator fun invoke(root: Screen = HomeScreen, onRootPop: () -> Unit = {}) {
-        setSingletonImageLoaderFactory { context -> ImageLoader.Builder(context).crossfade(true).animatedImages().build() }
+        setSingletonImageLoaderFactory { context -> ImageLoader.Builder(context).crossfade(true).animatedImages().videoFrames().build() }
         val appearance by settings.appearance.collectAsState(AppearanceSettings())
         val dark = when (appearance.themeMode) {
             ThemeMode.System -> isSystemInDarkTheme()
