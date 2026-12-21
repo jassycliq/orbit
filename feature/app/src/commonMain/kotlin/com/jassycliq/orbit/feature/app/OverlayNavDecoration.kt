@@ -29,6 +29,7 @@ import androidx.compose.ui.Modifier
 import com.jassycliq.orbit.core.designsystem.components.LeavingScreenGuard
 import com.jassycliq.orbit.core.designsystem.components.LocalNavigationGesture
 import com.jassycliq.orbit.core.designsystem.components.OverlayUnderlay
+import com.jassycliq.orbit.core.designsystem.components.shareInputWithScreenBelow
 import com.jassycliq.orbit.core.designsystem.theme.OrbitMotion
 import com.jassycliq.orbit.core.navigation.OverlayScreen
 import com.slack.circuit.foundation.NavDecoration
@@ -109,8 +110,10 @@ internal class OverlayNavDecoration(private val base: NavDecoration) : NavDecora
                     },
                     onBackCompleted = { currentNavigator.pop() },
                 )
+                // While the overlay flies home, touches go through it to the screen it lands on, so a back
+                // swipe (or a tap) there isn't lost to the leaving viewer.
                 transition.AnimatedContent(
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier.fillMaxSize().shareInputWithScreenBelow(enabled = transition.targetState.record == null),
                     transitionSpec = { overlay(if (gesture.value) OverlayFades.Linked else fades) },
                     contentKey = { it.record?.key },
                 ) { state ->
