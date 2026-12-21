@@ -4,7 +4,10 @@ import com.jassycliq.orbit.core.model.CommentNode
 import com.jassycliq.orbit.core.model.Media
 import com.jassycliq.orbit.core.model.Page
 import com.jassycliq.orbit.core.model.Post
+import com.jassycliq.orbit.core.model.ProfileItem
 import com.jassycliq.orbit.core.model.Subreddit
+import com.jassycliq.orbit.core.model.UserComment
+import com.jassycliq.orbit.core.model.UserProfile
 import com.jassycliq.orbit.core.model.VoteDirection
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -45,6 +48,53 @@ internal object RedditJson {
         }
         return Page(subs, data.str("after"))
     }
+
+    /** User listings (overview, saved…) mix posts (`t3`) and comments (`t1`). */
+    fun profileListing(root: JsonElement, hidden: Boolean = false): Page<ProfileItem> {
+        val data = root.obj("data") ?: return Page(emptyList(), null)
+        val items = data.arr("children").orEmpty().mapNotNull { child ->
+            val obj = child as? JsonObject ?: return@mapNotNull null
+            val thing = obj.obj("data") ?: return@mapNotNull null
+            when (obj.str("kind")) {
+                "t3" -> ProfileItem.PostItem(post(thing), isHidden = hidden || thing.bool("hidden") == true)
+                "t1" -> ProfileItem.CommentItem(userComment(thing))
+                else -> null
+            }
+        }
+        return Page(items, data.str("after"))
+    }
+
+    /** `/user/{name}/about` returns a `t2` thing. */
+    fun userAbout(root: JsonElement): UserProfile {
+        val data = root.obj("data") ?: error("User not found")
+        val suspended = data.bool("is_suspended") ?: false
+        return UserProfile(
+            name = data.str("name").orEmpty(),
+            postKarma = data.int("link_karma") ?: 0,
+            commentKarma = data.int("comment_karma") ?: 0,
+            createdUtcSeconds = data.long("created_utc") ?: 0,
+            iconUrl = (data.str("snoovatar_img")?.takeIf { it.isNotBlank() } ?: data.str("icon_img"))
+                ?.takeIf { it.startsWith("http") }
+                ?.substringBefore('?'),
+            description = data.obj("subreddit")?.str("public_description").orEmpty(),
+            isFriend = data.bool("is_friend") ?: false,
+            isSuspended = suspended,
+        )
+    }
+
+    private fun userComment(data: JsonObject) = UserComment(
+        id = data.str("id").orEmpty(),
+        author = data.str("author") ?: "[deleted]",
+        body = data.str("body").orEmpty(),
+        score = data.int("score") ?: 0,
+        createdUtcSeconds = data.long("created_utc") ?: 0,
+        subreddit = data.str("subreddit").orEmpty(),
+        postId = data.str("link_id").orEmpty().removePrefix("t3_"),
+        postTitle = data.str("link_title").orEmpty(),
+        permalink = data.str("permalink").orEmpty(),
+        vote = vote(data),
+        isSaved = data.bool("saved") ?: false,
+    )
 
     /** `/comments/{id}` returns `[postListing, commentListing]`. */
     fun postWithComments(root: JsonElement): Pair<Post, List<CommentNode>> {

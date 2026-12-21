@@ -11,6 +11,6 @@ enum class HomeTab(val label: String, val screen: Screen) {
     Posts("Posts", FeedScreen(subreddit = null, isTabRoot = true)),
     Inbox("Inbox", InboxScreen),
     Search("Search", SearchScreen),
-    Account("Account", AccountScreen),
+    Account("Profile", AccountScreen),
     Settings("Settings", SettingsScreen),
 }

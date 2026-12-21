@@ -30,6 +30,7 @@ import com.jassycliq.orbit.feature.media.screen.MediaItem
 import com.jassycliq.orbit.feature.media.screen.MediaViewerScreen
 import com.jassycliq.orbit.feature.media.screen.toViewerItems
 import com.jassycliq.orbit.feature.post.screen.PostScreen
+import com.jassycliq.orbit.feature.profile.screen.ProfileScreen
 import com.slack.circuit.codegen.annotations.CircuitInject
 import com.slack.circuit.retained.rememberRetained
 import com.slack.circuit.runtime.Navigator
@@ -306,6 +307,9 @@ class PostPresenter(
                     p.media.toViewerItems()?.let { navigator.goTo(MediaViewerScreen(it, event.index, p.id)) }
                 }
                 is PostEvent.OpenSubreddit -> navigator.goTo(FeedScreen(event.name))
+                is PostEvent.OpenUser -> {
+                    if (event.username != "[deleted]") navigator.goTo(ProfileScreen(event.username))
+                }
                 PostEvent.MessageShown -> message = null
                 PostEvent.Back -> navigator.pop()
             }

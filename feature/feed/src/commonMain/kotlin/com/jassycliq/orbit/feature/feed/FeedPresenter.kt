@@ -14,6 +14,7 @@ import androidx.compose.runtime.setValue
 import com.jassycliq.orbit.core.model.FeedSort
 import com.jassycliq.orbit.core.model.Post
 import com.jassycliq.orbit.core.model.TimeRange
+import com.jassycliq.orbit.data.auth.AuthRepository
 import com.jassycliq.orbit.data.reddit.RedditRepository
 import com.jassycliq.orbit.data.settings.AppearanceSettings
 import com.jassycliq.orbit.data.settings.SettingsRepository
@@ -41,6 +42,7 @@ class FeedPresenter(
     @Assisted private val navigator: Navigator,
     private val reddit: RedditRepository,
     private val settings: SettingsRepository,
+    private val auth: AuthRepository,
 ) : Presenter<FeedState> {
 
     @CircuitInject(FeedScreen::class, AppScope::class)
@@ -53,6 +55,9 @@ class FeedPresenter(
     override fun present(): FeedState {
         val scope = rememberCoroutineScope()
         val appearance by settings.appearance.collectAsState(AppearanceSettings())
+        // Switching accounts reloads from page 1 (subscriptions, votes and hidden posts are per account).
+        val accounts by auth.accounts.collectAsState()
+        val activeAccount = accounts.active
         var sort by rememberSaveable { mutableStateOf(if (screen.subreddit == null) FeedSort.Best else FeedSort.Hot) }
         var timeRange by rememberSaveable { mutableStateOf<TimeRange?>(null) }
         var reloadKey by remember { mutableIntStateOf(0) }
@@ -69,7 +74,7 @@ class FeedPresenter(
         val overrides = remember { mutableStateMapOf<String, Post>() }
         var posted by remember { mutableStateOf<PostScreen?>(null) }
 
-        LaunchedEffect(sort, timeRange, reloadKey) {
+        LaunchedEffect(sort, timeRange, reloadKey, activeAccount) {
             error = null
             try {
                 val page = reddit.feed(screen.subreddit, sort, timeRange, after = null)
