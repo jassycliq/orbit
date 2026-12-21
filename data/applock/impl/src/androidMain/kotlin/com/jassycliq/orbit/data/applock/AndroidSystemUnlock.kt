@@ -27,8 +27,10 @@ internal class AndroidSystemUnlock(
 
     override fun availability(): LockAvailability = when {
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.R -> {
+            // A system that refuses the question (e.g. a missing permission) means no lock, never a crash.
             val manager = app.getSystemService(BiometricManager::class.java)
-            when (manager?.canAuthenticate(AUTHENTICATORS)) {
+            val answer = runCatching { manager?.canAuthenticate(AUTHENTICATORS) }.getOrNull()
+            when (answer) {
                 BiometricManager.BIOMETRIC_SUCCESS -> LockAvailability.Available
                 BiometricManager.BIOMETRIC_ERROR_NONE_ENROLLED -> LockAvailability.NotSetUp
                 else -> LockAvailability.Unsupported
