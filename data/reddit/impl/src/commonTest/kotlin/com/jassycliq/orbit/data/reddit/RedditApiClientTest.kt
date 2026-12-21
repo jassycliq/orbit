@@ -8,20 +8,21 @@ import com.jassycliq.orbit.data.settings.AppearanceSettings
 import com.jassycliq.orbit.data.settings.CommentSettings
 import com.jassycliq.orbit.data.settings.FeedSettings
 import com.jassycliq.orbit.data.settings.SettingsRepository
+import com.jassycliq.orbit.data.source.NotSignedInException
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.test.runTest
-import kotlinx.serialization.json.Json
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
 
 class RedditApiClientTest {
     private val requests = mutableListOf<String>()

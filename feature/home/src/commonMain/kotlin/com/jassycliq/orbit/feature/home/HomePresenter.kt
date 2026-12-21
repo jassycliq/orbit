@@ -10,7 +10,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import com.jassycliq.orbit.data.auth.AuthRepository
-import com.jassycliq.orbit.data.reddit.InboxRepository
+import com.jassycliq.orbit.data.source.InboxRepository
 import com.jassycliq.orbit.feature.home.screen.HomeScreen
 import com.slack.circuit.codegen.annotations.CircuitInject
 import com.slack.circuit.foundation.onNavEvent

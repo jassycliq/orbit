@@ -1,5 +1,6 @@
 package com.jassycliq.orbit.data.reddit
 
+import com.jassycliq.orbit.core.model.CommentLink
 import com.jassycliq.orbit.core.model.InboxItem
 import com.jassycliq.orbit.core.model.InboxKinds
 import com.jassycliq.orbit.core.model.MessageThread
@@ -76,7 +77,8 @@ internal object InboxJson {
                 false -> VoteDirection.Down
                 null -> VoteDirection.None
             },
-            context = data.str("context")?.takeIf { it.isNotBlank() } ?: data.str("permalink")?.takeIf { wasComment },
+            target = (data.str("context")?.takeIf { it.isNotBlank() } ?: data.str("permalink")?.takeIf { wasComment })
+                ?.let(CommentLink::parse),
             threadId = if (wasComment) null else data.str("first_message_name")?.removePrefix("t4_") ?: id,
         )
     }

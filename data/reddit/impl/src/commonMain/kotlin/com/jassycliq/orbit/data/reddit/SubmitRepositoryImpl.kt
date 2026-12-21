@@ -1,8 +1,9 @@
 package com.jassycliq.orbit.data.reddit
 
-import com.jassycliq.orbit.core.model.Subreddit
-import com.jassycliq.orbit.core.model.SubmitOptions
 import com.jassycliq.orbit.core.model.PostSubmission
+import com.jassycliq.orbit.core.model.SubmitOptions
+import com.jassycliq.orbit.core.model.Subreddit
+import com.jassycliq.orbit.data.source.SubmitRepository
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
@@ -16,8 +17,8 @@ import kotlinx.coroutines.coroutineScope
 @ContributesBinding(AppScope::class)
 internal class SubmitRepositoryImpl(private val api: RedditApiClient) : SubmitRepository {
 
-    override suspend fun submitOptions(subreddit: String): SubmitOptions = coroutineScope {
-        val sr = PostSubmission.normalizeSubreddit(subreddit)
+    override suspend fun submitOptions(community: String): SubmitOptions = coroutineScope {
+        val sr = PostSubmission.normalizeSubreddit(community)
         if (sr.isBlank()) return@coroutineScope SubmitOptions.None
         // Both endpoints 403 for subreddits that hide flair or restrict posting; treat that as "none".
         val flairs = async { orNull { SubmitJson.flairTemplates(api.get("/r/$sr/api/link_flair_v2")) }.orEmpty() }
@@ -25,7 +26,7 @@ internal class SubmitRepositoryImpl(private val api: RedditApiClient) : SubmitRe
         SubmitOptions(flairs.await(), required.await())
     }
 
-    override suspend fun autocompleteSubreddits(query: String): List<Subreddit> {
+    override suspend fun autocompleteCommunities(query: String): List<Subreddit> {
         if (query.isBlank()) return emptyList()
         val root = api.get(
             "/api/subreddit_autocomplete_v2",

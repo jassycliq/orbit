@@ -68,7 +68,6 @@ import com.jassycliq.orbit.core.designsystem.components.LoadingState
 import com.jassycliq.orbit.core.designsystem.components.SwipeAction
 import com.jassycliq.orbit.core.designsystem.components.SwipeActions
 import com.jassycliq.orbit.core.designsystem.components.tint
-import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
 import com.jassycliq.orbit.core.designsystem.resources.action_cancel
 import com.jassycliq.orbit.core.designsystem.resources.action_downvote
 import com.jassycliq.orbit.core.designsystem.resources.action_mark_read
@@ -107,6 +106,7 @@ import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
+import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
 
 @Composable
 fun InboxListPane(state: InboxState, listState: LazyListState, twoPane: Boolean, modifier: Modifier = Modifier) {
@@ -152,7 +152,7 @@ fun InboxListPane(state: InboxState, listState: LazyListState, twoPane: Boolean,
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
-            BoxChips(selected = state.box, onSelect = { state.eventSink(InboxEvent.SelectBox(it)) })
+            BoxChips(selected = state.box, boxes = state.capabilities.inboxBoxes, onSelect = { state.eventSink(InboxEvent.SelectBox(it)) })
             when {
                 state.isLoading -> LoadingState()
                 state.error != null && state.items.isEmpty() ->
@@ -177,11 +177,11 @@ fun InboxListPane(state: InboxState, listState: LazyListState, twoPane: Boolean,
                         if (state.items.isEmpty()) {
                             item { EmptyBox(state.box) }
                         }
-                        items(state.items, key = { it.fullname }) { item ->
+                        items(state.items, key = { it.ref.key }) { item ->
                             Column(animateListItem()) {
                                 InboxRow(
                                     item = item,
-                                    selected = twoPane && state.selectedId == item.fullname,
+                                    selected = twoPane && state.selectedId == item.ref.key,
                                     onEvent = state.eventSink,
                                     twoPane = twoPane,
                                     sent = state.box == InboxBox.Sent,
@@ -205,13 +205,13 @@ fun InboxListPane(state: InboxState, listState: LazyListState, twoPane: Boolean,
 
 /** Apollo's "Boxes", as a scrollable row of filter chips. */
 @Composable
-fun BoxChips(selected: InboxBox, onSelect: (InboxBox) -> Unit, modifier: Modifier = Modifier) {
+fun BoxChips(selected: InboxBox, boxes: List<InboxBox>, onSelect: (InboxBox) -> Unit, modifier: Modifier = Modifier) {
     LazyRow(
         modifier = modifier.fillMaxWidth(),
         contentPadding = PaddingValues(horizontal = Dimens.space16, vertical = Dimens.space4),
         horizontalArrangement = Arrangement.spacedBy(Dimens.space8),
     ) {
-        items(InboxBox.entries) { box ->
+        items(boxes) { box ->
             FilterChip(selected = box == selected, onClick = { onSelect(box) }, label = { Text(box.label()) })
         }
     }
@@ -343,7 +343,7 @@ private fun EmptyBox(box: InboxBox) {
 /** Reply composer for a message or comment reply, as a bottom sheet that rides above the keyboard. */
 @Composable
 fun ReplySheet(target: InboxItem, sending: Boolean, onSend: (String) -> Unit, onDismiss: () -> Unit) {
-    var text by rememberSaveable(target.fullname) { mutableStateOf("") }
+    var text by rememberSaveable(target.ref.key) { mutableStateOf("") }
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(
             Modifier.fillMaxWidth().imePadding().padding(horizontal = Dimens.space16).padding(bottom = Dimens.space16),

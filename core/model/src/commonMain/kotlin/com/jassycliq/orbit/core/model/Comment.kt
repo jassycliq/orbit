@@ -19,7 +19,7 @@ sealed interface CommentNode {
         val flair: String?,
         val replies: List<CommentNode>,
     ) : CommentNode {
-        val fullname: String get() = "t1_$id"
+        val ref: ContentRef.Comment get() = ContentRef.Comment(id)
     }
 
     data class More(

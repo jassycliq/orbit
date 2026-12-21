@@ -7,9 +7,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import com.jassycliq.orbit.core.model.ProfileSection
 import com.jassycliq.orbit.data.auth.AuthRepository
 import com.jassycliq.orbit.data.auth.OAuthLaunchResult
 import com.jassycliq.orbit.data.auth.OAuthLauncher
+import com.jassycliq.orbit.data.source.ContentRepository
 import com.jassycliq.orbit.feature.account.resources.Res
 import com.jassycliq.orbit.feature.account.resources.account_sign_in_failed
 import com.jassycliq.orbit.feature.account.resources.account_sign_in_start_failed
@@ -32,6 +34,7 @@ class AccountPresenter(
     @Assisted private val navigator: Navigator,
     private val auth: AuthRepository,
     private val launcher: OAuthLauncher,
+    private val source: ContentRepository,
 ) : Presenter<AccountState> {
 
     @CircuitInject(AccountScreen::class, AppScope::class)
@@ -56,7 +59,9 @@ class AccountPresenter(
                 .onFailure { error = it.message ?: getString(Res.string.account_sign_in_failed) }
         }
 
-        return AccountState(authState, accounts, working, awaitingPaste, showSwitcher, error) { event ->
+        val capabilities by source.capabilities.collectAsState()
+        val sections = ProfileSection.visibleFor(isSelf = true, available = capabilities.profileSections)
+        return AccountState(authState, accounts, working, awaitingPaste, showSwitcher, error, sections = sections) { event ->
             when (event) {
                 AccountEvent.SignIn -> scope.launch {
                     showSwitcher = false

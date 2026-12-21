@@ -80,7 +80,6 @@ import com.jassycliq.orbit.core.designsystem.components.SwipeActions
 import com.jassycliq.orbit.core.designsystem.components.VoteControls
 import com.jassycliq.orbit.core.designsystem.components.label
 import com.jassycliq.orbit.core.designsystem.components.tint
-import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
 import com.jassycliq.orbit.core.designsystem.resources.action_collapse_thread
 import com.jassycliq.orbit.core.designsystem.resources.action_crosspost
 import com.jassycliq.orbit.core.designsystem.resources.action_delete
@@ -126,6 +125,7 @@ import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
+import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
 
 @OptIn(ExperimentalTime::class)
 @Composable
@@ -454,14 +454,14 @@ private fun ThreadRails(depth: Int) {
 
 /** The comment sort: a labeled button (the current sort stays visible) that opens the shared sort sheet. */
 @Composable
-fun CommentSortMenu(current: CommentSort, onSelect: (CommentSort) -> Unit) {
+fun CommentSortMenu(current: CommentSort, options: List<CommentSort>, onSelect: (CommentSort) -> Unit) {
     var open by remember { mutableStateOf(false) }
     TextButton(onClick = { open = true }) { Text(current.label()) }
     if (open) {
         ActionSheet(
             title = stringResource(Res.string.sort_comments_by),
             onDismiss = { open = false },
-            actions = CommentSort.entries.map { sort -> SheetAction(sort.label(), selected = sort == current) { onSelect(sort) } },
+            actions = options.map { sort -> SheetAction(sort.label(), selected = sort == current) { onSelect(sort) } },
         )
     }
 }

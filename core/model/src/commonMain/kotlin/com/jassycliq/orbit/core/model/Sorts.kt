@@ -1,28 +1,33 @@
 package com.jassycliq.orbit.core.model
 
-enum class FeedSort(val path: String, val supportsTimeRange: Boolean) {
-    Best("best", false),
-    Hot("hot", false),
-    New("new", false),
-    Top("top", true),
-    Rising("rising", false),
-    Controversial("controversial", true),
+/**
+ * Feed sorts, independent of the data source. Each source maps them to its own API values and lists the
+ * ones it offers in [SourceCapabilities.feedSorts]. [supportsTimeRange] sorts also take a [TimeRange].
+ */
+enum class FeedSort(val supportsTimeRange: Boolean) {
+    Best(false),
+    Hot(false),
+    New(false),
+    Top(true),
+    Rising(false),
+    Controversial(true),
 }
 
-enum class TimeRange(val apiValue: String) {
-    Hour("hour"),
-    Day("day"),
-    Week("week"),
-    Month("month"),
-    Year("year"),
-    All("all"),
+enum class TimeRange {
+    Hour,
+    Day,
+    Week,
+    Month,
+    Year,
+    All,
 }
 
-enum class CommentSort(val apiValue: String) {
-    Confidence("confidence"),
-    Top("top"),
-    New("new"),
-    Controversial("controversial"),
-    Old("old"),
-    QA("qa"),
+/** Comment sorts; a source lists the ones it offers in [SourceCapabilities.commentSorts]. */
+enum class CommentSort {
+    Confidence,
+    Top,
+    New,
+    Controversial,
+    Old,
+    QA,
 }

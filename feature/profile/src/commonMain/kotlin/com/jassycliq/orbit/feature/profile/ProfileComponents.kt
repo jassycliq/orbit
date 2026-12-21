@@ -92,7 +92,6 @@ import com.jassycliq.orbit.core.designsystem.components.SwipeActions
 import com.jassycliq.orbit.core.designsystem.components.label
 import com.jassycliq.orbit.core.designsystem.components.rememberShareText
 import com.jassycliq.orbit.core.designsystem.components.tint
-import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
 import com.jassycliq.orbit.core.designsystem.resources.action_back
 import com.jassycliq.orbit.core.designsystem.resources.action_block
 import com.jassycliq.orbit.core.designsystem.resources.action_cancel
@@ -126,6 +125,7 @@ import com.jassycliq.orbit.core.model.ProfileSection
 import com.jassycliq.orbit.core.model.ProfileSort
 import com.jassycliq.orbit.core.model.TimeRange
 import com.jassycliq.orbit.core.model.UserProfile
+import com.jassycliq.orbit.core.model.SourceFeature
 import com.jassycliq.orbit.core.model.VoteDirection
 import com.jassycliq.orbit.core.model.compactCount
 import com.jassycliq.orbit.core.model.peekImageUrl
@@ -170,6 +170,7 @@ import kotlin.time.ExperimentalTime
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
+import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
 
 @Composable
 fun ProfileListPane(state: ProfileState, listState: LazyListState, twoPane: Boolean, modifier: Modifier = Modifier) {
@@ -184,9 +185,9 @@ fun ProfileListPane(state: ProfileState, listState: LazyListState, twoPane: Bool
     }
     // Apollo's "Saved!" toast carries a button to file the item under a category.
     LaunchedEffect(state.savedPrompt) {
-        state.savedPrompt?.let { fullname ->
+        state.savedPrompt?.let { key ->
             val result = snackbar.showSnackbar(getString(DsRes.string.toast_saved), actionLabel = getString(DsRes.string.action_category), duration = SnackbarDuration.Short)
-            if (result == SnackbarResult.ActionPerformed) state.eventSink(ProfileEvent.PickCategory(fullname))
+            if (result == SnackbarResult.ActionPerformed) state.eventSink(ProfileEvent.PickCategory(key))
             state.eventSink(ProfileEvent.SavedPromptShown)
         }
     }
@@ -216,8 +217,9 @@ fun ProfileListPane(state: ProfileState, listState: LazyListState, twoPane: Bool
                 actions = {
                     if (state.section.sortable) {
                         SortSheetButton(
-                            options = ProfileSort.entries,
+                            options = state.capabilities.profileSorts,
                             current = state.sort,
+                            timeRanges = state.capabilities.timeRanges,
                             label = { it.label() },
                             currentTimeRange = state.timeRange,
                             needsTimeRange = { it.supportsTimeRange },
@@ -278,7 +280,7 @@ fun ProfileListPane(state: ProfileState, listState: LazyListState, twoPane: Bool
                             }
                         }
                     state.items.isEmpty() -> item(key = "empty") { EmptyState(title = emptyLabel(state)) }
-                    else -> items(state.items, key = { it.fullname }) { item ->
+                    else -> items(state.items, key = { it.ref.key }) { item ->
                         val selected = twoPane && when (item) {
                             is ProfileItem.PostItem -> state.selectedPost?.postId == item.post.id
                             is ProfileItem.CommentItem -> state.selectedPost?.postId == item.comment.postId
@@ -287,9 +289,9 @@ fun ProfileListPane(state: ProfileState, listState: LazyListState, twoPane: Bool
                         Column(animateListItem()) {
                             when (item) {
                                 is ProfileItem.PostItem ->
-                                    ProfilePostRow(item, state.appearance, selected, twoPane, state.categoryOf[item.fullname], state.eventSink)
+                                    ProfilePostRow(item, state.appearance, selected, twoPane, state.categoryOf[item.ref.key], state.eventSink)
                                 is ProfileItem.CommentItem ->
-                                    ProfileCommentRow(item, selected, twoPane, state.categoryOf[item.fullname], state.eventSink)
+                                    ProfileCommentRow(item, selected, twoPane, state.categoryOf[item.ref.key], state.eventSink)
                             }
                             HorizontalDivider(color = MaterialTheme.colorScheme.surfaceContainerHighest)
                         }
@@ -527,7 +529,7 @@ private fun ItemMenu(item: ProfileItem, onEvent: (ProfileEvent) -> Unit) {
                 },
             )
             add(SheetAction(if (item.isSaved) stringResource(DsRes.string.action_unsave) else stringResource(DsRes.string.action_save), Icons.Filled.Star) { onEvent(ProfileEvent.ToggleSave(item)) })
-            if (item.isSaved) add(SheetAction(stringResource(Res.string.profile_saved_category), Icons.Filled.Edit) { onEvent(ProfileEvent.PickCategory(item.fullname)) })
+            if (item.isSaved) add(SheetAction(stringResource(Res.string.profile_saved_category), Icons.Filled.Edit) { onEvent(ProfileEvent.PickCategory(item.ref.key)) })
             if (item is ProfileItem.PostItem) {
                 add(SheetAction(if (item.isHidden) stringResource(DsRes.string.action_unhide) else stringResource(DsRes.string.action_hide), Icons.Filled.Close) { onEvent(ProfileEvent.ToggleHidden(item)) })
             }
@@ -592,12 +594,13 @@ private fun ProfileMoreMenu(state: ProfileState) {
     ActionSheetButton(contentDescription = stringResource(DsRes.string.action_more), title = stringResource(Res.string.profile_sheet_title, profile?.name ?: state.username)) {
         buildList {
             if (!state.isSelf && state.isSignedIn && profile != null && !profile.isSuspended) {
-                if (!profile.isBlocked) add(SheetAction(stringResource(Res.string.profile_private_message), Icons.Filled.Email) { state.eventSink(ProfileEvent.ComposeMessage) })
-                add(SheetAction(if (profile.isFollowing) stringResource(Res.string.profile_unfollow) else stringResource(Res.string.profile_follow), Icons.Filled.Notifications) { state.eventSink(ProfileEvent.ToggleFollow) })
-                if (!profile.isBlocked) {
+                val can = state.capabilities
+                if (SourceFeature.PrivateMessages in can && !profile.isBlocked) add(SheetAction(stringResource(Res.string.profile_private_message), Icons.Filled.Email) { state.eventSink(ProfileEvent.ComposeMessage) })
+                if (SourceFeature.FollowUsers in can) add(SheetAction(if (profile.isFollowing) stringResource(Res.string.profile_unfollow) else stringResource(Res.string.profile_follow), Icons.Filled.Notifications) { state.eventSink(ProfileEvent.ToggleFollow) })
+                if (SourceFeature.Friends in can && !profile.isBlocked) {
                     add(SheetAction(if (profile.isFriend) stringResource(Res.string.profile_remove_friend) else stringResource(Res.string.profile_add_friend), Icons.Filled.Face) { state.eventSink(ProfileEvent.ToggleFriend) })
                 }
-                add(
+                if (SourceFeature.BlockUsers in can) add(
                     SheetAction(if (profile.isBlocked) stringResource(Res.string.profile_unblock) else stringResource(Res.string.profile_block), Icons.Filled.Lock, destructive = !profile.isBlocked) {
                         state.eventSink(ProfileEvent.ToggleBlock)
                     },
@@ -629,8 +632,8 @@ private fun ProfileDialogs(state: ProfileState) {
         is ProfileDialog.CategoryPicker ->
             SavedCategoryDialog(
                 categories = state.categories,
-                current = state.categoryOf[dialog.fullname],
-                onAssign = { state.eventSink(ProfileEvent.AssignCategory(dialog.fullname, it)) },
+                current = state.categoryOf[dialog.key],
+                onAssign = { state.eventSink(ProfileEvent.AssignCategory(dialog.key, it)) },
                 onDelete = { state.eventSink(ProfileEvent.DeleteCategory(it)) },
                 onDismiss = { state.eventSink(ProfileEvent.DismissDialog) },
             )

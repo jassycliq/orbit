@@ -9,8 +9,8 @@ import com.jassycliq.orbit.core.model.MentionQuery
 import com.jassycliq.orbit.core.model.Mentions
 import com.jassycliq.orbit.core.model.SubmitOptions
 import com.jassycliq.orbit.core.model.Subreddit
-import com.jassycliq.orbit.data.reddit.RedditRepository
-import com.jassycliq.orbit.data.reddit.SubmitRepository
+import com.jassycliq.orbit.data.source.ContentRepository
+import com.jassycliq.orbit.data.source.SubmitRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 
@@ -26,9 +26,9 @@ private const val MAX_SUGGESTIONS = 8
 
 /** Loaded once, only when something needs it. Empty when signed out. */
 @Composable
-internal fun rememberSubscriptions(reddit: RedditRepository, needed: Boolean): State<List<Subreddit>> =
+internal fun rememberSubscriptions(source: ContentRepository, needed: Boolean): State<List<Subreddit>> =
     produceState(emptyList(), needed) {
-        if (needed && value.isEmpty()) value = quietly { reddit.subscriptions() }.orEmpty()
+        if (needed && value.isEmpty()) value = quietly { source.subscriptions() }.orEmpty()
     }
 
 /** Suggestions for the mention before the caret: matching subscriptions first, then Reddit's autocomplete. */
@@ -45,7 +45,7 @@ internal fun rememberMentionSuggestions(
         if (kind == null || query.isEmpty()) return@produceState
         delay(TYPING_DEBOUNCE_MS)
         value = when (kind) {
-            MentionKind.Subreddit -> quietly { submit.autocompleteSubreddits(query) }.orEmpty().map { it.toSuggestion() }
+            MentionKind.Subreddit -> quietly { submit.autocompleteCommunities(query) }.orEmpty().map { it.toSuggestion() }
             MentionKind.User -> quietly { submit.searchUsers(query) }.orEmpty().map { Suggestion(it, null, null) }
         }
     }
@@ -67,7 +67,7 @@ internal fun rememberSubredditSuggestions(
         value = emptyList()
         if (!enabled || query.isBlank()) return@produceState
         delay(TYPING_DEBOUNCE_MS)
-        value = quietly { submit.autocompleteSubreddits(query) }.orEmpty().map { it.toSuggestion() }
+        value = quietly { submit.autocompleteCommunities(query) }.orEmpty().map { it.toSuggestion() }
     }
     if (!enabled || query.isBlank()) return emptyList()
     return merge(subscriptions.ranked(query), remote)

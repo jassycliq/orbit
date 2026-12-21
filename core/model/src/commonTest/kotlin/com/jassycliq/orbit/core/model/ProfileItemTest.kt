@@ -22,9 +22,9 @@ class ProfileItemTest {
     }
 
     @Test
-    fun savingKeepsTheFullname() {
+    fun savingKeepsTheRef() {
         val saved = comment.withSaved(true)
         assertTrue(saved.isSaved)
-        assertEquals("t1_c1", saved.fullname)
+        assertEquals(ContentRef.Comment("c1"), saved.ref)
     }
 }

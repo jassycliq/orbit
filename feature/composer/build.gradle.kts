@@ -5,7 +5,7 @@ plugins {
 kotlin {
     sourceSets.commonMain.dependencies {
         implementation(project(":feature:composer:screen"))
-        implementation(project(":data:reddit:api"))
+        implementation(project(":data:source:api"))
         implementation(project(":data:imgur:api"))
     }
     sourceSets.androidMain.dependencies {

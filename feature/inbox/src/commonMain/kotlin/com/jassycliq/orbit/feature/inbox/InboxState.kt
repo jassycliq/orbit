@@ -2,6 +2,7 @@ package com.jassycliq.orbit.feature.inbox
 
 import com.jassycliq.orbit.core.model.InboxBox
 import com.jassycliq.orbit.core.model.InboxItem
+import com.jassycliq.orbit.core.model.SourceCapabilities
 import com.slack.circuit.runtime.CircuitUiState
 import com.slack.circuit.runtime.screen.Screen
 
@@ -22,5 +23,7 @@ data class InboxState(
     val selected: Screen?,
     val selectedId: String?,
     val message: String?,
+    /** What the data source supports; hides sorts and actions it lacks. */
+    val capabilities: SourceCapabilities = SourceCapabilities.All,
     val eventSink: (InboxEvent) -> Unit,
 ) : CircuitUiState

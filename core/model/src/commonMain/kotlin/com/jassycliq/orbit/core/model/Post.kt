@@ -1,6 +1,6 @@
 package com.jassycliq.orbit.core.model
 
-/** A Reddit link/self post, already mapped out of the API's `t3` thing. */
+/** A link or text post, mapped out of its data source's own format. */
 data class Post(
     val id: String,
     val title: String,
@@ -23,5 +23,5 @@ data class Post(
     val thumbnailUrl: String?,
     val media: Media,
 ) {
-    val fullname: String get() = "t3_$id"
+    val ref: ContentRef.Post get() = ContentRef.Post(id)
 }

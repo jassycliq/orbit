@@ -39,8 +39,8 @@ sealed interface FeedEvent : CircuitUiEvent {
     data class SetSubredditFiltered(val subreddit: String, val filtered: Boolean) : FeedEvent
 
     /** "Saved!" toast → Category: pick, assign, or delete a saved category. */
-    data class PickCategory(val fullname: String) : FeedEvent
-    data class AssignCategory(val fullname: String, val category: String?) : FeedEvent
+    data class PickCategory(val key: String) : FeedEvent
+    data class AssignCategory(val key: String, val category: String?) : FeedEvent
     data class DeleteCategory(val category: String) : FeedEvent
     data object DismissCategoryPicker : FeedEvent
     data object SavedPromptShown : FeedEvent

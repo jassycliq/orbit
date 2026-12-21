@@ -1,0 +1,117 @@
+package com.jassycliq.orbit.data.source
+
+import com.jassycliq.orbit.core.model.CommentNode
+import com.jassycliq.orbit.core.model.CommentSort
+import com.jassycliq.orbit.core.model.ContentRef
+import com.jassycliq.orbit.core.model.FeedSort
+import com.jassycliq.orbit.core.model.Friend
+import com.jassycliq.orbit.core.model.Page
+import com.jassycliq.orbit.core.model.Post
+import com.jassycliq.orbit.core.model.PostSubmission
+import com.jassycliq.orbit.core.model.PostWithComments
+import com.jassycliq.orbit.core.model.ProfileItem
+import com.jassycliq.orbit.core.model.ProfileSection
+import com.jassycliq.orbit.core.model.ProfileSort
+import com.jassycliq.orbit.core.model.SourceCapabilities
+import com.jassycliq.orbit.core.model.SourceStatus
+import com.jassycliq.orbit.core.model.Subreddit
+import com.jassycliq.orbit.core.model.TimeRange
+import com.jassycliq.orbit.core.model.UserProfile
+import com.jassycliq.orbit.core.model.VoteDirection
+import kotlinx.coroutines.flow.StateFlow
+
+/**
+ * Read and write operations on the active data source (Reddit today; Lemmy or others behind the same
+ * interface). Features depend on this, never on a source's implementation. A source that isn't set up
+ * ([status] is NotConfigured) throws [com.jassycliq.orbit.core.model.ApiKeyMissingException]. Reads work signed out where the
+ * source allows; writes throw [NotSignedInException] unless a user is signed in. Ask [capabilities] before
+ * offering something a source may not have: calling an unsupported operation throws
+ * [UnsupportedBySourceException].
+ */
+interface ContentRepository {
+    /** Which source this is and whether it is set up (for a generic "missing key" state). */
+    val status: StateFlow<SourceStatus>
+
+    /** What the source supports right now; it can change, e.g. when a source turns read-only. */
+    val capabilities: StateFlow<SourceCapabilities>
+
+    /** [community] null = the front page (subscriptions when signed in, popular otherwise). */
+    suspend fun feed(community: String?, sort: FeedSort, time: TimeRange?, after: String?): Page<Post>
+
+    /**
+     * The post and its comments. With [commentId], only that comment's thread: its replies plus up to
+     * [context] parents above it, for permalinks and inbox replies.
+     */
+    suspend fun postWithComments(postId: String, sort: CommentSort, commentId: String? = null, context: Int = 0): PostWithComments
+
+    /**
+     * Follows a share link that hides its target behind a redirect and returns the URL it leads to. Throws
+     * when it doesn't redirect anywhere. Only sources with [com.jassycliq.orbit.core.model.SourceFeature.ShareLinks].
+     */
+    suspend fun resolveShareLink(url: String): String
+
+    /** Expands a "load more comments" stub into its comments (re-nested under their parents). */
+    suspend fun moreComments(postId: String, more: CommentNode.More, sort: CommentSort): List<CommentNode>
+
+    suspend fun vote(target: ContentRef, direction: VoteDirection)
+
+    suspend fun setSaved(target: ContentRef, saved: Boolean)
+
+    /** Hides a post from listings (on the source, so it syncs), or unhides it. */
+    suspend fun setHidden(target: ContentRef.Post, hidden: Boolean)
+
+    /** Hides several posts at once. Sources that can batch override this. */
+    suspend fun hideAll(targets: List<ContentRef.Post>) {
+        targets.forEach { setHidden(it, hidden = true) }
+    }
+
+    suspend fun user(username: String): UserProfile
+
+    /**
+     * One page of a user's [section]. [sort]/[time] apply to sortable sections only. Private sections
+     * (saved, upvoted, hidden) only work for the signed-in user.
+     */
+    suspend fun userListing(
+        username: String,
+        section: ProfileSection,
+        sort: ProfileSort,
+        time: TimeRange?,
+        after: String?,
+    ): Page<ProfileItem>
+
+    /** Posts by id, in the order given; ids the source no longer has are skipped. */
+    suspend fun postsByIds(ids: List<String>): List<Post>
+
+    /** Follows or unfollows [username]. */
+    suspend fun setFollowing(username: String, following: Boolean)
+
+    suspend fun setFriend(username: String, friend: Boolean)
+
+    /** Blocks or unblocks [username]. */
+    suspend fun setBlocked(username: String, blocked: Boolean)
+
+    /** Your friends list, A-Z. */
+    suspend fun friends(): List<Friend>
+
+    suspend fun searchCommunities(query: String): List<Subreddit>
+
+    suspend fun subscriptions(): List<Subreddit>
+
+    /** Posts a comment under [parent] (a post or a comment) and returns it as the source stored it. */
+    suspend fun reply(parent: ContentRef, markdown: String): CommentNode.Comment
+
+    /** Edits the text of your own comment or text post; returns the stored markdown. */
+    suspend fun editText(target: ContentRef, markdown: String): String
+
+    /** Deletes your own comment or post. */
+    suspend fun delete(target: ContentRef)
+
+    /** Submits a new post and returns its id. */
+    suspend fun submitPost(submission: PostSubmission): String
+}
+
+/** A write was attempted while signed out. */
+class NotSignedInException : IllegalStateException("Sign in to do that.")
+
+/** The active source doesn't offer this operation; check [ContentRepository.capabilities] first. */
+class UnsupportedBySourceException(operation: String) : UnsupportedOperationException("$operation isn't available on this source.")

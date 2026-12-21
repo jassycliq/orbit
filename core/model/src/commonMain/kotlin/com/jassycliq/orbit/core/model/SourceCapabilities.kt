@@ -1,0 +1,90 @@
+package com.jassycliq.orbit.core.model
+
+/**
+ * What the active data source can do, so features offer only what works there. Reddit has everything
+ * Orbit uses; Lemmy has no friends, user follows, flair or galleries, and only some sorts; a source like
+ * Mastodon would also lack communities, titles and scores. A source can also drop features at runtime,
+ * such as everything in [SourceFeature.NeedsAccount] while it is read-only.
+ *
+ * Missing features hide their controls; they never throw from the UI. Sign-in still gates writes the
+ * usual way ([SourceFeature.SignIn] present but signed out = prompt to sign in).
+ */
+data class SourceCapabilities(
+    val features: Set<SourceFeature>,
+    val feedSorts: List<FeedSort>,
+    val commentSorts: List<CommentSort>,
+    val profileSorts: List<ProfileSort>,
+    val timeRanges: List<TimeRange>,
+    val profileSections: List<ProfileSection>,
+    val inboxBoxes: List<InboxBox>,
+) {
+    operator fun contains(feature: SourceFeature): Boolean = feature in features
+
+    /** A copy without [removed], e.g. a read-only source dropping its writes. */
+    fun without(removed: Collection<SourceFeature>): SourceCapabilities = copy(features = features - removed.toSet())
+
+    companion object {
+        /** Everything Orbit supports. A source starts here and removes what it lacks. */
+        val All = SourceCapabilities(
+            features = SourceFeature.entries.toSet(),
+            feedSorts = FeedSort.entries,
+            commentSorts = CommentSort.entries,
+            profileSorts = ProfileSort.entries,
+            timeRanges = TimeRange.entries,
+            profileSections = ProfileSection.entries,
+            inboxBoxes = InboxBox.entries,
+        )
+    }
+}
+
+/** One thing a data source may or may not support. See [SourceCapabilities]. */
+enum class SourceFeature {
+    /** Signing in at all (a read-only source has none of the writes below either). */
+    SignIn,
+
+    /** Several signed-in accounts with a switcher. */
+    MultipleAccounts,
+    Vote,
+
+    /** Downvotes, which some communities or instances turn off. */
+    Downvote,
+    Save,
+    Hide,
+    Comment,
+
+    /** Editing and deleting your own posts and comments. */
+    EditOwn,
+    Submit,
+    ImagePosts,
+    Crosspost,
+    PostFlair,
+
+    /** Replies, mentions and the unread badge. */
+    Inbox,
+    PrivateMessages,
+
+    /** Communities with subscriptions (subreddits, Lemmy communities). */
+    Communities,
+
+    /** Post titles. */
+    Titles,
+
+    /** Post and comment scores. */
+    Scores,
+    Karma,
+    Friends,
+    FollowUsers,
+    BlockUsers,
+
+    /** Short links that need a network lookup before they can be routed (Reddit's `/s/` share links). */
+    ShareLinks,
+    ;
+
+    companion object {
+        /** Everything that needs a signed-in account: what a read-only source drops. */
+        val NeedsAccount: Set<SourceFeature> = setOf(
+            SignIn, MultipleAccounts, Vote, Downvote, Save, Hide, Comment, EditOwn, Submit, ImagePosts, Crosspost,
+            PostFlair, Inbox, PrivateMessages, Friends, FollowUsers, BlockUsers,
+        )
+    }
+}

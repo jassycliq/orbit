@@ -42,7 +42,6 @@ import com.jassycliq.orbit.core.designsystem.components.ActionSheet
 import com.jassycliq.orbit.core.designsystem.components.ErrorState
 import com.jassycliq.orbit.core.designsystem.components.LoadingState
 import com.jassycliq.orbit.core.designsystem.components.SavedCategoryDialog
-import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
 import com.jassycliq.orbit.core.designsystem.resources.action_back
 import com.jassycliq.orbit.core.designsystem.resources.action_cancel
 import com.jassycliq.orbit.core.designsystem.resources.action_category
@@ -72,6 +71,7 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
+import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
 
 @CircuitInject(PostScreen::class, AppScope::class)
 @Composable
@@ -88,17 +88,17 @@ fun PostUi(state: PostState, modifier: Modifier = Modifier) {
     }
     // Apollo's "Saved!" toast carries a button to file the item under a category.
     LaunchedEffect(state.savedPrompt) {
-        state.savedPrompt?.let { fullname ->
+        state.savedPrompt?.let { key ->
             val result = snackbar.showSnackbar(getString(DsRes.string.toast_saved), actionLabel = getString(DsRes.string.action_category), duration = SnackbarDuration.Short)
-            if (result == SnackbarResult.ActionPerformed) state.eventSink(PostEvent.PickCategory(fullname))
+            if (result == SnackbarResult.ActionPerformed) state.eventSink(PostEvent.PickCategory(key))
             state.eventSink(PostEvent.SavedPromptShown)
         }
     }
-    state.categoryPicker?.let { fullname ->
+    state.categoryPicker?.let { key ->
         SavedCategoryDialog(
             categories = state.categories,
-            current = state.categoryOf[fullname],
-            onAssign = { state.eventSink(PostEvent.AssignCategory(fullname, it)) },
+            current = state.categoryOf[key],
+            onAssign = { state.eventSink(PostEvent.AssignCategory(key, it)) },
             onDelete = { state.eventSink(PostEvent.DeleteCategory(it)) },
             onDismiss = { state.eventSink(PostEvent.DismissCategoryPicker) },
         )
@@ -152,7 +152,7 @@ fun PostUi(state: PostState, modifier: Modifier = Modifier) {
                 navigationIcon = {
                     IconButton(onClick = { state.eventSink(PostEvent.Back) }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(DsRes.string.action_back)) }
                 },
-                actions = { CommentSortMenu(state.sort) { state.eventSink(PostEvent.ChangeSort(it)) } },
+                actions = { CommentSortMenu(state.sort, state.capabilities.commentSorts) { state.eventSink(PostEvent.ChangeSort(it)) } },
                 scrollBehavior = scrollBehavior,
             )
         },

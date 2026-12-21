@@ -42,8 +42,8 @@ sealed interface ProfileEvent : CircuitUiEvent {
     data class RemoveFriend(val username: String) : ProfileEvent
 
     // Saved categories.
-    data class PickCategory(val fullname: String) : ProfileEvent
-    data class AssignCategory(val fullname: String, val category: String?) : ProfileEvent
+    data class PickCategory(val key: String) : ProfileEvent
+    data class AssignCategory(val key: String, val category: String?) : ProfileEvent
     data class DeleteCategory(val category: String) : ProfileEvent
 
     /** Filters the Saved list; null = All. */
