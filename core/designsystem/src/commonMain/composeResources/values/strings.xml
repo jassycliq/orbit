@@ -22,8 +22,8 @@
     <string name="action_refresh">Refresh</string>
 
     <!-- Sort sheet -->
-    <string name="sort">Sort</string>
     <string name="sort_by">Sort by</string>
+    <string name="sort_current">Sort: %1$s</string>
     <string name="sort_choose_time_range">Choose a time range</string>
     <string name="sort_time_range_title">%1$s from</string>
 

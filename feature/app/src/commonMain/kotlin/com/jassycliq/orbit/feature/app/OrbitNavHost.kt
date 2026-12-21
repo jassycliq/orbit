@@ -15,6 +15,7 @@ import com.jassycliq.orbit.core.keyboard.NestedKeyCommands
 import com.jassycliq.orbit.core.keyboard.rememberKeyboardBack
 import androidx.compose.ui.Modifier
 import androidx.compose.runtime.CompositionLocalProvider
+import com.jassycliq.orbit.core.designsystem.components.OrbitSharedElementLayout
 import com.jassycliq.orbit.core.designsystem.components.LocalSharedElementSources
 import com.jassycliq.orbit.core.designsystem.components.SharedElementSources
 import com.jassycliq.orbit.core.navigation.FullWindowScreen
@@ -30,7 +31,6 @@ import com.slack.circuit.foundation.rememberCircuitNavigator
 import com.slack.circuit.runtime.Navigator
 import com.slack.circuit.runtime.navigation.NavStack
 import com.slack.circuit.runtime.navigation.isAtRoot
-import com.slack.circuit.sharedelements.SharedElementTransitionLayout
 import com.slack.circuit.runtime.screen.Screen
 import com.slack.circuitx.gesturenavigation.GestureNavigationDecorationFactory
 import dev.zacsweers.metro.AppScope
@@ -88,7 +88,7 @@ class OrbitNavHost(private val circuit: Circuit) {
                             }
                         }
                         NestedKeyCommands {
-                            SharedElementTransitionLayout(
+                            OrbitSharedElementLayout(
                                 Modifier.fillMaxSize(),
                                 content = { NavigableCircuitContent(navigator = navigator, navStack = navStack, modifier = Modifier.fillMaxSize()) },
                             )

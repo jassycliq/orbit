@@ -93,6 +93,7 @@ import com.jassycliq.orbit.core.designsystem.components.SheetAction
 import com.jassycliq.orbit.core.designsystem.components.SortSheetButton
 import com.jassycliq.orbit.core.designsystem.components.SwipeAction
 import com.jassycliq.orbit.core.designsystem.components.SwipeActions
+import com.jassycliq.orbit.core.designsystem.components.icon
 import com.jassycliq.orbit.core.designsystem.components.label
 import com.jassycliq.orbit.core.designsystem.components.orbitSharedBounds
 import com.jassycliq.orbit.core.designsystem.components.rememberOrbitTopBarScroll
@@ -255,6 +256,7 @@ fun ProfileListPane(state: ProfileState, listState: LazyListState, twoPane: Bool
                             current = state.sort,
                             timeRanges = state.capabilities.timeRanges,
                             label = { it.label() },
+                            icon = { it.icon },
                             currentTimeRange = state.timeRange,
                             needsTimeRange = { it.supportsTimeRange },
                             onSelect = { sort, time -> state.eventSink(ProfileEvent.ChangeSort(sort, time)) },

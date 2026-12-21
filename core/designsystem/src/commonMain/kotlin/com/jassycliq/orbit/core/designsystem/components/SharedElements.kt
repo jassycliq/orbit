@@ -15,6 +15,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableStateOf
@@ -27,10 +28,13 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.WindowInfo
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import com.jassycliq.orbit.core.designsystem.theme.OrbitMotion
 import com.slack.circuit.sharedelements.ProvideAnimatedTransitionScope
+import com.slack.circuit.sharedelements.SharedElementTransitionLayout // ds-wrapper
 import com.slack.circuit.sharedelements.SharedElementTransitionScope
 import com.slack.circuit.sharedelements.SharedElementTransitionScope.AnimatedScope.Navigation
 
@@ -43,6 +47,31 @@ import com.slack.circuit.sharedelements.SharedElementTransitionScope.AnimatedSco
  * only calls the modifiers below; they pick the right scope and do nothing where there is none (tests,
  * previews), so the same code runs on phones, foldables and tablets.
  */
+
+/**
+ * The app's one shared element host (around the nav host). Elements only fly inside the window it's in:
+ * content that Compose draws in a window of its own (a bottom sheet, a dialog, a popup) still sees the host
+ * through composition locals, but its layouts aren't part of the host's hierarchy, and a match there throws
+ * "layouts are not part of the same hierarchy" mid-frame (the media viewer's comments sheet running the post
+ * screen over an open post). [currentSharedScope] compares windows, and [NoSharedElements] marks the
+ * designsystem's sheets and dialogs too, for platforms whose popups share a window object.
+ */
+@Composable
+fun OrbitSharedElementLayout(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    CompositionLocalProvider(
+        LocalSharedElementWindow provides LocalWindowInfo.current,
+        content = { SharedElementTransitionLayout(modifier, content = { content() }) },
+    )
+}
+
+/** [content] draws outside the shared element host's layout (a sheet, a dialog): its elements never fly. */
+@Composable
+fun NoSharedElements(content: @Composable () -> Unit) {
+    CompositionLocalProvider(LocalSharedElementsAllowed provides false, content = content)
+}
+
+private val LocalSharedElementWindow = staticCompositionLocalOf<WindowInfo?> { null }
+private val LocalSharedElementsAllowed = staticCompositionLocalOf { true }
 
 /** The animated scope of a list-detail layout's detail pane: each new selection enters it, the old one leaves. */
 data object DetailPaneScope : SharedElementTransitionScope.AnimatedScope
@@ -249,7 +278,10 @@ private fun orbitBoundsTransform(): BoundsTransform {
 
 @Composable
 private fun currentSharedScope(): SharedElementTransitionScope? {
-    if (!SharedElementTransitionScope.isAvailable) return null
+    if (!SharedElementTransitionScope.isAvailable || !LocalSharedElementsAllowed.current) return null
+    // Another window (see OrbitSharedElementLayout): its layouts can't be measured against the host's.
+    val host = LocalSharedElementWindow.current
+    if (host != null && host !== LocalWindowInfo.current) return null
     var scope: SharedElementTransitionScope? = null
     SharedElementTransitionScope(content = { scope = this })
     return scope

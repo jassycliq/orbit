@@ -26,15 +26,18 @@ fun OrbitBottomSheet(
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = fullHeight)
     ModalBottomSheet(onDismissRequest = onDismiss, modifier = modifier, sheetState = sheetState) {
-        if (title != null) {
-            Text(
-                title,
-                style = MaterialTheme.typography.titleLarge,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(horizontal = Dimens.pagePadding, vertical = Dimens.space8),
-            )
+        // The sheet is its own window: a screen run inside it (the viewer's comments) must not fly.
+        NoSharedElements {
+            if (title != null) {
+                Text(
+                    title,
+                    style = MaterialTheme.typography.titleLarge,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(horizontal = Dimens.pagePadding, vertical = Dimens.space8),
+                )
+            }
+            content()
         }
-        content()
     }
 }
