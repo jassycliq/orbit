@@ -6,6 +6,7 @@ import com.jassycliq.orbit.core.model.Media
 import com.jassycliq.orbit.core.model.MediaHost
 import com.jassycliq.orbit.core.navigation.CommonParcelable
 import com.jassycliq.orbit.core.navigation.CommonParcelize
+import com.jassycliq.orbit.core.navigation.FullWindowScreen
 import com.slack.circuit.runtime.screen.Screen
 
 /** Full-screen media viewer: images, albums (paged), and videos/GIFs. */
@@ -19,7 +20,7 @@ data class MediaViewerScreen(
     val hosted: HostedSource? = null,
     /** Where the tapped thumbnail sits in the window, so the viewer can zoom out of it. */
     val origin: MediaOrigin? = null,
-) : Screen, CommonParcelable
+) : Screen, CommonParcelable, FullWindowScreen
 
 @CommonParcelize
 data class MediaItem(
