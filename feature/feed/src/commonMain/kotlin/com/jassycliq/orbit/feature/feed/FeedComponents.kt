@@ -377,6 +377,7 @@ private fun PostOverflowMenu(post: Post, onEvent: (FeedEvent) -> Unit) {
                 text = { Text(if (post.isSaved) "Unsave" else "Save") },
                 onClick = { open = false; onEvent(FeedEvent.ToggleSave(post)) },
             )
+            DropdownMenuItem(text = { Text("Crosspost") }, onClick = { open = false; onEvent(FeedEvent.Crosspost(post)) })
             DropdownMenuItem(text = { Text("Go to r/${post.subreddit}") }, onClick = { open = false; onEvent(FeedEvent.OpenSubreddit(post.subreddit)) })
             DropdownMenuItem(text = { Text("Open in browser") }, onClick = { open = false; uriHandler.openUri("https://www.reddit.com${post.permalink}") })
         }

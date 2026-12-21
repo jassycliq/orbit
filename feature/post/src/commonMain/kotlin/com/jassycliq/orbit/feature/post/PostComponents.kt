@@ -273,6 +273,7 @@ private fun PostHeaderMenu(post: Post, isMine: Boolean, onEvent: (PostEvent) -> 
             if (isMine) {
                 DropdownMenuItem(text = { Text("Delete") }, onClick = { open = false; onRequestDelete() })
             }
+            DropdownMenuItem(text = { Text("Crosspost") }, onClick = { open = false; onEvent(PostEvent.Crosspost) })
             DropdownMenuItem(text = { Text("Go to r/${post.subreddit}") }, onClick = { open = false; onEvent(PostEvent.OpenSubreddit(post.subreddit)) })
             DropdownMenuItem(text = { Text("Open in browser") }, onClick = { open = false; uriHandler.openUri("https://www.reddit.com${post.permalink}") })
         }

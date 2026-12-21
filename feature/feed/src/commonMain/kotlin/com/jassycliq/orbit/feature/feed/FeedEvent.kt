@@ -17,6 +17,7 @@ sealed interface FeedEvent : CircuitUiEvent {
     data object ClosePostPane : FeedEvent
     data class OpenMedia(val post: Post, val index: Int = 0) : FeedEvent
     data class OpenSubreddit(val name: String) : FeedEvent
+    data class Crosspost(val post: Post) : FeedEvent
     data class Vote(val post: Post, val direction: VoteDirection) : FeedEvent
     data class ToggleSave(val post: Post) : FeedEvent
     data class Reply(val post: Post) : FeedEvent
