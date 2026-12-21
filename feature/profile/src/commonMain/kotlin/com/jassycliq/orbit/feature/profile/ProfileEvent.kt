@@ -26,6 +26,33 @@ sealed interface ProfileEvent : CircuitUiEvent {
     data class ToggleSave(val item: ProfileItem) : ProfileEvent
     data class ToggleHidden(val item: ProfileItem.PostItem) : ProfileEvent
 
+    // ••• menu on someone else's profile.
+    data object ToggleFollow : ProfileEvent
+    data object ToggleFriend : ProfileEvent
+
+    /** Blocking asks first ([ProfileDialog.ConfirmBlock]); unblocking doesn't. */
+    data object ToggleBlock : ProfileEvent
+    data object ConfirmBlock : ProfileEvent
+    data object ComposeMessage : ProfileEvent
+    data class SendMessage(val subject: String, val text: String) : ProfileEvent
+    data object DismissDialog : ProfileEvent
+
+    // Friends list.
+    data class OpenUser(val username: String) : ProfileEvent
+    data class RemoveFriend(val username: String) : ProfileEvent
+
+    // Saved categories.
+    data class PickCategory(val fullname: String) : ProfileEvent
+    data class AssignCategory(val fullname: String, val category: String?) : ProfileEvent
+    data class DeleteCategory(val category: String) : ProfileEvent
+
+    /** Filters the Saved list; null = All. */
+    data class FilterCategory(val category: String?) : ProfileEvent
+    data object SavedPromptShown : ProfileEvent
+
+    /** A toast raised by the UI itself (e.g. "Link copied"). */
+    data class ShowMessage(val text: String) : ProfileEvent
+
     /** Navigation emitted by the embedded post pane, forwarded to the app navigator. */
     data class PaneNavigation(val event: NavEvent) : ProfileEvent
     data object MessageShown : ProfileEvent

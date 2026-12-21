@@ -33,4 +33,7 @@ interface InboxRepository {
 
     /** Replies to a message or comment; returns the posted reply when Reddit echoes it back. */
     suspend fun reply(parentFullname: String, text: String): InboxItem?
+
+    /** Sends a new private message to user [to]. */
+    suspend fun sendMessage(to: String, subject: String, text: String)
 }

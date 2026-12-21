@@ -3,6 +3,7 @@ package com.jassycliq.orbit.data.reddit
 import com.jassycliq.orbit.core.model.CommentNode
 import com.jassycliq.orbit.core.model.CommentSort
 import com.jassycliq.orbit.core.model.FeedSort
+import com.jassycliq.orbit.core.model.Friend
 import com.jassycliq.orbit.core.model.Page
 import com.jassycliq.orbit.core.model.Post
 import com.jassycliq.orbit.core.model.PostSubmission
@@ -48,6 +49,20 @@ interface RedditRepository {
         time: TimeRange?,
         after: String?,
     ): Page<ProfileItem>
+
+    /** Posts by id (no `t3_` prefix), in the order given; ids Reddit no longer has are skipped. */
+    suspend fun postsByIds(ids: List<String>): List<Post>
+
+    /** Follows or unfollows [username] (subscribes to their `u_` profile). */
+    suspend fun setFollowing(username: String, following: Boolean)
+
+    suspend fun setFriend(username: String, friend: Boolean)
+
+    /** Blocks or unblocks [username]. Blocking needs the `account` scope (granted at sign-in). */
+    suspend fun setBlocked(username: String, blocked: Boolean)
+
+    /** Your Reddit friends list, A-Z. */
+    suspend fun friends(): List<Friend>
 
     suspend fun searchSubreddits(query: String): List<Subreddit>
 
