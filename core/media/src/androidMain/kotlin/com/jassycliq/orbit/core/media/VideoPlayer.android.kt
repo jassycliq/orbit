@@ -129,7 +129,7 @@ internal class ExoVideoPlayer(
     }
 
     // Copied at once on the render thread; capped, as it only stands in for the video.
-    override fun captureFrame(): ImageBitmap? = stage.snapshot(STILL_MAX_SIDE)?.asImageBitmap()
+    override fun captureFrame(): ImageBitmap? = traced("orbit:copyFrame") { stage.snapshot(STILL_MAX_SIDE)?.asImageBitmap() }
 
     @Composable
     override fun Surface(modifier: Modifier, contentScale: ContentScale, onDrawingChange: (Boolean) -> Unit) {
@@ -139,7 +139,7 @@ internal class ExoVideoPlayer(
         DisposableEffect(stage) { onDispose { currentOnDrawingChange(false) } }
     }
 
-    override fun release() {
+    override fun release() = traced("orbit:releasePlayer") {
         exo.removeListener(listener)
         stage.close()
         exo.release()

@@ -1,2 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest />
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- LocalLemmy serves the feed the journeys scroll, on the device itself. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+</manifest>

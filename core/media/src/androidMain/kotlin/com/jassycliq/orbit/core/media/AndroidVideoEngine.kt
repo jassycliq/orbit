@@ -51,12 +51,12 @@ internal class AndroidVideoEngine(
     }
 
     override fun createPlayer(source: VideoSource, loop: Boolean, muted: Boolean, startPositionMs: Long): VideoPlayer =
-        ExoVideoPlayer(context, streams.newMediaSources(), source, loop, muted, startPositionMs)
+        traced("orbit:createPlayer") { ExoVideoPlayer(context, streams.newMediaSources(), source, loop, muted, startPositionMs) }
 
     override fun preload(source: VideoSource, startPositionMs: Long): VideoPreload =
         queue.enqueue(source.key) { finished ->
             val item = source.toMediaItem()
-            val helper = preCache.create(item)
+            val helper = traced("orbit:preload") { preCache.create(item) }
             // A host that refuses the file makes the helper retry for a long while without a word; give its turn
             // to the next video instead.
             val timeout = Runnable { done(item) }
