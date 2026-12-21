@@ -1,0 +1,34 @@
+package com.jassycliq.orbit.core.model
+
+/** The image a feed or profile row shows for this media: a downsized preview when Reddit has one. */
+fun Media.previewImageUrl(): String? = when (this) {
+    is Media.Image -> previewUrl ?: url
+    is Media.Gallery -> images.firstOrNull()?.let { it.previewUrl ?: it.url }
+    is Media.Video -> posterUrl
+    is Media.Link -> previewUrl
+    is Media.Hosted -> previewUrl
+    Media.None -> null
+}
+
+/** The largest still for the long-press peek: the full image, a video's poster, or a hosted cover. Links have none. */
+fun Media.peekImageUrl(): String? = when (this) {
+    is Media.Image -> url
+    is Media.Gallery -> images.firstOrNull()?.url
+    is Media.Video -> posterUrl
+    is Media.Hosted -> previewUrl
+    is Media.Link, Media.None -> null
+}
+
+/** Width over height for laying out inline media, or 16:9 when the size is unknown. */
+fun Media.aspectRatio(): Float {
+    val (w, h) = when (this) {
+        is Media.Image -> width to height
+        is Media.Gallery -> images.firstOrNull()?.let { it.width to it.height } ?: (0 to 0)
+        is Media.Video -> width to height
+        is Media.Hosted -> width to height
+        is Media.Link, Media.None -> 0 to 0
+    }
+    return if (w > 0 && h > 0) w.toFloat() / h else DEFAULT_ASPECT
+}
+
+private const val DEFAULT_ASPECT = 16f / 9f

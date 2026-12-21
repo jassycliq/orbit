@@ -11,6 +11,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import com.jassycliq.orbit.core.designsystem.components.labelRes
+import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
+import com.jassycliq.orbit.core.designsystem.resources.error_generic
+import com.jassycliq.orbit.core.designsystem.resources.error_load_more
 import com.jassycliq.orbit.core.model.Friend
 import com.jassycliq.orbit.core.model.Page
 import com.jassycliq.orbit.core.model.ProfileItem
@@ -30,6 +34,20 @@ import com.jassycliq.orbit.data.settings.SettingsRepository
 import com.jassycliq.orbit.feature.feed.screen.FeedScreen
 import com.jassycliq.orbit.feature.media.screen.toViewerScreen
 import com.jassycliq.orbit.feature.post.screen.PostScreen
+import com.jassycliq.orbit.feature.profile.resources.Res
+import com.jassycliq.orbit.feature.profile.resources.profile_blocked
+import com.jassycliq.orbit.feature.profile.resources.profile_category_delete_failed
+import com.jassycliq.orbit.feature.profile.resources.profile_category_set_failed
+import com.jassycliq.orbit.feature.profile.resources.profile_following
+import com.jassycliq.orbit.feature.profile.resources.profile_friend_added
+import com.jassycliq.orbit.feature.profile.resources.profile_friend_removed
+import com.jassycliq.orbit.feature.profile.resources.profile_friend_removed_named
+import com.jassycliq.orbit.feature.profile.resources.profile_load_failed
+import com.jassycliq.orbit.feature.profile.resources.profile_message_failed
+import com.jassycliq.orbit.feature.profile.resources.profile_message_sent
+import com.jassycliq.orbit.feature.profile.resources.profile_remove_friend_failed
+import com.jassycliq.orbit.feature.profile.resources.profile_unblocked
+import com.jassycliq.orbit.feature.profile.resources.profile_unfollowed
 import com.jassycliq.orbit.feature.profile.screen.ProfileScreen
 import com.slack.circuit.codegen.annotations.CircuitInject
 import com.slack.circuit.foundation.NavEvent
@@ -43,6 +61,8 @@ import dev.zacsweers.metro.AssistedInject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.getString
 
 @AssistedInject
 class ProfilePresenter(
@@ -139,7 +159,7 @@ class ProfilePresenter(
                 throw e
             } catch (e: Exception) {
                 items = emptyList()
-                error = e.message ?: "Couldn't load ${section.label.lowercase()}."
+                error = e.message ?: getString(Res.string.profile_load_failed, getString(section.labelRes).lowercase())
             } finally {
                 loading = false
                 refreshing = false
@@ -160,7 +180,7 @@ class ProfilePresenter(
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    message = e.message ?: "Couldn't load more."
+                    message = e.message ?: getString(DsRes.string.error_load_more)
                 } finally {
                     appending = false
                 }
@@ -181,37 +201,37 @@ class ProfilePresenter(
                 } catch (e: Exception) {
                     overrides[item.fullname] = before
                     removed.remove(item.fullname)
-                    message = e.message ?: "That didn't go through."
+                    message = e.message ?: getString(DsRes.string.error_generic)
                 }
             }
         }
 
-        fun launchAction(failure: String, block: suspend () -> Unit) {
+        fun launchAction(failure: StringResource, block: suspend () -> Unit) {
             scope.launch {
                 try {
                     block()
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    message = e.message ?: failure
+                    message = e.message ?: getString(failure)
                 }
             }
         }
 
-        /** Optimistically flips a relationship on the header's profile, reverting if Reddit refuses. */
-        fun relationship(change: (UserProfile) -> UserProfile, success: String, call: suspend (UserProfile) -> Unit) {
+        /** Optimistically flips a relationship on the header's profile, reverting if Reddit refuses. [success] may use the username as %1$s. */
+        fun relationship(change: (UserProfile) -> UserProfile, success: StringResource, call: suspend (UserProfile) -> Unit) {
             val before = profile ?: return
             val updated = change(before)
             profile = updated
             scope.launch {
                 try {
                     call(updated)
-                    message = success
+                    message = getString(success, screen.username)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
                     profile = before
-                    message = e.message ?: "That didn't go through."
+                    message = e.message ?: getString(DsRes.string.error_generic)
                 }
             }
         }
@@ -322,19 +342,19 @@ class ProfilePresenter(
                     if (event.event is NavEvent.Pop) selected = null else navigator.onNavEvent(event.event)
                 ProfileEvent.ToggleFollow -> relationship(
                     change = { it.copy(isFollowing = !it.isFollowing) },
-                    success = if (profile?.isFollowing == true) "Unfollowed u/${screen.username}" else "Following u/${screen.username}!",
+                    success = if (profile?.isFollowing == true) Res.string.profile_unfollowed else Res.string.profile_following,
                     call = { reddit.setFollowing(screen.username, it.isFollowing) },
                 )
                 ProfileEvent.ToggleFriend -> relationship(
                     change = { it.copy(isFriend = !it.isFriend) },
-                    success = if (profile?.isFriend == true) "Removed friend" else "Added friend!",
+                    success = if (profile?.isFriend == true) Res.string.profile_friend_removed else Res.string.profile_friend_added,
                     call = { reddit.setFriend(screen.username, it.isFriend) },
                 )
                 ProfileEvent.ToggleBlock ->
                     if (profile?.isBlocked == true) {
                         relationship(
                             change = { it.copy(isBlocked = false) },
-                            success = "Unblocked u/${screen.username}",
+                            success = Res.string.profile_unblocked,
                             call = { reddit.setBlocked(screen.username, false) },
                         )
                     } else {
@@ -344,7 +364,7 @@ class ProfilePresenter(
                     dialog = null
                     relationship(
                         change = { it.copy(isBlocked = true, isFriend = false) },
-                        success = "Blocked u/${screen.username}",
+                        success = Res.string.profile_blocked,
                         call = { reddit.setBlocked(screen.username, true) },
                     )
                 }
@@ -355,12 +375,12 @@ class ProfilePresenter(
                         try {
                             inbox.sendMessage(screen.username, event.subject.trim(), event.text)
                             dialog = null
-                            message = "Message sent!"
+                            message = getString(Res.string.profile_message_sent)
                         } catch (e: CancellationException) {
                             throw e
                         } catch (e: Exception) {
                             dialog = ProfileDialog.Message(sending = false)
-                            message = e.message ?: "Couldn't send that message."
+                            message = e.message ?: getString(Res.string.profile_message_failed)
                         }
                     }
                 }
@@ -372,23 +392,23 @@ class ProfilePresenter(
                     scope.launch {
                         try {
                             reddit.setFriend(event.username, false)
-                            message = "Removed u/${event.username}"
+                            message = getString(Res.string.profile_friend_removed_named, event.username)
                         } catch (e: CancellationException) {
                             throw e
                         } catch (e: Exception) {
                             friends = before
-                            message = e.message ?: "Couldn't remove that friend."
+                            message = e.message ?: getString(Res.string.profile_remove_friend_failed)
                         }
                     }
                 }
                 is ProfileEvent.PickCategory -> dialog = ProfileDialog.CategoryPicker(event.fullname)
                 is ProfileEvent.AssignCategory -> {
                     dialog = null
-                    launchAction("Couldn't set that category.") { savedCategories.assign(event.fullname, event.category) }
+                    launchAction(Res.string.profile_category_set_failed) { savedCategories.assign(event.fullname, event.category) }
                 }
                 is ProfileEvent.DeleteCategory -> {
                     if (categoryFilter.equals(event.category, ignoreCase = true)) categoryFilter = null
-                    launchAction("Couldn't delete that category.") { savedCategories.delete(event.category) }
+                    launchAction(Res.string.profile_category_delete_failed) { savedCategories.delete(event.category) }
                 }
                 is ProfileEvent.FilterCategory -> categoryFilter = event.category
                 ProfileEvent.SavedPromptShown -> savedPrompt = null

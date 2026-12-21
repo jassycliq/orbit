@@ -15,7 +15,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
+import com.jassycliq.orbit.core.designsystem.resources.Res
+import com.jassycliq.orbit.core.designsystem.resources.action_try_again
 import com.jassycliq.orbit.core.designsystem.theme.Dimens
+import org.jetbrains.compose.resources.stringResource
 
 /** Full-area expressive loading indicator (the M3E morphing shape). */
 @Composable
@@ -34,7 +37,7 @@ fun ErrorState(message: String, onRetry: (() -> Unit)?, modifier: Modifier = Mod
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(message, style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
-        if (onRetry != null) Button(onClick = onRetry) { Text("Try again") }
+        if (onRetry != null) Button(onClick = onRetry) { Text(stringResource(Res.string.action_try_again)) }
     }
 }
 

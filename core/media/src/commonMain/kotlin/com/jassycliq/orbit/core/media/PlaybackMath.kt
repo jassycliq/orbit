@@ -23,7 +23,8 @@ fun scrubTarget(startMs: Long, dragPx: Float, widthPx: Float, durationMs: Long):
 /** Apollo's playback speeds (Normal = 1×). */
 val PlaybackSpeeds: List<Float> = listOf(0.25f, 0.5f, 1f, 1.5f, 2f)
 
-fun speedLabel(speed: Float): String = if (speed == 1f) "Normal" else "${speed.toString().removeSuffix(".0")}×"
+/** "0.25×", "2×"; the UI shows its own "Normal" label for 1×. */
+fun speedLabel(speed: Float): String = "${speed.toString().removeSuffix(".0")}×"
 
 /** The host for "<host> error :(" cards: `https://v.redd.it/abc/x.m3u8` -> `v.redd.it`. */
 fun hostOf(url: String): String = url.substringAfter("://").substringBefore('/').substringBefore('?').removePrefix("www.")

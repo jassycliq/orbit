@@ -6,21 +6,21 @@ data class TextSelection(val text: String, val selectionStart: Int, val selectio
 }
 
 /** The composer's markdown bar buttons. */
-enum class MarkdownAction(val label: String) {
-    Bold("Bold"),
-    Italic("Italic"),
-    Link("Link"),
-    SubredditMention("r/"),
-    UserMention("u/"),
-    Strikethrough("Strikethrough"),
-    Spoiler("Spoiler"),
-    Superscript("Superscript"),
-    InlineCode("Code"),
-    Heading("Heading"),
-    Quote("Quote"),
-    BulletList("Bulleted list"),
-    NumberedList("Numbered list"),
-    CodeBlock("Code block"),
+enum class MarkdownAction {
+    Bold,
+    Italic,
+    Link,
+    SubredditMention,
+    UserMention,
+    Strikethrough,
+    Spoiler,
+    Superscript,
+    InlineCode,
+    Heading,
+    Quote,
+    BulletList,
+    NumberedList,
+    CodeBlock,
 }
 
 /**

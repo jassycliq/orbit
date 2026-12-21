@@ -18,16 +18,16 @@ data class PostSubmission(
     /** From the subreddit's post requirements; checked here so the composer can say so before Reddit does. */
     val isFlairRequired: Boolean = false,
 ) {
-    /** Why this can't be submitted yet, or null when it's ready. */
-    val problem: String?
+    /** Why this can't be submitted yet, or null when it's ready. The composer words it for the user. */
+    val problem: SubmissionProblem?
         get() = when {
-            subreddit.isBlank() -> "Choose a subreddit."
-            title.isBlank() -> "Add a title."
-            title.length > MAX_TITLE -> "Titles can be up to $MAX_TITLE characters."
-            kind == PostKind.Link && !url.isHttpUrl() -> "Add a link that starts with http:// or https://."
-            kind == PostKind.Image && !imageUrl.isHttpUrl() -> "Add an image."
-            kind == PostKind.Crosspost && !crosspostFullname.startsWith("t3_") -> "Pick a post to crosspost."
-            isFlairRequired && flair == null -> "r/${normalizeSubreddit(subreddit)} requires flair."
+            subreddit.isBlank() -> SubmissionProblem.NoSubreddit
+            title.isBlank() -> SubmissionProblem.NoTitle
+            title.length > MAX_TITLE -> SubmissionProblem.TitleTooLong
+            kind == PostKind.Link && !url.isHttpUrl() -> SubmissionProblem.BadLink
+            kind == PostKind.Image && !imageUrl.isHttpUrl() -> SubmissionProblem.NoImage
+            kind == PostKind.Crosspost && !crosspostFullname.startsWith("t3_") -> SubmissionProblem.NoCrosspost
+            isFlairRequired && flair == null -> SubmissionProblem.FlairRequired
             else -> null
         }
 
@@ -56,3 +56,6 @@ enum class PostKind {
         val selectable: List<PostKind> = listOf(Text, Link, Image)
     }
 }
+
+/** What [PostSubmission.problem] can report, in the order it checks. */
+enum class SubmissionProblem { NoSubreddit, NoTitle, TitleTooLong, BadLink, NoImage, NoCrosspost, FlairRequired }

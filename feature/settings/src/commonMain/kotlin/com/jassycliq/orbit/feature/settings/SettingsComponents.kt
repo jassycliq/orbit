@@ -1,11 +1,15 @@
 package com.jassycliq.orbit.feature.settings
 
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
@@ -14,26 +18,26 @@ import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.InputChip
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.input.ImeAction
+import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
+import com.jassycliq.orbit.core.designsystem.resources.action_add
 import com.jassycliq.orbit.core.designsystem.theme.Dimens
 import com.jassycliq.orbit.feature.settings.resources.Res
+import com.jassycliq.orbit.feature.settings.resources.filter_add_to
+import com.jassycliq.orbit.feature.settings.resources.filter_remove
 import com.jassycliq.orbit.feature.settings.resources.settings_links_off
 import com.jassycliq.orbit.feature.settings.resources.settings_links_on
 import com.jassycliq.orbit.feature.settings.resources.settings_links_partial
@@ -98,7 +102,7 @@ fun <T> ChoiceRow(
     title: String,
     options: List<T>,
     selected: T,
-    label: (T) -> String,
+    label: @Composable (T) -> String,
     modifier: Modifier = Modifier,
     onSelect: (T) -> Unit,
 ) {
@@ -162,7 +166,7 @@ fun FilterListEditor(
                         selected = false,
                         onClick = { onRemove(item) },
                         label = { Text(label(item)) },
-                        trailingIcon = { Icon(Icons.Filled.Close, contentDescription = "Remove ${label(item)}") },
+                        trailingIcon = { Icon(Icons.Filled.Close, contentDescription = stringResource(Res.string.filter_remove, label(item))) },
                     )
                 }
             }
@@ -170,12 +174,12 @@ fun FilterListEditor(
         OutlinedTextField(
             value = draft,
             onValueChange = { draft = it },
-            placeholder = { Text("Add") },
+            placeholder = { Text(stringResource(DsRes.string.action_add)) },
             singleLine = true,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = { add() }),
             trailingIcon = {
-                IconButton(onClick = add, enabled = cleaned != null) { Icon(Icons.Filled.Add, contentDescription = "Add to $title") }
+                IconButton(onClick = add, enabled = cleaned != null) { Icon(Icons.Filled.Add, contentDescription = stringResource(Res.string.filter_add_to, title)) }
             },
             modifier = Modifier.fillMaxWidth().padding(top = Dimens.space8),
         )

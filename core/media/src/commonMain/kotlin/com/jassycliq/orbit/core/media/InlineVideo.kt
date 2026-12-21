@@ -21,6 +21,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
+import com.jassycliq.orbit.core.media.resources.Res
+import com.jassycliq.orbit.core.media.resources.media_mute
+import com.jassycliq.orbit.core.media.resources.media_unmute
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * Apollo's inline feed video/GIF: autoplays muted and looping, a thin progress bar along the bottom
@@ -69,7 +73,7 @@ fun InlineVideo(
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
                         if (muted) MediaIcons.VolumeOff else MediaIcons.VolumeUp,
-                        contentDescription = if (muted) "Unmute" else "Mute",
+                        contentDescription = stringResource(if (muted) Res.string.media_unmute else Res.string.media_mute),
                         modifier = Modifier.size(20.dp),
                     )
                 }

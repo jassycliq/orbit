@@ -39,22 +39,37 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
+import com.jassycliq.orbit.core.designsystem.components.label
+import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
+import com.jassycliq.orbit.core.designsystem.resources.accounts
 import com.jassycliq.orbit.core.designsystem.theme.Dimens
 import com.jassycliq.orbit.core.model.ProfileSection
+import com.jassycliq.orbit.feature.account.resources.Res
+import com.jassycliq.orbit.feature.account.resources.account_api_keys
+import com.jassycliq.orbit.feature.account.resources.account_finish
+import com.jassycliq.orbit.feature.account.resources.account_finish_message
+import com.jassycliq.orbit.feature.account.resources.account_finish_title
+import com.jassycliq.orbit.feature.account.resources.account_redirect_url
+import com.jassycliq.orbit.feature.account.resources.account_sign_in
+import com.jassycliq.orbit.feature.account.resources.account_sign_in_message
+import com.jassycliq.orbit.feature.account.resources.account_sign_in_title
+import com.jassycliq.orbit.feature.account.resources.account_signed_in
+import com.jassycliq.orbit.feature.account.resources.account_signed_in_count
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun SignedOutCard(working: Boolean, onSignIn: () -> Unit, modifier: Modifier = Modifier, onOpenKeys: () -> Unit) {
     Card(modifier, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
         Column(Modifier.padding(Dimens.space24), verticalArrangement = Arrangement.spacedBy(Dimens.space12)) {
-            Text("Sign in to Reddit", style = MaterialTheme.typography.headlineSmall)
+            Text(stringResource(Res.string.account_sign_in_title), style = MaterialTheme.typography.headlineSmall)
             Text(
-                "Voting, saving, your subscriptions and inbox need a Reddit account. Orbit signs in with the client " +
-                    "ID you set under API keys.",
+                stringResource(Res.string.account_sign_in_message),
                 style = MaterialTheme.typography.bodyMedium,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(Dimens.space8), verticalAlignment = Alignment.CenterVertically) {
-                Button(onClick = onSignIn, enabled = !working) { Text("Sign in") }
-                OutlinedButton(onClick = onOpenKeys) { Text("API keys") }
+                Button(onClick = onSignIn, enabled = !working) { Text(stringResource(Res.string.account_sign_in)) }
+                OutlinedButton(onClick = onOpenKeys) { Text(stringResource(Res.string.account_api_keys)) }
                 if (working) LoadingIndicator(Modifier.size(40.dp))
             }
         }
@@ -73,12 +88,12 @@ fun SignedInCard(username: String, accountCount: Int, modifier: Modifier = Modif
             Column(Modifier.weight(1f)) {
                 Text("u/$username", style = MaterialTheme.typography.titleLarge)
                 Text(
-                    if (accountCount > 1) "$accountCount accounts signed in" else "Signed in",
+                    if (accountCount > 1) pluralStringResource(Res.plurals.account_signed_in_count, accountCount, accountCount) else stringResource(Res.string.account_signed_in),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            OutlinedButton(onClick = onOpenSwitcher) { Text("Accounts") }
+            OutlinedButton(onClick = onOpenSwitcher) { Text(stringResource(DsRes.string.accounts)) }
         }
     }
 }
@@ -89,7 +104,7 @@ fun ProfileSectionsCard(modifier: Modifier = Modifier, onOpen: (ProfileSection) 
     Card(modifier.fillMaxWidth()) {
         ProfileSection.visibleFor(isSelf = true).forEach { section ->
             ListItem(
-                headlineContent = { Text(section.label) },
+                headlineContent = { Text(section.label()) },
                 leadingContent = { Icon(section.icon(), null) },
                 trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) },
                 colors = ListItemDefaults.colors(containerColor = Color.Transparent),
@@ -116,14 +131,13 @@ fun PasteRedirectCard(working: Boolean, modifier: Modifier = Modifier, onSubmit:
     var url by remember { mutableStateOf("") }
     Card(modifier.fillMaxWidth()) {
         Column(Modifier.padding(Dimens.space16), verticalArrangement = Arrangement.spacedBy(Dimens.space12)) {
-            Text("Finish signing in", style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(Res.string.account_finish_title), style = MaterialTheme.typography.titleMedium)
             Text(
-                "After you allow access in the browser, copy the full address it redirected to (it starts with your " +
-                    "redirect URI) and paste it here.",
+                stringResource(Res.string.account_finish_message),
                 style = MaterialTheme.typography.bodyMedium,
             )
-            OutlinedTextField(url, { url = it }, label = { Text("Redirect URL") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            Button(onClick = { onSubmit(url) }, enabled = url.isNotBlank() && !working) { Text("Finish") }
+            OutlinedTextField(url, { url = it }, label = { Text(stringResource(Res.string.account_redirect_url)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            Button(onClick = { onSubmit(url) }, enabled = url.isNotBlank() && !working) { Text(stringResource(Res.string.account_finish)) }
         }
     }
 }

@@ -23,7 +23,7 @@ class PlaybackMathTest {
 
     @Test
     fun labelsSpeedsAndHosts() {
-        assertEquals("Normal", speedLabel(1f))
+        assertEquals("1×", speedLabel(1f))
         assertEquals("0.25×", speedLabel(0.25f))
         assertEquals("2×", speedLabel(2f))
         assertEquals("v.redd.it", hostOf("https://v.redd.it/abc/HLSPlaylist.m3u8?a=1"))

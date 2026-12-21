@@ -16,4 +16,25 @@
     <string name="filter_named_subreddit">Filter r/%1$s</string>
     <string name="feed_badge_album">Album</string>
     <string name="feed_youtube_video">YouTube video</string>
+    <string name="feed_posted">Posted!</string>
+    <string name="feed_hide_read">Hide read</string>
+    <plurals name="feed_image_count">
+        <item quantity="one">%1$d image</item>
+        <item quantity="other">%1$d images</item>
+    </plurals>
+    <string name="feed_badge_gif">GIF</string>
+    <string name="feed_post_hidden">Post hidden</string>
+    <plurals name="feed_posts_hidden">
+        <item quantity="one">Hid %1$d post</item>
+        <item quantity="other">Hid %1$d posts</item>
+    </plurals>
+    <string name="feed_hide_not_synced">Hidden here, but Reddit didn't save it: %1$s</string>
+    <string name="feed_unknown_error">unknown error</string>
+    <string name="feed_load_failed">Couldn't load posts.</string>
+    <string name="feed_load_more_failed">Couldn't load more posts.</string>
+    <string name="feed_title_home">Home</string>
+    <string name="feed_title_all">All</string>
+    <string name="feed_title_popular">Popular</string>
+    <string name="feed_subreddit_filtered">r/%1$s is filtered from All and Popular</string>
+    <string name="feed_subreddit_unfiltered">r/%1$s is no longer filtered</string>
 </resources>

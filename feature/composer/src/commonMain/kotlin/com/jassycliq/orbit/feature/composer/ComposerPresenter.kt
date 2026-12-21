@@ -9,6 +9,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
+import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
+import com.jassycliq.orbit.core.designsystem.resources.action_crosspost
+import com.jassycliq.orbit.core.designsystem.resources.action_reply
+import com.jassycliq.orbit.core.designsystem.resources.action_save
 import com.jassycliq.orbit.core.model.MarkdownFormatter
 import com.jassycliq.orbit.core.model.Mentions
 import com.jassycliq.orbit.core.model.PickedImage
@@ -19,6 +23,16 @@ import com.jassycliq.orbit.core.model.TextSelection
 import com.jassycliq.orbit.data.imgur.ImageUploader
 import com.jassycliq.orbit.data.reddit.RedditRepository
 import com.jassycliq.orbit.data.reddit.SubmitRepository
+import com.jassycliq.orbit.feature.composer.resources.Res
+import com.jassycliq.orbit.feature.composer.resources.composer_edit_comment
+import com.jassycliq.orbit.feature.composer.resources.composer_edit_post
+import com.jassycliq.orbit.feature.composer.resources.composer_image_link_label
+import com.jassycliq.orbit.feature.composer.resources.composer_image_upload_failed
+import com.jassycliq.orbit.feature.composer.resources.composer_new_post
+import com.jassycliq.orbit.feature.composer.resources.composer_post
+import com.jassycliq.orbit.feature.composer.resources.composer_reddit_refused
+import com.jassycliq.orbit.feature.composer.resources.composer_reply_to
+import com.jassycliq.orbit.feature.composer.resources.composer_uploading_image
 import com.jassycliq.orbit.feature.composer.screen.ComposerScreen
 import com.slack.circuit.codegen.annotations.CircuitInject
 import com.slack.circuit.runtime.Navigator
@@ -31,6 +45,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.getString
+import org.jetbrains.compose.resources.stringResource
 
 @AssistedInject
 class ComposerPresenter(
@@ -110,8 +126,8 @@ class ComposerPresenter(
         }
         val problem = when {
             submission == null -> null
-            kind == PostKind.Image && imageUploading -> "Uploading image…"
-            else -> submission.problem
+            kind == PostKind.Image && imageUploading -> stringResource(Res.string.composer_uploading_image)
+            else -> submission.problem?.message(submission)
         }
         val canSubmit = !submitting && !photoUploading && when (mode) {
             is ComposerScreen.NewPost, is ComposerScreen.Crosspost -> problem == null
@@ -136,7 +152,7 @@ class ComposerPresenter(
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    imageError = e.message ?: "Couldn't upload the image."
+                    imageError = e.message ?: getString(Res.string.composer_image_upload_failed)
                 } finally {
                     // A replaced upload finishes after its successor started; leave that one's job alone.
                     if (imageJob === self) imageJob = null
@@ -152,7 +168,7 @@ class ComposerPresenter(
                     // Read the body now, not when the upload started: the user may have kept typing.
                     val start = minOf(body.selection.start, body.selection.end)
                     val end = maxOf(body.selection.start, body.selection.end)
-                    val label = body.text.substring(start, end).ifBlank { "image" }
+                    val label = body.text.substring(start, end).ifBlank { getString(Res.string.composer_image_link_label) }
                     val needsSpace = start > 0 && !body.text[start - 1].isWhitespace()
                     val insert = (if (needsSpace) " " else "") + "[$label]($link)"
                     val text = body.text.substring(0, start) + insert + body.text.substring(end)
@@ -161,7 +177,7 @@ class ComposerPresenter(
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    uploadError = e.message ?: "Couldn't upload the image."
+                    uploadError = e.message ?: getString(Res.string.composer_image_upload_failed)
                 } finally {
                     photoUploading = false
                 }
@@ -195,7 +211,7 @@ class ComposerPresenter(
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    error = e.message ?: "Reddit couldn't take that right now."
+                    error = e.message ?: getString(Res.string.composer_reddit_refused)
                 } finally {
                     submitting = false
                 }
@@ -205,15 +221,15 @@ class ComposerPresenter(
         return ComposerState(
             mode = mode,
             title = when (mode) {
-                is ComposerScreen.Reply -> "Reply to ${mode.parentAuthor}"
-                is ComposerScreen.Edit -> if (mode.fullname.startsWith("t3_")) "Edit post" else "Edit comment"
-                is ComposerScreen.NewPost -> "New post"
-                is ComposerScreen.Crosspost -> "Crosspost"
+                is ComposerScreen.Reply -> stringResource(Res.string.composer_reply_to, mode.parentAuthor)
+                is ComposerScreen.Edit -> stringResource(if (mode.fullname.startsWith("t3_")) Res.string.composer_edit_post else Res.string.composer_edit_comment)
+                is ComposerScreen.NewPost -> stringResource(Res.string.composer_new_post)
+                is ComposerScreen.Crosspost -> stringResource(DsRes.string.action_crosspost)
             },
             submitLabel = when (mode) {
-                is ComposerScreen.Reply -> "Reply"
-                is ComposerScreen.Edit -> "Save"
-                is ComposerScreen.NewPost, is ComposerScreen.Crosspost -> "Post"
+                is ComposerScreen.Reply -> stringResource(DsRes.string.action_reply)
+                is ComposerScreen.Edit -> stringResource(DsRes.string.action_save)
+                is ComposerScreen.NewPost, is ComposerScreen.Crosspost -> stringResource(Res.string.composer_post)
             },
             body = body,
             hasBody = !isPost || kind == PostKind.Text,

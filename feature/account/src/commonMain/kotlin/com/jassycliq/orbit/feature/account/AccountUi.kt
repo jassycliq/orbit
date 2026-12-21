@@ -25,9 +25,12 @@ import androidx.compose.ui.Modifier
 import com.jassycliq.orbit.core.designsystem.components.AccountSwitcherSheet
 import com.jassycliq.orbit.core.designsystem.theme.Dimens
 import com.jassycliq.orbit.core.model.AuthState
+import com.jassycliq.orbit.feature.account.resources.Res
+import com.jassycliq.orbit.feature.account.resources.account_title
 import com.jassycliq.orbit.feature.account.screen.AccountScreen
 import com.slack.circuit.codegen.annotations.CircuitInject
 import dev.zacsweers.metro.AppScope
+import org.jetbrains.compose.resources.stringResource
 
 @CircuitInject(AccountScreen::class, AppScope::class)
 @Composable
@@ -43,7 +46,7 @@ fun AccountUi(state: AccountState, modifier: Modifier = Modifier) {
         modifier = modifier.fillMaxSize(),
         topBar = {
             LargeFlexibleTopAppBar(
-                title = { Text((state.auth as? AuthState.SignedIn)?.let { "u/${it.username}" } ?: "Account") },
+                title = { Text((state.auth as? AuthState.SignedIn)?.let { "u/${it.username}" } ?: stringResource(Res.string.account_title)) },
             )
         },
         snackbarHost = { SnackbarHost(snackbar) },

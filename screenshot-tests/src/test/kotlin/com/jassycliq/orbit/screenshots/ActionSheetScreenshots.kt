@@ -9,6 +9,7 @@ import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Star
 import com.jassycliq.orbit.core.designsystem.components.ActionSheet
 import com.jassycliq.orbit.core.designsystem.components.SheetAction
+import com.jassycliq.orbit.core.designsystem.components.label
 import com.jassycliq.orbit.core.model.FeedSort
 import org.junit.Test
 
@@ -37,7 +38,7 @@ class ActionSheetScreenshots : ScreenshotTest() {
             onDismiss = {},
             actions = FeedSort.entries.map { sort ->
                 SheetAction(
-                    sort.label,
+                    sort.label(),
                     supportingText = if (sort.supportsTimeRange) "Choose a time range" else null,
                     selected = sort == FeedSort.Hot,
                 ) {}
