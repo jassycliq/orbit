@@ -102,8 +102,11 @@ class SearchPresenter(
                 is SearchEvent.SearchPosts -> {
                     val q = event.query.trim()
                     if (q.isNotEmpty()) {
-                        scope.launch { history.add(q) }
-                        navigator.goTo(FeedScreen(query = q))
+                        // Saved before leaving: this presenter's scope ends once the results cover the tab.
+                        scope.launch(onError = { navigator.goTo(FeedScreen(query = q)) }) {
+                            history.add(q)
+                            navigator.goTo(FeedScreen(query = q))
+                        }
                     }
                 }
                 is SearchEvent.OpenUser -> navigator.goTo(ProfileScreen(event.username))
