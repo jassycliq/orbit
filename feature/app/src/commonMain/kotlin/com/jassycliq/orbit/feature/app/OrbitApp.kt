@@ -34,6 +34,7 @@ import com.jassycliq.orbit.core.media.rememberLinkHandoff
 import com.jassycliq.orbit.data.settings.AppearanceSettings
 import com.jassycliq.orbit.data.settings.SettingsRepository
 import com.jassycliq.orbit.data.settings.ThemeMode
+import com.jassycliq.orbit.data.diagnostics.CrashReports
 import com.jassycliq.orbit.data.update.AppUpdater
 import com.jassycliq.orbit.feature.home.screen.HomeScreen
 import com.slack.circuit.runtime.screen.Screen
@@ -55,6 +56,7 @@ class OrbitApp(
     private val playbackMemory: PlaybackMemory,
     private val rotationRequests: RotationRequests,
     private val updater: AppUpdater,
+    private val crashes: CrashReports,
 ) {
     @Composable
     operator fun invoke(root: Screen = HomeScreen, onRootPop: () -> Unit = {}) {
@@ -94,6 +96,8 @@ class OrbitApp(
                         )
                         // A newer CI build, offered over whatever screen is up (release builds on Android only).
                         UpdatePrompt(updater)
+                        // The previous run crashed: offer its report so it can be shared from the phone.
+                        CrashReportPrompt(crashes)
                     }
                 }
             }

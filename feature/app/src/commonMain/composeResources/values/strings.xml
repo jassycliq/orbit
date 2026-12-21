@@ -7,4 +7,8 @@
     <string name="update_failed_title">Update failed</string>
     <string name="update_failed_message">Orbit couldn't download or install the update. Check your connection and try again.</string>
     <string name="update_retry">Try again</string>
+    <string name="crash_report_title">Orbit closed unexpectedly</string>
+    <string name="crash_report_message">Share the crash report so the cause can be fixed. It has the error and the app version, nothing from your accounts.</string>
+    <string name="crash_report_share">Share report</string>
+    <string name="crash_report_not_now">Not now</string>
 </resources>

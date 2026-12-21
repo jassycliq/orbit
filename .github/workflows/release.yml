@@ -79,6 +79,8 @@ jobs:
           ./gradlew :androidApp:assembleRelease \
             -Porbit.versionCode="$VERSION_CODE" -Porbit.versionName="$VERSION_NAME"
           cp androidApp/build/outputs/apk/release/androidApp-release.apk orbit.apk
+          # R8's mapping turns an in-app crash report's obfuscated trace back into real names (`retrace`).
+          cp androidApp/build/outputs/mapping/release/mapping.txt mapping.txt
           rm -f "$ORBIT_KEYSTORE_FILE"
 
       - name: Cache android CLI
@@ -124,7 +126,7 @@ jobs:
 
       - name: Publish release
         run: |
-          gh release create "v$VERSION_NAME" orbit.apk latest.json \
+          gh release create "v$VERSION_NAME" orbit.apk latest.json mapping.txt \
             --target "$(git rev-parse HEAD)" \
             --title "Orbit $VERSION_NAME" \
             --notes "$(git log -1 --format=%B)" \

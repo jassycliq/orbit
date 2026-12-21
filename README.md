@@ -41,6 +41,7 @@ source, and each instance, keeps its own accounts.
 | `:data:reddit:impl` | Reddit's implementation of `:data:source:api` (fullnames, sort paths and JSON mapping stay in here). |
 | `:data:lemmy:impl` | Lemmy's and PieFed's implementation (Lemmy's `/api/v3`, served by Lemmy 0.19 and 1.0; PieFed's Lemmy-style `/api/alpha`, picked per session by `LemmyDialect`): browsing, voting, saving, commenting, posting, inbox and messages, with username/password sign-in and accounts kept per instance. |
 | `:data:{settings,auth}:{api,impl}` | Repositories. Features only see `api`. |
+| `:data:diagnostics:{api,impl}` | Crash reports: an uncaught-exception handler writes the stack trace to a file, and the next launch offers it through the share sheet (`CrashReportPrompt` in `:feature:app`). |
 | `:data:update:{api,impl}` | Self-updates: reads the `latest.json` manifest each GitHub Release carries and installs the newer APK through a `PackageInstaller` session (SHA-256 checked first). Release builds on Android only; the prompt is `UpdatePrompt` in `:feature:app`. |
 | `:data:imgur:{api,impl}` | Image uploads for posts and comments, with the user's own Imgur client id |
 | `:feature:<name>` + `:feature:<name>:screen` | One feature each; other features navigate via the `:screen` module only |
