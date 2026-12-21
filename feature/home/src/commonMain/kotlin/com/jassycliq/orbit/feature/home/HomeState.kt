@@ -9,5 +9,7 @@ data class HomeState(
     val activeUsername: String?,
     val accounts: Accounts,
     val showAccountSwitcher: Boolean,
+    /** Unread inbox items, badged on the Inbox tab. */
+    val unreadCount: Int,
     val eventSink: (HomeEvent) -> Unit,
 ) : CircuitUiState

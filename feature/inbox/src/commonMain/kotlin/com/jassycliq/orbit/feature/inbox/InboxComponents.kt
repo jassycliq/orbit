@@ -1,0 +1,348 @@
+package com.jassycliq.orbit.feature.inbox
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Done
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Email
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LargeFlexibleTopAppBar
+import androidx.compose.material3.LoadingIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.jassycliq.orbit.core.designsystem.components.ErrorState
+import com.jassycliq.orbit.core.designsystem.components.LoadingState
+import com.jassycliq.orbit.core.designsystem.components.SwipeAction
+import com.jassycliq.orbit.core.designsystem.components.SwipeActions
+import com.jassycliq.orbit.core.designsystem.components.tint
+import com.jassycliq.orbit.core.designsystem.theme.Dimens
+import com.jassycliq.orbit.core.designsystem.theme.OrbitColors
+import com.jassycliq.orbit.core.model.InboxBox
+import com.jassycliq.orbit.core.model.InboxItem
+import com.jassycliq.orbit.core.model.VoteDirection
+import com.jassycliq.orbit.core.model.compactCount
+import com.jassycliq.orbit.core.model.relativeAge
+import kotlin.time.Clock
+import kotlin.time.ExperimentalTime
+
+@Composable
+fun InboxListPane(state: InboxState, listState: LazyListState, twoPane: Boolean, modifier: Modifier = Modifier) {
+    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val snackbar = remember { SnackbarHostState() }
+    val refreshState = rememberPullToRefreshState()
+    LaunchedEffect(state.message) {
+        state.message?.let {
+            snackbar.showSnackbar(it)
+            state.eventSink(InboxEvent.MessageShown)
+        }
+    }
+    val nearEnd by remember {
+        derivedStateOf {
+            val last = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
+            last >= listState.layoutInfo.totalItemsCount - 6
+        }
+    }
+    LaunchedEffect(nearEnd, state.items.size) {
+        if (nearEnd && state.items.isNotEmpty() && !state.endReached) state.eventSink(InboxEvent.LoadMore)
+    }
+
+    Scaffold(
+        modifier = modifier.fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection),
+        topBar = {
+            LargeFlexibleTopAppBar(
+                title = { Text(state.box.label) },
+                subtitle = { Text(if (state.unreadCount > 0) "${state.unreadCount} unread" else "All caught up") },
+                actions = {
+                    IconButton(onClick = { state.eventSink(InboxEvent.Refresh) }) {
+                        Icon(Icons.Filled.Refresh, "Refresh")
+                    }
+                    IconButton(
+                        onClick = { state.eventSink(InboxEvent.MarkAllRead) },
+                        enabled = state.unreadCount > 0 || state.items.any { it.isUnread },
+                    ) {
+                        Icon(Icons.Filled.Done, "Mark all read")
+                    }
+                },
+                scrollBehavior = scrollBehavior,
+            )
+        },
+        snackbarHost = { SnackbarHost(snackbar) },
+    ) { padding ->
+        Column(Modifier.padding(padding).fillMaxSize()) {
+            BoxChips(selected = state.box, onSelect = { state.eventSink(InboxEvent.SelectBox(it)) })
+            when {
+                state.isLoading -> LoadingState()
+                state.error != null && state.items.isEmpty() ->
+                    ErrorState(state.error, onRetry = { state.eventSink(InboxEvent.Refresh) })
+                else -> PullToRefreshBox(
+                    isRefreshing = state.isRefreshing,
+                    onRefresh = { state.eventSink(InboxEvent.Refresh) },
+                    state = refreshState,
+                    indicator = {
+                        PullToRefreshDefaults.LoadingIndicator(
+                            state = refreshState,
+                            isRefreshing = state.isRefreshing,
+                            modifier = Modifier.align(Alignment.TopCenter),
+                        )
+                    },
+                    contentAlignment = Alignment.TopCenter,
+                ) {
+                    LazyColumn(
+                        state = listState,
+                        modifier = Modifier.fillMaxSize().then(if (twoPane) Modifier else Modifier.widthIn(max = Dimens.contentMaxWidth)),
+                    ) {
+                        if (state.items.isEmpty()) {
+                            item { EmptyBox(state.box) }
+                        }
+                        items(state.items, key = { it.fullname }) { item ->
+                            InboxRow(
+                                item = item,
+                                selected = twoPane && state.selectedId == item.fullname,
+                                onEvent = state.eventSink,
+                                twoPane = twoPane,
+                                sent = state.box == InboxBox.Sent,
+                            )
+                            HorizontalDivider(color = MaterialTheme.colorScheme.surfaceContainerHighest)
+                        }
+                        if (state.isAppending) {
+                            item {
+                                Box(Modifier.fillMaxWidth().padding(Dimens.space16), contentAlignment = Alignment.Center) {
+                                    LoadingIndicator()
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Apollo's "Boxes", as a scrollable row of filter chips. */
+@Composable
+fun BoxChips(selected: InboxBox, onSelect: (InboxBox) -> Unit, modifier: Modifier = Modifier) {
+    LazyRow(
+        modifier = modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(horizontal = Dimens.space16, vertical = Dimens.space4),
+        horizontalArrangement = Arrangement.spacedBy(Dimens.space8),
+    ) {
+        items(InboxBox.entries) { box ->
+            FilterChip(selected = box == selected, onClick = { onSelect(box) }, label = { Text(box.label) })
+        }
+    }
+}
+
+/**
+ * An inbox row with Apollo's default inbox swipes: drag right = upvote (long: downvote, comments only),
+ * drag left = mark read/unread (long: reply).
+ */
+@Composable
+fun InboxRow(
+    item: InboxItem,
+    selected: Boolean,
+    twoPane: Boolean,
+    sent: Boolean,
+    modifier: Modifier = Modifier,
+    onEvent: (InboxEvent) -> Unit,
+) {
+    SwipeActions(
+        modifier = modifier,
+        leadingShort = if (item.isComment) {
+            SwipeAction(Icons.Filled.KeyboardArrowUp, "Upvote", OrbitColors.Upvote) {
+                onEvent(InboxEvent.Vote(item, item.vote.toggled(VoteDirection.Up)))
+            }
+        } else {
+            null
+        },
+        leadingLong = if (item.isComment) {
+            SwipeAction(Icons.Filled.KeyboardArrowDown, "Downvote", OrbitColors.Downvote) {
+                onEvent(InboxEvent.Vote(item, item.vote.toggled(VoteDirection.Down)))
+            }
+        } else {
+            null
+        },
+        trailingShort = SwipeAction(Icons.Filled.Done, if (item.isUnread) "Mark read" else "Mark unread", OrbitColors.Save) {
+            onEvent(InboxEvent.ToggleRead(item))
+        },
+        trailingLong = SwipeAction(Icons.Filled.Edit, "Reply", OrbitColors.Reply) { onEvent(InboxEvent.StartReply(item)) },
+    ) {
+        Surface(
+            color = when {
+                selected -> MaterialTheme.colorScheme.secondaryContainer
+                item.isUnread -> MaterialTheme.colorScheme.surfaceContainerHigh
+                else -> MaterialTheme.colorScheme.surface
+            },
+            modifier = Modifier.fillMaxWidth().clickable { onEvent(InboxEvent.Open(item, inline = twoPane)) },
+        ) {
+            InboxRowContent(item, sent)
+        }
+    }
+}
+
+@OptIn(ExperimentalTime::class)
+@Composable
+private fun InboxRowContent(item: InboxItem, sent: Boolean) {
+    val now = Clock.System.now().epochSeconds
+    Row(Modifier.padding(Dimens.space16), horizontalArrangement = Arrangement.spacedBy(Dimens.space12)) {
+        val dot = if (item.isUnread) Modifier.background(MaterialTheme.colorScheme.primary, CircleShape) else Modifier
+        Box(Modifier.padding(top = 6.dp).size(8.dp).then(dot))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Dimens.space4)) {
+            Text(
+                text = item.headline(),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = if (item.isUnread) FontWeight.Bold else FontWeight.Normal,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = buildString {
+                    append(kindLabel(item.kind))
+                    append(" · ")
+                    append(if (sent && item.recipient != null) "to u/${item.recipient}" else "u/${item.author}")
+                    item.subreddit?.let { append(" · r/").append(it) }
+                    append(" · ")
+                    append(relativeAge(item.createdUtcSeconds, now))
+                },
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(item.body, style = MaterialTheme.typography.bodyMedium, maxLines = 4, overflow = TextOverflow.Ellipsis)
+            if (item.isComment) {
+                Text(
+                    compactCount(item.score) + " points",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = item.vote.tint(MaterialTheme.colorScheme.onSurfaceVariant),
+                )
+            }
+        }
+    }
+}
+
+private fun InboxItem.headline(): String = when (kind) {
+    InboxItem.Kind.Message -> subject
+    else -> postTitle ?: subject
+}
+
+private fun kindLabel(kind: InboxItem.Kind): String = when (kind) {
+    InboxItem.Kind.Message -> "Message"
+    InboxItem.Kind.CommentReply -> "Comment reply"
+    InboxItem.Kind.PostReply -> "Post reply"
+    InboxItem.Kind.Mention -> "Mention"
+}
+
+@Composable
+private fun EmptyBox(box: InboxBox) {
+    Text(
+        text = if (box == InboxBox.Unread) "No unread messages." else "Nothing in ${box.label} yet.",
+        style = MaterialTheme.typography.bodyLarge,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        textAlign = TextAlign.Center,
+        modifier = Modifier.fillMaxWidth().padding(Dimens.space24),
+    )
+}
+
+/** Reply composer for a message or comment reply, as a bottom sheet that rides above the keyboard. */
+@Composable
+fun ReplySheet(target: InboxItem, sending: Boolean, onSend: (String) -> Unit, onDismiss: () -> Unit) {
+    var text by rememberSaveable(target.fullname) { mutableStateOf("") }
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(
+            Modifier.fillMaxWidth().imePadding().padding(horizontal = Dimens.space16).padding(bottom = Dimens.space16),
+            verticalArrangement = Arrangement.spacedBy(Dimens.space12),
+        ) {
+            Text("Reply to u/${target.author}", style = MaterialTheme.typography.titleMedium)
+            Text(
+                target.body,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis,
+            )
+            OutlinedTextField(
+                value = text,
+                onValueChange = { text = it },
+                placeholder = { Text("Your reply (Markdown)") },
+                minLines = 4,
+                enabled = !sending,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+                if (sending) LoadingIndicator(Modifier.size(40.dp))
+                TextButton(onClick = onDismiss, enabled = !sending) { Text("Cancel") }
+                Button(onClick = { onSend(text) }, enabled = text.isNotBlank() && !sending) { Text("Send") }
+            }
+        }
+    }
+}
+
+/** Apollo's signed-out Inbox splash. */
+@Composable
+fun SignedOutInbox(onSignIn: () -> Unit, modifier: Modifier = Modifier) {
+    Column(
+        modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(Dimens.space24),
+        verticalArrangement = Arrangement.spacedBy(Dimens.space16, Alignment.CenterVertically),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Icon(Icons.Filled.Email, null, Modifier.size(72.dp), tint = MaterialTheme.colorScheme.primary)
+        Text("Your inbox", style = MaterialTheme.typography.headlineSmall)
+        Text(
+            "Sign in to see replies, mentions and private messages.",
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+        )
+        Button(onClick = onSignIn) { Text("Sign In with Reddit") }
+    }
+}

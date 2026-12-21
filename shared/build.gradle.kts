@@ -42,6 +42,7 @@ kotlin {
             implementation(projects.feature.feed)
             implementation(projects.feature.post)
             implementation(projects.feature.media)
+            implementation(projects.feature.inbox)
             implementation(projects.feature.search)
             implementation(projects.feature.account)
             implementation(projects.feature.profile)
