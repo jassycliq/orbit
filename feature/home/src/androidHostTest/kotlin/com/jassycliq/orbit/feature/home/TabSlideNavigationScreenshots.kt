@@ -130,6 +130,26 @@ class TabSlideNavigationScreenshots : ScreenshotTest() {
         assertEquals(background, compose.onRoot().captureToImage().asAndroidBitmap().getPixel(SAMPLE_X, SAMPLE_Y))
     }
 
+    /**
+     * Back swiped while the page is still sliding in: the page goes back out from where it is. The swipe used
+     * to wait for the push to finish, and the pop waited behind it.
+     */
+    @Test
+    fun predictiveBackWhilePushingTurnsAround() {
+        start()
+        compose.runOnIdle { navigator.goTo(PAGE) }
+        compose.mainClock.advanceTimeByFrame()
+        compose.waitForIdle()
+        compose.mainClock.advanceTimeBy(FRAMES_MS)
+        back(0.1f, 0.2f, 0.3f)
+        repeat(TURN_FRAMES) {
+            compose.mainClock.advanceTimeByFrame()
+            compose.waitForIdle()
+        }
+        compose.onNodeWithText(LIST_TITLE).assertIsDisplayed()
+        compose.onNodeWithText(PAGE_BODY).assertDoesNotExist()
+    }
+
     private fun bg() = compose.onRoot().captureToImage().asAndroidBitmap().getPixel(SAMPLE_X, SAMPLE_Y)
 
     private fun back(vararg progress: Float, complete: Boolean = true) {
@@ -199,6 +219,7 @@ class TabSlideNavigationScreenshots : ScreenshotTest() {
         const val MID_FLIGHT_MS = 112L
         const val FRAMES_MS = 64L
         const val STEPS = 6
+        const val TURN_FRAMES = 40
         const val SAMPLE_X = 600
         const val SAMPLE_Y = 1600
     }

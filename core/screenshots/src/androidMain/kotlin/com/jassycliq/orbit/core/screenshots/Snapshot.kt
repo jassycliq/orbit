@@ -26,6 +26,7 @@ import com.jassycliq.orbit.core.model.CommentsTheme
 /** Device qualifiers for `@Config(qualifiers = ...)`. [ScreenshotTest] defaults to the phone. */
 object Devices {
     const val PHONE = "w411dp-h891dp-normal-long-notround-any-420dpi-keyshidden-nonav"
+    const val FOLDABLE = "w673dp-h841dp-large-notlong-notround-any-420dpi-keyshidden-nonav"
     const val TABLET = "w1280dp-h800dp-xlarge-long-notround-any-xhdpi-keyshidden-nonav"
 }
 

@@ -48,6 +48,7 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import com.jassycliq.orbit.core.designsystem.components.orbitSharedElement
 import com.jassycliq.orbit.core.navigation.OrbitBackHandler
 import com.jassycliq.orbit.core.navigation.ProvideNavigationBackDispatcher
+import com.jassycliq.orbit.core.screenshots.Devices
 import com.jassycliq.orbit.core.screenshots.OrbitSurface
 import com.jassycliq.orbit.core.screenshots.ScreenshotTest
 import com.jassycliq.orbit.core.screenshots.goldenPath
@@ -78,6 +79,7 @@ import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import org.robolectric.annotation.Config
 
 /**
  * The media viewer as an overlay ([OverlayNavDecoration]): the screen it opens over stays composed, so a
@@ -325,6 +327,139 @@ class OverlayNavigationScreenshots : ScreenshotTest() {
     }
 
     /**
+     * A back swipe that starts while the media is still flying open takes it from there: it stops opening,
+     * follows the finger, and the release closes the viewer. The swipe used to wait for the opening to end.
+     */
+    @Test
+    fun backSwipeWhileOpeningTurnsMediaAround() = swipeBackWhileOpening()
+
+    @Test
+    @Config(qualifiers = Devices.FOLDABLE)
+    fun backSwipeWhileOpeningTurnsMediaAroundFoldable() = swipeBackWhileOpening()
+
+    @Test
+    @Config(qualifiers = Devices.TABLET)
+    fun backSwipeWhileOpeningTurnsMediaAroundTablet() = swipeBackWhileOpening()
+
+    private fun swipeBackWhileOpening() {
+        start()
+        val home = mediaTop()
+        compose.runOnIdle { navigator.goTo(VIEWER) }
+        repeat(OPENING_FRAMES) { frame() }
+        val caught = abs(mediaTop() - home)
+        assertTrue("the media is on its way", caught > 0)
+        val back = compose.activity.onBackPressedDispatcher
+        compose.runOnUiThread { back.dispatchOnBackStarted(BackEventCompat(0f, 1_000f, 0f, BackEventCompat.EDGE_LEFT)) }
+        val away = (1..SWIPE_FRAMES).map { step ->
+            compose.runOnUiThread { back.dispatchOnBackProgressed(BackEventCompat(20f * step, 1_000f, 0.05f * step, BackEventCompat.EDGE_LEFT)) }
+            frame()
+            abs(mediaTop() - home)
+        }
+        // The first step can land after the opening's own frame.
+        assertTrue("follows the finger home: $caught, then $away", away.drop(1).zipWithNext().all { (before, after) -> after <= before })
+        assertTrue("the finger moved it: $away", away.last() < away[1])
+        compose.runOnUiThread { back.onBackPressed() }
+        repeat(CLOSING_FRAMES) { frame() }
+        compose.onNodeWithText(VIEWER_LABEL).assertDoesNotExist()
+        assertEquals(home, mediaTop())
+    }
+
+    /** Letting go of that swipe without going back: the viewer opens after all. */
+    @Test
+    fun backSwipeCancelledWhileOpeningOpensViewer() {
+        start()
+        compose.runOnIdle { navigator.goTo(VIEWER) }
+        repeat(OPENING_FRAMES) { frame() }
+        val back = compose.activity.onBackPressedDispatcher
+        compose.runOnUiThread { back.dispatchOnBackStarted(BackEventCompat(0f, 1_000f, 0f, BackEventCompat.EDGE_LEFT)) }
+        for (step in 1..SWIPE_FRAMES) {
+            compose.runOnUiThread { back.dispatchOnBackProgressed(BackEventCompat(20f * step, 1_000f, 0.05f * step, BackEventCompat.EDGE_LEFT)) }
+            frame()
+        }
+        compose.runOnUiThread { back.dispatchOnBackCancelled() }
+        compose.mainClock.advanceTimeBy(SETTLE_MS)
+        compose.waitForIdle()
+        val reopened = mediaTop()
+        compose.onNodeWithText(VIEWER_LABEL).assertExists()
+        // The same place an undisturbed opening ends, and it still closes.
+        compose.runOnIdle { navigator.pop() }
+        compose.mainClock.advanceTimeBy(SETTLE_MS)
+        compose.waitForIdle()
+        open()
+        assertEquals(mediaTop(), reopened)
+    }
+
+    /**
+     * The back button half way in: the media turns around where it is, slowing down for at most a few frames
+     * instead of finishing its way in.
+     */
+    @Test
+    fun popWhileOpeningTurnsMediaAround() {
+        start()
+        val home = mediaTop()
+        open()
+        val whole = abs(mediaTop() - home)
+        compose.runOnIdle { navigator.pop() }
+        compose.mainClock.advanceTimeBy(SETTLE_MS)
+        compose.waitForIdle()
+
+        compose.runOnIdle { navigator.goTo(VIEWER) }
+        repeat(OPENING_FRAMES + 2) { frame() }
+        val caught = abs(mediaTop() - home)
+        compose.runOnIdle { navigator.pop() }
+        val away = (1..CLOSING_FRAMES).map { frame(); abs(mediaTop() - home) }
+        assertTrue("turns around by the sixth frame: $caught of $whole, then $away", away[5] < away[4])
+        assertTrue("goes little further in: $caught of $whole, then $away", away.max() < caught + whole / 4)
+        compose.onNodeWithText(VIEWER_LABEL).assertDoesNotExist()
+        assertEquals(home, mediaTop())
+    }
+
+    /** Dragging the media down while it's still opening, and letting go: it flies home from the finger. */
+    @Test
+    fun dragWhileOpeningFliesHome() {
+        start()
+        val home = mediaTop()
+        compose.runOnIdle { navigator.goTo(VIEWER) }
+        repeat(OPENING_FRAMES) { frame() }
+        repeat(SWIPE_FRAMES) { step ->
+            compose.runOnUiThread { drag.floatValue = 0.02f * (step + 1) }
+            frame()
+        }
+        val released = mediaTop() - home
+        compose.runOnIdle { navigator.pop() }
+        val away = (1..CLOSING_FRAMES).map { frame(); mediaTop() - home }
+        assertTrue("turns around by the sixth frame: $released, then $away", away[5] < released)
+        compose.onNodeWithText(VIEWER_LABEL).assertDoesNotExist()
+        assertEquals(home, mediaTop())
+    }
+
+    /** Opening the media again while it's still flying home. */
+    @Test
+    fun reopenWhileClosing() {
+        start()
+        open()
+        val opened = mediaTop()
+        compose.runOnIdle { navigator.pop() }
+        repeat(OPENING_FRAMES) { frame() }
+        compose.runOnIdle { navigator.goTo(VIEWER) }
+        compose.mainClock.advanceTimeBy(SETTLE_MS)
+        compose.waitForIdle()
+        compose.onNodeWithText(VIEWER_LABEL).assertExists()
+        assertEquals(opened, mediaTop())
+    }
+
+    /** The media's top edge on screen, from the pixels: where it's drawn, in flight or at rest. */
+    private fun mediaTop(): Int {
+        val image = compose.onRoot().captureToImage().asAndroidBitmap()
+        return (0 until image.height).first { image.getPixel(image.width / 2, it) == mediaColor }
+    }
+
+    private fun frame() {
+        compose.mainClock.advanceTimeByFrame()
+        compose.waitForIdle()
+    }
+
+    /**
      * The media's corners go from the thumbnail's radius to the viewer's square ones over the whole flight, and
      * back on the way home (Jose: the corner cropping snapped; each end clipped the flight with its own shape).
      */
@@ -520,6 +655,13 @@ class OverlayNavigationScreenshots : ScreenshotTest() {
         const val DRAG_RANGE_PX = 2_000f
         const val BAR_TAG = "bar"
         const val FLIGHT_FRAMES = 30
+
+        /** Frames into the opening flight: under way, nowhere near done. */
+        const val OPENING_FRAMES = 7
+        const val SWIPE_FRAMES = 8
+
+        /** Enough for one closing flight to settle, not for the opening to finish first. */
+        const val CLOSING_FRAMES = 60
 
         /** The most a corner may change in one frame, as a share of its whole change. */
         const val MAX_CORNER_STEP = 0.25f
