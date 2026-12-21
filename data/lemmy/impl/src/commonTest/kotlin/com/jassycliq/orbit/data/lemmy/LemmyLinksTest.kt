@@ -65,9 +65,9 @@ class LemmyLinksTest {
     @Test
     fun instancesWithDownvotesOffDropThem() {
         fun site(enabled: Boolean) = Json.parseToJsonElement("""{"site_view":{"local_site":{"enable_downvotes":$enabled}}}""").jsonObject
-        assertFalse(SourceFeature.Downvote in lemmyCapabilities(site(false)))
-        assertTrue(SourceFeature.Downvote in lemmyCapabilities(site(true)))
-        assertTrue(SourceFeature.Downvote in lemmyCapabilities(null))
-        assertTrue(SourceFeature.Vote in lemmyCapabilities(site(false)))
+        assertFalse(SourceFeature.Downvote in lemmyCapabilities(LemmyCapabilities, site(false)))
+        assertTrue(SourceFeature.Downvote in lemmyCapabilities(LemmyCapabilities, site(true)))
+        assertTrue(SourceFeature.Downvote in lemmyCapabilities(LemmyCapabilities, null))
+        assertTrue(SourceFeature.Vote in lemmyCapabilities(LemmyCapabilities, site(false)))
     }
 }
