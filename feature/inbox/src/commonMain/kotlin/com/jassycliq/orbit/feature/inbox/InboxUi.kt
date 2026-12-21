@@ -1,5 +1,8 @@
 package com.jassycliq.orbit.feature.inbox
 
+import com.jassycliq.orbit.core.keyboard.ListCommands
+import com.jassycliq.orbit.core.keyboard.NestedKeyCommands
+import com.jassycliq.orbit.core.keyboard.keyboardPane
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -59,17 +62,20 @@ fun InboxUi(state: InboxState, modifier: Modifier = Modifier) {
             directive = directive,
             scaffoldState = paneNavigator.scaffoldState,
             listPane = {
-                AnimatedPane(content = { InboxListPane(state = state, listState = listState, twoPane = twoPane) })
+                AnimatedPane(modifier = Modifier.keyboardPane(), content = { InboxListPane(state = state, listState = listState, twoPane = twoPane) })
             },
             detailPane = {
-                AnimatedPane {
+                AnimatedPane(modifier = Modifier.keyboardPane()) {
                     // Each newly picked conversation crossfades in while its subject flies in from its row.
                     DetailPaneContent(state.selected) { selected ->
                         if (selected != null) {
-                            CircuitContent(
-                                screen = selected,
-                                onNavEvent = { state.eventSink(InboxEvent.PaneNavigation(it)) },
-                            )
+                            // List keys stay with the list beside the pane; the rest go to the pane.
+                            NestedKeyCommands(leaveToParents = ListCommands) {
+                                CircuitContent(
+                                    screen = selected,
+                                    onNavEvent = { state.eventSink(InboxEvent.PaneNavigation(it)) },
+                                )
+                            }
                         } else {
                             Box(
                                 Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainerLow),

@@ -1,5 +1,8 @@
 package com.jassycliq.orbit.feature.profile
 
+import com.jassycliq.orbit.core.keyboard.ListCommands
+import com.jassycliq.orbit.core.keyboard.NestedKeyCommands
+import com.jassycliq.orbit.core.keyboard.keyboardPane
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -55,17 +58,20 @@ fun ProfileUi(state: ProfileState, modifier: Modifier = Modifier) {
             directive = directive,
             scaffoldState = paneNavigator.scaffoldState,
             listPane = {
-                AnimatedPane(content = { ProfileListPane(state = state, listState = listState, twoPane = twoPane) })
+                AnimatedPane(modifier = Modifier.keyboardPane(), content = { ProfileListPane(state = state, listState = listState, twoPane = twoPane) })
             },
             detailPane = {
-                AnimatedPane {
+                AnimatedPane(modifier = Modifier.keyboardPane()) {
                     // Each newly picked post crossfades in, and its media flies in from its row.
                     DetailPaneContent(state.selectedPost) { selected ->
                         if (selected != null) {
-                            CircuitContent(
-                                screen = selected,
-                                onNavEvent = { state.eventSink(ProfileEvent.PaneNavigation(it)) },
-                            )
+                            // List keys stay with the list beside the pane; the rest go to the pane.
+                            NestedKeyCommands(leaveToParents = ListCommands) {
+                                CircuitContent(
+                                    screen = selected,
+                                    onNavEvent = { state.eventSink(ProfileEvent.PaneNavigation(it)) },
+                                )
+                            }
                         } else {
                             Box(
                                 Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainerLow),

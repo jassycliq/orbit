@@ -39,6 +39,9 @@ import com.jassycliq.orbit.core.designsystem.components.throttledCombinedClickab
 import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
 import com.jassycliq.orbit.core.designsystem.resources.action_switch_feed
 import com.jassycliq.orbit.core.designsystem.theme.OrbitCrossfade
+import com.jassycliq.orbit.core.keyboard.KeyCommand
+import com.jassycliq.orbit.core.keyboard.KeyCommandHandler
+import com.jassycliq.orbit.core.keyboard.NestedKeyCommands
 import com.jassycliq.orbit.core.navigation.FullWindowScreen
 import com.jassycliq.orbit.core.navigation.LocalTabRouter
 import com.jassycliq.orbit.core.navigation.OrbitBackHandler
@@ -81,6 +84,18 @@ fun HomeUi(state: HomeState, modifier: Modifier = Modifier) {
     // One scroll-to-top target per tab: re-tapping the tab at its first screen, or tapping the top bar, scrolls.
     val scrollHosts = remember { HomeTab.entries.associateWith { ScrollToTopHost() } }
     val decoration = rememberTabNavDecoration()
+    // Hardware keyboard: what the tab's screen doesn't take. Back and forward move through the tab's stack like
+    // the swipes (back keeps the screen as forward history), Ctrl+1–5 pick a tab, Ctrl+K opens the Jump Bar.
+    KeyCommandHandler { command ->
+        when (command) {
+            KeyCommand.Back -> !stack.isAtRoot && navigator.backward()
+            KeyCommand.Forward -> navigator.forward()
+            KeyCommand.JumpBar -> true.also { state.eventSink(HomeEvent.OpenFeedSwitcher) }
+            KeyCommand.ScrollToTop -> scrollHosts.getValue(tab).scrollToTop()
+            is KeyCommand.SelectTab -> HomeTab.entries.getOrNull(command.index)?.let { state.eventSink(HomeEvent.SelectTab(it)) } != null
+            else -> false
+        }
+    }
     val tabBarDrag = remember { TabBarDrag() }
     val haptics = LocalHapticFeedback.current
     val topScreen = stack.currentRecord?.screen
@@ -186,7 +201,13 @@ fun HomeUi(state: HomeState, modifier: Modifier = Modifier) {
                 tabRetained.RetainedStateProvider(tab.name) {
                     key(
                         tab,
-                        block = { NestedNavigation(content = { NavigableCircuitContent(navigator = navigator, navStack = stack, decoration = decoration) }) },
+                        block = {
+                            NestedKeyCommands(
+                                content = {
+                                    NestedNavigation(content = { NavigableCircuitContent(navigator = navigator, navStack = stack, decoration = decoration) })
+                                },
+                            )
+                        },
                     )
                 }
             }

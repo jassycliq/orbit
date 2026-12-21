@@ -1,5 +1,6 @@
 package com.jassycliq.orbit.feature.settings
 
+import com.jassycliq.orbit.core.keyboard.keyboardPane
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -65,10 +66,10 @@ fun SettingsUi(state: SettingsState, modifier: Modifier = Modifier) {
             directive = directive,
             scaffoldState = paneNavigator.scaffoldState,
             listPane = {
-                AnimatedPane(content = { CategoryList(state, shownInPane = shown.takeIf { twoPane }) })
+                AnimatedPane(modifier = Modifier.keyboardPane(), content = { CategoryList(state, shownInPane = shown.takeIf { twoPane }) })
             },
             detailPane = {
-                AnimatedPane {
+                AnimatedPane(modifier = Modifier.keyboardPane()) {
                     DetailPaneContent(
                         target = shown,
                         content = { page -> CircuitContent(screen = page, onNavEvent = { state.eventSink(SettingsEvent.PaneNavigation(it)) }) },

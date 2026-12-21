@@ -15,8 +15,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import com.jassycliq.orbit.core.designsystem.components.keyboardCursor
+import com.jassycliq.orbit.core.designsystem.components.rememberKeyboardList
+import com.jassycliq.orbit.core.keyboard.KeyCommand
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Done
@@ -113,6 +116,13 @@ import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun InboxListPane(state: InboxState, listState: LazyListState, twoPane: Boolean, modifier: Modifier = Modifier) {
+    // Hardware keyboard: ↓/↑ walk the messages and Return opens one (in the detail pane on wide windows).
+    val keyboard = rememberKeyboardList(
+        listState = listState,
+        rows = 0 until state.items.size,
+        onOpen = { row -> state.items.getOrNull(row)?.let { state.eventSink(InboxEvent.Open(it, inline = twoPane)) } },
+        onCommand = { command -> command == KeyCommand.Refresh && true.also { state.eventSink(InboxEvent.Refresh) } },
+    )
     val scrollBehavior = rememberOrbitTopBarScroll()
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(state.message) {
@@ -175,8 +185,8 @@ fun InboxListPane(state: InboxState, listState: LazyListState, twoPane: Boolean,
                             if (state.items.isEmpty()) {
                                 item(content = { EmptyBox(state.box) })
                             }
-                            items(state.items, key = { it.ref.key }) { item ->
-                                Column(animateListItem()) {
+                            itemsIndexed(state.items, key = { _, item -> item.ref.key }) { index, item ->
+                                Column(animateListItem().keyboardCursor(keyboard.isAt(index))) {
                                     InboxRow(
                                         item = item,
                                         selected = twoPane && state.selectedId == item.ref.key,

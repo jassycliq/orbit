@@ -52,6 +52,8 @@ import com.jassycliq.orbit.core.designsystem.resources.toast_link_copied
 import com.jassycliq.orbit.core.designsystem.theme.OrbitMotion
 import com.jassycliq.orbit.core.media.AllowRotation
 import com.jassycliq.orbit.core.media.shareableMediaUrl
+import com.jassycliq.orbit.core.keyboard.KeyCommand
+import com.jassycliq.orbit.core.keyboard.KeyCommandHandler
 import com.jassycliq.orbit.core.navigation.PostMediaKey
 import com.jassycliq.orbit.feature.media.screen.MediaItem
 import com.jassycliq.orbit.feature.media.screen.MediaViewerScreen
@@ -111,6 +113,18 @@ fun MediaViewerUi(state: MediaViewerState, modifier: Modifier = Modifier) {
     }
     fun shareLink(item: MediaItem) {
         if (share(shareableMediaUrl(item.url))) scope.launch { snackbar.showSnackbar(getString(DsRes.string.toast_link_copied)) }
+    }
+    // Hardware keyboard: ←/→ (and ↓/↑) page through an album; back on the first page closes, as does Escape.
+    // Return opens the comments.
+    val pageSpec = OrbitMotion.defaultSpatial<Float>()
+    KeyCommandHandler { command ->
+        val target = when (command) {
+            KeyCommand.Forward, KeyCommand.NextItem -> pager.currentPage + 1
+            KeyCommand.Back, KeyCommand.PreviousItem -> pager.currentPage - 1
+            KeyCommand.Open -> return@KeyCommandHandler (state.commentsPostId != null).also { if (it) commentsOpen = true }
+            else -> return@KeyCommandHandler false
+        }
+        (target in 0 until pager.pageCount).also { if (it) scope.launch { pager.animateScrollToPage(target, animationSpec = pageSpec) } }
     }
     val progress = (abs(dismissOffset.value) / (heightPx * 0.5f)).coerceIn(0f, 1f)
     // A flick past the threshold keeps the media moving off screen with the finger's velocity while the

@@ -30,6 +30,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import com.jassycliq.orbit.core.designsystem.components.ScrollToTopEffect
+import com.jassycliq.orbit.core.designsystem.components.rememberKeyboardList
 import com.jassycliq.orbit.core.designsystem.components.ActionSheet
 import com.jassycliq.orbit.core.designsystem.components.EmptyState
 import com.jassycliq.orbit.core.designsystem.components.ErrorState
@@ -97,6 +98,8 @@ fun CommunitiesUi(state: CommunitiesState, modifier: Modifier = Modifier) {
     val listState = rememberLazyListState()
     // Re-tapping the tab or tapping the top bar scrolls this list to the top (and back).
     ScrollToTopEffect(listState)
+    // Hardware keyboard: paging and Home/End (rows here mix feeds, favorites and communities, so no row cursor).
+    rememberKeyboardList(listState = listState, rows = IntRange.EMPTY, onOpen = {})
     val animations = rememberCoroutineScope()
     var menu by remember { mutableStateOf<RowMenu?>(null) }
     val canEdit = state.signedIn || state.favorites.isNotEmpty()
