@@ -9,6 +9,8 @@ plugins {
 kotlin {
     sourceSets.commonMain.dependencies {
         implementation(project(":core:media"))
+        // The image loader's disk cache, sized by the media cache setting.
+        implementation(project(":core:mediacache"))
         implementation(project(":core:permissions"))
         implementation(project(":data:settings:api"))
         implementation(project(":data:diagnostics:api"))

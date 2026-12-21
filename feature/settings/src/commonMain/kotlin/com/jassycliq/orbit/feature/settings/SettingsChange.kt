@@ -1,5 +1,6 @@
 package com.jassycliq.orbit.feature.settings
 
+import com.jassycliq.orbit.core.mediacache.MediaCache
 import com.jassycliq.orbit.data.applock.AppLock
 import com.jassycliq.orbit.data.applock.LockDelay
 import com.jassycliq.orbit.data.applock.UnlockPrompt
@@ -24,6 +25,9 @@ sealed interface SettingsChange {
     /** Turning the app lock on or off, which asks the user to unlock first. */
     data class AppLockEnabled(val enabled: Boolean) : SettingsChange
     data class AppLockDelay(val delay: LockDelay) : SettingsChange
+
+    /** Settings › Media › Clear media cache: every cached picture, GIF and video. */
+    data object ClearMediaCache : SettingsChange
 }
 
 /** Where a [SettingsChange] goes. */
@@ -31,6 +35,7 @@ internal class SettingsStores(
     val settings: SettingsRepository,
     val communityPrefs: CommunityPrefsRepository,
     val appLock: AppLock,
+    val mediaCache: MediaCache,
 )
 
 internal suspend fun applySettingsChange(change: SettingsChange, stores: SettingsStores) {
@@ -43,5 +48,6 @@ internal suspend fun applySettingsChange(change: SettingsChange, stores: Setting
         is SettingsChange.AppLockEnabled ->
             stores.appLock.setEnabled(change.enabled, UnlockPrompt(getString(if (change.enabled) Res.string.app_lock_prompt_on else Res.string.app_lock_prompt_off)))
         is SettingsChange.AppLockDelay -> stores.appLock.setRequireAfter(change.delay)
+        SettingsChange.ClearMediaCache -> stores.mediaCache.clear()
     }
 }

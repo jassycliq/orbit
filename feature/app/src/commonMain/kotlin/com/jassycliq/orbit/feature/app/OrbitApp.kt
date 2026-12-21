@@ -18,6 +18,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalUriHandler
 import coil3.ImageLoader
+import com.jassycliq.orbit.core.mediacache.ImageDiskCache
 import coil3.compose.setSingletonImageLoaderFactory
 import coil3.request.crossfade
 import com.jassycliq.orbit.core.coroutines.LocalOrbitDispatchers
@@ -68,10 +69,14 @@ class OrbitApp(
     private val crashes: CrashReports,
     private val appLock: AppLock,
     private val permissions: Permissions,
+    private val imageDiskCache: ImageDiskCache,
 ) {
     @Composable
     operator fun invoke(root: Screen = HomeScreen, onRootPop: () -> Unit = {}) {
-        setSingletonImageLoaderFactory { context -> ImageLoader.Builder(context).crossfade(true).animatedImages().videoFrames().build() }
+        // One image loader for every picture, GIF and poster, caching to disk within the media cache setting.
+        setSingletonImageLoaderFactory { context ->
+            ImageLoader.Builder(context).crossfade(true).diskCache(imageDiskCache).animatedImages().videoFrames().build()
+        }
         val appearance by settings.appearance.collectAsState(AppearanceSettings())
         val dark = when (appearance.themeMode) {
             ThemeMode.System -> isSystemInDarkTheme()
