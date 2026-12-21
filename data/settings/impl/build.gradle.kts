@@ -10,5 +10,7 @@ kotlin {
         implementation(project(":data:source:api"))
         implementation(project(":data:platform"))
         implementation(project(":core:coroutines"))
+        // Binds the media cache size setting for the cache budget.
+        implementation(project(":core:mediacache"))
     }
 }

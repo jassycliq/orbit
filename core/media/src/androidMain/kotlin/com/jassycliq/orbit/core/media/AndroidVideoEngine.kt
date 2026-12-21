@@ -7,21 +7,17 @@ import androidx.annotation.OptIn
 import androidx.media3.common.MediaItem
 import androidx.media3.common.TrackSelectionParameters
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.database.StandaloneDatabaseProvider
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.cache.Cache
 import androidx.media3.datasource.cache.CacheDataSource
-import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor
-import androidx.media3.datasource.cache.SimpleCache
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.source.preload.PreCacheHelper
 import com.jassycliq.orbit.core.model.MediaLinks
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.SingleIn
-import java.io.File
 import java.io.IOException
 
 /**
@@ -32,17 +28,14 @@ import java.io.IOException
 @OptIn(UnstableApi::class)
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)
-internal class AndroidVideoEngine(private val context: Application) : VideoEngine {
+internal class AndroidVideoEngine(private val context: Application, videoCache: VideoCache) : VideoEngine {
     // RedGIFs signs its file links for the user agent that looked them up, so players and preloads send the same one.
     private val network: DataSource.Factory by lazy {
         DefaultDataSource.Factory(context, DefaultHttpDataSource.Factory().setUserAgent(MediaLinks.MEDIA_USER_AGENT))
     }
 
-    // One cache per directory per process (SimpleCache locks its folder), so it lives here, app-scoped. Least
-    // recently used videos go first once it's full; Android may also clear it with the rest of cacheDir.
-    private val cache: Cache by lazy {
-        SimpleCache(File(context.cacheDir, CACHE_DIR), LeastRecentlyUsedCacheEvictor(CACHE_BYTES), StandaloneDatabaseProvider(context))
-    }
+    // The app's one video cache, sized by the media cache setting (VideoCache); opens with the first video.
+    private val cache: Cache by lazy { videoCache.cache }
 
     // A broken cache (disk full, file gone) must not break playback: those reads fall back to the network.
     private val cached: DataSource.Factory by lazy {
@@ -110,8 +103,6 @@ internal class AndroidVideoEngine(private val context: Application) : VideoEngin
     }
 
     private companion object {
-        const val CACHE_DIR = "video"
-        const val CACHE_BYTES = 256L * 1024 * 1024
         const val PRELOAD_MAX_SIDE = 1280
         const val PRELOAD_TIMEOUT_MS = 15_000L
     }

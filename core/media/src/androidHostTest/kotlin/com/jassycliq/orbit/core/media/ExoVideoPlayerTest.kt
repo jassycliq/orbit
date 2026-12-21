@@ -11,7 +11,7 @@ import android.os.Looper
 @RunWith(RobolectricTestRunner::class)
 class ExoVideoPlayerTest {
     private val source = VideoSource(url = "https://example.com/clip.mp4", hlsUrl = null, isGif = false)
-    private val engine = AndroidVideoEngine(RuntimeEnvironment.getApplication())
+    private val engine = AndroidVideoEngine(RuntimeEnvironment.getApplication(), testVideoCache())
 
     // 0.1.15 crashed here: prepare() ran inside the `exo` initializer and synchronously told the listener the
     // state changed, whose refresh() read `exo` before it was assigned (NullPointerException in composition).

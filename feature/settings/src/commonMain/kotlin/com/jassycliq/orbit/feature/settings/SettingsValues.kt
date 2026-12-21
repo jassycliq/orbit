@@ -25,4 +25,6 @@ data class SettingsValues(
     val hasBlockedUsersList: Boolean = false,
     /** Links can open in an in-app browser tab here ("Open links in"). */
     val inAppBrowserAvailable: Boolean = false,
+    /** Bytes the media cache holds right now, or null until it's measured. */
+    val mediaCacheUsedBytes: Long? = null,
 )

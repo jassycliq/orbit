@@ -35,6 +35,7 @@ private val values = SettingsValues(
     appLockAvailability = LockAvailability.Available,
     hasBlockedUsersList = true,
     inAppBrowserAvailable = true,
+    mediaCacheUsedBytes = 312L * 1024 * 1024,
 )
 
 private fun listState(redditKeyConfigured: Boolean = false, query: String = "", selected: Screen? = null) =
@@ -81,7 +82,7 @@ class SettingsScreenshots : ScreenshotTest() {
     @Test
     fun commentsPage() = snapshot("settings_comments", content = { SettingsCategoryUi(pageState(SettingsCategory.Comments)) })
 
-    /** General › Media: autoplay, the viewer's controls, mute and loop options. */
+    /** General › Media: autoplay, the viewer's controls, mute and loop options, media cache size and Clear media cache. */
     @Test
     fun mediaPage() = snapshot("settings_media", content = { SettingsCategoryUi(pageState(SettingsCategory.Media)) })
 

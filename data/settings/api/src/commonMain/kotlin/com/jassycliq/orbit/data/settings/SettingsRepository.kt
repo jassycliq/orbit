@@ -14,6 +14,7 @@ import com.jassycliq.orbit.core.model.JumpVertical
 import com.jassycliq.orbit.core.model.LongSwipeTrigger
 import com.jassycliq.orbit.core.model.SwipeLayouts
 import com.jassycliq.orbit.core.model.UnmuteVideos
+import com.jassycliq.orbit.core.model.MediaCacheSize
 import kotlinx.coroutines.flow.Flow
 
 enum class ThemeMode { System, Light, Dark }
@@ -92,6 +93,8 @@ data class AppearanceSettings(
     val unmuteVideos: UnmuteVideos = UnmuteVideos.Remember,
     /** The last mute choice made in the viewer, kept across launches for Unmute Videos When Opened: Remember. */
     val viewerMuted: Boolean = false,
+    /** How much disk the media cache (pictures, GIFs, videos; every feed, post and the viewer) may use. */
+    val mediaCacheSize: MediaCacheSize = MediaCacheSize.Default,
     /** Apollo's "Loop Videos with Audio"; GIFs and silent videos always loop. */
     val loopVideosWithAudio: Boolean = true,
     /** Apollo's General › Other "Haptic Feedback": the taps felt on votes, swipe thresholds, long-presses and toggles. */

@@ -8,6 +8,9 @@ import com.jassycliq.orbit.core.model.SwipeLayouts
 import com.jassycliq.orbit.core.model.FeedSortChoice
 import com.jassycliq.orbit.core.coroutines.OrbitDispatchers
 import com.jassycliq.orbit.core.coroutines.PresenterScopes
+import com.jassycliq.orbit.core.mediacache.MediaCache
+import com.jassycliq.orbit.core.mediacache.MediaStore
+import com.jassycliq.orbit.core.model.MediaCacheSize
 import com.jassycliq.orbit.core.model.ApiCredentials
 import com.jassycliq.orbit.data.settings.AppearanceSettings
 import com.jassycliq.orbit.data.settings.CommentSettings
@@ -39,6 +42,7 @@ class SettingsPresenterTest {
         settings: SettingsRepository = FakeSettings(),
         updater: AppUpdater = FakeUpdater(version = null),
         appLock: FakeAppLock = FakeAppLock(),
+        mediaStore: FakeMediaStore = FakeMediaStore(),
     ) = SettingsPresenter(
         navigator,
         settings,
@@ -47,6 +51,7 @@ class SettingsPresenterTest {
         appLock,
         FakeContent(),
         PresenterScopes.forTest(OrbitDispatchers.single(StandardTestDispatcher(testScheduler))),
+        MediaCache(setOf(mediaStore), OrbitDispatchers.single(StandardTestDispatcher(testScheduler))),
     )
 
     @Test
@@ -91,9 +96,10 @@ class SettingsPresenterTest {
     fun checkForUpdatesShowsProgressThenResult() = runTest {
         val updater = FakeUpdater(version = "0.1.41")
         presenter(FakeNavigator(SettingsScreen), updater = updater).test {
-            val first = awaitItem()
-            assertEquals(UpdateCheckStatus("0.1.41"), first.values.updates)
-            first.eventSink(SettingsEvent.CheckForUpdates)
+            assertEquals(UpdateCheckStatus("0.1.41"), awaitItem().values.updates)
+            // Let the page's first media cache measurement land, so the next states are the check's.
+            testScheduler.advanceUntilIdle()
+            expectMostRecentItem().eventSink(SettingsEvent.CheckForUpdates)
             assertEquals(UpdateCheckProgress.Checking, awaitItem().values.updates?.progress)
             updater.result.complete(UpdateCheck.UpToDate)
             assertEquals(UpdateCheckProgress.UpToDate, awaitItem().values.updates?.progress)
@@ -139,6 +145,42 @@ class SettingsPresenterTest {
             testScheduler.advanceUntilIdle()
             assertEquals(true, settings.appearance.value.swipes.isDefault)
             cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun mediaCacheShowsWhatItHoldsAndClears() = runTest {
+        val store = FakeMediaStore(used = 300L * 1024 * 1024)
+        presenter(FakeNavigator(SettingsScreen), mediaStore = store).test {
+            testScheduler.advanceUntilIdle()
+            val measured = expectMostRecentItem()
+            assertEquals(300L * 1024 * 1024, measured.values.mediaCacheUsedBytes)
+            measured.eventSink(SettingsEvent.Change(SettingsChange.ClearMediaCache))
+            testScheduler.advanceUntilIdle()
+            assertEquals(1, store.clears)
+            assertEquals(0L, expectMostRecentItem().values.mediaCacheUsedBytes)
+        }
+    }
+
+    @Test
+    fun mediaCacheSizeDefaultsToOneGigabyteAndChanges() = runTest {
+        val settings = FakeSettings()
+        presenter(FakeNavigator(SettingsScreen), settings).test {
+            val first = awaitItem()
+            assertEquals(MediaCacheSize.GB1, first.values.appearance.mediaCacheSize)
+            first.eventSink(SettingsEvent.Change(SettingsChange.Appearance { it.copy(mediaCacheSize = MediaCacheSize.GB4) }))
+            testScheduler.advanceUntilIdle()
+            assertEquals(MediaCacheSize.GB4, settings.appearance.value.mediaCacheSize)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    private class FakeMediaStore(var used: Long = 0) : MediaStore {
+        var clears = 0
+        override fun usedBytes(): Long = used
+        override fun clear() {
+            clears++
+            used = 0
         }
     }
 
