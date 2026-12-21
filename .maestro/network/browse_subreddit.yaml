@@ -1,0 +1,24 @@
+# Needs reddit.com (read-only browsing works without a key). Reddit often blocks CI datacenter IPs, so
+# CI skips the `network` tag; run it locally against an emulator or a phone.
+appId: com.jassycliq.orbit
+name: Search, open a subreddit and a post
+tags:
+  - network
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "Search"
+    timeout: 15000
+- tapOn: "Search"
+- tapOn: "Search or go to a subreddit"
+- inputText: "androiddev"
+- pressKey: Enter
+- extendedWaitUntil:
+    visible: "r/androiddev"
+    timeout: 20000
+- tapOn: "r/androiddev"
+- extendedWaitUntil:
+    visible: "Sort"
+    timeout: 20000
+- assertVisible: "New post"

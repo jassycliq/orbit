@@ -30,6 +30,8 @@ consent page runs in an in-app WebView that intercepts it). Without a key, Orbit
 | `:feature:<name>` + `:feature:<name>:screen` | One feature each; other features navigate via the `:screen` module only |
 | `:shared` | Composition root (Metro `AppGraph`), `OrbitApp`, nav host |
 | `:androidApp`, `:desktopApp` | Entry points |
+| `:screenshot-tests` | Roborazzi screenshot tests of the feature UIs (Robolectric, no emulator); goldens in `src/test/screenshots` |
+| `.maestro/` | Maestro end-to-end flows run against the debug APK |
 
 ## Build
 
@@ -41,3 +43,17 @@ consent page runs in an in-app WebView that intercepts it). Without a key, Orbit
 ```
 
 CI builds the debug APK on every push; grab it from the workflow run's artifacts.
+
+## Tests
+
+```bash
+./gradlew :screenshot-tests:verifyRoborazziDebug   # screenshot tests: fail if a screen changed
+./gradlew :screenshot-tests:recordRoborazziDebug   # accept a UI change: rewrite the goldens, then commit them
+maestro test .maestro                              # e2e flows on a running emulator/phone with the debug APK
+maestro test .maestro --exclude-tags=network       # what CI runs (reddit.com blocks most CI IPs)
+```
+
+Screenshot tests build a screen's `<Name>Ui` from a hand-made State (see `Fixtures.kt`), so add one per new
+screen or notable state. On a failed run, CI uploads `screenshot-diffs` with the `_compare.png` side-by-sides.
+CI's `e2e` job installs the APK on an API 35 emulator and runs the Maestro flows; results land in
+`maestro-results`.

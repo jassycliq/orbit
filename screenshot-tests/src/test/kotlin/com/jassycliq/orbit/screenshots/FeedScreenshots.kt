@@ -1,0 +1,54 @@
+package com.jassycliq.orbit.screenshots
+
+import com.jassycliq.orbit.core.model.FeedSort
+import com.jassycliq.orbit.core.model.Post
+import com.jassycliq.orbit.data.settings.AppearanceSettings
+import com.jassycliq.orbit.data.settings.PostLayout
+import com.jassycliq.orbit.feature.feed.FeedState
+import com.jassycliq.orbit.feature.feed.FeedUi
+import org.junit.Test
+import org.robolectric.annotation.Config
+
+class FeedScreenshots : ScreenshotTest() {
+    private fun feed(
+        posts: List<Post> = Fixtures.posts,
+        layout: PostLayout = PostLayout.Large,
+        isLoading: Boolean = false,
+        error: String? = null,
+    ) = FeedState(
+        title = "Home",
+        sort = FeedSort.Best,
+        timeRange = null,
+        posts = posts,
+        isLoading = isLoading,
+        isRefreshing = false,
+        isAppending = false,
+        endReached = false,
+        error = error,
+        appearance = AppearanceSettings(postLayout = layout),
+        selectedPost = null,
+        canGoBack = false,
+        message = null,
+        posted = null,
+        eventSink = {},
+    )
+
+    @Test
+    fun large() = snapshot("feed_large") { FeedUi(feed()) }
+
+    @Test
+    fun largeDark() = snapshot("feed_large_dark", dark = true) { FeedUi(feed()) }
+
+    @Test
+    fun compact() = snapshot("feed_compact") { FeedUi(feed(layout = PostLayout.Compact)) }
+
+    @Test
+    fun error() = snapshot("feed_error") {
+        FeedUi(feed(posts = emptyList(), error = "Couldn't reach Reddit. Check your connection."))
+    }
+
+    /** Expanded width: list beside the empty detail pane, like Apollo's iPad split view. */
+    @Test
+    @Config(qualifiers = Devices.TABLET)
+    fun tablet() = snapshot("feed_tablet") { FeedUi(feed()) }
+}

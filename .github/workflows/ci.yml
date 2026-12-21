@@ -1,4 +1,5 @@
-# Unit tests (JVM) + Android debug APK + desktop compile on every push and PR.
+# Unit tests (JVM), Roborazzi screenshot tests, Android debug APK + desktop compile on every push and PR,
+# then Maestro end-to-end flows against that APK on an emulator.
 name: CI
 
 on:
@@ -43,6 +44,11 @@ jobs:
       - name: Desktop compile
         run: ./gradlew :desktopApp:compileKotlin
 
+      # Fails when a screen no longer matches its golden in screenshot-tests/src/test/screenshots.
+      # Intended UI change? Run ./gradlew :screenshot-tests:recordRoborazziDebug and commit the PNGs.
+      - name: Screenshot tests
+        run: ./gradlew :screenshot-tests:verifyRoborazziDebug
+
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
@@ -56,4 +62,73 @@ jobs:
         with:
           name: test-reports
           path: '**/build/reports/tests/'
+          retention-days: 7
+
+      # The new rendering of each changed screen (*_actual.png) and a side-by-side diff (*_compare.png).
+      - name: Upload screenshot diffs on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshot-diffs
+          path: |
+            screenshot-tests/src/test/screenshots/*_actual.png
+            screenshot-tests/src/test/screenshots/*_compare.png
+            screenshot-tests/build/outputs/roborazzi/
+            screenshot-tests/build/reports/roborazzi/
+          retention-days: 7
+
+  e2e:
+    name: e2e (Maestro)
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Download APK
+        uses: actions/download-artifact@v5
+        with:
+          name: orbit-debug-apk
+          path: apk
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Install Maestro
+        run: |
+          curl -fsSL "https://get.maestro.mobile.dev" | bash
+          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+
+      # Flows tagged `network` need reddit.com, which tends to block datacenter IPs: run those locally.
+      - name: Run Maestro flows
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          profile: pixel_7
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: |
+            adb install -r apk/*.apk
+            maestro test .maestro --exclude-tags=network --format junit --output maestro-report.xml --debug-output maestro-debug
+
+      - name: Upload Maestro results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: maestro-results
+          path: |
+            maestro-report.xml
+            maestro-debug/
           retention-days: 7

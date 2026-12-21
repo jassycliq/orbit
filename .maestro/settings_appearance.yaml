@@ -1,0 +1,26 @@
+# Appearance choices stick across tab switches and restarts.
+appId: com.jassycliq.orbit
+name: Appearance settings persist
+tags:
+  - smoke
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "Settings"
+    timeout: 15000
+- tapOn: "Settings"
+- tapOn: "Compact"
+- tapOn: "Light"
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible: "Settings"
+    timeout: 15000
+- tapOn: "Settings"
+- assertVisible:
+    text: "Compact"
+    checked: true
+- assertVisible:
+    text: "Light"
+    checked: true

@@ -1,0 +1,7 @@
+# Maestro workspace config. Run everything:   maestro test .maestro
+# CI skips the flows that need reddit.com:    maestro test .maestro --exclude-tags=network
+flows:
+  - "*"
+  - "network/*"
+executionOrder:
+  continueOnFailure: true

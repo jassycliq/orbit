@@ -1,0 +1,23 @@
+# Fresh install, signed out: every bottom-bar tab opens its screen.
+appId: com.jassycliq.orbit
+name: Tabs open their screens
+tags:
+  - smoke
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "Posts"
+    timeout: 15000
+- tapOn: "Inbox"
+- assertVisible: "Your inbox"
+- assertVisible: "Sign In with Reddit"
+- tapOn: "Search"
+- assertVisible: "Search or go to a subreddit"
+- tapOn: "Profile"
+- assertVisible: "Sign in to Reddit"
+- tapOn: "Settings"
+- assertVisible: "API keys"
+- assertVisible: "Add your Reddit client ID to sign in"
+- tapOn: "Posts"
+- assertNotVisible: "Add your Reddit client ID to sign in"
