@@ -323,12 +323,22 @@ private fun SharedElementTransitionScope.activeScope(withCover: Boolean = true):
 /**
  * An overlay's cover scope while one is up or coming and going (see [OverlayCoverScope]); else the outer
  * stack's scope while it pushes or pops (a screen over a tab), else this stack's own.
+ *
+ * An overlay can close onto a screen that's being replaced at the same moment (the media viewer's Comments
+ * button closes it and opens the post): the overlay's media should land on the screen coming in, in one
+ * flight. The cover scope shows every screen underneath, the leaving one too, so two elements would claim
+ * the landing (Compose never settles that) and the media flew to the old screen's thumbnail first, then on
+ * to the new screen with its slide. A leaving screen's elements take its navigation scope instead, which
+ * hides them, so only the arriving screen catches the media.
  */
 private fun SharedElementTransitionScope.navigationScope(withCover: Boolean = true): AnimatedVisibilityScope? {
-    if (withCover) findAnimatedScope(OverlayCoverScope)?.takeUnless { it.transition.isSettled }?.let { return it }
     val outer = findAnimatedScope(OuterNavigationScope)
-    if (outer != null && !outer.transition.isSettled) return outer
-    return findAnimatedScope(Navigation) ?: outer
+    val navigation = if (outer != null && !outer.transition.isSettled) outer else findAnimatedScope(Navigation) ?: outer
+    if (withCover) {
+        val cover = findAnimatedScope(OverlayCoverScope)?.takeUnless { it.transition.isSettled }
+        if (cover != null) return if (navigation?.transition?.targetState == EnterExitState.PostExit) navigation else cover
+    }
+    return navigation
 }
 
 private val Transition<EnterExitState>.isSettled: Boolean
