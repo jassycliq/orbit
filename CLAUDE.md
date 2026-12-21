@@ -16,10 +16,16 @@ and fast tests. Read README.md for the module map.
   `:screen` modules depend on `:core:*` only. Only `:shared` (the app root) may depend on feature or data impls,
   so no catch-all modules (tests go in the module they cover). `ModuleGraph` in build-logic, applied to every
   project, fails the build on a forbidden edge.
+- Test stand-ins: one in-memory version per data API interface, in `:data:<name>:testing` (`InMemorySettingsRepository`
+  in `:data:settings:testing`), not a private fake per test. Only the test source sets of features and data impls may
+  depend on one (`ModuleGraph`), and `orbit.app-root` skips them. Presenter tests get their presenter from a small
+  `@DependencyGraph(AppScope::class)` in the module's `commonTest` (`FeedTestGraph`), which picks up the module's own
+  contributions plus the stand-ins; it leaves out `CoroutinesBindings` and takes the test's `OrbitDispatchers`.
+  Anything a platform module already contributes is overridden with `@ContributesBinding(..., priority = 1)`.
 - Compile speed: new code goes in a module of the right layer (or a new one). `:shared` is the only module
   that sees everything and holds only `AppGraph`: bind things where they live (`@ContributesBinding`,
   `@ContributesTo` binding containers, `@CircuitInject`), never in the graph. `orbit.app-root` adds every
-  `:feature:*`/`:data:*` module except `:api`/`:screen` ones, and Metro's hidden-dependency check runs with
+  `:feature:*`/`:data:*` module except `:api`/`:screen`/`:testing` ones, and Metro's hidden-dependency check runs with
   each compile. App-level UI (theme, nav host) lives in `:feature:app`.
   Android resource processing runs only in modules that have `res/` or `composeResources/`, so add those
   folders only where a module really ships resources.
