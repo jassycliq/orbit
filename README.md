@@ -46,6 +46,7 @@ source, and each instance, keeps its own accounts.
 | `:feature:app` | Root UI: `OrbitApp` (theme, window info, app-wide locals), the Circuit nav host, the `Circuit` built from every feature's factories |
 | `:shared` | Composition root: only the Metro `AppGraph`. `orbit.app-root` depends on every `:feature:*`/`:data:*` module that isn't `:api`/`:screen`, so new modules join the graph without editing it. The only module allowed to depend on feature and data implementations (`ModuleGraph` in build-logic fails the build otherwise) |
 | `:androidApp`, `:desktopApp` | Entry points |
+| `:baselineprofile` | Records `:androidApp`'s baseline and startup profiles on a device (see "Release build"); depends on nothing but the APK it drives |
 | `:core:screenshots` | Shared helpers for screenshot tests (runner setup, `snapshot()`, sample data in `Fixtures.kt`); used from test sources only |
 | `.maestro/` | Maestro end-to-end flows run against the debug APK |
 
@@ -77,6 +78,26 @@ Android work as parallel jobs (`jvm`, `android`, then `smoke` and `e2e` on the A
 call; the `build` job is the required check and passes when `jvm`, `android` and `smoke` do. PR branches save
 their own Gradle cache, and with the `GRADLE_ENCRYPTION_KEY` repository secret set, CI also reuses the
 configuration cache between runs.
+
+## Release build
+
+`./gradlew :androidApp:assembleRelease` builds the optimized APK:
+
+- **R8 full mode** (AGP 9's default) with resource shrinking. Keep rules are in `androidApp/proguard-rules.pro`;
+  Metro and Circuit generate plain code (no reflection), and kotlinx.serialization, Ktor, Coil and Media3 ship
+  their own rules. Check a release build with the Maestro flows (below) after adding a library.
+- **Baseline profile** (`androidApp/src/main/generated/baselineProfiles/baseline-prof.txt`): the code on Orbit's
+  main paths, compiled ahead of time at install (`profileinstaller` does that for APKs installed outside Play).
+  Compose and the other libraries add their own profiles on top.
+- **Startup profile** (`startup-prof.txt` next to it): with it R8 applies dex layout optimization, putting the
+  classes startup touches first in `classes.dex`.
+
+The profile files are committed, so builds and CI never need a device. To record them again after big UI or
+startup changes, run the **Baseline profiles** workflow from the Actions tab: it boots a Gradle managed emulator
+on GitHub's runner (KVM), runs the journeys in `:baselineprofile` (`BaselineProfileGenerator`) and opens a PR
+with the new files. Locally: `./gradlew :androidApp:generateBaselineProfile` (needs KVM), or add
+`-Porbit.profiles.connected` to record on a phone plugged into adb. apksim can't run instrumentation, so it can't
+record profiles.
 
 ## Tests
 

@@ -4,6 +4,7 @@ plugins {
     alias(libs.plugins.androidApplication)
     alias(libs.plugins.composeMultiplatform)
     alias(libs.plugins.composeCompiler)
+    alias(libs.plugins.androidxBaselineprofile)
     id("orbit.compile-checks")
 }
 
@@ -38,7 +39,9 @@ android {
     }
     buildTypes {
         getByName("release") {
+            // R8 in full mode (AGP 9's default), plus resource shrinking. Keep rules: proguard-rules.pro.
             isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             // Personal build: sign release with the debug key so it installs without a keystore.
             signingConfig = signingConfigs.getByName("debug")
@@ -50,8 +53,21 @@ android {
     }
 }
 
+// Ships the profiles :baselineprofile records (committed in src/main/generated/baselineProfiles): the baseline
+// profile is compiled ahead of time at install (profileinstaller does it for APKs installed outside Play), and
+// the startup profile makes R8 lay out startup code first in classes.dex. Recording is a manual step that needs a
+// device; normal builds only read the committed files. See README, "Release build".
+baselineProfile {
+    mergeIntoMain = true
+    saveInSrc = true
+    automaticGenerationDuringBuild = false
+    dexLayoutOptimization = true
+}
+
 dependencies {
+    baselineProfile(projects.baselineprofile)
     implementation(projects.shared)
+    implementation(libs.androidx.profileinstaller)
     implementation(libs.androidx.activity.compose)
     implementation(libs.circuit.runtime)
     implementation(libs.kotlinx.coroutinesCore)
