@@ -90,13 +90,14 @@ import com.jassycliq.orbit.core.media.MediaIcons
 import com.jassycliq.orbit.core.media.HOLD_SPEED
 import com.jassycliq.orbit.core.media.PlaybackSpeeds
 import com.jassycliq.orbit.core.media.isFastHoldZone
+import com.jassycliq.orbit.core.media.SharedVideo
 import com.jassycliq.orbit.core.media.VideoPlayer
 import com.jassycliq.orbit.core.media.VideoSource
 import com.jassycliq.orbit.core.media.VideoSurface
 import com.jassycliq.orbit.core.media.formatPlaybackTime
 import com.jassycliq.orbit.core.media.hostOf
 import com.jassycliq.orbit.core.media.inlineVideoSupported
-import com.jassycliq.orbit.core.media.rememberVideoPlayer
+import com.jassycliq.orbit.core.media.rememberSharedVideoPlayer
 import com.jassycliq.orbit.core.media.scrubTarget
 import com.jassycliq.orbit.core.media.speedLabel
 import com.jassycliq.orbit.core.model.MediaHost
@@ -216,7 +217,8 @@ fun MediaPage(
         animateZoom(target, if (target <= 1f) Offset.Zero else offset * (target / scale))
     }
     val uriHandler = LocalUriHandler.current
-    val player = if (item.isVideo && inlineVideoSupported) rememberViewerPlayer(item, active, speed, playback) else null
+    val video = if (item.isVideo && inlineVideoSupported) rememberViewerPlayer(item, active, speed, playback) else null
+    val player = video?.player
     var menuOpen by remember { mutableStateOf(false) }
     var scrubbing by remember { mutableStateOf(false) }
     // Apollo-Reborn's hold for 2×: only while the finger stays down on the video's right third.
@@ -302,9 +304,9 @@ fun MediaPage(
             translationY = offset.y
         }
         when {
-            player != null -> {
+            video != null && player != null -> {
                 VideoSurface(
-                    player = player,
+                    video = video,
                     modifier = contentModifier,
                     contentScale = ContentScale.Fit,
                     shutter = {
@@ -396,17 +398,22 @@ fun MediaPage(
 }
 
 /**
- * The viewer's player for [item]: plays only while its page is current, at the viewer-wide [speed], and
- * starts muted or not per Unmute Videos When Opened (GIFs have no audio, so they stay muted and never take
- * audio focus). GIFs always loop; videos with sound loop when Loop Videos with Audio is on.
+ * The viewer's player for [item]: the same player as the feed row or post header it opened from (so the
+ * video carries on without rebuffering), owned by the viewer while it's open. It plays only while its page is
+ * current, at the viewer-wide [speed], and starts muted or not per Unmute Videos When Opened (GIFs have no
+ * audio, so they stay muted and never take audio focus). GIFs always loop; videos with sound loop when Loop
+ * Videos with Audio is on.
  */
 @Composable
-private fun rememberViewerPlayer(item: MediaItem, active: Boolean, speed: Float, playback: ViewerPlayback): VideoPlayer {
+private fun rememberViewerPlayer(item: MediaItem, active: Boolean, speed: Float, playback: ViewerPlayback): SharedVideo {
     val source = remember(item) { VideoSource(item.url, item.hlsUrl, item.isGif) }
-    val player = rememberVideoPlayer(source, loop = item.isGif || playback.loopWithAudio, muted = item.isGif || playback.startMuted)
-    LaunchedEffect(player, active) { if (active) player.play() else player.pause() }
-    LaunchedEffect(player, speed) { player.updateSpeed(speed) }
-    return player
+    return rememberSharedVideoPlayer(
+        source = source,
+        active = active,
+        loop = item.isGif || playback.loopWithAudio,
+        muted = item.isGif || playback.startMuted,
+        speed = speed,
+    )
 }
 
 /** Apollo's press-drag scrub: a horizontal drag anywhere on the video; the full width spans the video. */

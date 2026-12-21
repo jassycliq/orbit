@@ -1,7 +1,7 @@
 // Inline video/GIF playback. Common code owns the player state, controls and Apollo's feed behaviors;
 // Also saves media to the gallery and reports whether the network is unmetered (Wi-Fi-only autoplay),
 // hands YouTube links to the YouTube app and other web links to an in-app Custom Tab, and applies
-// Apollo's Smart Rotation Lock. PlaybackMemory and
+// Apollo's Smart Rotation Lock. SharedVideoPlayers (one live player per stream, shared by every view) and
 // RotationRequests are app-scoped singletons from the graph, provided to composables by OrbitApp.
 // Android plays through Media3 ExoPlayer (progressive mp4 + v.redd.it HLS with audio). Desktop has no
 // player yet and falls back to the poster + "open in browser".
