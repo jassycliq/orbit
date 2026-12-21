@@ -1,4 +1,4 @@
-package com.jassycliq.orbit.di
+package com.jassycliq.orbit.data.platform.di
 
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
@@ -9,6 +9,7 @@ import com.jassycliq.orbit.data.platform.createSecretCipher
 import com.jassycliq.orbit.data.platform.httpEngine
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.BindingContainer
+import dev.zacsweers.metro.ContributesTo
 import dev.zacsweers.metro.Provides
 import dev.zacsweers.metro.SingleIn
 import io.ktor.client.HttpClient
@@ -18,9 +19,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.serialization.json.Json
 
-/** App-wide infrastructure singletons. */
+/**
+ * App-wide infrastructure singletons. Contributed to [AppScope], so the app graph picks them up without
+ * listing them; the graph's factory supplies [PlatformContext].
+ */
+@ContributesTo(AppScope::class)
 @BindingContainer
-internal object InfraModule {
+object InfraBindings {
     @Provides
     @SingleIn(AppScope::class)
     fun appScope(): CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)

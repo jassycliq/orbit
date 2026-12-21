@@ -12,9 +12,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalUriHandler
-import com.jassycliq.orbit.OrbitApp
 import com.jassycliq.orbit.OrbitApplication
-import com.jassycliq.orbit.feature.link.screenForLink
 import com.slack.circuit.runtime.screen.Screen
 
 /**
@@ -46,7 +44,7 @@ class DeepLinkActivity : ComponentActivity() {
                 // A new key means a fresh saveable nav stack; the same key restores it after rotation or
                 // process death.
                 key(generation) {
-                    OrbitApp(graph, root = current, onRootPop = ::finish)
+                    graph.app(root = current, onRootPop = ::finish)
                 }
             }
         }
@@ -67,7 +65,7 @@ class DeepLinkActivity : ComponentActivity() {
     /** Points [root] at the intent's link; links Orbit can't show go to the browser. False when finishing. */
     private fun route(intent: Intent): Boolean {
         val url = intent.dataString
-        val screen = url?.let(::screenForLink)
+        val screen = url?.let((application as OrbitApplication).graph.deepLinks::screenFor)
         if (screen == null) {
             if (url != null) runCatching { ExternalUriHandler.openOutsideApp(this, url) }
             if (root == null) {
