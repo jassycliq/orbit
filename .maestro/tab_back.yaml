@@ -1,0 +1,42 @@
+# Each tab keeps its own back stack, and Posts is the root of the tabs: back on another tab's first
+# screen goes to Posts, back on Posts leaves the app. Signed out, no network needed.
+appId: com.jassycliq.orbit
+name: Tabs keep their own back stacks with Posts as the root
+tags:
+  - smoke
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "Settings"
+    timeout: 60000
+# Open a screen inside the Settings tab; the tab bar stays.
+- tapOn: "Settings"
+- tapOn: "API keys"
+- assertVisible: "Stored only on this device"
+- assertVisible: "Search"
+# Switching tabs and back keeps the Settings stack.
+- tapOn: "Search"
+- assertVisible: "Search or go to a subreddit"
+- tapOn: "Settings"
+- assertVisible: "Stored only on this device"
+# Back pops inside the tab first...
+- back
+- assertVisible: "Add your Reddit client ID to sign in"
+- assertNotVisible: "Stored only on this device"
+# ...then goes to Posts instead of leaving the app.
+- back
+- assertNotVisible: "Add your Reddit client ID to sign in"
+- assertVisible: "Home"
+- tapOn: "Search"
+- assertVisible: "Search or go to a subreddit"
+- back
+- assertNotVisible: "Search or go to a subreddit"
+- assertVisible: "Home"
+# Tapping the tab you're on goes back to its first screen.
+- tapOn: "Settings"
+- tapOn: "API keys"
+- assertVisible: "Stored only on this device"
+- tapOn: "Settings"
+- assertVisible: "Add your Reddit client ID to sign in"
+- assertNotVisible: "Stored only on this device"

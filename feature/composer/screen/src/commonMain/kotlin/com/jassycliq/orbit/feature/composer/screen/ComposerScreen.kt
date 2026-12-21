@@ -2,6 +2,7 @@ package com.jassycliq.orbit.feature.composer.screen
 
 import com.jassycliq.orbit.core.navigation.CommonParcelable
 import com.jassycliq.orbit.core.navigation.CommonParcelize
+import com.jassycliq.orbit.core.navigation.FullWindowScreen
 import com.slack.circuit.runtime.screen.PopResult
 import com.slack.circuit.runtime.screen.Screen
 
@@ -10,7 +11,7 @@ import com.slack.circuit.runtime.screen.Screen
  * so open it with `rememberAnsweringNavigator<ComposerScreen.Result>` to update the screen underneath.
  */
 @CommonParcelize
-data class ComposerScreen(val mode: Mode) : Screen, CommonParcelable {
+data class ComposerScreen(val mode: Mode) : Screen, CommonParcelable, FullWindowScreen {
 
     sealed interface Mode : CommonParcelable
 

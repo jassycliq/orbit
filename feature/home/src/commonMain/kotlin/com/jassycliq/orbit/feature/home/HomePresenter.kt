@@ -65,6 +65,7 @@ class HomePresenter(
             when (event) {
                 is HomeEvent.SelectTab -> tab = event.tab
                 is HomeEvent.ChildNavigation -> navigator.onNavEvent(event.event)
+                HomeEvent.TabRootBack -> if (tab != HomeTab.Posts) tab = HomeTab.Posts else navigator.pop()
                 HomeEvent.OpenAccountSwitcher -> {
                     // Signed out there's nothing to switch: the tab's own sign-in splash is the way in.
                     if (accounts.isEmpty) tab = HomeTab.Account else showSwitcher = true
