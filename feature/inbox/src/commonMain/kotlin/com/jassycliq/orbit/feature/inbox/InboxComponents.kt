@@ -77,6 +77,7 @@ import com.jassycliq.orbit.core.designsystem.resources.action_send
 import com.jassycliq.orbit.core.designsystem.resources.action_upvote
 import com.jassycliq.orbit.core.designsystem.theme.Dimens
 import com.jassycliq.orbit.core.designsystem.theme.OrbitColors
+import com.jassycliq.orbit.core.designsystem.theme.animateListItem
 import com.jassycliq.orbit.core.model.InboxBox
 import com.jassycliq.orbit.core.model.InboxItem
 import com.jassycliq.orbit.core.model.VoteDirection
@@ -175,14 +176,16 @@ fun InboxListPane(state: InboxState, listState: LazyListState, twoPane: Boolean,
                             item { EmptyBox(state.box) }
                         }
                         items(state.items, key = { it.fullname }) { item ->
-                            InboxRow(
-                                item = item,
-                                selected = twoPane && state.selectedId == item.fullname,
-                                onEvent = state.eventSink,
-                                twoPane = twoPane,
-                                sent = state.box == InboxBox.Sent,
-                            )
-                            HorizontalDivider(color = MaterialTheme.colorScheme.surfaceContainerHighest)
+                            Column(animateListItem()) {
+                                InboxRow(
+                                    item = item,
+                                    selected = twoPane && state.selectedId == item.fullname,
+                                    onEvent = state.eventSink,
+                                    twoPane = twoPane,
+                                    sent = state.box == InboxBox.Sent,
+                                )
+                                HorizontalDivider(color = MaterialTheme.colorScheme.surfaceContainerHighest)
+                            }
                         }
                         if (state.isAppending) {
                             item {

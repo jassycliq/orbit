@@ -113,6 +113,7 @@ import com.jassycliq.orbit.core.designsystem.resources.sort_with_time_range
 import com.jassycliq.orbit.core.designsystem.resources.toast_saved
 import com.jassycliq.orbit.core.designsystem.theme.Dimens
 import com.jassycliq.orbit.core.designsystem.theme.OrbitColors
+import com.jassycliq.orbit.core.designsystem.theme.animateListItem
 import com.jassycliq.orbit.core.model.Friend
 import com.jassycliq.orbit.core.model.Media
 import com.jassycliq.orbit.core.model.Post
@@ -268,8 +269,10 @@ fun ProfileListPane(state: ProfileState, listState: LazyListState, twoPane: Bool
                     }
                     state.section == ProfileSection.Friends && state.friends.isNotEmpty() ->
                         items(state.friends, key = { "friend_${it.name}" }) { friend ->
-                            FriendRow(friend, state.eventSink)
-                            HorizontalDivider(color = MaterialTheme.colorScheme.surfaceContainerHighest)
+                            Column(animateListItem()) {
+                                FriendRow(friend, state.eventSink)
+                                HorizontalDivider(color = MaterialTheme.colorScheme.surfaceContainerHighest)
+                            }
                         }
                     state.items.isEmpty() -> item(key = "empty") { EmptyState(title = emptyLabel(state)) }
                     else -> items(state.items, key = { it.fullname }) { item ->
@@ -277,13 +280,16 @@ fun ProfileListPane(state: ProfileState, listState: LazyListState, twoPane: Bool
                             is ProfileItem.PostItem -> state.selectedPost?.postId == item.post.id
                             is ProfileItem.CommentItem -> state.selectedPost?.postId == item.comment.postId
                         }
-                        when (item) {
-                            is ProfileItem.PostItem ->
-                                ProfilePostRow(item, state.appearance, selected, twoPane, state.categoryOf[item.fullname], state.eventSink)
-                            is ProfileItem.CommentItem ->
-                                ProfileCommentRow(item, selected, twoPane, state.categoryOf[item.fullname], state.eventSink)
+                        // Unsaving, hiding or deleting slides the rows below up instead of jumping.
+                        Column(animateListItem()) {
+                            when (item) {
+                                is ProfileItem.PostItem ->
+                                    ProfilePostRow(item, state.appearance, selected, twoPane, state.categoryOf[item.fullname], state.eventSink)
+                                is ProfileItem.CommentItem ->
+                                    ProfileCommentRow(item, selected, twoPane, state.categoryOf[item.fullname], state.eventSink)
+                            }
+                            HorizontalDivider(color = MaterialTheme.colorScheme.surfaceContainerHighest)
                         }
-                        HorizontalDivider(color = MaterialTheme.colorScheme.surfaceContainerHighest)
                     }
                 }
                 if (state.isAppending) {

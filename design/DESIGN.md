@@ -413,6 +413,8 @@ morph (M3E button shapes, `IconToggleButton` shapes) instead of only changing co
 Use `MaterialTheme.motionScheme` (Orbit sets `MotionScheme.expressive()`): spatial specs for things that
 move or resize, effects specs for color and opacity. Fast specs for small feedback (vote, toggle), default
 for component changes, slow for screen-level transitions. Don't hand-roll `tween` durations.
+In code, read them through `OrbitMotion` (`:core:designsystem`), and give lazy list rows
+`animateListItem()` so removals and inserts move instead of jumping.
 
 - Vote and save: the icon springs (slight overshoot) and the count animates; a haptic tick confirms.
 - Swipe actions: the fill crossfades between short and long actions, the icon scales up when an action

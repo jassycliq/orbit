@@ -1,6 +1,7 @@
 package com.jassycliq.orbit.feature.media
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
@@ -49,10 +50,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -75,6 +78,7 @@ import com.jassycliq.orbit.core.designsystem.resources.comments
 import com.jassycliq.orbit.core.designsystem.resources.mute
 import com.jassycliq.orbit.core.designsystem.resources.unmute
 import com.jassycliq.orbit.core.designsystem.theme.Dimens
+import com.jassycliq.orbit.core.designsystem.theme.OrbitMotion
 import com.jassycliq.orbit.core.media.MediaIcons
 import com.jassycliq.orbit.core.media.PlaybackMemory
 import com.jassycliq.orbit.core.media.PlaybackSpeeds
@@ -118,11 +122,13 @@ import com.jassycliq.orbit.feature.media.resources.media_save_all
 import com.jassycliq.orbit.feature.media.resources.media_speed_normal
 import com.jassycliq.orbit.feature.media.resources.media_tap_to_open
 import com.jassycliq.orbit.feature.media.screen.MediaItem
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
 /**
  * One page: a zoomable image, or a video. Pinch zooms; while zoomed, one-finger drags pan (and the pager +
- * dismiss gesture are disabled by the host). Double-tap toggles 1x / 2.5x. Videos zoom like images, play
+ * dismiss gesture are disabled by the host). Double-tap zooms to 2.5x around the tapped spot, or back to 1x, animated. Videos zoom like images, play
  * while their page is [active], and scrub with a horizontal press-drag anywhere on the frame. Long-press
  * opens Apollo's media menu: Save/Download, Share link, the playback speed choices (videos) and Open in
  * browser. Each bump of [unmuteRequests] (a volume-up key press) unmutes the active video.
@@ -143,10 +149,30 @@ fun MediaPage(
 ) {
     var scale by remember { mutableFloatStateOf(1f) }
     var offset by remember { mutableStateOf(Offset.Zero) }
+    val scope = rememberCoroutineScope()
+    val zoomSpec = OrbitMotion.defaultSpatial<Float>()
+    var zoomAnimation by remember { mutableStateOf<Job?>(null) }
     fun setScale(value: Float) {
+        zoomAnimation?.cancel()
         scale = value.coerceIn(1f, 5f)
         if (scale == 1f) offset = Offset.Zero
         onZoomChanged(scale > 1f)
+    }
+    // Double-tap zoom: scale and pan move together on one spring, so the spot you tapped stays under your
+    // finger on the way in, and the media glides back to fit on the way out.
+    fun animateZoom(targetScale: Float, targetOffset: Offset) {
+        zoomAnimation?.cancel()
+        val fromScale = scale
+        val fromOffset = offset
+        onZoomChanged(targetScale > 1f)
+        zoomAnimation = scope.launch {
+            animate(0f, 1f, animationSpec = zoomSpec) { fraction, _ ->
+                scale = fromScale + (targetScale - fromScale) * fraction
+                offset = lerp(fromOffset, targetOffset, fraction)
+            }
+            scale = targetScale
+            offset = targetOffset
+        }
     }
     val uriHandler = LocalUriHandler.current
     val player = if (item.isVideo && inlineVideoSupported) rememberViewerPlayer(item, active, speed) else null
@@ -168,7 +194,15 @@ fun MediaPage(
             .pointerInput(item.url, player) {
                 detectTapGestures(
                     onTap = { onTap() },
-                    onDoubleTap = { setScale(if (scale > 1f) 1f else 2.5f) },
+                    onDoubleTap = { tap ->
+                        if (scale > 1f) {
+                            animateZoom(1f, Offset.Zero)
+                        } else {
+                            // graphicsLayer scales about the center, so shift by how far the tap is from it.
+                            val center = Offset(size.width / 2f, size.height / 2f)
+                            animateZoom(DOUBLE_TAP_SCALE, (tap - center) * (1f - DOUBLE_TAP_SCALE))
+                        }
+                    },
                     onLongPress = { menuOpen = true },
                 )
             }
@@ -219,8 +253,8 @@ fun MediaPage(
                 }
                 AnimatedVisibility(
                     visible = controlsVisible && player.error == null,
-                    enter = fadeIn(),
-                    exit = fadeOut(),
+                    enter = fadeIn(OrbitMotion.defaultEffects()),
+                    exit = fadeOut(OrbitMotion.fastEffects()),
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .navigationBarsPadding()
@@ -531,3 +565,5 @@ private fun failureMessage(failure: MediaFailure): String {
             ?: stringResource(Res.string.hosted_error_failed, host)
     }
 }
+
+private const val DOUBLE_TAP_SCALE = 2.5f

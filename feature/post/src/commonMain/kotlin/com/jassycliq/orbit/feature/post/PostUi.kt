@@ -51,6 +51,7 @@ import com.jassycliq.orbit.core.designsystem.resources.comment_count
 import com.jassycliq.orbit.core.designsystem.resources.comments
 import com.jassycliq.orbit.core.designsystem.resources.toast_saved
 import com.jassycliq.orbit.core.designsystem.theme.Dimens
+import com.jassycliq.orbit.core.designsystem.theme.animateListItem
 import com.jassycliq.orbit.core.model.CommentNode
 import com.jassycliq.orbit.core.model.CommentRow
 import com.jassycliq.orbit.core.model.CommentTree
@@ -188,9 +189,9 @@ fun PostUi(state: PostState, modifier: Modifier = Modifier) {
                                     comment = node,
                                     onEvent = state.eventSink,
                                     onLongPress = { actionsFor = row },
-                                    modifier = Modifier.animateItem(),
+                                    modifier = animateListItem(),
                                 )
-                                is CommentNode.More -> MoreItem(node, loading = node.id in state.loadingMoreIds, Modifier.animateItem()) {
+                                is CommentNode.More -> MoreItem(node, loading = node.id in state.loadingMoreIds, animateListItem()) {
                                     state.eventSink(PostEvent.LoadMore(node))
                                 }
                             }

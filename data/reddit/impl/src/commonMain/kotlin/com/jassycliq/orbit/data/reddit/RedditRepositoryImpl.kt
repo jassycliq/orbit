@@ -91,6 +91,8 @@ internal class RedditRepositoryImpl(private val api: RedditApiClient) : RedditRe
         api.post(if (hidden) "/api/hide" else "/api/unhide", mapOf("id" to fullname))
     }
 
+    override suspend fun resolveShareLink(url: String): String = api.resolveRedirects(url)
+
     override suspend fun user(username: String): UserProfile =
         RedditJson.userAbout(api.get("/user/$username/about"))
 

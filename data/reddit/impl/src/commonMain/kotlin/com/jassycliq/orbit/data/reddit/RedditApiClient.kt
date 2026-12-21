@@ -19,6 +19,8 @@ import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.URLBuilder
+import io.ktor.http.takeFrom
 import io.ktor.http.encodeURLParameter
 import io.ktor.http.isSuccess
 import io.ktor.http.content.TextContent
@@ -72,6 +74,27 @@ internal class RedditApiClient(
         return if (text.isBlank()) json.parseToJsonElement("{}") else json.parseToJsonElement(text)
     }
 
+    /**
+     * Follows HTTP redirects from [url] by hand (up to [MAX_REDIRECTS]) and returns where they end, without
+     * downloading the final page. Share links answer with a 301 to the real permalink.
+     */
+    suspend fun resolveRedirects(url: String): String {
+        val userAgent = settings.credentials.first().effectiveUserAgent()
+        var current = url
+        repeat(MAX_REDIRECTS) {
+            val response = noRedirectClient.get(current) { header(HttpHeaders.UserAgent, userAgent) }
+            val location = response.headers[HttpHeaders.Location]
+            if (response.status.value !in 300..399 || location == null) {
+                if (current != url) return current
+                throw RedditApiException(response.status.value, "Reddit didn't say where this link goes.")
+            }
+            current = URLBuilder(current).takeFrom(location).buildString()
+        }
+        return current
+    }
+
+    private val noRedirectClient by lazy { httpClient.config { followRedirects = false } }
+
     suspend fun isSignedIn(): Boolean = tokens.currentToken()?.isUser == true
 
     private suspend fun withToken(
@@ -101,6 +124,7 @@ internal class RedditApiClient(
     internal companion object {
         const val OAUTH_HOST = "https://oauth.reddit.com"
         const val KEYLESS_HOST = "https://www.reddit.com"
+        const val MAX_REDIRECTS = 5
 
         fun buildUrl(path: String, query: Map<String, String?>, keyless: Boolean): String {
             val base = if (keyless) "$KEYLESS_HOST${path.trimEnd('/')}.json" else OAUTH_HOST + path

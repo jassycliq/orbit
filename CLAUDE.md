@@ -27,7 +27,8 @@ and fast tests. Read README.md for the module map.
   `OrbitTokens`. Change a value in the JSON, then run `./gradlew :core:designsystem:updateDesignMd`. In UI
   code use `MaterialTheme.colorScheme`, `OrbitColors` (votes, swipe actions, rails, read titles) and `Dimens`;
   no color literals, 48dp minimum touch targets, menus as bottom sheets, and loading/empty/error states
-  (`LoadingState`, `EmptyState`, `ErrorState`). `design/AUDIT.md` lists the UI fixes still open; `design/MOTION_AUDIT.md` the animation ones.
+  (`LoadingState`, `EmptyState`, `ErrorState`). Animations take their specs from `OrbitMotion` (the expressive motion
+  scheme), never `tween(...)`; lazy list rows use `animateListItem()`. `design/AUDIT.md` lists the UI fixes still open; `design/MOTION_AUDIT.md` the animation ones.
 - Adaptive: read `LocalWindowAdaptiveInfo` (provided in `OrbitApp`) and feed `calculatePaneScaffoldDirective`.
 - Behavior target: Apollo's UX, catalogued in the project's apollo-behaviors checklist (gestures, media viewer,
   comments). Don't copy Apollo's assets or visual design.
