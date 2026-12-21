@@ -1,6 +1,7 @@
 package com.jassycliq.orbit.core.coil.media3
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.SurfaceTexture
 import android.view.Surface
 import android.view.TextureView
@@ -40,6 +41,9 @@ class PlayerStage(private val player: Player) : VideoStage, AutoCloseable {
     private val surface = Surface(texture)
     private val places = ArrayList<StagePlace>()
     private var closed = false
+
+    /** Called as the picture's place leaves the window (or loses the picture), while [snapshot] can still read it. */
+    var onPictureLeaving: (() -> Unit)? = null
 
     /** The place holding the picture: the one that joined last. */
     internal var current by mutableStateOf<StagePlace?>(null)
@@ -110,6 +114,13 @@ class PlayerStage(private val player: Player) : VideoStage, AutoCloseable {
         current = next
     }
 
+    /** The frame on screen right now, no longer than [maxSide] on its longest side; null when no place shows one. */
+    fun snapshot(maxSide: Int): Bitmap? = if (hasFrame) current?.snapshot(maxSide) else null
+
+    internal fun pictureLeaving(place: StagePlace) {
+        if (!closed && place === current) onPictureLeaving?.invoke()
+    }
+
     override fun close() {
         if (closed) return
         closed = true
@@ -126,6 +137,7 @@ class PlayerStage(private val player: Player) : VideoStage, AutoCloseable {
 internal class StagePlace(context: Context) : FrameLayout(context) {
     private var stage: PlayerStage? = null
     private var onShowing: (Boolean) -> Unit = {}
+    private var picture: PictureView? = null
 
     fun join(stage: PlayerStage, onShowing: (Boolean) -> Unit) {
         this.onShowing = onShowing
@@ -143,22 +155,50 @@ internal class StagePlace(context: Context) : FrameLayout(context) {
     fun report(showing: Boolean) = onShowing(showing)
 
     fun takePicture(texture: SurfaceTexture) {
-        val view = TextureView(context)
-        view.surfaceTextureListener = KeepSurface
+        val view = PictureView(context, onLeaving = { stage?.pictureLeaving(this) })
         view.setSurfaceTexture(texture)
+        picture = view
         addView(view, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
     }
 
     /** Detaches the TextureView right away, which makes it let go of the surface. */
-    fun dropPicture() = removeAllViews()
+    fun dropPicture() {
+        removeAllViews()
+        picture = null
+    }
+
+    fun snapshot(maxSide: Int): Bitmap? = picture?.snapshot(maxSide)
 }
 
-/** The stage owns the surface, so a TextureView going away must not release it. */
-private object KeepSurface : TextureView.SurfaceTextureListener {
+/** Shows the stage's surface, and says when it's [onLeaving] the window while its frame can still be read. */
+private class PictureView(context: Context, private val onLeaving: () -> Unit) :
+    TextureView(context),
+    TextureView.SurfaceTextureListener {
+    /** Until its first draw this view has nothing to copy, whatever the surface holds. */
+    private var hasDrawn = false
+
+    init {
+        surfaceTextureListener = this
+    }
+
+    fun snapshot(maxSide: Int): Bitmap? {
+        if (!hasDrawn || width == 0 || height == 0) return null
+        val scale = (maxSide.toFloat() / maxOf(width, height)).coerceAtMost(1f)
+        return getBitmap((width * scale).toInt().coerceAtLeast(1), (height * scale).toInt().coerceAtLeast(1))
+    }
+
+    override fun onDetachedFromWindow() {
+        onLeaving()
+        super.onDetachedFromWindow()
+    }
+
+    // The stage owns the surface, so a view going away must not release it.
     override fun onSurfaceTextureDestroyed(surface: SurfaceTexture): Boolean = false
+    override fun onSurfaceTextureUpdated(surface: SurfaceTexture) {
+        hasDrawn = true
+    }
     override fun onSurfaceTextureAvailable(surface: SurfaceTexture, width: Int, height: Int) = Unit
     override fun onSurfaceTextureSizeChanged(surface: SurfaceTexture, width: Int, height: Int) = Unit
-    override fun onSurfaceTextureUpdated(surface: SurfaceTexture) = Unit
 }
 
 /** The picture's shape with square pixels, or null while the player doesn't know it. */

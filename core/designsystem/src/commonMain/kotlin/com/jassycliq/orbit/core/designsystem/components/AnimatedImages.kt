@@ -1,7 +1,7 @@
 package com.jassycliq.orbit.core.designsystem.components
 
+import coil3.ComponentRegistry
 import coil3.Extras
-import coil3.ImageLoader
 import coil3.decode.Decoder
 import coil3.getExtra
 import coil3.request.ImageRequest
@@ -17,10 +17,13 @@ fun ImageRequest.Builder.animate(enabled: Boolean): ImageRequest.Builder = apply
     if (enabled) memoryCacheKeyExtra(ANIMATE_CACHE_KEY, "1") // not-ui-text: cache key
 }
 
-/** Adds this platform's animated-image decoder to [ImageLoader] for requests that ask with [animate]. */
-fun ImageLoader.Builder.animatedImages(): ImageLoader.Builder = apply {
+/**
+ * Adds this platform's animated-image decoder for requests that ask with [animate]. On the registry, not the
+ * ImageLoader's builder: each of that builder's `components {}` calls throws away the one before.
+ */
+fun ComponentRegistry.Builder.animatedImages(): ComponentRegistry.Builder = apply {
     val decoder = animatedImageDecoder() ?: return@apply
-    components { add(Decoder.Factory { result, options, loader -> if (options.getExtra(AnimateKey)) decoder.create(result, options, loader) else null }) }
+    add(Decoder.Factory { result, options, loader -> if (options.getExtra(AnimateKey)) decoder.create(result, options, loader) else null })
 }
 
 /** The platform's animated-image decoder, or null where Orbit shows animated images as stills. */

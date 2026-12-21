@@ -1,6 +1,6 @@
 package com.jassycliq.orbit.core.designsystem.components
 
-import coil3.ImageLoader
+import coil3.ComponentRegistry
 import coil3.fetch.Fetcher
 import coil3.key.Keyer
 
@@ -8,15 +8,13 @@ import coil3.key.Keyer
 data class VideoFrame(val url: String)
 
 /**
- * Lets [ImageLoader] load a [VideoFrame] where the platform can read one from a remote video. The frame comes
+ * Lets the ImageLoader load a [VideoFrame] where the platform can read one from a remote video. The frame comes
  * from a streamed read of the file's start, never a download of the whole video.
  */
-fun ImageLoader.Builder.videoFrames(): ImageLoader.Builder = apply {
+fun ComponentRegistry.Builder.videoFrames(): ComponentRegistry.Builder = apply {
     val fetcher = videoFrameFetcher() ?: return@apply
-    components {
-        add(fetcher)
-        add(Keyer<VideoFrame> { data, _ -> VIDEO_FRAME_KEY + data.url })
-    }
+    add(fetcher)
+    add(Keyer<VideoFrame> { data, _ -> VIDEO_FRAME_KEY + data.url })
 }
 
 /** The platform's video-frame fetcher, or null where a posterless video keeps its blank tile. */
