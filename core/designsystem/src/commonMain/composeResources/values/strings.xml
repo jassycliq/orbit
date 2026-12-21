@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Shared action labels: post, comment and profile sheets in every feature use these. -->
+    <string name="action_more">More</string>
+    <string name="action_upvote">Upvote</string>
+    <string name="action_undo_upvote">Undo upvote</string>
+    <string name="action_downvote">Downvote</string>
+    <string name="action_undo_downvote">Undo downvote</string>
+    <string name="action_save">Save</string>
+    <string name="action_unsave">Unsave</string>
+    <string name="action_reply">Reply</string>
+    <string name="action_edit">Edit</string>
+    <string name="action_delete">Delete</string>
+    <string name="action_hide">Hide</string>
+    <string name="action_unhide">Unhide</string>
+    <string name="action_share">Share</string>
+    <string name="action_share_link">Share link</string>
+    <string name="action_crosspost">Crosspost</string>
+    <string name="action_go_to_subreddit">Go to r/%1$s</string>
+    <string name="action_open_in_browser">Open in browser</string>
+    <string name="action_refresh">Refresh</string>
+
+    <!-- Sort sheet -->
+    <string name="sort">Sort</string>
+    <string name="sort_by">Sort by</string>
+    <string name="sort_choose_time_range">Choose a time range</string>
+    <string name="sort_time_range_title">%1$s from</string>
+
+    <!-- Account switcher row menu -->
+    <string name="account_options">Account options</string>
+    <string name="account_move_up">Move up</string>
+    <string name="account_move_down">Move down</string>
+    <string name="account_sign_out">Sign out</string>
+</resources>

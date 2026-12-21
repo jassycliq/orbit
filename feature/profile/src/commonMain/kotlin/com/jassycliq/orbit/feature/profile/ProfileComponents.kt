@@ -1,5 +1,34 @@
 package com.jassycliq.orbit.feature.profile
 
+import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
+import com.jassycliq.orbit.core.designsystem.resources.action_downvote
+import com.jassycliq.orbit.core.designsystem.resources.action_go_to_subreddit
+import com.jassycliq.orbit.core.designsystem.resources.action_hide
+import com.jassycliq.orbit.core.designsystem.resources.action_more
+import com.jassycliq.orbit.core.designsystem.resources.action_open_in_browser
+import com.jassycliq.orbit.core.designsystem.resources.action_save
+import com.jassycliq.orbit.core.designsystem.resources.action_share
+import com.jassycliq.orbit.core.designsystem.resources.action_undo_downvote
+import com.jassycliq.orbit.core.designsystem.resources.action_undo_upvote
+import com.jassycliq.orbit.core.designsystem.resources.action_unhide
+import com.jassycliq.orbit.core.designsystem.resources.action_unsave
+import com.jassycliq.orbit.core.designsystem.resources.action_upvote
+import com.jassycliq.orbit.feature.profile.resources.Res
+import com.jassycliq.orbit.feature.profile.resources.profile_add_friend
+import com.jassycliq.orbit.feature.profile.resources.profile_block
+import com.jassycliq.orbit.feature.profile.resources.profile_empty_category
+import com.jassycliq.orbit.feature.profile.resources.profile_empty_friends
+import com.jassycliq.orbit.feature.profile.resources.profile_empty_recently_read
+import com.jassycliq.orbit.feature.profile.resources.profile_empty_section
+import com.jassycliq.orbit.feature.profile.resources.profile_follow
+import com.jassycliq.orbit.feature.profile.resources.profile_link_copied
+import com.jassycliq.orbit.feature.profile.resources.profile_private_message
+import com.jassycliq.orbit.feature.profile.resources.profile_remove_friend
+import com.jassycliq.orbit.feature.profile.resources.profile_saved_category
+import com.jassycliq.orbit.feature.profile.resources.profile_sheet_title
+import com.jassycliq.orbit.feature.profile.resources.profile_unblock
+import com.jassycliq.orbit.feature.profile.resources.profile_unfollow
+import org.jetbrains.compose.resources.stringResource
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -18,6 +47,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
@@ -34,8 +65,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -81,6 +110,11 @@ import com.jassycliq.orbit.core.designsystem.components.SwipeAction
 import com.jassycliq.orbit.core.designsystem.components.SwipeActions
 import com.jassycliq.orbit.core.designsystem.components.rememberShareText
 import com.jassycliq.orbit.core.designsystem.components.tint
+import com.jassycliq.orbit.core.designsystem.components.EmptyState
+import com.jassycliq.orbit.core.designsystem.components.ErrorState
+import com.jassycliq.orbit.core.designsystem.components.ActionSheetButton
+import com.jassycliq.orbit.core.designsystem.components.SheetAction
+import com.jassycliq.orbit.core.designsystem.components.SortSheetButton
 import com.jassycliq.orbit.core.designsystem.theme.Dimens
 import com.jassycliq.orbit.core.designsystem.theme.OrbitColors
 import com.jassycliq.orbit.core.model.Friend
@@ -144,7 +178,14 @@ fun ProfileListPane(state: ProfileState, listState: LazyListState, twoPane: Bool
                 },
                 actions = {
                     if (state.section.sortable) {
-                        ProfileSortMenu { sort, time -> state.eventSink(ProfileEvent.ChangeSort(sort, time)) }
+                        SortSheetButton(
+                            options = ProfileSort.entries,
+                            current = state.sort,
+                            label = { it.label },
+                            currentTimeRange = state.timeRange,
+                            needsTimeRange = { it.supportsTimeRange },
+                            onSelect = { sort, time -> state.eventSink(ProfileEvent.ChangeSort(sort, time)) },
+                        )
                     }
                     ProfileMoreMenu(state)
                 },
@@ -190,27 +231,14 @@ fun ProfileListPane(state: ProfileState, listState: LazyListState, twoPane: Bool
                 when {
                     state.isLoading -> item(key = "loading") { CenteredBox { LoadingIndicator() } }
                     state.error != null && state.items.isEmpty() -> item(key = "error") {
-                        CenteredBox {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(state.error.orEmpty(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                TextButton(onClick = { state.eventSink(ProfileEvent.Refresh) }) { Text("Retry") }
-                            }
-                        }
+                        ErrorState(state.error, onRetry = { state.eventSink(ProfileEvent.Refresh) })
                     }
                     state.section == ProfileSection.Friends && state.friends.isNotEmpty() ->
                         items(state.friends, key = { "friend_${it.name}" }) { friend ->
                             FriendRow(friend, state.eventSink)
                             HorizontalDivider(color = MaterialTheme.colorScheme.surfaceContainerHighest)
                         }
-                    state.items.isEmpty() -> item(key = "empty") {
-                        CenteredBox {
-                            Text(
-                                emptyLabel(state),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
+                    state.items.isEmpty() -> item(key = "empty") { EmptyState(title = emptyLabel(state)) }
                     else -> items(state.items, key = { it.fullname }) { item ->
                         val selected = twoPane && when (item) {
                             is ProfileItem.PostItem -> state.selectedPost?.postId == item.post.id
@@ -419,68 +447,33 @@ private fun ItemMeta(subreddit: String, author: String, createdUtcSeconds: Long,
     }
 }
 
-/** Post/comment ••• menu. Toggle rows flip their label (Save ↔ Unsave, Hide ↔ Unhide). */
+/** Post/comment ••• sheet. Toggle rows flip their label (Save ↔ Unsave, Hide ↔ Unhide). */
 @Composable
 private fun ItemMenu(item: ProfileItem, onEvent: (ProfileEvent) -> Unit) {
-    var open by remember { mutableStateOf(false) }
     val uriHandler = LocalUriHandler.current
-    Box {
-        IconButton(onClick = { open = true }) { Icon(Icons.Filled.MoreVert, "More") }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            DropdownMenuItem(
-                text = { Text(if (item.vote == VoteDirection.Up) "Undo upvote" else "Upvote") },
-                onClick = { open = false; onEvent(ProfileEvent.Vote(item, item.vote.toggled(VoteDirection.Up))) },
-            )
-            DropdownMenuItem(
-                text = { Text(if (item.vote == VoteDirection.Down) "Undo downvote" else "Downvote") },
-                onClick = { open = false; onEvent(ProfileEvent.Vote(item, item.vote.toggled(VoteDirection.Down))) },
-            )
-            DropdownMenuItem(
-                text = { Text(if (item.isSaved) "Unsave" else "Save") },
-                onClick = { open = false; onEvent(ProfileEvent.ToggleSave(item)) },
-            )
-            if (item.isSaved) {
-                DropdownMenuItem(
-                    text = { Text("Saved category…") },
-                    onClick = { open = false; onEvent(ProfileEvent.PickCategory(item.fullname)) },
-                )
-            }
-            if (item is ProfileItem.PostItem) {
-                DropdownMenuItem(
-                    text = { Text(if (item.isHidden) "Unhide" else "Hide") },
-                    onClick = { open = false; onEvent(ProfileEvent.ToggleHidden(item)) },
-                )
-            }
-            val (subreddit, permalink) = when (item) {
-                is ProfileItem.PostItem -> item.post.subreddit to item.post.permalink
-                is ProfileItem.CommentItem -> item.comment.subreddit to item.comment.permalink
-            }
-            DropdownMenuItem(text = { Text("Go to r/$subreddit") }, onClick = { open = false; onEvent(ProfileEvent.OpenSubreddit(subreddit)) })
-            DropdownMenuItem(text = { Text("Open in browser") }, onClick = { open = false; uriHandler.openUri("https://www.reddit.com$permalink") })
-        }
+    val (subreddit, permalink) = when (item) {
+        is ProfileItem.PostItem -> item.post.subreddit to item.post.permalink
+        is ProfileItem.CommentItem -> item.comment.subreddit to item.comment.permalink
     }
-}
-
-@Composable
-private fun ProfileSortMenu(onSelect: (ProfileSort, TimeRange?) -> Unit) {
-    var open by remember { mutableStateOf(false) }
-    var timeFor by remember { mutableStateOf<ProfileSort?>(null) }
-    Box {
-        TextButton(onClick = { open = true }) { Text("Sort") }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false; timeFor = null }) {
-            val pending = timeFor
-            if (pending == null) {
-                ProfileSort.entries.forEach { sort ->
-                    DropdownMenuItem(
-                        text = { Text(sort.label) },
-                        onClick = { if (sort.supportsTimeRange) timeFor = sort else { open = false; onSelect(sort, null) } },
-                    )
-                }
-            } else {
-                TimeRange.entries.forEach { range ->
-                    DropdownMenuItem(text = { Text(range.label) }, onClick = { open = false; timeFor = null; onSelect(pending, range) })
-                }
+    ActionSheetButton(contentDescription = stringResource(DsRes.string.action_more)) {
+        buildList {
+            add(
+                SheetAction(if (item.vote == VoteDirection.Up) stringResource(DsRes.string.action_undo_upvote) else stringResource(DsRes.string.action_upvote), Icons.Filled.KeyboardArrowUp) {
+                    onEvent(ProfileEvent.Vote(item, item.vote.toggled(VoteDirection.Up)))
+                },
+            )
+            add(
+                SheetAction(if (item.vote == VoteDirection.Down) stringResource(DsRes.string.action_undo_downvote) else stringResource(DsRes.string.action_downvote), Icons.Filled.KeyboardArrowDown) {
+                    onEvent(ProfileEvent.Vote(item, item.vote.toggled(VoteDirection.Down)))
+                },
+            )
+            add(SheetAction(if (item.isSaved) stringResource(DsRes.string.action_unsave) else stringResource(DsRes.string.action_save), Icons.Filled.Star) { onEvent(ProfileEvent.ToggleSave(item)) })
+            if (item.isSaved) add(SheetAction(stringResource(Res.string.profile_saved_category), Icons.Filled.Edit) { onEvent(ProfileEvent.PickCategory(item.fullname)) })
+            if (item is ProfileItem.PostItem) {
+                add(SheetAction(if (item.isHidden) stringResource(DsRes.string.action_unhide) else stringResource(DsRes.string.action_hide), Icons.Filled.Close) { onEvent(ProfileEvent.ToggleHidden(item)) })
             }
+            add(SheetAction(stringResource(DsRes.string.action_go_to_subreddit, subreddit), Icons.AutoMirrored.Filled.ArrowForward) { onEvent(ProfileEvent.OpenSubreddit(subreddit)) })
+            add(SheetAction(stringResource(DsRes.string.action_open_in_browser), Icons.AutoMirrored.Filled.ExitToApp) { uriHandler.openUri("https://www.reddit.com$permalink") })
         }
     }
 }
@@ -498,11 +491,12 @@ private fun sortLabel(state: ProfileState): String {
     return "${state.section.label} · $sort"
 }
 
+@Composable
 private fun emptyLabel(state: ProfileState): String = when {
-    state.section == ProfileSection.Friends -> "No friends yet"
-    state.section == ProfileSection.RecentlyRead -> "Posts you open show up here"
-    state.categoryFilter != null -> "Nothing saved in ${state.categoryFilter}"
-    else -> "Nothing ${state.section.label.lowercase()} yet"
+    state.section == ProfileSection.Friends -> stringResource(Res.string.profile_empty_friends)
+    state.section == ProfileSection.RecentlyRead -> stringResource(Res.string.profile_empty_recently_read)
+    state.categoryFilter != null -> stringResource(Res.string.profile_empty_category, state.categoryFilter)
+    else -> stringResource(Res.string.profile_empty_section, state.section.label.lowercase())
 }
 
 private fun openMedia(post: Post, onEvent: (ProfileEvent) -> Unit, thumbnail: Rect) {
@@ -531,57 +525,33 @@ private fun fullUrl(media: Media): String? = when (media) {
 }
 
 /**
- * The profile ••• menu (Apollo's ProfileMoreMenu). On someone else's profile, when signed in: Message, Follow,
- * Add Friend and Block, each flipping its label once done. Share and Open in browser are always there.
+ * The profile ••• sheet (Apollo's ProfileMoreMenu). On someone else's profile, when signed in: Message,
+ * Follow, Add Friend and Block, each flipping its label once done (a blocked user can't be messaged or
+ * friended, so those rows leave). Share and Open in browser are always there.
  */
 @Composable
 private fun ProfileMoreMenu(state: ProfileState) {
-    var open by remember { mutableStateOf(false) }
     val uriHandler = LocalUriHandler.current
     val share = rememberShareText()
     val profile = state.profile
     val link = "https://www.reddit.com/user/${profile?.name ?: state.username}"
-    Box {
-        IconButton(onClick = { open = true }) { Icon(Icons.Filled.MoreVert, "More") }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+    val linkCopied = stringResource(Res.string.profile_link_copied)
+    ActionSheetButton(contentDescription = stringResource(DsRes.string.action_more), title = stringResource(Res.string.profile_sheet_title, profile?.name ?: state.username)) {
+        buildList {
             if (!state.isSelf && state.isSignedIn && profile != null && !profile.isSuspended) {
-                DropdownMenuItem(
-                    text = { Text("Private message") },
-                    leadingIcon = { Icon(Icons.Filled.Email, null) },
-                    enabled = !profile.isBlocked,
-                    onClick = { open = false; state.eventSink(ProfileEvent.ComposeMessage) },
+                if (!profile.isBlocked) add(SheetAction(stringResource(Res.string.profile_private_message), Icons.Filled.Email) { state.eventSink(ProfileEvent.ComposeMessage) })
+                add(SheetAction(if (profile.isFollowing) stringResource(Res.string.profile_unfollow) else stringResource(Res.string.profile_follow), Icons.Filled.Notifications) { state.eventSink(ProfileEvent.ToggleFollow) })
+                if (!profile.isBlocked) {
+                    add(SheetAction(if (profile.isFriend) stringResource(Res.string.profile_remove_friend) else stringResource(Res.string.profile_add_friend), Icons.Filled.Face) { state.eventSink(ProfileEvent.ToggleFriend) })
+                }
+                add(
+                    SheetAction(if (profile.isBlocked) stringResource(Res.string.profile_unblock) else stringResource(Res.string.profile_block), Icons.Filled.Lock, destructive = !profile.isBlocked) {
+                        state.eventSink(ProfileEvent.ToggleBlock)
+                    },
                 )
-                DropdownMenuItem(
-                    text = { Text(if (profile.isFollowing) "Unfollow" else "Follow") },
-                    leadingIcon = { Icon(Icons.Filled.Notifications, null) },
-                    onClick = { open = false; state.eventSink(ProfileEvent.ToggleFollow) },
-                )
-                DropdownMenuItem(
-                    text = { Text(if (profile.isFriend) "Remove friend" else "Add friend") },
-                    leadingIcon = { Icon(Icons.Filled.Face, null) },
-                    enabled = !profile.isBlocked,
-                    onClick = { open = false; state.eventSink(ProfileEvent.ToggleFriend) },
-                )
-                DropdownMenuItem(
-                    text = { Text(if (profile.isBlocked) "Unblock" else "Block") },
-                    leadingIcon = { Icon(Icons.Filled.Lock, null) },
-                    onClick = { open = false; state.eventSink(ProfileEvent.ToggleBlock) },
-                )
-                HorizontalDivider()
             }
-            DropdownMenuItem(
-                text = { Text("Share") },
-                leadingIcon = { Icon(Icons.Filled.Share, null) },
-                onClick = {
-                    open = false
-                    if (share(link)) state.eventSink(ProfileEvent.ShowMessage("Link copied"))
-                },
-            )
-            DropdownMenuItem(
-                text = { Text("Open in browser") },
-                leadingIcon = { Icon(Icons.Filled.AccountCircle, null) },
-                onClick = { open = false; uriHandler.openUri(link) },
-            )
+            add(SheetAction(stringResource(DsRes.string.action_share), Icons.Filled.Share) { if (share(link)) state.eventSink(ProfileEvent.ShowMessage(linkCopied)) })
+            add(SheetAction(stringResource(DsRes.string.action_open_in_browser), Icons.AutoMirrored.Filled.ExitToApp) { uriHandler.openUri(link) })
         }
     }
 }

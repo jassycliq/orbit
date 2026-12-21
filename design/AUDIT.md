@@ -20,7 +20,7 @@ light surface the app shipped with (`#FEF7FF`) unless noted.
 | C3 | White icon on the upvote, downvote, save and reply swipe fills | 2.3:1 to 2.8:1 | Fixed. `SwipeActions` uses the matching `on*` color (4.5:1 or better). |
 | C4 | Thread rails: the yellow rail `#FFF176` | 1.1:1 | Fixed. Rails are tone 55 in light and 70 in dark, at least 3:1 on `surface`. |
 | C5 | One hard-coded dark palette and no light palette (light fell back to Material's baseline purple) | n/a | Fixed. Light, dark and pure-black schemes all come from tokens. |
-| C6 | Read post titles are `onSurface` at 50% alpha (`titleColor` in the feed) | 3.3:1 light, 4.4:1 dark | Token added: `OrbitColors.OnSurfaceRead` (5.1:1 light, 6.9:1 dark). Follow-up: use it in the feed instead of alpha. |
+| C6 | Read post titles are `onSurface` at 50% alpha (`titleColor` in the feed) | 3.3:1 light, 4.4:1 dark | Fixed. The feed uses `OrbitColors.OnSurfaceRead` (5.1:1 light, 6.9:1 dark); unread titles use `titleMediumEmphasized`. |
 | C7 | Media viewer overlays use black at 60 to 70% with white text | passes on any photo | Keep. This is the one allowed use of literal colors. |
 
 The build now fails if any checked pair regresses (the `contrast` entries in `orbit.tokens.json`, and
@@ -31,12 +31,12 @@ The build now fails if any checked pair regresses (the `contrast` entries in `or
 | # | Component or screen | Finding | Status |
 | --- | --- | --- | --- |
 | S1 | Shared state views | `LoadingState` and `ErrorState` existed; there was no shared empty state | Fixed. Added `EmptyState(title, message, action)`. |
-| S2 | Feed | No posts and no error draws a blank list. Hide Read, filters and empty subreddits all lead here | Follow-up: show `EmptyState` ("Nothing left to read", with Refresh). |
-| S3 | Search | A query with no matches shows nothing under the field | Follow-up: `EmptyState` ("No subreddits match"). |
-| S4 | Inbox, Profile | Each draws its own centered empty text | Follow-up: switch to `EmptyState` so they match. |
+| S2 | Feed | No posts and no error draws a blank list. Hide Read, filters and empty subreddits all lead here | Fixed. `EmptyState` ("Nothing left to read", with Refresh), inside the list so pull to refresh still works. |
+| S3 | Search | A query with no matches shows nothing under the field | Fixed. `EmptyState` ("No subreddits match", with Go to r/<query>). |
+| S4 | Inbox, Profile | Each draws its own centered empty text | Fixed. Both use `EmptyState`; Profile's error uses `ErrorState`. |
 | S5 | Feed, Inbox, Profile | An error with content on screen is a snackbar; an error with nothing to show is `ErrorState` | Good. Keep this rule everywhere. |
 | S6 | Vote buttons | `IconToggleButton` gives pressed, focused and disabled states. The M3 Expressive shape morph on toggle is not used | Follow-up: try `IconButtonDefaults.toggleableShapes()` and judge it on screenshots. |
-| S7 | Swipe actions | Armed and long-armed states have color, icon scale and haptics. Nothing exposes the four actions to TalkBack or a keyboard (no `customActions` anywhere) | Follow-up: add custom accessibility actions on swipeable rows. The ••• sheet covers the same actions meanwhile. |
+| S7 | Swipe actions | Armed and long-armed states have color, icon scale and haptics. Nothing exposes the four actions to TalkBack or a keyboard (no `customActions` anywhere) | Fixed. `SwipeActions` exposes its actions as accessibility custom actions on every swipeable row. |
 | S8 | Composer | While a post is submitting, the Post button is replaced by a `LoadingIndicator`, so it can't be sent twice | Good. |
 | S9 | Loading | Screens use the M3 Expressive `LoadingIndicator` and search the wavy progress bar; no legacy spinners | Good. |
 
@@ -47,10 +47,10 @@ of the feed's ••• menu (section 1).
 
 | # | Where | Finding | Status |
 | --- | --- | --- | --- |
-| R1 | Menus | Comment actions, the flair picker and the account switcher are bottom sheets. The post ••• menus (feed, profile and post page), feed options, the three sort pickers, the profile ••• menu, the message thread menu and the media viewer menus are `DropdownMenu`s, most of them anchored to the top bar | Follow-up: one shared action sheet (icon rows, follow-up sheet for time ranges and confirmations) and move these to it. Same look everywhere, and the choices land in thumb reach. |
-| R2 | Feed top bar | Three actions (New post, Sort, Feed options) plus Back. `DESIGN.md` allows two | Follow-up: make New post the first row of the feed options sheet, as in the checklist. |
+| R1 | Menus | Comment actions, the flair picker and the account switcher are bottom sheets. The post ••• menus (feed, profile and post page), feed options, the three sort pickers, the profile ••• menu, the message thread menu and the media viewer menus are `DropdownMenu`s, most of them anchored to the top bar | Fixed. `ActionSheet` / `ActionSheetButton` (icon rows, checked choice, destructive rows) and `SortSheetButton` (time-range follow-up sheet) replace every `DropdownMenu`, the account switcher's row menu included. |
+| R2 | Feed top bar | Three actions (New post, Sort, Feed options) plus Back. `DESIGN.md` allows two | Fixed. New post is the first row of the Feed options sheet; the bar has Sort and Feed options. |
 | R3 | Floating buttons | Hide Read (feed) and the jump button (comments) are at the bottom, and the jump button's position is a setting | Good. |
-| R4 | Swipe thresholds | Short action at 72dp; long at the larger of 144dp and half the row. A single-pane tablet row can be 840dp wide, so a long swipe needs a 420dp drag | Follow-up: cap the long threshold and tie it to the checklist's Long Swipe Trigger Point setting. |
+| R4 | Swipe thresholds | Short action at 72dp; long at the larger of 144dp and half the row. A single-pane tablet row can be 840dp wide, so a long swipe needs a 420dp drag | Fixed. `LongSwipeTrigger` (Settings › Gestures: Short, Normal, Far) sets a share of the row, capped at 160, 220 or 300dp. |
 | R5 | Inbox top bar | Refresh and Mark all read. Refresh duplicates pull to refresh | Fine. |
 | R6 | Navigation | Five destinations in `NavigationSuiteScaffold`: a bottom bar on phones, a rail on wider windows, hidden on scroll when that setting is on | Good. |
 
@@ -79,5 +79,6 @@ targets do respond, but their invisible tap areas overlap neighbors and the row 
 ## Theme settings still to build
 
 The checklist's theme manager (section 7) needs Light, Dark and System, pure black, and a comments theme.
-The tokens and `OrbitTheme(darkTheme, dynamicColor, pureBlack)` support the first two today. Settings has
-no switches for them yet, and there is one set of rails.
+Settings now has Theme, Wallpaper colors (Material You, off by default so the Orbit palette shows) and
+Pure black (also over wallpaper colors). Still missing: a separate comments theme, and there is one set of
+rails.

@@ -51,6 +51,13 @@ class FeedScreenshots : ScreenshotTest() {
     fun largeDark() = snapshot("feed_large_dark", dark = true) { FeedUi(feed()) }
 
     @Test
+    fun largePureBlack() = snapshot("feed_large_pure_black", dark = true, pureBlack = true) { FeedUi(feed()) }
+
+    /** Everything hidden or filtered: the shared empty state, with Refresh. */
+    @Test
+    fun empty() = snapshot("feed_empty") { FeedUi(feed(posts = emptyList())) }
+
+    @Test
     fun compact() = snapshot("feed_compact") { FeedUi(feed(layout = PostLayout.Compact)) }
 
     @Test

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="inbox_empty_unread">No unread messages</string>
+    <string name="inbox_empty_unread_message">You're all caught up.</string>
+    <string name="inbox_empty_box">Nothing in %1$s yet</string>
+    <string name="message_select_text">Select text</string>
+    <string name="message_done_selecting">Done selecting</string>
+    <string name="message_mark_unread">Mark unread</string>
+</resources>

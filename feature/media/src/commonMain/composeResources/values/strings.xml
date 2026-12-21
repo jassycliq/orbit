@@ -1,4 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="media_playback_speed">Playback speed</string>
+    <string name="media_save_all">Save all %1$d</string>
     <string name="host_imgur">Imgur</string>
     <string name="host_redgifs">RedGIFs</string>
     <string name="host_streamable">Streamable</string>

@@ -13,6 +13,7 @@ import com.jassycliq.orbit.core.model.FeedFilters
 import com.jassycliq.orbit.core.model.JumpHorizontal
 import com.jassycliq.orbit.core.model.JumpMode
 import com.jassycliq.orbit.core.model.JumpVertical
+import com.jassycliq.orbit.core.model.LongSwipeTrigger
 import com.jassycliq.orbit.data.platform.SecretCipher
 import com.jassycliq.orbit.data.platform.encryptLegacySecrets
 import com.jassycliq.orbit.data.platform.open
@@ -65,6 +66,9 @@ internal class DataStoreSettingsRepository(
                 ?: this[AUTOPLAY_MEDIA]?.let { if (it) AutoplayMode.Always else AutoplayMode.Never }
                 ?: d.autoplayMedia,
             showMediaProgress = this[SHOW_MEDIA_PROGRESS] ?: d.showMediaProgress,
+            dynamicColor = this[DYNAMIC_COLOR] ?: d.dynamicColor,
+            pureBlack = this[PURE_BLACK] ?: d.pureBlack,
+            longSwipeTrigger = enumOrNull<LongSwipeTrigger>(this[LONG_SWIPE_TRIGGER]) ?: d.longSwipeTrigger,
             openYouTubeInApp = this[OPEN_YOUTUBE_IN_APP] ?: d.openYouTubeInApp,
             smartRotationLock = this[SMART_ROTATION_LOCK] ?: d.smartRotationLock,
         )
@@ -156,6 +160,9 @@ internal class DataStoreSettingsRepository(
             prefs[AUTOPLAY_MODE] = next.autoplayMedia.name
             prefs.remove(AUTOPLAY_MEDIA)
             prefs[SHOW_MEDIA_PROGRESS] = next.showMediaProgress
+            prefs[DYNAMIC_COLOR] = next.dynamicColor
+            prefs[PURE_BLACK] = next.pureBlack
+            prefs[LONG_SWIPE_TRIGGER] = next.longSwipeTrigger.name
             prefs[OPEN_YOUTUBE_IN_APP] = next.openYouTubeInApp
             prefs[SMART_ROTATION_LOCK] = next.smartRotationLock
         }
@@ -177,6 +184,9 @@ internal class DataStoreSettingsRepository(
         /** Legacy on/off autoplay switch, migrated to [AUTOPLAY_MODE] on the next appearance write. */
         val AUTOPLAY_MEDIA = booleanPreferencesKey("autoplay_media")
         val AUTOPLAY_MODE = stringPreferencesKey("autoplay_mode")
+        val DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color")
+        val PURE_BLACK = booleanPreferencesKey("pure_black")
+        val LONG_SWIPE_TRIGGER = stringPreferencesKey("long_swipe_trigger")
         val SHOW_MEDIA_PROGRESS = booleanPreferencesKey("show_media_progress")
         val OPEN_YOUTUBE_IN_APP = booleanPreferencesKey("open_youtube_in_app")
         val SMART_ROTATION_LOCK = booleanPreferencesKey("smart_rotation_lock")

@@ -1,0 +1,25 @@
+# The pure black switch sticks across restarts (the whole row is the switch, so the row reports the checked state).
+appId: com.jassycliq.orbit
+name: Pure black setting persists
+tags:
+  - smoke
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "Settings"
+    timeout: 60000
+- tapOn: "Settings"
+- tapOn: "Pure black"
+- assertVisible:
+    checked: true
+    containsChild: "Pure black"
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible: "Settings"
+    timeout: 60000
+- tapOn: "Settings"
+- assertVisible:
+    checked: true
+    containsChild: "Pure black"

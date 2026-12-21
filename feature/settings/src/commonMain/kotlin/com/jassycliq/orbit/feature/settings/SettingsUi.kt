@@ -21,6 +21,7 @@ import com.jassycliq.orbit.core.model.AutoplayMode
 import com.jassycliq.orbit.core.model.JumpHorizontal
 import com.jassycliq.orbit.core.model.JumpMode
 import com.jassycliq.orbit.core.model.JumpVertical
+import com.jassycliq.orbit.core.model.LongSwipeTrigger
 import com.jassycliq.orbit.core.model.FeedFilters
 import com.jassycliq.orbit.data.settings.CommentSettings
 import com.jassycliq.orbit.data.settings.FeedSettings
@@ -28,12 +29,22 @@ import com.jassycliq.orbit.data.settings.PostLayout
 import com.jassycliq.orbit.data.settings.ThemeMode
 import com.jassycliq.orbit.feature.settings.screen.SettingsScreen
 import com.jassycliq.orbit.feature.settings.resources.Res
+import com.jassycliq.orbit.feature.settings.resources.long_swipe_far
+import com.jassycliq.orbit.feature.settings.resources.long_swipe_normal
+import com.jassycliq.orbit.feature.settings.resources.long_swipe_short
+import com.jassycliq.orbit.feature.settings.resources.long_swipe_trigger
+import com.jassycliq.orbit.feature.settings.resources.pure_black
+import com.jassycliq.orbit.feature.settings.resources.pure_black_summary
+import com.jassycliq.orbit.feature.settings.resources.section_gestures
+import com.jassycliq.orbit.feature.settings.resources.wallpaper_colors
+import com.jassycliq.orbit.feature.settings.resources.wallpaper_colors_summary
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.stringResource
 import com.jassycliq.orbit.feature.settings.resources.settings_open_youtube_in_app
 import com.jassycliq.orbit.feature.settings.resources.settings_smart_rotation_lock
 import com.jassycliq.orbit.feature.settings.resources.settings_smart_rotation_lock_summary
 import com.slack.circuit.codegen.annotations.CircuitInject
 import dev.zacsweers.metro.AppScope
-import org.jetbrains.compose.resources.stringResource
 
 @CircuitInject(SettingsScreen::class, AppScope::class)
 @Composable
@@ -62,6 +73,24 @@ fun SettingsUi(state: SettingsState, modifier: Modifier = Modifier) {
                         label = { it.name },
                         onSelect = { state.eventSink(SettingsEvent.SetTheme(it)) },
                     )
+                }
+                if (state.dynamicColorAvailable) {
+                    item {
+                        SwitchRow(
+                            title = stringResource(Res.string.wallpaper_colors),
+                            subtitle = stringResource(Res.string.wallpaper_colors_summary),
+                            checked = state.appearance.dynamicColor,
+                        ) { state.eventSink(SettingsEvent.SetDynamicColor(it)) }
+                    }
+                }
+                if (state.appearance.themeMode != ThemeMode.Light) {
+                    item {
+                        SwitchRow(
+                            title = stringResource(Res.string.pure_black),
+                            subtitle = stringResource(Res.string.pure_black_summary),
+                            checked = state.appearance.pureBlack,
+                        ) { state.eventSink(SettingsEvent.SetPureBlack(it)) }
+                    }
                 }
                 item {
                     ChoiceRow(
@@ -101,6 +130,17 @@ fun SettingsUi(state: SettingsState, modifier: Modifier = Modifier) {
                     }
                 }
                 commentSettings(state.comments) { state.eventSink(SettingsEvent.UpdateComments(it)) }
+                item { SectionHeader(stringResource(Res.string.section_gestures)) }
+                item {
+                    val labels = LongSwipeTrigger.entries.associateWith { stringResource(it.labelRes) }
+                    ChoiceRow(
+                        title = stringResource(Res.string.long_swipe_trigger),
+                        options = LongSwipeTrigger.entries,
+                        selected = state.appearance.longSwipeTrigger,
+                        label = { labels.getValue(it) },
+                        onSelect = { state.eventSink(SettingsEvent.SetLongSwipeTrigger(it)) },
+                    )
+                }
                 item { SectionHeader("Filters") }
                 item {
                     SwitchRow("Blur NSFW previews", state.appearance.blurNsfw) { state.eventSink(SettingsEvent.SetBlurNsfw(it)) }
@@ -184,3 +224,10 @@ private fun LazyListScope.commentSettings(comments: CommentSettings, update: ((C
     item { SwitchRow("Collapse AutoModerator", comments.collapseAutoModerator) { on -> update { it.copy(collapseAutoModerator = on) } } }
     item { SwitchRow("Collapse pinned comments", comments.collapseStickied) { on -> update { it.copy(collapseStickied = on) } } }
 }
+
+private val LongSwipeTrigger.labelRes: StringResource
+    get() = when (this) {
+        LongSwipeTrigger.Short -> Res.string.long_swipe_short
+        LongSwipeTrigger.Normal -> Res.string.long_swipe_normal
+        LongSwipeTrigger.Far -> Res.string.long_swipe_far
+    }

@@ -16,6 +16,7 @@ import androidx.compose.ui.platform.LocalUriHandler
 import coil3.ImageLoader
 import coil3.compose.setSingletonImageLoaderFactory
 import coil3.request.crossfade
+import com.jassycliq.orbit.core.designsystem.components.LocalLongSwipeTrigger
 import com.jassycliq.orbit.core.designsystem.components.LocalWindowAdaptiveInfo
 import com.jassycliq.orbit.core.designsystem.components.windowSizeClassFor
 import com.jassycliq.orbit.core.designsystem.theme.OrbitTheme
@@ -36,7 +37,7 @@ fun OrbitApp(graph: AppGraph) {
         ThemeMode.Dark -> true
     }
     SmartRotationLock(appearance.smartRotationLock)
-    OrbitTheme(darkTheme = dark) {
+    OrbitTheme(darkTheme = dark, dynamicColor = appearance.dynamicColor, pureBlack = appearance.pureBlack) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             // Window size from the root constraints (tracks desktop resizes too), posture from the platform
             // (fold/hinge awareness on foldables).
@@ -44,7 +45,11 @@ fun OrbitApp(graph: AppGraph) {
                 val info = WindowAdaptiveInfo(windowSizeClassFor(maxWidth, maxHeight), currentWindowAdaptiveInfoV2().windowPosture)
                 // YouTube links honor "Open videos in YouTube app" wherever a screen opens a link.
                 val links = rememberLinkHandoff(appearance.openYouTubeInApp, LocalUriHandler.current)
-                CompositionLocalProvider(LocalWindowAdaptiveInfo provides info, LocalUriHandler provides links) {
+                CompositionLocalProvider(
+                    LocalWindowAdaptiveInfo provides info,
+                    LocalLongSwipeTrigger provides appearance.longSwipeTrigger,
+                    LocalUriHandler provides links,
+                ) {
                     graph.navHost()
                 }
             }

@@ -31,8 +31,8 @@ kotlin {
     }
 }
 
-// User-facing text lives in each module's composeResources/values/strings.xml. The generated Res class
-// sits in the module's own package (":feature:media" -> com.jassycliq.orbit.feature.media.resources).
+// User-facing text lives in src/commonMain/composeResources/values/strings.xml. Each module gets its own
+// generated `Res` under "<module package>.resources" (":feature:feed" -> com.jassycliq.orbit.feature.feed.resources).
 compose.resources {
     packageOfResClass = "com.jassycliq.orbit." + path.removePrefix(":").replace(':', '.').replace('-', '.') + ".resources"
 }

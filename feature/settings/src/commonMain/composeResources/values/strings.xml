@@ -1,4 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="wallpaper_colors">Wallpaper colors</string>
+    <string name="wallpaper_colors_summary">Use Material You colors from your wallpaper instead of Orbit's</string>
+    <string name="pure_black">Pure black</string>
+    <string name="pure_black_summary">True black backgrounds in dark theme, for OLED screens</string>
+    <string name="section_gestures">Gestures</string>
+    <string name="long_swipe_trigger">Long swipe trigger point</string>
+    <string name="long_swipe_short">Short</string>
+    <string name="long_swipe_normal">Normal</string>
+    <string name="long_swipe_far">Far</string>
     <string name="settings_open_youtube_in_app">Open videos in YouTube app</string>
     <string name="settings_smart_rotation_lock">Smart rotation lock</string>
     <string name="settings_smart_rotation_lock_summary">Keeps phones in portrait, except in the media viewer</string>

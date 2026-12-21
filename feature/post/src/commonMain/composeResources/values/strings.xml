@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sort_comments_by">Sort comments by</string>
+    <string name="expand_child_comments">Expand child comments</string>
+    <string name="collapse_child_comments">Collapse child comments</string>
+    <string name="collapse_to_top">Collapse to top</string>
+    <string name="comment_sheet_title">u/%1$s</string>
+</resources>

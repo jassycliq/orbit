@@ -1,5 +1,6 @@
 package com.jassycliq.orbit.feature.settings
 
+import com.jassycliq.orbit.core.designsystem.theme.isDynamicColorAvailable
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -39,7 +40,7 @@ class SettingsPresenter(
         val credentials by settings.credentials.collectAsState(ApiCredentials())
         val comments by settings.comments.collectAsState(CommentSettings())
         val feed by settings.feed.collectAsState(FeedSettings())
-        return SettingsState(appearance, comments, feed, credentials.hasRedditClient) { event ->
+        return SettingsState(appearance, comments, feed, credentials.hasRedditClient, isDynamicColorAvailable) { event ->
             when (event) {
                 SettingsEvent.OpenApiKeys -> navigator.goTo(ApiKeysScreen)
                 is SettingsEvent.SetTheme -> scope.launch { settings.updateAppearance { it.copy(themeMode = event.mode) } }
@@ -48,6 +49,9 @@ class SettingsPresenter(
                 is SettingsEvent.SetBlurSpoilers -> scope.launch { settings.updateAppearance { it.copy(blurSpoilers = event.enabled) } }
                 is SettingsEvent.SetAutoplayMedia -> scope.launch { settings.updateAppearance { it.copy(autoplayMedia = event.mode) } }
                 is SettingsEvent.SetShowMediaProgress -> scope.launch { settings.updateAppearance { it.copy(showMediaProgress = event.enabled) } }
+                is SettingsEvent.SetDynamicColor -> scope.launch { settings.updateAppearance { it.copy(dynamicColor = event.enabled) } }
+                is SettingsEvent.SetPureBlack -> scope.launch { settings.updateAppearance { it.copy(pureBlack = event.enabled) } }
+                is SettingsEvent.SetLongSwipeTrigger -> scope.launch { settings.updateAppearance { it.copy(longSwipeTrigger = event.trigger) } }
                 is SettingsEvent.UpdateAppearance -> scope.launch { settings.updateAppearance(event.transform) }
                 is SettingsEvent.UpdateComments -> scope.launch { settings.updateComments(event.transform) }
                 is SettingsEvent.UpdateFeed -> scope.launch { settings.updateFeed(event.transform) }

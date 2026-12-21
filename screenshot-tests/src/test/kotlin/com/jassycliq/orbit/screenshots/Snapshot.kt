@@ -9,7 +9,13 @@ import androidx.compose.material3.adaptive.WindowAdaptiveInfo
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import com.github.takahirom.roborazzi.RoborazziComposeOptions
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.github.takahirom.roborazzi.captureScreenRoboImage
+import com.github.takahirom.roborazzi.runWithRoborazziComposeActivity
+import com.github.takahirom.roborazzi.setRoborazziContent
+import java.util.concurrent.TimeUnit
+import org.robolectric.shadows.ShadowLooper
 import com.jassycliq.orbit.core.designsystem.components.LocalWindowAdaptiveInfo
 import com.jassycliq.orbit.core.designsystem.components.windowSizeClassFor
 import com.jassycliq.orbit.core.designsystem.theme.OrbitTheme
@@ -24,17 +30,37 @@ object Devices {
  * Renders [content] the way `OrbitApp` does (theme, background surface, window size class from the root
  * constraints) and records or verifies `src/test/screenshots/<name>.png`, depending on the Gradle task.
  */
-fun snapshot(name: String, dark: Boolean = false, content: @Composable () -> Unit) {
+fun snapshot(name: String, dark: Boolean = false, pureBlack: Boolean = false, content: @Composable () -> Unit) {
     captureRoboImage(filePath = "src/test/screenshots/$name.png") {
-        // Orbit's own palette (design/orbit.tokens.json), not Robolectric's stock Material You colors,
-        // so the goldens catch token changes.
-        OrbitTheme(darkTheme = dark, dynamicColor = false) {
-            Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                BoxWithConstraints(Modifier.fillMaxSize()) {
-                    val info = WindowAdaptiveInfo(windowSizeClassFor(maxWidth, maxHeight), Posture())
-                    CompositionLocalProvider(LocalWindowAdaptiveInfo provides info) {
-                        content()
-                    }
+        OrbitSurface(dark, pureBlack, content)
+    }
+}
+
+/**
+ * Like [snapshot], but captures the whole screen, windows included, for content that opens its own window
+ * (bottom sheets, dialogs) on top of [content].
+ */
+fun screenSnapshot(name: String, dark: Boolean = false, content: @Composable () -> Unit) {
+    runWithRoborazziComposeActivity(RoborazziComposeOptions.Builder().build(), { OrbitSurface(dark, pureBlack = false, content) }) { scenario, root ->
+        scenario.setRoborazziContent(root)
+        // Let the sheet's enter animation settle before the capture.
+        ShadowLooper.idleMainLooper(SETTLE_MS, TimeUnit.MILLISECONDS)
+        captureScreenRoboImage("src/test/screenshots/$name.png")
+    }
+}
+
+private const val SETTLE_MS = 2_000L
+
+@Composable
+private fun OrbitSurface(dark: Boolean, pureBlack: Boolean, content: @Composable () -> Unit) {
+    // Orbit's own palette (design/orbit.tokens.json), not Robolectric's stock Material You colors,
+    // so the goldens catch token changes.
+    OrbitTheme(darkTheme = dark, dynamicColor = false, pureBlack = pureBlack) {
+        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+            BoxWithConstraints(Modifier.fillMaxSize()) {
+                val info = WindowAdaptiveInfo(windowSizeClassFor(maxWidth, maxHeight), Posture())
+                CompositionLocalProvider(LocalWindowAdaptiveInfo provides info) {
+                    content()
                 }
             }
         }

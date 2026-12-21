@@ -8,7 +8,12 @@ and fast tests. Read README.md for the module map.
   one class per file: `<Name>State`, `<Name>Event`, `<Name>Presenter` (`@AssistedInject` class with a nested
   `@CircuitInject @AssistedFactory fun interface Factory`), `<Name>Ui` (`@CircuitInject` composable), and
   `<Name>Components` for helper composables. No central screen factory: Metro aggregates them.
-- Features depend on `:data:*:api` and other features' `:screen` modules only, never on impls.
+- Features depend on `:data:*:api` and other features' `:screen` modules only, never on impls;
+  `:screen` modules depend on `:core:*` only. `orbit.feature`/`orbit.screen` fail the build on a forbidden edge.
+- Compile speed: new code goes in a module of the right layer (or a new one); `:shared` holds only the
+  app root, nav host and DI wiring.
+  Android resource processing runs only in modules that have `res/` or `composeResources/`, so add those
+  folders only where a module really ships resources.
 - `:core:model` stays pure (no Compose/DI) and gets unit tests for logic.
 - Material 3 Expressive everywhere (`MaterialExpressiveTheme`, flexible app bars, LoadingIndicator, button
   groups). Expressive/experimental opt-ins are set project-wide in `orbit.compose`.

@@ -1,4 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="feed_empty_title">Nothing left to read</string>
+    <string name="feed_empty_message">Posts you hid and filtered subreddits and keywords stay out of this feed.</string>
+    <string name="feed_options">Feed options</string>
+    <string name="new_post">New post</string>
+    <string name="hide_read_posts">Hide read posts</string>
+    <string name="hide_posts_above">Hide posts above</string>
+    <string name="compact_posts">Compact posts</string>
+    <string name="large_posts">Large posts</string>
+    <string name="layout_for_subreddit">For r/%1$s</string>
+    <string name="layout_for_home">For Home</string>
+    <string name="filter_subreddit">Filter subreddit</string>
+    <string name="unfilter_subreddit">Unfilter subreddit</string>
+    <string name="filter_subreddit_summary">Leave r/%1$s out of r/all and r/popular</string>
+    <string name="filter_named_subreddit">Filter r/%1$s</string>
     <string name="feed_badge_album">Album</string>
     <string name="feed_youtube_video">YouTube video</string>
 </resources>

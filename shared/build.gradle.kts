@@ -1,30 +1,13 @@
-import org.jetbrains.kotlin.gradle.dsl.JvmTarget
-
 // Composition root: the Metro AppGraph (aggregates every module's @ContributesBinding/@CircuitInject
 // contributions), app-wide infrastructure, the root composable and the Circuit nav host.
+// Same Android/JVM targets, opt-ins and resource rules as every other module via orbit.compose.
 plugins {
-    alias(libs.plugins.kotlinMultiplatform)
-    alias(libs.plugins.androidMultiplatformLibrary)
-    alias(libs.plugins.composeMultiplatform)
-    alias(libs.plugins.composeCompiler)
-    alias(libs.plugins.metro)
+    id("orbit.compose")
+    id("dev.zacsweers.metro")
 }
 
 kotlin {
-    jvm()
-
-    android {
-        namespace = "com.jassycliq.orbit.shared"
-        compileSdk = libs.versions.android.compileSdk.get().toInt()
-        minSdk = libs.versions.android.minSdk.get().toInt()
-        compilerOptions { jvmTarget = JvmTarget.JVM_11 }
-        androidResources { enable = true }
-    }
-
     sourceSets {
-        all {
-            languageSettings.optIn("androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi")
-        }
         commonMain.dependencies {
             api(projects.data.platform)
             api(projects.data.auth.api)

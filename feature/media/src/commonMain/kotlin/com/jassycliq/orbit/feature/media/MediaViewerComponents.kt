@@ -1,5 +1,12 @@
 package com.jassycliq.orbit.feature.media
 
+import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
+import com.jassycliq.orbit.core.designsystem.resources.action_open_in_browser
+import com.jassycliq.orbit.core.designsystem.resources.action_share_link
+import com.jassycliq.orbit.feature.media.resources.Res
+import com.jassycliq.orbit.feature.media.resources.media_playback_speed
+import com.jassycliq.orbit.feature.media.resources.media_save_all
+import org.jetbrains.compose.resources.stringResource
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -24,13 +31,14 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Done
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Button
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.HorizontalDivider
@@ -60,6 +68,8 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.jassycliq.orbit.core.designsystem.components.ActionSheet
+import com.jassycliq.orbit.core.designsystem.components.SheetAction
 import coil3.compose.AsyncImage
 import coil3.compose.rememberAsyncImagePainter
 import com.jassycliq.orbit.core.designsystem.components.RemoteImage
@@ -67,7 +77,6 @@ import com.jassycliq.orbit.core.designsystem.theme.Dimens
 import com.jassycliq.orbit.core.model.MediaHost
 import com.jassycliq.orbit.data.media.MediaError
 import com.jassycliq.orbit.data.media.MediaFailure
-import com.jassycliq.orbit.feature.media.resources.Res
 import com.jassycliq.orbit.feature.media.resources.host_imgur
 import com.jassycliq.orbit.feature.media.resources.host_redgifs
 import com.jassycliq.orbit.feature.media.resources.host_streamable
@@ -84,7 +93,6 @@ import com.jassycliq.orbit.feature.media.resources.hosted_error_unreachable
 import com.jassycliq.orbit.feature.media.resources.hosted_open_in_browser
 import com.jassycliq.orbit.feature.media.resources.hosted_try_again
 import com.jassycliq.orbit.feature.media.resources.hosted_video_failed_title
-import org.jetbrains.compose.resources.stringResource
 import com.jassycliq.orbit.core.media.MediaIcons
 import com.jassycliq.orbit.core.media.PlaybackMemory
 import com.jassycliq.orbit.core.media.PlaybackSpeeds
@@ -330,31 +338,27 @@ private fun MediaMenu(
     onOpenInBrowser: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
-        DropdownMenuItem(text = { Text(saveLabel(item)) }, onClick = { onDismiss(); onSave() })
-        DropdownMenuItem(text = { Text("Share link") }, onClick = { onDismiss(); onShare() })
-        if (speed != null) {
-            HorizontalDivider()
-            Text(
-                "Playback speed",
-                Modifier.padding(horizontal = Dimens.space12, vertical = Dimens.space8),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary,
-            )
-            PlaybackSpeeds.forEach { option ->
-                DropdownMenuItem(
-                    text = { Text(speedLabel(option)) },
-                    trailingIcon = { if (option == speed) Icon(Icons.Filled.Check, "Current speed") },
-                    onClick = {
-                        onDismiss()
-                        onSpeedChange(option)
-                    },
-                )
+    if (!expanded) return
+    ActionSheet(
+        onDismiss = onDismiss,
+        actions = buildList {
+            add(SheetAction(saveLabel(item), Icons.Filled.Done, onClick = onSave))
+            add(SheetAction(stringResource(DsRes.string.action_share_link), Icons.Filled.Share, onClick = onShare))
+            speed?.let { current ->
+                PlaybackSpeeds.forEach { option ->
+                    add(
+                        SheetAction(
+                            label = speedLabel(option),
+                            icon = Icons.Filled.PlayArrow,
+                            supportingText = if (option == PlaybackSpeeds.first()) stringResource(Res.string.media_playback_speed) else null,
+                            selected = option == current,
+                        ) { onSpeedChange(option) },
+                    )
+                }
             }
-        }
-        HorizontalDivider()
-        DropdownMenuItem(text = { Text("Open in browser") }, onClick = { onDismiss(); onOpenInBrowser() })
-    }
+            add(SheetAction(stringResource(DsRes.string.action_open_in_browser), Icons.AutoMirrored.Filled.ExitToApp, onClick = onOpenInBrowser))
+        },
+    )
 }
 
 /** Apollo's failed-media card: "<host> error :(" / "Tap to open in browser". */
@@ -401,16 +405,20 @@ fun BoxScope.ViewerChrome(
             FilledTonalIconButton(onClick = { menuOpen = true }) {
                 if (isSaving) LoadingIndicator(Modifier.size(24.dp)) else Icon(Icons.Filled.MoreVert, "More")
             }
-            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                item?.let {
-                    DropdownMenuItem(text = { Text(saveLabel(it)) }, enabled = !isSaving, onClick = { menuOpen = false; onSave() })
-                    // Apollo's Save All Media for galleries.
-                    if (count > 1) {
-                        DropdownMenuItem(text = { Text("Save all $count") }, enabled = !isSaving, onClick = { menuOpen = false; onSaveAll() })
-                    }
-                    DropdownMenuItem(text = { Text("Share link") }, onClick = { menuOpen = false; onShare() })
-                    DropdownMenuItem(text = { Text("Open in browser") }, onClick = { menuOpen = false; uriHandler.openUri(it.url) })
-                }
+            if (menuOpen && item != null) {
+                ActionSheet(
+                    onDismiss = { menuOpen = false },
+                    actions = buildList {
+                        // Save rows leave while a save runs, so it can't start twice.
+                        if (!isSaving) {
+                            add(SheetAction(saveLabel(item), Icons.Filled.Done, onClick = onSave))
+                            // Apollo's Save All Media for galleries.
+                            if (count > 1) add(SheetAction(stringResource(Res.string.media_save_all, count), Icons.Filled.Done, onClick = onSaveAll))
+                        }
+                        add(SheetAction(stringResource(DsRes.string.action_share_link), Icons.Filled.Share, onClick = onShare))
+                        add(SheetAction(stringResource(DsRes.string.action_open_in_browser), Icons.AutoMirrored.Filled.ExitToApp) { uriHandler.openUri(item.url) })
+                    },
+                )
             }
         }
     }
