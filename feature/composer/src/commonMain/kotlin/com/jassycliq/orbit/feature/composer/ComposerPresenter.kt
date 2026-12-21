@@ -37,6 +37,7 @@ import com.jassycliq.orbit.feature.composer.resources.composer_reply_to
 import com.jassycliq.orbit.feature.composer.resources.composer_uploading_image
 import com.jassycliq.orbit.feature.composer.screen.ComposerScreen
 import com.slack.circuit.codegen.annotations.CircuitInject
+import com.slack.circuit.retained.rememberRetained
 import com.slack.circuit.runtime.Navigator
 import com.slack.circuit.runtime.presenter.Presenter
 import dev.zacsweers.metro.AppScope
@@ -82,12 +83,12 @@ class ComposerPresenter(
         val scope = scopes.rememberScope { error = it.userMessage() }
 
         // Image post: the picked bytes aren't saveable, but the uploaded link is.
-        var pickedImage by remember { mutableStateOf<PickedImage?>(null) }
+        var pickedImage by rememberRetained { mutableStateOf<PickedImage?>(null) }
         var imageUrl by rememberSaveable { mutableStateOf("") }
-        var imageError by remember { mutableStateOf<String?>(null) }
-        var imageJob by remember { mutableStateOf<Job?>(null) }
-        var photoUploading by remember { mutableStateOf(false) }
-        var uploadError by remember { mutableStateOf<String?>(null) }
+        var imageError by rememberRetained { mutableStateOf<String?>(null) }
+        var imageJob by remember { mutableStateOf<Job?>(null) } // presenter-state-ok: in flight, cancelled with the screen
+        var photoUploading by remember { mutableStateOf(false) } // presenter-state-ok: in flight, cancelled with the screen
+        var uploadError by rememberRetained { mutableStateOf<String?>(null) }
 
         val sr = PostSubmission.normalizeSubreddit(subreddit)
         val mention = if (body.selection.collapsed && !showPreview && !submitting) Mentions.find(body.text, body.selection.end) else null

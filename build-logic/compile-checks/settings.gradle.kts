@@ -25,3 +25,5 @@ include(":checks-coroutines")
 include(":checks-designsystem")
 // Permissions declared by the module that uses them, and only used through the framework (orbit.kmp.library).
 include(":checks-permissions")
+// Presenter state that a screen loses while it sits in the back stack (orbit.feature).
+include(":checks-presenters")

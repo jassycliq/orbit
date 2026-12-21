@@ -3,6 +3,7 @@ package com.jassycliq.orbit.core.coroutines
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Stable
+import com.slack.circuit.retained.rememberRetained
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineExceptionHandler
@@ -72,5 +73,33 @@ class PresenterScope internal constructor(
         }
     }
 
+    /**
+     * [LaunchedEffect] for work that should happen once per set of [keys] in the screen's life, such as loading
+     * its content or recording a visit. A screen leaves composition while it sits under another one (the media
+     * viewer, the composer, another tab), and a plain effect runs again when it comes back: the screen reloads,
+     * shows its loading state and loses its scroll position. This one remembers, in retained state, the keys it
+     * last finished with and skips the block when they haven't changed. A run that failed or was cut short isn't
+     * recorded, so it runs again on the way back. Put a refresh counter in [keys] to load again on purpose.
+     */
+    @Composable
+    fun LaunchedRetainedEffect(
+        vararg keys: Any?,
+        onError: (suspend (Throwable) -> Unit)? = null,
+        block: suspend CoroutineScope.() -> Unit,
+    ) {
+        val finished = rememberRetained { FinishedKeys() }
+        val current = keys.toList()
+        LaunchedEffect(*keys, onError = onError) {
+            if (finished.keys == current) return@LaunchedEffect
+            block()
+            finished.keys = current
+        }
+    }
+
     internal fun close() = cancel()
+}
+
+/** The keys a [PresenterScope.LaunchedRetainedEffect] last ran to the end with. */
+private class FinishedKeys {
+    var keys: List<Any?>? = null
 }
