@@ -24,10 +24,10 @@ class ApiKeysPresenterTest {
     @Test
     fun backingOutRightAfterSaveStillSaves() = runTest {
         val settings = SlowSettings()
-        val navigator = FakeNavigator(ApiKeysScreen)
+        val navigator = FakeNavigator(ApiKeysScreen())
         val scopes = PresenterScopes.forTest(OrbitDispatchers.single(StandardTestDispatcher(testScheduler)))
         val lemmy = ApiCredentials(source = SourceKind.Lemmy, lemmyInstance = "lemmy.world")
-        ApiKeysPresenter(navigator, settings, scopes, appScope = backgroundScope).test {
+        ApiKeysPresenter(ApiKeysScreen(), navigator, settings, scopes, appScope = backgroundScope).test {
             var state = awaitItem()
             while (state.draft != settings.credentials.value) state = awaitItem()
             state.eventSink(ApiKeysEvent.Edit(lemmy))

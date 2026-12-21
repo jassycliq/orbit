@@ -20,7 +20,6 @@
     <string name="settings_links_partial">On for %1$d of %2$d kinds of link. Tap to add the rest.</string>
     <string name="settings_links_on">On</string>
     <string name="settings_title">Settings</string>
-    <string name="section_services">Services</string>
     <string name="api_keys">API keys</string>
     <string name="api_keys_reddit_set">Reddit client ID set</string>
     <string name="api_keys_reddit_missing">Add your Reddit client ID to sign in</string>
@@ -96,6 +95,18 @@
     <string name="api_keys_user_agent_example">android:your.app.id:v1.0 (by /u/your_username)</string>
     <string name="api_keys_imgur">Imgur</string>
     <string name="api_keys_imgur_help">Optional. Used for Imgur albums and uploads. Single Imgur images and GIFs work without it.</string>
+    <string name="section_general">General</string>
+    <string name="settings_general_summary">Reddit links, hide bars on scroll, haptics</string>
+    <string name="settings_appearance_summary">Theme, wallpaper colors, comment colors, post size</string>
+    <string name="settings_posts_summary">Default feed, upvote on save, read posts, subscriptions</string>
+    <string name="settings_comments_summary">Jump button, new comments, auto-collapse</string>
+    <string name="settings_media_summary">Autoplay, GIF progress, YouTube, rotation lock</string>
+    <string name="settings_gestures_summary">Long swipe distance</string>
+    <string name="settings_filters_summary">NSFW and spoiler blur, filtered keywords and subreddits</string>
+    <string name="settings_search_hint">Search settings</string>
+    <string name="settings_search_clear">Clear search</string>
+    <string name="settings_search_empty">No settings match “%1$s”</string>
+    <string name="settings_search_empty_message">Try another word, like theme, swipe or blur.</string>
     <string name="settings_exclude_subscriptions">Exclude subscriptions from Popular and All</string>
     <string name="settings_exclude_subscriptions_summary">Find new communities instead of ones you already follow</string>
     <string name="default_feed">Default feed to load</string>

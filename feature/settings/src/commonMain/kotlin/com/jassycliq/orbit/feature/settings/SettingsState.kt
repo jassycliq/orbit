@@ -1,21 +1,18 @@
 package com.jassycliq.orbit.feature.settings
 
-import com.jassycliq.orbit.data.settings.AppearanceSettings
-import com.jassycliq.orbit.data.settings.CommentSettings
-import com.jassycliq.orbit.data.settings.FeedSettings
-import com.jassycliq.orbit.data.settings.DefaultFeed
 import com.slack.circuit.runtime.CircuitUiState
+import com.slack.circuit.runtime.screen.Screen
 
+/** The Settings tab: API keys, the category list and search across every setting. */
 data class SettingsState(
-    val appearance: AppearanceSettings,
-    val comments: CommentSettings,
-    val feed: FeedSettings,
     val redditKeyConfigured: Boolean,
-    /** Whether the platform has wallpaper (Material You) colors, so the switch is worth showing. */
-    val dynamicColorAvailable: Boolean = false,
-    /** "Default Reddit to Load", for the active source. */
-    val defaultFeed: DefaultFeed = DefaultFeed(),
-    /** Your favorites, offered as default feeds. */
-    val favorites: List<String> = emptyList(),
+    /**
+     * The page open in the detail pane beside the list on wide windows (an `inPane` screen), or null for the
+     * default one. Phones push pages instead and leave this null.
+     */
+    val selected: Screen? = null,
+    /** The search text; while it isn't blank the list shows the matching settings, live, instead of the categories. */
+    val query: String = "",
+    val values: SettingsValues = SettingsValues(),
     val eventSink: (SettingsEvent) -> Unit,
 ) : CircuitUiState

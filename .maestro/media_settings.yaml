@@ -1,4 +1,4 @@
-# The media options from Apollo: YouTube app handoff and Smart Rotation Lock show and toggle.
+# Settings › Media: the media options from Apollo: YouTube app handoff and Smart Rotation Lock show and toggle.
 appId: com.jassycliq.orbit
 name: Media settings
 tags:
@@ -10,6 +10,7 @@ tags:
     visible: "Settings"
     timeout: 60000
 - tapOn: "Settings"
+- tapOn: "Media"
 - scrollUntilVisible:
     element: "Smart rotation lock"
     direction: DOWN

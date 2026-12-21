@@ -8,5 +8,7 @@ data class ApiKeysState(
     val draft: ApiCredentials,
     val isDirty: Boolean,
     val savedMessage: String?,
+    /** Shown in the pane beside the category list, so there's no back button. */
+    val inPane: Boolean = false,
     val eventSink: (ApiKeysEvent) -> Unit,
 ) : CircuitUiState

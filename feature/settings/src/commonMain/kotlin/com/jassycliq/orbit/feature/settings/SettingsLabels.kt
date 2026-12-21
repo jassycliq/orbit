@@ -27,6 +27,21 @@ import com.jassycliq.orbit.feature.settings.resources.post_layout_large
 import com.jassycliq.orbit.feature.settings.resources.theme_dark
 import com.jassycliq.orbit.feature.settings.resources.theme_light
 import com.jassycliq.orbit.feature.settings.resources.theme_system
+import com.jassycliq.orbit.feature.settings.resources.section_appearance
+import com.jassycliq.orbit.feature.settings.resources.section_comments
+import com.jassycliq.orbit.feature.settings.resources.section_filters
+import com.jassycliq.orbit.feature.settings.resources.section_general
+import com.jassycliq.orbit.feature.settings.resources.section_gestures
+import com.jassycliq.orbit.feature.settings.resources.section_media
+import com.jassycliq.orbit.feature.settings.resources.section_posts
+import com.jassycliq.orbit.feature.settings.resources.settings_appearance_summary
+import com.jassycliq.orbit.feature.settings.resources.settings_comments_summary
+import com.jassycliq.orbit.feature.settings.resources.settings_filters_summary
+import com.jassycliq.orbit.feature.settings.resources.settings_general_summary
+import com.jassycliq.orbit.feature.settings.resources.settings_gestures_summary
+import com.jassycliq.orbit.feature.settings.resources.settings_media_summary
+import com.jassycliq.orbit.feature.settings.resources.settings_posts_summary
+import com.jassycliq.orbit.feature.settings.screen.SettingsCategory
 import org.jetbrains.compose.resources.stringResource
 
 // Display names for the setting enums. The enums live in :core:model and :data:settings:api, which
@@ -89,5 +104,32 @@ fun CommentsTheme.label(): String = stringResource(
     when (this) {
         CommentsTheme.Spectrum -> Res.string.comments_theme_spectrum
         CommentsTheme.Ocean -> Res.string.comments_theme_ocean
+    },
+)
+
+@Composable
+fun SettingsCategory.title(): String = stringResource(
+    when (this) {
+        SettingsCategory.General -> Res.string.section_general
+        SettingsCategory.Appearance -> Res.string.section_appearance
+        SettingsCategory.Posts -> Res.string.section_posts
+        SettingsCategory.Comments -> Res.string.section_comments
+        SettingsCategory.Media -> Res.string.section_media
+        SettingsCategory.Gestures -> Res.string.section_gestures
+        SettingsCategory.Filters -> Res.string.section_filters
+    },
+)
+
+/** What's on the category's page, as its row in the list says it. */
+@Composable
+fun SettingsCategory.summary(): String = stringResource(
+    when (this) {
+        SettingsCategory.General -> Res.string.settings_general_summary
+        SettingsCategory.Appearance -> Res.string.settings_appearance_summary
+        SettingsCategory.Posts -> Res.string.settings_posts_summary
+        SettingsCategory.Comments -> Res.string.settings_comments_summary
+        SettingsCategory.Media -> Res.string.settings_media_summary
+        SettingsCategory.Gestures -> Res.string.settings_gestures_summary
+        SettingsCategory.Filters -> Res.string.settings_filters_summary
     },
 )
