@@ -15,8 +15,11 @@ and fast tests. Read README.md for the module map.
   `:screen` modules depend on `:core:*` only. Only `:shared` (the app root) may depend on feature or data impls,
   so no catch-all modules (tests go in the module they cover). `ModuleGraph` in build-logic, applied to every
   project, fails the build on a forbidden edge.
-- Compile speed: new code goes in a module of the right layer (or a new one); `:shared` holds only the
-  app root, nav host and DI wiring.
+- Compile speed: new code goes in a module of the right layer (or a new one). `:shared` is the only module
+  that sees everything and holds only `AppGraph`: bind things where they live (`@ContributesBinding`,
+  `@ContributesTo` binding containers, `@CircuitInject`), never in the graph. `orbit.app-root` adds every
+  `:feature:*`/`:data:*` module except `:api`/`:screen` ones, and Metro's hidden-dependency check runs with
+  each compile. App-level UI (theme, nav host) lives in `:feature:app`.
   Android resource processing runs only in modules that have `res/` or `composeResources/`, so add those
   folders only where a module really ships resources.
 - No hard-coded user-facing text: it goes in the module's `src/commonMain/composeResources/values/strings.xml`

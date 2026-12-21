@@ -15,7 +15,7 @@ class MainActivity : ComponentActivity() {
         val graph = (application as OrbitApplication).graph
         setContent {
             CompositionLocalProvider(LocalUriHandler provides ExternalUriHandler(this)) {
-                OrbitApp(graph)
+                graph.app()
             }
         }
     }

@@ -1,13 +1,17 @@
-// Platform infrastructure the composition root uses to build app-wide singletons: the DataStore file
-// location, the Ktor engine, and the PlatformContext handle. No DI here.
+// Platform infrastructure: the DataStore file location, the Ktor engine, the PlatformContext handle and
+// the secret cipher, plus InfraBindings, which contributes the app-wide singletons built from them to
+// AppScope (plain Metro, no Circuit).
 plugins {
     id("orbit.kmp.library")
+    id("dev.zacsweers.metro")
 }
 
 kotlin {
     sourceSets.commonMain.dependencies {
         api(libs.datastore.preferencesCore)
         api(libs.ktor.clientCore)
+        implementation(libs.kotlinx.coroutinesCore)
+        implementation(libs.kotlinx.serializationJson)
     }
     sourceSets.androidMain.dependencies {
         implementation(libs.ktor.clientOkhttp)

@@ -1,0 +1,19 @@
+// The app's root UI: OrbitApp (theme, window info, app-wide locals) around the Circuit nav host, and the
+// Circuit instance built from every feature's contributed factories. Platform entry points reach it through
+// the app graph in :shared; nothing else depends on it.
+plugins {
+    id("orbit.feature")
+}
+
+kotlin {
+    sourceSets.commonMain.dependencies {
+        implementation(project(":core:media"))
+        implementation(project(":data:settings:api"))
+        implementation(project(":feature:home:screen"))
+        implementation(project(":feature:media:screen"))
+        implementation(libs.circuitx.gestureNavigation)
+        implementation(libs.coil.compose)
+        // Coil finds its network fetcher through a service loader, so it only has to be on the classpath.
+        implementation(libs.coil.networkKtor)
+    }
+}
