@@ -20,6 +20,10 @@ kotlin {
         // Keyboard list cursors (KeyboardList.kt) take commands from the shared shortcut plumbing.
         api(project(":core:keyboard"))
     }
+    // SystemBarIcons re-runs the activity's enableEdgeToEdge with Orbit's theme instead of the system's.
+    sourceSets.androidMain.dependencies {
+        implementation(libs.androidx.activity)
+    }
 }
 
 // Shared action labels (Upvote, Save, Open in browser…) are used by every feature's sheets.
