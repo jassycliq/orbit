@@ -21,12 +21,22 @@ kotlin {
         compilerOptions {
             jvmTarget = JvmTarget.JVM_11
         }
+        // Android resource processing (manifest merge, resource compile/link, R class) runs before every
+        // compileAndroidMain, so only modules that ship resources turn it on. Compose resources are packaged
+        // as Android assets and need it too. Adding a res/ or composeResources/ folder switches it on.
         androidResources {
-            enable = true
+            enable = hasAndroidResources()
         }
     }
 
     sourceSets.commonTest.dependencies {
         implementation(libs.findLibrary("kotlin-test").get())
     }
+}
+
+/** True when this module has Android res/ or Compose Multiplatform composeResources/ in any source set. */
+fun hasAndroidResources(): Boolean {
+    val sourceSets = layout.projectDirectory.dir("src").asFile.listFiles().orEmpty().filter { it.isDirectory }
+    return sourceSets.any { it.resolve("composeResources").isDirectory } ||
+        layout.projectDirectory.dir("src/androidMain/res").asFile.isDirectory
 }
