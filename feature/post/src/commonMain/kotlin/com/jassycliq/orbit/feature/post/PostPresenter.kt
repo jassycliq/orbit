@@ -53,17 +53,16 @@ import com.slack.circuit.runtime.Navigator
 import com.slack.circuit.runtime.presenter.Presenter
 import com.slack.circuit.runtime.rememberAnsweringNavigator
 import dev.zacsweers.metro.AppScope
-import dev.zacsweers.metro.Assisted
-import dev.zacsweers.metro.AssistedFactory
-import dev.zacsweers.metro.AssistedInject
+import dev.zacsweers.metro.Inject
 import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
 import org.jetbrains.compose.resources.getString
 
-@AssistedInject
+@CircuitInject(PostScreen::class, AppScope::class)
+@Inject
 class PostPresenter(
-    @Assisted private val screen: PostScreen,
-    @Assisted private val navigator: Navigator,
+    private val screen: PostScreen,
+    private val navigator: Navigator,
     private val source: ContentRepository,
     private val auth: AuthRepository,
     private val settings: SettingsRepository,
@@ -72,13 +71,6 @@ class PostPresenter(
     private val savedCategories: SavedCategoryRepository,
     private val scopes: PresenterScopes,
 ) : Presenter<PostState> {
-
-    @CircuitInject(PostScreen::class, AppScope::class)
-    @AssistedFactory
-    fun interface Factory {
-        fun create(screen: PostScreen, navigator: Navigator): PostPresenter
-    }
-
     @OptIn(ExperimentalTime::class)
     @Composable
     override fun present(): PostState {
