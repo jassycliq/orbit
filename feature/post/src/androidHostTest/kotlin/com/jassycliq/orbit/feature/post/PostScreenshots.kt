@@ -37,11 +37,11 @@ class PostScreenshots : ScreenshotTest() {
     )
 
     @Test
-    fun comments() = snapshot("post_comments") { PostUi(post()) }
+    fun comments() = snapshot("post_comments", content = { PostUi(post()) })
 
     @Test
-    fun commentsDark() = snapshot("post_comments_dark", dark = true) { PostUi(post()) }
+    fun commentsDark() = snapshot("post_comments_dark", dark = true, content = { PostUi(post()) })
 
     @Test
-    fun collapsedThread() = snapshot("post_comments_collapsed") { PostUi(post(collapsed = setOf("c1"))) }
+    fun collapsedThread() = snapshot("post_comments_collapsed", content = { PostUi(post(collapsed = setOf("c1"))) })
 }
