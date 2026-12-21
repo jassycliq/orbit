@@ -26,4 +26,4 @@ and fast tests. Read README.md for the module map.
 ## Verify
 `./gradlew jvmTest :androidApp:assembleDebug :desktopApp:compileKotlin :screenshot-tests:verifyRoborazziDebug`
 (same as CI). A UI change that's intended: `:screenshot-tests:recordRoborazziDebug` and commit the PNGs; new screens
-get a screenshot test. User-visible flows get a Maestro flow in `.maestro/` (CI runs them on an emulator).
+get a screenshot test. User-visible flows get a Maestro flow in `.maestro/` (CI runs them in apksim; see README).

@@ -1,5 +1,7 @@
 package com.jassycliq.orbit.feature.settings
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -66,6 +68,9 @@ fun ApiKeysUi(state: ApiKeysState, modifier: Modifier = Modifier) {
                     onClick = { state.eventSink(ApiKeysEvent.Save) },
                     icon = { Icon(Icons.Filled.Check, null) },
                     text = { Text("Save") },
+                    // The extended FAB's label doesn't reach the accessibility tree (TalkBack and UI tests
+                    // saw an unnamed button), so name the button itself.
+                    modifier = Modifier.semantics { contentDescription = "Save" },
                 )
             }
         },

@@ -51,13 +51,17 @@ CI builds the debug APK on every push; grab it from the workflow run's artifacts
 ```bash
 ./gradlew :screenshot-tests:verifyRoborazziDebug   # screenshot tests: fail if a screen changed
 ./gradlew :screenshot-tests:recordRoborazziDebug   # accept a UI change: rewrite the goldens, then commit them
-maestro test .maestro                              # e2e flows on a running emulator/phone with the debug APK
-maestro test .maestro --exclude-tags=network       # what CI runs (reddit.com blocks most CI IPs)
+maestro test .maestro                              # e2e flows on an emulator/phone with the debug APK installed
+maestro-runner --start-droidsim --app-file androidApp/build/outputs/apk/debug/androidApp-debug.apk \
+  test .maestro --exclude-tags network             # what CI runs: same flows in apksim, no emulator (see below)
 ANDROID_CLI_APKSIM=1 android apksim -- androidApp/build/outputs/apk/debug/androidApp-debug.apk --headless --fresh --timeout 20
                                                    # launch smoke test in apksim (no emulator); exit 124 = no crash
 ```
 
 Screenshot tests build a screen's `<Name>Ui` from a hand-made State (see `Fixtures.kt`), so add one per new
 screen or notable state. On a failed run, CI uploads `screenshot-diffs` with the `_compare.png` side-by-sides.
-CI's `e2e` job installs the APK on an API 35 emulator and runs the Maestro flows; results land in
-`maestro-results`.
+CI's `e2e` job runs the Maestro flows in apksim (droidsim, the in-process simulator in Google's `android` CLI, run
+with `ANDROID_CLI_APKSIM=1`): about 10 seconds, no emulator or KVM. Stock Maestro can't drive apksim yet, so it
+uses the unofficial [maestro-runner-droidsim](https://github.com/tajchert/maestro-runner-droidsim), built from the
+commit pinned in `ci.yml` (`go build`, Go 1.26). Flows tagged `network` (reddit.com) are skipped there. Results
+land in `maestro-results`.

@@ -12,6 +12,13 @@ tags:
 - tapOn: "Settings"
 - tapOn: "Compact"
 - tapOn: "Light"
+# Wait until both choices show as selected (they're read back from storage) before killing the app.
+- assertVisible:
+    checked: true
+    containsChild: "Compact"
+- assertVisible:
+    checked: true
+    containsChild: "Light"
 - stopApp
 - launchApp
 - extendedWaitUntil:

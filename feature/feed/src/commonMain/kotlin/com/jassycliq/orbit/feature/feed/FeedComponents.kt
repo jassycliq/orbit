@@ -1,5 +1,7 @@
 package com.jassycliq.orbit.feature.feed
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -215,6 +217,9 @@ fun FeedListPane(state: FeedState, listState: LazyListState, twoPane: Boolean, m
                     onClick = { state.eventSink(FeedEvent.HideRead) },
                     icon = { Icon(Icons.Filled.Check, contentDescription = null) },
                     text = { Text("Hide read") },
+                    // The extended FAB's label doesn't reach the accessibility tree (TalkBack and UI tests
+                    // saw an unnamed button), so name the button itself.
+                    modifier = Modifier.semantics { contentDescription = "Hide read" },
                 )
             }
         },
