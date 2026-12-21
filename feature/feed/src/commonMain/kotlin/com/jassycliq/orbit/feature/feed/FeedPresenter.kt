@@ -19,8 +19,10 @@ import com.jassycliq.orbit.core.model.FeedFilters
 import com.jassycliq.orbit.core.model.FeedSort
 import com.jassycliq.orbit.core.model.Post
 import com.jassycliq.orbit.core.model.ReadMarking
+import com.jassycliq.orbit.core.model.SourceRequirement
 import com.jassycliq.orbit.core.model.TimeRange
 import com.jassycliq.orbit.core.model.missingApiKeyService
+import com.jassycliq.orbit.core.model.missingSourceRequirement
 import com.jassycliq.orbit.data.auth.AuthRepository
 import com.jassycliq.orbit.data.settings.AppearanceSettings
 import com.jassycliq.orbit.data.settings.FeedSettings
@@ -104,6 +106,7 @@ class FeedPresenter(
         var appending by remember { mutableStateOf(false) }
         var error by remember { mutableStateOf<String?>(null) }
         var missingKeyFor by remember { mutableStateOf<String?>(null) }
+        var missingRequirement by remember { mutableStateOf(SourceRequirement.ClientId) }
         var message by remember { mutableStateOf<String?>(null) }
         val scope = scopes.rememberScope { message = it.userMessage() }
         var selected by rememberSaveable { mutableStateOf<String?>(null) }
@@ -146,6 +149,7 @@ class FeedPresenter(
             credentials,
             onError = {
                 missingKeyFor = it.missingApiKeyService()
+                missingRequirement = it.missingSourceRequirement() ?: SourceRequirement.ClientId
                 error = it.userMessage(Res.string.feed_load_failed)
                 loading = false
                 refreshing = false
@@ -237,6 +241,7 @@ class FeedPresenter(
             endReached = endReached,
             error = error,
             missingKeyFor = missingKeyFor,
+            missingRequirement = missingRequirement,
             appearance = appearance,
             layout = feedSettings.layoutFor(feedKey, appearance.postLayout),
             feedSettings = feedSettings,

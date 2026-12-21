@@ -508,7 +508,7 @@ private fun PostHeaderMenu(post: Post, isMine: Boolean, allCollapsed: Boolean, o
             )
             add(SheetAction(stringResource(DsRes.string.action_crosspost), Icons.Filled.Share) { onEvent(PostEvent.Crosspost) })
             add(SheetAction(stringResource(DsRes.string.action_go_to_subreddit, post.subreddit), Icons.AutoMirrored.Filled.ArrowForward) { onEvent(PostEvent.OpenSubreddit(post.subreddit)) })
-            add(SheetAction(stringResource(DsRes.string.action_open_in_browser), Icons.AutoMirrored.Filled.ExitToApp) { uriHandler.openUri("https://www.reddit.com${post.permalink}") })
+            add(SheetAction(stringResource(DsRes.string.action_open_in_browser), Icons.AutoMirrored.Filled.ExitToApp) { uriHandler.openUri(post.webUrl) })
         }
     }
 }

@@ -11,18 +11,26 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import com.jassycliq.orbit.core.designsystem.components.label
 import com.jassycliq.orbit.core.designsystem.components.OrbitCard
 import com.jassycliq.orbit.core.designsystem.components.OrbitCardTone
+import com.jassycliq.orbit.core.designsystem.components.OrbitChoiceGroup
 import com.jassycliq.orbit.core.designsystem.components.OrbitTextField
 import com.jassycliq.orbit.core.designsystem.theme.Dimens
 import com.jassycliq.orbit.core.model.ApiCredentials
+import com.jassycliq.orbit.core.model.SourceKind
 import com.jassycliq.orbit.feature.settings.resources.Res
 import com.jassycliq.orbit.feature.settings.resources.api_keys_client_id
 import com.jassycliq.orbit.feature.settings.resources.api_keys_imgur
 import com.jassycliq.orbit.feature.settings.resources.api_keys_imgur_help
+import com.jassycliq.orbit.feature.settings.resources.api_keys_lemmy_help
+import com.jassycliq.orbit.feature.settings.resources.api_keys_lemmy_instance
+import com.jassycliq.orbit.feature.settings.resources.api_keys_lemmy_instance_example
 import com.jassycliq.orbit.feature.settings.resources.api_keys_reddit
 import com.jassycliq.orbit.feature.settings.resources.api_keys_reddit_help
 import com.jassycliq.orbit.feature.settings.resources.api_keys_redirect_uri
+import com.jassycliq.orbit.feature.settings.resources.api_keys_source
+import com.jassycliq.orbit.feature.settings.resources.api_keys_source_help
 import com.jassycliq.orbit.feature.settings.resources.api_keys_user_agent
 import com.jassycliq.orbit.feature.settings.resources.api_keys_user_agent_example
 import org.jetbrains.compose.resources.stringResource
@@ -30,6 +38,31 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 fun ApiKeysForm(draft: ApiCredentials, modifier: Modifier = Modifier, onChange: (ApiCredentials) -> Unit) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(Dimens.space16)) {
+        ServiceCard(
+            title = stringResource(Res.string.api_keys_source),
+            help = stringResource(Res.string.api_keys_source_help),
+        ) {
+            OrbitChoiceGroup(
+                options = SourceKind.entries,
+                selected = draft.source,
+                label = { it.label() },
+                modifier = Modifier.fillMaxWidth(),
+                onSelect = { onChange(draft.copy(source = it)) },
+            )
+            if (draft.source == SourceKind.Lemmy) {
+                KeyField(
+                    label = stringResource(Res.string.api_keys_lemmy_instance),
+                    value = draft.lemmyInstance,
+                    placeholder = stringResource(Res.string.api_keys_lemmy_instance_example),
+                    keyboardType = KeyboardType.Uri,
+                ) { onChange(draft.copy(lemmyInstance = it)) }
+                Text(
+                    stringResource(Res.string.api_keys_lemmy_help),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
         ServiceCard(
             title = stringResource(Res.string.api_keys_reddit),
             help = stringResource(Res.string.api_keys_reddit_help),

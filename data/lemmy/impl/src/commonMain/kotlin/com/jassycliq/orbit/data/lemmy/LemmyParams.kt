@@ -1,0 +1,112 @@
+package com.jassycliq.orbit.data.lemmy
+
+import com.jassycliq.orbit.core.model.CommentSort
+import com.jassycliq.orbit.core.model.ContentRef
+import com.jassycliq.orbit.core.model.FeedSort
+import com.jassycliq.orbit.core.model.InboxBox
+import com.jassycliq.orbit.core.model.ProfileSection
+import com.jassycliq.orbit.core.model.ProfileSort
+import com.jassycliq.orbit.core.model.SignInMethod
+import com.jassycliq.orbit.core.model.SourceCapabilities
+import com.jassycliq.orbit.core.model.SourceFeature
+import com.jassycliq.orbit.core.model.TimeRange
+
+/** What Orbit can do on Lemmy (API v3): no friends, user follows, flair, crossposts, share links or karma. */
+internal val LemmyCapabilities = SourceCapabilities(
+    features = SourceFeature.entries.toSet() - setOf(
+        SourceFeature.Friends,
+        SourceFeature.FollowUsers,
+        SourceFeature.PostFlair,
+        SourceFeature.Crosspost,
+        SourceFeature.ShareLinks,
+        SourceFeature.Karma,
+    ),
+    feedSorts = FeedSort.entries,
+    commentSorts = listOf(CommentSort.Confidence, CommentSort.Top, CommentSort.New, CommentSort.Controversial, CommentSort.Old),
+    profileSorts = ProfileSort.entries,
+    timeRanges = TimeRange.entries,
+    profileSections = listOf(
+        ProfileSection.Overview,
+        ProfileSection.Posts,
+        ProfileSection.Comments,
+        ProfileSection.Saved,
+        ProfileSection.Upvoted,
+        ProfileSection.RecentlyRead,
+    ),
+    inboxBoxes = listOf(InboxBox.All, InboxBox.Unread, InboxBox.Messages, InboxBox.CommentReplies, InboxBox.Mentions, InboxBox.Sent),
+    signIn = SignInMethod.Password,
+)
+
+/** Lemmy's `SortType` for a feed or profile sort; Top folds the time range into the name (`TopWeek`). */
+internal fun sortType(sort: FeedSort, time: TimeRange?): String = when (sort) {
+    FeedSort.Best -> "Scaled"
+    FeedSort.Hot -> "Hot"
+    FeedSort.New -> "New"
+    FeedSort.Rising -> "Active"
+    FeedSort.Controversial -> "Controversial"
+    FeedSort.Top -> topSort(time)
+}
+
+internal fun sortType(sort: ProfileSort, time: TimeRange?): String = when (sort) {
+    ProfileSort.New -> "New"
+    ProfileSort.Hot -> "Hot"
+    ProfileSort.Top -> topSort(time)
+    ProfileSort.Controversial -> "Controversial"
+}
+
+private fun topSort(time: TimeRange?): String = when (time ?: TimeRange.Day) {
+    TimeRange.Hour -> "TopHour"
+    TimeRange.Day -> "TopDay"
+    TimeRange.Week -> "TopWeek"
+    TimeRange.Month -> "TopMonth"
+    TimeRange.Year -> "TopYear"
+    TimeRange.All -> "TopAll"
+}
+
+/** Lemmy's `CommentSortType`. Q&A isn't offered, so it reads as Hot. */
+internal val CommentSort.lemmyValue: String
+    get() = when (this) {
+        CommentSort.Confidence, CommentSort.QA -> "Hot"
+        CommentSort.Top -> "Top"
+        CommentSort.New -> "New"
+        CommentSort.Controversial -> "Controversial"
+        CommentSort.Old -> "Old"
+    }
+
+/**
+ * Lemmy ids are numbers. Inbox rows carry extra ids after a `~` (the reply, mention or conversation partner
+ * Lemmy needs to mark them read or answer them), so the item's own id is what comes before it.
+ */
+internal val ContentRef.lemmyId: Long
+    get() = id.substringBefore(InboxIds.SEPARATOR).toLongOrNull() ?: throw IllegalArgumentException("Not a Lemmy id: $id")
+
+/** How inbox rows pack the second id Lemmy needs into [ContentRef.id]: `<comment>~r<reply>` and so on. */
+internal object InboxIds {
+    const val SEPARATOR = '~'
+    private const val REPLY = 'r'
+    private const val MENTION = 'm'
+    private const val PARTNER = 'p'
+
+    fun reply(commentId: Long, replyId: Long) = "$commentId$SEPARATOR$REPLY$replyId"
+    fun mention(commentId: Long, mentionId: Long) = "$commentId$SEPARATOR$MENTION$mentionId"
+    fun message(messageId: Long, partnerId: Long) = "$messageId$SEPARATOR$PARTNER$partnerId"
+
+    fun replyId(id: String): Long? = extra(id, REPLY)
+    fun mentionId(id: String): Long? = extra(id, MENTION)
+    fun partnerId(id: String): Long? = extra(id, PARTNER)
+
+    private fun extra(id: String, kind: Char): Long? =
+        id.substringAfter(SEPARATOR, "").takeIf { it.firstOrNull() == kind }?.drop(1)?.toLongOrNull()
+}
+
+/**
+ * Page cursors for Lemmy listings. Post lists hand back an opaque `next_page` cursor; everything else pages by
+ * number, which Orbit passes around as the next page's number.
+ */
+internal object LemmyPaging {
+    const val LIMIT = 25
+
+    fun pageOf(after: String?): Int = after?.toIntOrNull()?.coerceAtLeast(1) ?: 1
+
+    fun nextPage(page: Int, returned: Int, limit: Int = LIMIT): String? = if (returned >= limit) (page + 1).toString() else null
+}

@@ -119,6 +119,7 @@ import com.jassycliq.orbit.core.model.compactCount
 import com.jassycliq.orbit.core.model.peekImageUrl
 import com.jassycliq.orbit.core.model.previewImageUrl
 import com.jassycliq.orbit.core.model.relativeAge
+import com.jassycliq.orbit.core.model.webUrlOf
 import com.jassycliq.orbit.core.navigation.PostMediaKey
 import com.jassycliq.orbit.core.navigation.PostTitleKey
 import com.jassycliq.orbit.core.navigation.UserNameKey
@@ -501,7 +502,7 @@ private fun ItemMenu(item: ProfileItem, onEvent: (ProfileEvent) -> Unit) {
                 add(SheetAction(if (item.isHidden) stringResource(DsRes.string.action_unhide) else stringResource(DsRes.string.action_hide), Icons.Filled.Close) { onEvent(ProfileEvent.ToggleHidden(item)) })
             }
             add(SheetAction(stringResource(DsRes.string.action_go_to_subreddit, subreddit), Icons.AutoMirrored.Filled.ArrowForward) { onEvent(ProfileEvent.OpenSubreddit(subreddit)) })
-            add(SheetAction(stringResource(DsRes.string.action_open_in_browser), Icons.AutoMirrored.Filled.ExitToApp) { uriHandler.openUri("https://www.reddit.com$permalink") })
+            add(SheetAction(stringResource(DsRes.string.action_open_in_browser), Icons.AutoMirrored.Filled.ExitToApp) { uriHandler.openUri(webUrlOf(permalink)) })
         }
     }
 }

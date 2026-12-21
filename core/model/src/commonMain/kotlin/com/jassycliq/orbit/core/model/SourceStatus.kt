@@ -6,7 +6,7 @@ package com.jassycliq.orbit.core.model
  */
 data class SourceStatus(val kind: SourceKind, val setup: SourceSetup)
 
-/** The data sources Orbit knows. Only [Reddit] has an implementation so far. */
+/** The data sources Orbit knows. The user picks one in Settings › API keys. */
 enum class SourceKind { Reddit, Lemmy }
 
 sealed interface SourceSetup {
