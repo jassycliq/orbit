@@ -13,7 +13,7 @@ import com.jassycliq.orbit.feature.feed.resources.feed_search_empty_message
 import com.jassycliq.orbit.feature.feed.resources.feed_search_empty_title
 import com.jassycliq.orbit.feature.feed.resources.feed_search_hint
 import com.jassycliq.orbit.feature.feed.resources.feed_search_hint_in
-import com.jassycliq.orbit.core.designsystem.resources.action_search
+import com.jassycliq.orbit.feature.feed.resources.feed_search_open
 import com.jassycliq.orbit.core.designsystem.resources.action_close
 import androidx.compose.material.icons.filled.Face
 import androidx.compose.material.icons.filled.MoreVert
@@ -329,7 +329,7 @@ fun FeedListPane(state: FeedState, listState: LazyListState, twoPane: Boolean, m
                 if (state.search == null && state.capabilities.canSearchPosts) {
                     OrbitIconButton(
                         onClick = { state.eventSink(FeedEvent.OpenSearch) },
-                        content = { Icon(Icons.Filled.Search, stringResource(DsRes.string.action_search)) },
+                        content = { Icon(Icons.Filled.Search, stringResource(Res.string.feed_search_open)) },
                     )
                 }
                 val search = state.search

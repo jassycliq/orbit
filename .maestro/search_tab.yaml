@@ -8,9 +8,10 @@ tags:
 - launchApp:
     clearState: true
 - extendedWaitUntil:
-    visible: "Search"
+    visible: "Posts"
     timeout: 60000
 - tapOn: "Search"
+- assertVisible: "Search posts, subreddits and users"
 - tapOn: "Search posts, subreddits and users"
 - inputText: "kotlin"
 - assertVisible: "Posts with .kotlin."

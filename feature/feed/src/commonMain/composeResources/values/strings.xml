@@ -36,6 +36,7 @@
     <string name="feed_title_all">All</string>
     <string name="feed_title_popular">Popular</string>
     <string name="feed_title_search">Search results</string>
+    <string name="feed_search_open">Search this feed</string>
     <string name="feed_search_hint">Search posts</string>
     <string name="feed_search_hint_in">Search %1$s</string>
     <string name="feed_search_empty_title">No posts found</string>
