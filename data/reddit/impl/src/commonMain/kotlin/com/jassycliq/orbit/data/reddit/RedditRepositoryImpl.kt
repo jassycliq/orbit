@@ -5,9 +5,12 @@ import com.jassycliq.orbit.core.model.ApiCredentials
 import com.jassycliq.orbit.core.model.CommentNode
 import com.jassycliq.orbit.core.model.CommentSort
 import com.jassycliq.orbit.core.model.CommentTree
+import com.jassycliq.orbit.core.model.CommunityInfo
+import com.jassycliq.orbit.core.model.CommunityRule
 import com.jassycliq.orbit.core.model.ContentRef
 import com.jassycliq.orbit.core.model.FeedSort
 import com.jassycliq.orbit.core.model.Friend
+import com.jassycliq.orbit.core.model.Multireddit
 import com.jassycliq.orbit.core.model.Page
 import com.jassycliq.orbit.core.model.Post
 import com.jassycliq.orbit.core.model.PostKind
@@ -117,6 +120,11 @@ internal class RedditRepositoryImpl(
         api.post(if (saved) "/api/save" else "/api/unsave", mapOf("id" to target.fullname))
     }
 
+    // Reddit's "other" reason is free text, capped at 100 characters.
+    override suspend fun report(target: ContentRef, reason: String) {
+        api.post("/api/report", mapOf("api_type" to "json", "thing_id" to target.fullname, "reason" to reason.take(REPORT_REASON_MAX)))
+    }
+
     override suspend fun setHidden(target: ContentRef.Post, hidden: Boolean) {
         api.post(if (hidden) "/api/hide" else "/api/unhide", mapOf("id" to target.fullname))
     }
@@ -173,6 +181,40 @@ internal class RedditRepositoryImpl(
         } while (after != null && all.size < MAX_SUBSCRIPTIONS)
         return all.sortedBy { it.name.lowercase() }
     }
+
+    override suspend fun community(name: String): CommunityInfo = RedditCommunityJson.about(api.get("/r/$name/about"))
+
+    override suspend fun communityRules(name: String): List<CommunityRule> = RedditCommunityJson.rules(api.get("/r/$name/about/rules"))
+
+    override suspend fun communityModerators(name: String): List<String> =
+        RedditCommunityJson.moderators(api.get("/r/$name/about/moderators"))
+
+    override suspend fun setSubscribed(name: String, subscribed: Boolean) {
+        val form = buildMap {
+            put("action", if (subscribed) "sub" else "unsub")
+            put("sr_name", name)
+            if (subscribed) put("skip_initial_defaults", "true")
+        }
+        api.post("/api/subscribe", form)
+    }
+
+    override suspend fun multireddits(): List<Multireddit> {
+        if (!api.isSignedIn()) return emptyList()
+        return RedditCommunityJson.multireddits(api.get("/api/multi/mine"))
+    }
+
+    override suspend fun addToMultireddit(multireddit: Multireddit, community: String): Multireddit {
+        val model = buildJsonObject { put("name", community) }.toString()
+        api.sendForm(HttpMethod.Put, "/api/multi${multiPath(multireddit)}/r/$community", mapOf("model" to model))
+        return multireddit.copy(communities = (multireddit.communities + community).distinctBy { it.lowercase() })
+    }
+
+    override suspend fun deleteMultireddit(multireddit: Multireddit) {
+        api.sendForm(HttpMethod.Delete, "/api/multi${multiPath(multireddit)}")
+    }
+
+    /** `/user/me/m/tech/` → `/user/me/m/tech`, as `/api/multi/{multipath}` wants it. */
+    private fun multiPath(multireddit: Multireddit): String = "/" + multireddit.path.trim('/')
 
     override suspend fun reply(parent: ContentRef, markdown: String): CommentNode.Comment {
         val root = api.post("/api/comment", mapOf("api_type" to "json", "thing_id" to parent.fullname, "text" to markdown))
@@ -271,6 +313,7 @@ internal class RedditRepositoryImpl(
         const val MAX_SUBSCRIPTIONS = 1_000
         const val INFO_BATCH = 100
         const val HIDE_BATCH = 50
+        const val REPORT_REASON_MAX = 100
     }
 }
 

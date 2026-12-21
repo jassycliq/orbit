@@ -1,6 +1,8 @@
 package com.jassycliq.orbit.feature.feed
 
+import com.jassycliq.orbit.core.model.CommunityInfo
 import com.jassycliq.orbit.core.model.FeedSort
+import com.jassycliq.orbit.core.model.Multireddit
 import com.jassycliq.orbit.core.model.Post
 import com.jassycliq.orbit.core.model.SourceCapabilities
 import com.jassycliq.orbit.core.model.SourceRequirement
@@ -50,6 +52,20 @@ data class FeedState(
     val categoryPicker: String?,
     val categories: List<String>,
     val categoryOf: Map<String, String>,
+    /** The single community's about page (header, Subscribe), once loaded; null on Home/Popular/All/multis. */
+    val community: CommunityInfo? = null,
+    val isFavorite: Boolean = false,
+    /** Subscribe/Unsubscribe is waiting on the source. */
+    val subscribing: Boolean = false,
+    val signedIn: Boolean = false,
+    /** Popular or All, where "Exclude Subscriptions" applies. */
+    val isAggregate: Boolean = false,
+    /** The multireddits to add this community to, while that picker is open. */
+    val multiredditPicker: List<Multireddit>? = null,
+    /** The Jump Bar sheet (tap the title) is open. */
+    val showSwitcher: Boolean = false,
+    /** This community on the web, for Share. */
+    val webUrl: String? = null,
     /** What the data source supports; hides sorts and actions it lacks. */
     val capabilities: SourceCapabilities = SourceCapabilities.All,
     val eventSink: (FeedEvent) -> Unit,

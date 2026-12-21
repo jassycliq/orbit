@@ -9,6 +9,8 @@ import com.jassycliq.orbit.core.model.ApiCredentials
 import com.jassycliq.orbit.data.settings.AppearanceSettings
 import com.jassycliq.orbit.data.settings.CommentSettings
 import com.jassycliq.orbit.data.settings.FeedSettings
+import com.jassycliq.orbit.data.settings.CommunityPrefsRepository
+import com.jassycliq.orbit.data.settings.DefaultFeed
 import com.jassycliq.orbit.data.settings.SettingsRepository
 import com.jassycliq.orbit.feature.settings.screen.ApiKeysScreen
 import com.jassycliq.orbit.feature.settings.screen.SettingsScreen
@@ -24,6 +26,7 @@ import dev.zacsweers.metro.AssistedInject
 class SettingsPresenter(
     @Assisted private val navigator: Navigator,
     private val settings: SettingsRepository,
+    private val communityPrefs: CommunityPrefsRepository,
     private val scopes: PresenterScopes,
 ) : Presenter<SettingsState> {
 
@@ -40,7 +43,9 @@ class SettingsPresenter(
         val credentials by settings.credentials.collectAsState(ApiCredentials())
         val comments by settings.comments.collectAsState(CommentSettings())
         val feed by settings.feed.collectAsState(FeedSettings())
-        return SettingsState(appearance, comments, feed, credentials.hasRedditClient, isDynamicColorAvailable) { event ->
+        val defaultFeed by communityPrefs.defaultFeed.collectAsState(DefaultFeed())
+        val favorites by communityPrefs.favorites.collectAsState(emptyList())
+        return SettingsState(appearance, comments, feed, credentials.hasRedditClient, isDynamicColorAvailable, defaultFeed, favorites) { event ->
             when (event) {
                 SettingsEvent.OpenApiKeys -> navigator.goTo(ApiKeysScreen)
                 is SettingsEvent.SetTheme -> scope.launch { settings.updateAppearance { it.copy(themeMode = event.mode) } }
@@ -54,6 +59,7 @@ class SettingsPresenter(
                 is SettingsEvent.SetLongSwipeTrigger -> scope.launch { settings.updateAppearance { it.copy(longSwipeTrigger = event.trigger) } }
                 is SettingsEvent.UpdateAppearance -> scope.launch { settings.updateAppearance(event.transform) }
                 is SettingsEvent.UpdateComments -> scope.launch { settings.updateComments(event.transform) }
+                is SettingsEvent.SetDefaultFeed -> scope.launch { communityPrefs.setDefaultFeed(event.feed) }
                 is SettingsEvent.UpdateFeed -> scope.launch { settings.updateFeed(event.transform) }
             }
         }

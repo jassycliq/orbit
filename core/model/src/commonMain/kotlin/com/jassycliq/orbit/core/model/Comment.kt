@@ -18,8 +18,16 @@ sealed interface CommentNode {
         val isSaved: Boolean,
         val flair: String?,
         val replies: List<CommentNode>,
+        /**
+         * Where the comment lives on the web, like [Post.permalink]: a reddit.com path or a full URL. Empty for
+         * a reply Orbit inserted itself before the source sent it back.
+         */
+        val permalink: String = "",
     ) : CommentNode {
         val ref: ContentRef.Comment get() = ContentRef.Comment(id)
+
+        /** [permalink] as a full URL, for Share; null when there is none. */
+        val webUrl: String? get() = permalink.takeIf { it.isNotBlank() }?.let(::webUrlOf)
     }
 
     data class More(

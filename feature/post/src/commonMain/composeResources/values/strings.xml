@@ -24,4 +24,6 @@
     <string name="post_load_more_failed">Couldn't load more comments.</string>
     <string name="post_sign_in_to_reply">Sign in to reply.</string>
     <string name="post_comment_deleted">Comment deleted</string>
+    <string name="view_all_replies">View all replies</string>
+    <string name="parent_comment">Parent comment</string>
 </resources>

@@ -2,6 +2,7 @@ package com.jassycliq.orbit.data.source.session
 
 import com.jassycliq.orbit.core.model.SourceKind
 import com.jassycliq.orbit.data.auth.AuthRepository
+import com.jassycliq.orbit.data.settings.CommunityPrefsRepository
 import com.jassycliq.orbit.data.settings.PostVisitRepository
 import com.jassycliq.orbit.data.settings.ReadHistoryRepository
 import com.jassycliq.orbit.data.settings.SavedCategoryRepository
@@ -61,6 +62,7 @@ class SourceSessionsTest {
         override val postVisits = object : PostVisitRepository {
             override suspend fun recordVisit(postId: String, nowSeconds: Long): Long? = null
         }
+        override val communityPrefs: CommunityPrefsRepository get() = error("unused")
         override val content: ContentRepository get() = error("unused")
         override val inbox: InboxRepository get() = error("unused")
         override val submit: SubmitRepository get() = error("unused")

@@ -2,10 +2,13 @@ package com.jassycliq.orbit.data.source
 
 import com.jassycliq.orbit.core.model.CommentNode
 import com.jassycliq.orbit.core.model.CommentSort
+import com.jassycliq.orbit.core.model.CommunityInfo
+import com.jassycliq.orbit.core.model.CommunityRule
 import com.jassycliq.orbit.core.model.ContentRef
 import com.jassycliq.orbit.core.model.FeedSort
 import com.jassycliq.orbit.core.model.LinkRouter
 import com.jassycliq.orbit.core.model.LinkTarget
+import com.jassycliq.orbit.core.model.Multireddit
 import com.jassycliq.orbit.core.model.Friend
 import com.jassycliq.orbit.core.model.Page
 import com.jassycliq.orbit.core.model.Post
@@ -57,6 +60,9 @@ interface ContentRepository {
     /** [username]'s profile on the web, for Share and Open in browser. */
     fun userWebUrl(username: String): String
 
+    /** Community [name]'s page on the web, for the feed's Share. */
+    fun communityWebUrl(name: String): String = "https://www.reddit.com/r/$name"
+
     /**
      * Looks up a link [route] returned as [LinkTarget.ShareLink] (a redirect, or another server's copy of a
      * post) and returns the URL it leads to, which [route] can then place. Throws when it leads nowhere.
@@ -70,6 +76,12 @@ interface ContentRepository {
     suspend fun vote(target: ContentRef, direction: VoteDirection)
 
     suspend fun setSaved(target: ContentRef, saved: Boolean)
+
+    /**
+     * Reports a post or comment to its community's moderators with a free-text [reason]. Only sources with
+     * [com.jassycliq.orbit.core.model.SourceFeature.Report].
+     */
+    suspend fun report(target: ContentRef, reason: String)
 
     /** Hides a post from listings (on the source, so it syncs), or unhides it. */
     suspend fun setHidden(target: ContentRef.Post, hidden: Boolean)
@@ -109,7 +121,32 @@ interface ContentRepository {
 
     suspend fun searchCommunities(query: String): List<Subreddit>
 
+    /** The signed-in user's subscribed communities, A-Z (empty signed out). */
     suspend fun subscriptions(): List<Subreddit>
+
+    // Communities: the subreddit list, Jump Bar, feed header and the community ••• menu. Each is gated by a
+    // SourceCapabilities flag; a source without it keeps the default, which throws.
+
+    /** [name]'s about page. Needs [com.jassycliq.orbit.core.model.SourceCapabilities.hasCommunityInfo]. */
+    suspend fun community(name: String): CommunityInfo = throw UnsupportedBySourceException("Community info")
+
+    /** [name]'s rules, in order. Needs [com.jassycliq.orbit.core.model.SourceCapabilities.hasCommunityRules]. */
+    suspend fun communityRules(name: String): List<CommunityRule> = throw UnsupportedBySourceException("Community rules")
+
+    /** [name]'s moderators' usernames. Needs [com.jassycliq.orbit.core.model.SourceCapabilities.hasModerators]. */
+    suspend fun communityModerators(name: String): List<String> = throw UnsupportedBySourceException("Moderator lists")
+
+    /** Subscribes to or unsubscribes from [name]. Needs [com.jassycliq.orbit.core.model.SourceCapabilities.canSubscribe]. */
+    suspend fun setSubscribed(name: String, subscribed: Boolean): Unit = throw UnsupportedBySourceException("Subscribing")
+
+    /** Your multireddits, A-Z. Needs [com.jassycliq.orbit.core.model.SourceCapabilities.hasMultireddits]. */
+    suspend fun multireddits(): List<Multireddit> = throw UnsupportedBySourceException("Multireddits")
+
+    /** Adds [community] to [multireddit] and returns the updated multireddit. */
+    suspend fun addToMultireddit(multireddit: Multireddit, community: String): Multireddit =
+        throw UnsupportedBySourceException("Multireddits")
+
+    suspend fun deleteMultireddit(multireddit: Multireddit): Unit = throw UnsupportedBySourceException("Multireddits")
 
     /** Posts a comment under [parent] (a post or a comment) and returns it as the source stored it. */
     suspend fun reply(parent: ContentRef, markdown: String): CommentNode.Comment

@@ -29,6 +29,8 @@ class ChoiceGroupScreenshots : ScreenshotTest() {
             OrbitChoiceGroup(options = listOf("Large", "Compact"), selected = "Compact", label = { it }, onSelect = {})
             OrbitChoiceGroup(options = listOf("Write", "Preview"), selected = "Write", label = { it }, onSelect = {}, fillWidth = false)
             OrbitChoiceGroup(options = options, selected = "Never", label = { it }, onSelect = {}, enabled = false)
+            // More than four options: straight separators.
+            OrbitChoiceGroup(options = listOf("1", "2", "3", "4", "5"), selected = "3", label = { it }, onSelect = {})
         }
     }
 }

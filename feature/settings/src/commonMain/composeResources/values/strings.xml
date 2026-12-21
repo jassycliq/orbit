@@ -35,6 +35,8 @@
     <string name="settings_blur_spoilers">Blur spoiler previews</string>
     <string name="section_posts">Posts</string>
     <string name="settings_hide_bars_on_scroll">Hide bars on scroll</string>
+    <string name="settings_upvote_on_save">Upvote on save</string>
+    <string name="settings_haptic_feedback">Haptic feedback</string>
     <string name="settings_mark_read_on_scroll">Mark read on scroll</string>
     <string name="settings_show_hide_read_button">Show hide read button</string>
     <string name="settings_auto_hide_read">Auto hide read posts</string>
@@ -94,4 +96,11 @@
     <string name="api_keys_user_agent_example">android:your.app.id:v1.0 (by /u/your_username)</string>
     <string name="api_keys_imgur">Imgur</string>
     <string name="api_keys_imgur_help">Optional. Used for Imgur albums and uploads. Single Imgur images and GIFs work without it.</string>
+    <string name="settings_exclude_subscriptions">Exclude subscriptions from Popular and All</string>
+    <string name="settings_exclude_subscriptions_summary">Find new communities instead of ones you already follow</string>
+    <string name="default_feed">Default feed to load</string>
+    <string name="default_feed_home">Home</string>
+    <string name="default_feed_popular">Popular</string>
+    <string name="default_feed_all">All</string>
+    <string name="default_feed_community">r/%1$s</string>
 </resources>

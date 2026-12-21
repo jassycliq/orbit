@@ -45,6 +45,8 @@ import com.jassycliq.orbit.feature.settings.resources.section_media
 import com.jassycliq.orbit.feature.settings.resources.section_posts
 import com.jassycliq.orbit.feature.settings.resources.section_services
 import com.jassycliq.orbit.feature.settings.resources.settings_auto_hide_read
+import com.jassycliq.orbit.feature.settings.resources.settings_exclude_subscriptions
+import com.jassycliq.orbit.feature.settings.resources.settings_exclude_subscriptions_summary
 import com.jassycliq.orbit.feature.settings.resources.settings_autoplay
 import com.jassycliq.orbit.feature.settings.resources.settings_blur_nsfw
 import com.jassycliq.orbit.feature.settings.resources.settings_blur_spoilers
@@ -56,6 +58,8 @@ import com.jassycliq.orbit.feature.settings.resources.settings_filtered_keywords
 import com.jassycliq.orbit.feature.settings.resources.settings_filtered_subreddits
 import com.jassycliq.orbit.feature.settings.resources.settings_filtered_subreddits_hint
 import com.jassycliq.orbit.feature.settings.resources.settings_hide_bars_on_scroll
+import com.jassycliq.orbit.feature.settings.resources.settings_upvote_on_save
+import com.jassycliq.orbit.feature.settings.resources.settings_haptic_feedback
 import com.jassycliq.orbit.feature.settings.resources.settings_highlight_new_comments
 import com.jassycliq.orbit.feature.settings.resources.settings_jump_goes_to
 import com.jassycliq.orbit.feature.settings.resources.settings_jump_height
@@ -147,6 +151,7 @@ fun SettingsUi(state: SettingsState, modifier: Modifier = Modifier) {
                     )
                 }
                 feedSettings(state.feed) { state.eventSink(SettingsEvent.UpdateFeed(it)) }
+                item(content = { DefaultFeedRow(state.defaultFeed, state.favorites, onSelect = { state.eventSink(SettingsEvent.SetDefaultFeed(it)) }) })
                 item(content = { SectionHeader(stringResource(Res.string.section_media)) })
                 item {
                     ChoiceRow(
@@ -184,6 +189,11 @@ fun SettingsUi(state: SettingsState, modifier: Modifier = Modifier) {
                         onSelect = { state.eventSink(SettingsEvent.SetLongSwipeTrigger(it)) },
                     )
                 }
+                item {
+                    SwitchRow(stringResource(Res.string.settings_haptic_feedback), state.appearance.hapticFeedback) { on ->
+                        state.eventSink(SettingsEvent.UpdateAppearance { it.copy(hapticFeedback = on) })
+                    }
+                }
                 item(content = { SectionHeader(stringResource(Res.string.section_filters)) })
                 item(content = { SwitchRow(stringResource(Res.string.settings_blur_nsfw), state.appearance.blurNsfw) { state.eventSink(SettingsEvent.SetBlurNsfw(it)) } })
                 item(content = { SwitchRow(stringResource(Res.string.settings_blur_spoilers), state.appearance.blurSpoilers) { state.eventSink(SettingsEvent.SetBlurSpoilers(it)) } })
@@ -197,9 +207,17 @@ fun SettingsUi(state: SettingsState, modifier: Modifier = Modifier) {
 private fun LazyListScope.feedSettings(feed: FeedSettings, update: ((FeedSettings) -> FeedSettings) -> Unit) {
     item(content = { SectionHeader(stringResource(Res.string.section_posts)) })
     item(content = { SwitchRow(stringResource(Res.string.settings_hide_bars_on_scroll), feed.hideBarsOnScroll) { on -> update { it.copy(hideBarsOnScroll = on) } } })
+    item(content = { SwitchRow(stringResource(Res.string.settings_upvote_on_save), feed.upvoteOnSave) { on -> update { it.copy(upvoteOnSave = on) } } })
     item(content = { SwitchRow(stringResource(Res.string.settings_mark_read_on_scroll), feed.markReadOnScroll) { on -> update { it.copy(markReadOnScroll = on) } } })
     item(content = { SwitchRow(stringResource(Res.string.settings_show_hide_read_button), feed.showHideReadButton) { on -> update { it.copy(showHideReadButton = on) } } })
     item(content = { SwitchRow(stringResource(Res.string.settings_auto_hide_read), feed.autoHideRead) { on -> update { it.copy(autoHideRead = on) } } })
+    item {
+        SwitchRow(
+            stringResource(Res.string.settings_exclude_subscriptions),
+            feed.excludeSubscriptions,
+            subtitle = stringResource(Res.string.settings_exclude_subscriptions_summary),
+        ) { on -> update { it.copy(excludeSubscriptions = on) } }
+    }
     if (feed.layoutByFeed.isNotEmpty()) {
         item {
             val home = stringResource(Res.string.settings_post_size_home)

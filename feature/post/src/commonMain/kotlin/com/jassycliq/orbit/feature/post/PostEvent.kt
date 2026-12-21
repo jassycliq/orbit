@@ -44,6 +44,18 @@ sealed interface PostEvent : CircuitUiEvent {
     data class OpenSubreddit(val name: String) : PostEvent
     data object Crosspost : PostEvent
 
+    /** Report a post or comment ([key] is its `ContentRef.key`), after the report dialog. */
+    data class Report(val key: String, val reason: String) : PostEvent
+
+    /** View All Replies: open [comment] as its own thread (context view without parents). */
+    data class ViewReplies(val comment: CommentNode.Comment) : PostEvent
+
+    /** A link or text went to the clipboard: confirm it. */
+    data object Copied : PostEvent
+
+    /** Share as Image couldn't render or hand off the image. */
+    data object ShareImageFailed : PostEvent
+
     /** Tap an author: open their profile. */
     data class OpenUser(val username: String) : PostEvent
     /** "Saved!" toast → Category: pick, assign, or delete a saved category. */

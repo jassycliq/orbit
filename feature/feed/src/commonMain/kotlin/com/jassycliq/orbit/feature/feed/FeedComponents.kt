@@ -1,5 +1,22 @@
 package com.jassycliq.orbit.feature.feed
 
+import androidx.compose.material.icons.filled.Face
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Warning
+import com.jassycliq.orbit.core.designsystem.components.ActionSheet
+import com.jassycliq.orbit.core.designsystem.components.OrbitIconButton
+import com.jassycliq.orbit.core.designsystem.components.ReportDialog
+import com.jassycliq.orbit.core.designsystem.components.ShareAsImageSheet
+import com.jassycliq.orbit.core.designsystem.components.SharePostCard
+import com.jassycliq.orbit.core.designsystem.components.ShareSheet
+import com.jassycliq.orbit.core.designsystem.components.shareContent
+import com.jassycliq.orbit.core.designsystem.components.throttledCombinedClickable
+import com.jassycliq.orbit.core.designsystem.resources.action_author
+import com.jassycliq.orbit.core.designsystem.resources.action_report
+import com.jassycliq.orbit.core.designsystem.resources.action_share
+import com.jassycliq.orbit.core.designsystem.resources.action_share_as_image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -61,6 +78,33 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.jassycliq.orbit.core.designsystem.components.OrbitTextLink
+import com.jassycliq.orbit.core.designsystem.components.ActionSheet
+import com.jassycliq.orbit.core.designsystem.components.CommunityHeader
+import com.jassycliq.orbit.core.designsystem.components.OrbitBottomSheet
+import com.jassycliq.orbit.core.designsystem.components.rememberShareText
+import com.jassycliq.orbit.core.designsystem.resources.action_favorite
+import com.jassycliq.orbit.core.designsystem.resources.action_share
+import com.jassycliq.orbit.core.designsystem.resources.action_subscribe
+import com.jassycliq.orbit.core.designsystem.resources.action_switch_feed
+import com.jassycliq.orbit.core.designsystem.resources.action_unfavorite
+import com.jassycliq.orbit.core.designsystem.resources.action_unsubscribe
+import com.jassycliq.orbit.core.model.Multireddit
+import com.jassycliq.orbit.feature.communities.screen.CommunityInfoScreen
+import com.jassycliq.orbit.feature.communities.screen.CommunitySwitcherScreen
+import com.jassycliq.orbit.feature.feed.resources.feed_add_to_multireddit
+import com.jassycliq.orbit.feature.feed.resources.feed_exclude_subscriptions
+import com.jassycliq.orbit.feature.feed.resources.feed_exclude_subscriptions_summary
+import com.jassycliq.orbit.feature.feed.resources.feed_include_subscriptions
+import com.jassycliq.orbit.feature.feed.resources.feed_no_multireddits
+import com.jassycliq.orbit.feature.feed.resources.feed_pick_multireddit
+import com.jassycliq.orbit.feature.feed.resources.feed_rules
+import com.jassycliq.orbit.feature.feed.resources.feed_sidebar
+import com.jassycliq.orbit.feature.feed.resources.feed_view_moderators
+import com.slack.circuit.foundation.CircuitContent
+import com.slack.circuit.foundation.NavEvent
+import com.slack.circuit.runtime.screen.Screen
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Person
 import com.jassycliq.orbit.core.designsystem.components.ActionSheetButton
 import com.jassycliq.orbit.core.designsystem.components.EmptyState
 import com.jassycliq.orbit.core.designsystem.components.ErrorState
@@ -207,14 +251,23 @@ fun FeedListPane(state: FeedState, listState: LazyListState, twoPane: Boolean, m
             onDismiss = { state.eventSink(FeedEvent.DismissCategoryPicker) },
         )
     }
+    if (state.showSwitcher) {
+        FeedSwitcherSheet(
+            onOpen = { state.eventSink(FeedEvent.SwitcherClosed(it)) },
+            onDismiss = { state.eventSink(FeedEvent.SwitcherClosed(null)) },
+        )
+    }
+    state.multiredditPicker?.let { multis -> MultiredditPicker(state.subreddit.orEmpty(), multis, state.eventSink) }
     // Mark Read on Scroll: rows that leave through the top of the list are marked read. Each post is
     // exactly one list item, so item indexes are post indexes.
     if (state.feedSettings.markReadOnScroll) {
         val sink by rememberUpdatedState(state.eventSink)
+        // The community header, when shown, is item 0, so post indexes start one later.
+        val headerRows by rememberUpdatedState(if (state.community != null) 1 else 0)
         LaunchedEffect(listState) {
             var last = listState.firstVisibleItemIndex
             snapshotFlow { listState.firstVisibleItemIndex }.collect { now ->
-                if (now > last) sink(FeedEvent.ScrolledPast(last, now))
+                if (now > last) sink(FeedEvent.ScrolledPast((last - headerRows).coerceAtLeast(0), (now - headerRows).coerceAtLeast(0)))
                 last = now
             }
         }
@@ -250,6 +303,9 @@ fun FeedListPane(state: FeedState, listState: LazyListState, twoPane: Boolean, m
                 size = if (hideBars) OrbitTopBarSize.Small else OrbitTopBarSize.Large,
                 onNavigate = if (state.canGoBack) ({ state.eventSink(FeedEvent.Back) }) else null,
                 scrollBehavior = scrollBehavior,
+                // Apollo's Jump Bar: tap the title to switch feeds.
+                onTitleClick = { state.eventSink(FeedEvent.OpenSwitcher) },
+                titleClickLabel = stringResource(DsRes.string.action_switch_feed),
             ) {
                 SortSheetButton(
                     options = state.capabilities.feedSorts,
@@ -306,6 +362,21 @@ fun FeedListPane(state: FeedState, listState: LazyListState, twoPane: Boolean, m
                         state = listState,
                         modifier = Modifier.fillMaxSize().then(if (twoPane) Modifier else Modifier.widthIn(max = Dimens.contentMaxWidth)),
                     ) {
+                        state.community?.let { info ->
+                            item(key = "community-header") {
+                                Column {
+                                    CommunityHeader(
+                                        info = info,
+                                        favorite = state.isFavorite,
+                                        onFavorite = { state.eventSink(FeedEvent.ToggleFavorite) },
+                                        subscribing = state.subscribing,
+                                        onSubscribe = if (state.signedIn && state.capabilities.canSubscribe) ({ state.eventSink(FeedEvent.ToggleSubscribe) }) else null,
+                                        onClick = { state.eventSink(FeedEvent.OpenCommunityInfo(CommunityInfoScreen.Section.About)) },
+                                    )
+                                    OrbitDivider(style = OrbitDividerStyle.ListRow)
+                                }
+                            }
+                        }
                         if (state.posts.isEmpty()) {
                             // Inside the list so pull to refresh still works.
                             item(key = "empty") {
@@ -375,18 +446,55 @@ fun PostRow(
             onEvent(FeedEvent.ToggleSave(post))
         },
     ) {
+        val menu = PostMenuOptions(canFilterSubreddit, capabilities)
+        // The ••• sheet opens from the button and from a long-press anywhere on the row (media keeps its peek).
+        var menuOpen by remember { mutableStateOf(false) }
+        var followUp by remember { mutableStateOf<PostFollowUp?>(null) }
         Surface(
             color = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface,
-            modifier = Modifier.fillMaxWidth().throttledClickable { onEvent(FeedEvent.OpenPost(post, inline = twoPane)) },
+            modifier = Modifier.fillMaxWidth().throttledCombinedClickable(onLongClick = { menuOpen = true }) {
+                onEvent(FeedEvent.OpenPost(post, inline = twoPane))
+            },
         ) {
-            val menu = PostMenuOptions(canFilterSubreddit, capabilities)
             // In a two-pane layout the row stays on screen beside the open post; see SharedRowElement.
             val detailShowsThis = if (twoPane) selected else null
             when (layout) {
-                PostLayout.Large -> LargePost(post, isRead, appearance, playback, menu, detailShowsThis, onEvent)
+                PostLayout.Large -> LargePost(post, isRead, appearance, playback, menu, detailShowsThis, onEvent, onMenu = { menuOpen = true })
                 PostLayout.Compact -> CompactPost(post, isRead, appearance, detailShowsThis, onEvent)
             }
         }
+        if (menuOpen) {
+            ActionSheet(
+                title = post.title,
+                onDismiss = { menuOpen = false },
+                actions = postActions(post, menu, onEvent, onFollowUp = { followUp = it }),
+            )
+        }
+        PostFollowUpSheet(post, followUp, onEvent, onDismiss = { followUp = null })
+    }
+}
+
+/** A sheet or dialog that a post's ••• menu leads to. */
+private enum class PostFollowUp { Share, ShareImage, Report }
+
+@Composable
+private fun PostFollowUpSheet(post: Post, followUp: PostFollowUp?, onEvent: (FeedEvent) -> Unit, onDismiss: () -> Unit) {
+    when (followUp) {
+        null -> Unit
+        PostFollowUp.Share -> ShareSheet(post.shareContent(), onDismiss = onDismiss, onCopied = { onEvent(FeedEvent.Copied) }, title = post.title)
+        PostFollowUp.ShareImage -> ShareAsImageSheet(
+            onDismiss = onDismiss,
+            onCopied = { onEvent(FeedEvent.Copied) },
+            onFailed = { onEvent(FeedEvent.ShareImageFailed) },
+            card = { SharePostCard(post) },
+        )
+        PostFollowUp.Report -> ReportDialog(
+            onReport = { reason ->
+                onDismiss()
+                onEvent(FeedEvent.Report(post, reason))
+            },
+            onDismiss = onDismiss,
+        )
     }
 }
 
@@ -399,6 +507,7 @@ private fun LargePost(
     menu: PostMenuOptions,
     detailShowsThis: Boolean?,
     onEvent: (FeedEvent) -> Unit,
+    onMenu: () -> Unit,
 ) {
     Column(Modifier.padding(horizontal = Dimens.pagePadding, vertical = Dimens.space12), verticalArrangement = Arrangement.spacedBy(Dimens.space8)) {
         Text(
@@ -419,7 +528,7 @@ private fun LargePost(
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        PostFooter(post, menu, onEvent)
+        PostFooter(post, menu, onEvent, onMenu)
     }
 }
 
@@ -568,7 +677,7 @@ private fun MediaBadge(media: Media, playing: Boolean, modifier: Modifier = Modi
 }
 
 @Composable
-private fun PostFooter(post: Post, menu: PostMenuOptions, onEvent: (FeedEvent) -> Unit) {
+private fun PostFooter(post: Post, menu: PostMenuOptions, onEvent: (FeedEvent) -> Unit, onMenu: () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         // Several rows show the same r/ name: only the tapped one flies into the subreddit's title.
         val source = rememberSaveable { Random.nextLong() }
@@ -586,7 +695,7 @@ private fun PostFooter(post: Post, menu: PostMenuOptions, onEvent: (FeedEvent) -
             canDownvote = menu.capabilities.canDownvote,
             onVote = { onEvent(FeedEvent.Vote(post, it)) },
         )
-        PostOverflowMenu(post, menu, onEvent)
+        OrbitIconButton(onClick = onMenu, content = { Icon(Icons.Filled.MoreVert, stringResource(DsRes.string.action_more)) })
     }
 }
 
@@ -633,33 +742,40 @@ private fun PostFlags(post: Post) {
     )
 }
 
+/**
+ * A post's ••• sheet (button or long-press), in Apollo's order: votes, Save, Reply, Author, Subreddit, Hide,
+ * Hide Posts Above, Share, Share as Image, Crosspost, Report, then Filter and Open in browser. Only what
+ * the source can do.
+ */
 @Composable
-private fun PostOverflowMenu(post: Post, menu: PostMenuOptions, onEvent: (FeedEvent) -> Unit) {
+private fun postActions(post: Post, menu: PostMenuOptions, onEvent: (FeedEvent) -> Unit, onFollowUp: (PostFollowUp) -> Unit): List<SheetAction> {
     val uriHandler = LocalUriHandler.current
-    ActionSheetButton(contentDescription = stringResource(DsRes.string.action_more), title = post.title) {
-        val can = menu.capabilities
-        buildList {
-            if (can.canVote) add(
-                SheetAction(if (post.vote == VoteDirection.Up) stringResource(DsRes.string.action_undo_upvote) else stringResource(DsRes.string.action_upvote), Icons.Filled.KeyboardArrowUp) {
-                    onEvent(FeedEvent.Vote(post, post.vote.toggled(VoteDirection.Up)))
-                },
-            )
-            if (can.canDownvote) add(
-                SheetAction(if (post.vote == VoteDirection.Down) stringResource(DsRes.string.action_undo_downvote) else stringResource(DsRes.string.action_downvote), Icons.Filled.KeyboardArrowDown) {
-                    onEvent(FeedEvent.Vote(post, post.vote.toggled(VoteDirection.Down)))
-                },
-            )
-            if (can.canSave) add(SheetAction(if (post.isSaved) stringResource(DsRes.string.action_unsave) else stringResource(DsRes.string.action_save), Icons.Filled.Star) { onEvent(FeedEvent.ToggleSave(post)) })
-            if (can.canComment) add(SheetAction(stringResource(DsRes.string.action_reply), Icons.Filled.Edit) { onEvent(FeedEvent.Reply(post)) })
-            add(SheetAction(stringResource(DsRes.string.action_hide), Icons.Filled.Close) { onEvent(FeedEvent.Hide(post)) })
-            add(SheetAction(stringResource(Res.string.hide_posts_above), Icons.Filled.KeyboardArrowUp) { onEvent(FeedEvent.HidePostsAbove(post)) })
-            if (can.canCrosspost) add(SheetAction(stringResource(DsRes.string.action_crosspost), Icons.Filled.Share) { onEvent(FeedEvent.Crosspost(post)) })
-            if (menu.canFilterSubreddit) {
-                add(SheetAction(stringResource(Res.string.filter_named_subreddit, post.subreddit), Icons.Filled.Clear) { onEvent(FeedEvent.SetSubredditFiltered(post.subreddit, filtered = true)) })
-            }
-            add(SheetAction(stringResource(DsRes.string.action_go_to_subreddit, post.subreddit), Icons.AutoMirrored.Filled.ArrowForward) { onEvent(FeedEvent.OpenSubreddit(post.subreddit)) })
-            add(SheetAction(stringResource(DsRes.string.action_open_in_browser), Icons.AutoMirrored.Filled.ExitToApp) { uriHandler.openUri(post.webUrl) })
+    val can = menu.capabilities
+    return buildList {
+        if (can.canVote) add(
+            SheetAction(if (post.vote == VoteDirection.Up) stringResource(DsRes.string.action_undo_upvote) else stringResource(DsRes.string.action_upvote), Icons.Filled.KeyboardArrowUp) {
+                onEvent(FeedEvent.Vote(post, post.vote.toggled(VoteDirection.Up)))
+            },
+        )
+        if (can.canDownvote) add(
+            SheetAction(if (post.vote == VoteDirection.Down) stringResource(DsRes.string.action_undo_downvote) else stringResource(DsRes.string.action_downvote), Icons.Filled.KeyboardArrowDown) {
+                onEvent(FeedEvent.Vote(post, post.vote.toggled(VoteDirection.Down)))
+            },
+        )
+        if (can.canSave) add(SheetAction(if (post.isSaved) stringResource(DsRes.string.action_unsave) else stringResource(DsRes.string.action_save), Icons.Filled.Star) { onEvent(FeedEvent.ToggleSave(post)) })
+        if (can.canComment) add(SheetAction(stringResource(DsRes.string.action_reply), Icons.Filled.Edit) { onEvent(FeedEvent.Reply(post)) })
+        add(SheetAction(stringResource(DsRes.string.action_author, post.author), Icons.Filled.Person) { onEvent(FeedEvent.OpenUser(post.author)) })
+        add(SheetAction(stringResource(DsRes.string.action_go_to_subreddit, post.subreddit), Icons.AutoMirrored.Filled.ArrowForward) { onEvent(FeedEvent.OpenSubreddit(post.subreddit)) })
+        add(SheetAction(stringResource(DsRes.string.action_hide), Icons.Filled.Close) { onEvent(FeedEvent.Hide(post)) })
+        add(SheetAction(stringResource(Res.string.hide_posts_above), Icons.Filled.KeyboardArrowUp) { onEvent(FeedEvent.HidePostsAbove(post)) })
+        add(SheetAction(stringResource(DsRes.string.action_share), Icons.Filled.Share) { onFollowUp(PostFollowUp.Share) })
+        add(SheetAction(stringResource(DsRes.string.action_share_as_image), Icons.Filled.Face) { onFollowUp(PostFollowUp.ShareImage) })
+        if (can.canCrosspost) add(SheetAction(stringResource(DsRes.string.action_crosspost), Icons.Filled.Refresh) { onEvent(FeedEvent.Crosspost(post)) })
+        if (can.canReport) add(SheetAction(stringResource(DsRes.string.action_report), Icons.Filled.Warning, destructive = true) { onFollowUp(PostFollowUp.Report) })
+        if (menu.canFilterSubreddit) {
+            add(SheetAction(stringResource(Res.string.filter_named_subreddit, post.subreddit), Icons.Filled.Clear) { onEvent(FeedEvent.SetSubredditFiltered(post.subreddit, filtered = true)) })
         }
+        add(SheetAction(stringResource(DsRes.string.action_open_in_browser), Icons.AutoMirrored.Filled.ExitToApp) { uriHandler.openUri(post.webUrl) })
     }
 }
 
@@ -685,6 +801,17 @@ private fun FeedMenu(state: FeedState) {
                     supportingText = state.subreddit?.let { stringResource(Res.string.layout_for_subreddit, it) } ?: stringResource(Res.string.layout_for_home),
                 ) { state.eventSink(FeedEvent.SetLayout(other)) },
             )
+            communityActions(state)
+            if (state.isAggregate && state.signedIn && state.capabilities.canSubscribe) {
+                val excluding = state.feedSettings.excludeSubscriptions
+                add(
+                    SheetAction(
+                        label = stringResource(if (excluding) Res.string.feed_include_subscriptions else Res.string.feed_exclude_subscriptions),
+                        icon = Icons.Filled.Clear,
+                        supportingText = if (excluding) null else stringResource(Res.string.feed_exclude_subscriptions_summary),
+                    ) { state.eventSink(FeedEvent.SetExcludeSubscriptions(!excluding)) },
+                )
+            }
             state.subreddit?.let { sub ->
                 val filtered = state.feedSettings.filters.isSubredditFiltered(sub)
                 add(
@@ -696,6 +823,80 @@ private fun FeedMenu(state: FeedState) {
                 )
             }
         }
+    }
+}
+
+/**
+ * Apollo's subreddit ••• rows, in its order: Subscribe, Favorite (after New post), then Sidebar, Rules, Add to
+ * Multireddit, View Moderators and Share. Each needs its source feature; Subscribe also needs an account.
+ */
+@Composable
+private fun MutableList<SheetAction>.communityActions(state: FeedState) {
+    if (state.subreddit == null) return
+    val caps = state.capabilities
+    val info = state.community
+    if (info != null && state.signedIn && caps.canSubscribe) {
+        add(
+            SheetAction(stringResource(if (info.isSubscribed) DsRes.string.action_unsubscribe else DsRes.string.action_subscribe), Icons.Filled.Add) {
+                state.eventSink(FeedEvent.ToggleSubscribe)
+            },
+        )
+    }
+    add(
+        SheetAction(stringResource(if (state.isFavorite) DsRes.string.action_unfavorite else DsRes.string.action_favorite), Icons.Filled.Star) {
+            state.eventSink(FeedEvent.ToggleFavorite)
+        },
+    )
+    if (caps.hasCommunityInfo) {
+        add(SheetAction(stringResource(Res.string.feed_sidebar), Icons.Filled.Info) { state.eventSink(FeedEvent.OpenCommunityInfo(CommunityInfoScreen.Section.About)) })
+    }
+    if (caps.hasCommunityRules) {
+        add(SheetAction(stringResource(Res.string.feed_rules), Icons.AutoMirrored.Filled.List) { state.eventSink(FeedEvent.OpenCommunityInfo(CommunityInfoScreen.Section.Rules)) })
+    }
+    if (caps.hasMultireddits && state.signedIn) {
+        add(SheetAction(stringResource(Res.string.feed_add_to_multireddit), Icons.Filled.Add) { state.eventSink(FeedEvent.PickMultireddit) })
+    }
+    if (caps.hasModerators) {
+        add(SheetAction(stringResource(Res.string.feed_view_moderators), Icons.Filled.Person) { state.eventSink(FeedEvent.OpenCommunityInfo(CommunityInfoScreen.Section.Moderators)) })
+    }
+    state.webUrl?.takeIf { it.isNotBlank() }?.let { url ->
+        val share = rememberShareText()
+        add(SheetAction(stringResource(DsRes.string.action_share), Icons.Filled.Share) { share(url) })
+    }
+}
+
+/** "Add to Multireddit": your multireddits, or a note when there are none. */
+@Composable
+private fun MultiredditPicker(community: String, multireddits: List<Multireddit>, onEvent: (FeedEvent) -> Unit) {
+    if (multireddits.isEmpty()) {
+        OrbitBottomSheet(onDismiss = { onEvent(FeedEvent.DismissMultiredditPicker) }, title = stringResource(Res.string.feed_add_to_multireddit)) {
+            Text(
+                stringResource(Res.string.feed_no_multireddits),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(Dimens.pagePadding),
+            )
+        }
+        return
+    }
+    ActionSheet(
+        actions = multireddits.map { multi ->
+            SheetAction(multi.name, Icons.AutoMirrored.Filled.List, selected = multi.communities.any { it.equals(community, ignoreCase = true) }) {
+                onEvent(FeedEvent.AddToMultireddit(multi))
+            }
+        },
+        onDismiss = { onEvent(FeedEvent.DismissMultiredditPicker) },
+        title = stringResource(Res.string.feed_pick_multireddit, community),
+    )
+}
+
+/** The Jump Bar in a sheet: a picked feed goes to [onOpen]; closing it calls [onDismiss]. */
+@Composable
+private fun FeedSwitcherSheet(onOpen: (Screen) -> Unit, onDismiss: () -> Unit) {
+    OrbitBottomSheet(onDismiss = onDismiss, fullHeight = true) {
+        CircuitContent(
+            screen = CommunitySwitcherScreen,
+            onNavEvent = { event -> if (event is NavEvent.GoTo) onOpen(event.screen) else onDismiss() },
+        )
     }
 }
 

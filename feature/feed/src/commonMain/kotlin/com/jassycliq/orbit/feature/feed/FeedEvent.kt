@@ -1,12 +1,15 @@
 package com.jassycliq.orbit.feature.feed
 
 import com.jassycliq.orbit.core.model.FeedSort
+import com.jassycliq.orbit.core.model.Multireddit
 import com.jassycliq.orbit.core.model.Post
 import com.jassycliq.orbit.core.model.TimeRange
 import com.jassycliq.orbit.core.model.VoteDirection
 import com.jassycliq.orbit.data.settings.PostLayout
+import com.jassycliq.orbit.feature.communities.screen.CommunityInfoScreen
 import com.slack.circuit.foundation.NavEvent
 import com.slack.circuit.runtime.CircuitUiEvent
+import com.slack.circuit.runtime.screen.Screen
 
 sealed interface FeedEvent : CircuitUiEvent {
     data object Refresh : FeedEvent
@@ -23,6 +26,18 @@ sealed interface FeedEvent : CircuitUiEvent {
     data class Vote(val post: Post, val direction: VoteDirection) : FeedEvent
     data class ToggleSave(val post: Post) : FeedEvent
     data class Reply(val post: Post) : FeedEvent
+
+    /** Author in a post's menu: open their profile. */
+    data class OpenUser(val username: String) : FeedEvent
+
+    /** Sent after the report dialog: report [post] to its community's moderators. */
+    data class Report(val post: Post, val reason: String) : FeedEvent
+
+    /** A link or text went to the clipboard (Copy, or a desktop share): confirm it. */
+    data object Copied : FeedEvent
+
+    /** Share as Image couldn't render or hand off the image. */
+    data object ShareImageFailed : FeedEvent
 
     /** Mark Read on Scroll: the first visible row moved from [fromIndex] to [toIndex]. */
     data class ScrolledPast(val fromIndex: Int, val toIndex: Int) : FeedEvent
@@ -44,6 +59,21 @@ sealed interface FeedEvent : CircuitUiEvent {
     data class DeleteCategory(val category: String) : FeedEvent
     data object DismissCategoryPicker : FeedEvent
     data object SavedPromptShown : FeedEvent
+
+    // The community ••• menu and header.
+    data object ToggleSubscribe : FeedEvent
+    data object ToggleFavorite : FeedEvent
+    data class OpenCommunityInfo(val section: CommunityInfoScreen.Section) : FeedEvent
+    data object PickMultireddit : FeedEvent
+    data class AddToMultireddit(val multireddit: Multireddit) : FeedEvent
+    data object DismissMultiredditPicker : FeedEvent
+
+    /** "Exclude Subscriptions" on Popular/All (the same setting as Settings › Posts). */
+    data class SetExcludeSubscriptions(val exclude: Boolean) : FeedEvent
+
+    /** The Jump Bar: tap the title to open it; it closes with the feed it picked, if any. */
+    data object OpenSwitcher : FeedEvent
+    data class SwitcherClosed(val picked: Screen?) : FeedEvent
 
     /** Opens the composer for a new post in this feed's subreddit (blank on Home/All/Popular). */
     data object NewPost : FeedEvent

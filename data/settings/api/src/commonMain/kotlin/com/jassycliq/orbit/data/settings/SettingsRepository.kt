@@ -45,6 +45,8 @@ data class AppearanceSettings(
      * follows the device into landscape.
      */
     val smartRotationLock: Boolean = false,
+    /** Apollo's General › Other "Haptic Feedback": the taps felt on votes, swipe thresholds, long-presses and toggles. */
+    val hapticFeedback: Boolean = true,
 )
 
 /** Apollo's Mark Read / Hiding Posts and General › Other feed options, plus per-subreddit post size and filters. */
@@ -57,9 +59,13 @@ data class FeedSettings(
     val autoHideRead: Boolean = false,
     /** "Hide Bars on Scroll": the top bar and the tab bar slide away while scrolling down. */
     val hideBarsOnScroll: Boolean = true,
+    /** Apollo's General › Posts "Upvote on Save": saving a post or comment also upvotes it. */
+    val upvoteOnSave: Boolean = false,
     /** "Post Size Per Subreddit": feed key (lowercase subreddit, or "home") to its post size. */
     val layoutByFeed: Map<String, PostLayout> = emptyMap(),
     val filters: FeedFilters = FeedFilters(),
+    /** "Exclude Subscriptions" / "No Subscribed in All/Popular": Popular and All leave out communities you subscribe to. */
+    val excludeSubscriptions: Boolean = false,
 ) {
     /** The post size for a feed: its own override, else the app-wide default. */
     fun layoutFor(feedKey: String, default: PostLayout): PostLayout = layoutByFeed[feedKey] ?: default

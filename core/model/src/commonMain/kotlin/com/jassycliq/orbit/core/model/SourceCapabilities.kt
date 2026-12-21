@@ -35,6 +35,14 @@ data class SourceCapabilities(
     val canEditOwn: Boolean get() = SourceFeature.EditOwn in features
     val canSubmit: Boolean get() = SourceFeature.Submit in features
     val canCrosspost: Boolean get() = canSubmit && SourceFeature.Crosspost in features
+    val canReport: Boolean get() = SourceFeature.Report in features
+
+    // The subreddit list, Jump Bar and community ••• menu.
+    val canSubscribe: Boolean get() = SourceFeature.Communities in features && SourceFeature.Subscribe in features
+    val hasCommunityInfo: Boolean get() = SourceFeature.Communities in features && SourceFeature.CommunityInfo in features
+    val hasCommunityRules: Boolean get() = hasCommunityInfo && SourceFeature.CommunityRules in features
+    val hasModerators: Boolean get() = hasCommunityInfo && SourceFeature.CommunityModerators in features
+    val hasMultireddits: Boolean get() = SourceFeature.Communities in features && SourceFeature.Multireddits in features
 
     /** A copy without [removed], e.g. a read-only source dropping its writes. */
     fun without(removed: Collection<SourceFeature>): SourceCapabilities = copy(features = features - removed.toSet())
@@ -91,6 +99,21 @@ enum class SourceFeature {
     /** Communities with subscriptions (subreddits, Lemmy communities). */
     Communities,
 
+    /** Subscribing to and unsubscribing from communities. */
+    Subscribe,
+
+    /** A community's about page: header, sidebar and subscriber count. */
+    CommunityInfo,
+
+    /** A community's rules as their own list (Lemmy keeps rules in the sidebar text). */
+    CommunityRules,
+
+    /** A community's moderator list. */
+    CommunityModerators,
+
+    /** Saved groups of communities shown as one feed (Reddit's multireddits). */
+    Multireddits,
+
     /** Post titles. */
     Titles,
 
@@ -101,6 +124,9 @@ enum class SourceFeature {
     FollowUsers,
     BlockUsers,
 
+    /** Reporting posts and comments to the community's moderators. */
+    Report,
+
     /** Short links that need a network lookup before they can be routed (Reddit's `/s/` share links). */
     ShareLinks,
     ;
@@ -109,7 +135,7 @@ enum class SourceFeature {
         /** Everything that needs a signed-in account: what a read-only source drops. */
         val NeedsAccount: Set<SourceFeature> = setOf(
             SignIn, MultipleAccounts, Vote, Downvote, Save, Hide, Comment, EditOwn, Submit, ImagePosts, Crosspost,
-            PostFlair, Inbox, PrivateMessages, Friends, FollowUsers, BlockUsers,
+            PostFlair, Inbox, PrivateMessages, Friends, FollowUsers, BlockUsers, Report, Subscribe, Multireddits,
         )
     }
 }

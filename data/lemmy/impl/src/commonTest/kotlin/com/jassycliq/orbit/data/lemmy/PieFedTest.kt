@@ -75,6 +75,8 @@ class PieFedTest {
         assertEquals("Nice", comment.body)
         assertEquals("bob", comment.author)
         assertTrue(comment.isSubmitter)
+        // Comment links (Share comment link) use PieFed's /comment/<id> route on the instance.
+        assertTrue(comment.webUrl!!.endsWith("/comment/14231225"))
         // PieFed lists mentions as reply views; the row still keeps the reply record's id for marking it read.
         val mention = mapper.commentInboxItem(view, mention = true)
         assertEquals(InboxItem.Kind.Mention, mention.kind)
@@ -101,6 +103,8 @@ class PieFedTest {
         assertFalse(FeedSort.Controversial in base.feedSorts)
         assertFalse(ProfileSort.Controversial in base.profileSorts)
         assertTrue(FeedSort.Controversial in LemmyDialect.Lemmy.capabilities.feedSorts)
+        // PieFed's /api/alpha has post/comment/private_message report like Lemmy's v3.
+        assertTrue(base.canReport)
         val noDownvotes = obj("""{"site": {"name": "PieFed", "enable_downvotes": false}, "version": "1.9.8"}""")
         assertFalse(SourceFeature.Downvote in lemmyCapabilities(base, noDownvotes))
         assertTrue(SourceFeature.Vote in lemmyCapabilities(base, noDownvotes))
