@@ -1,6 +1,7 @@
 package com.jassycliq.orbit.data.reddit
 
 import com.jassycliq.orbit.core.model.CommentNode
+import com.jassycliq.orbit.core.model.Friend
 import com.jassycliq.orbit.core.model.Media
 import com.jassycliq.orbit.core.model.Page
 import com.jassycliq.orbit.core.model.Post
@@ -79,7 +80,29 @@ internal object RedditJson {
             description = data.obj("subreddit")?.str("public_description").orEmpty(),
             isFriend = data.bool("is_friend") ?: false,
             isSuspended = suspended,
+            isFollowing = data.obj("subreddit")?.bool("user_is_subscriber") ?: false,
+            isBlocked = data.bool("is_blocked") ?: false,
         )
+    }
+
+    /** `/api/v1/me` → your account's `t2_` fullname. */
+    fun accountFullname(root: JsonElement): String {
+        val id = (root as? JsonObject)?.str("id") ?: error("Couldn't read your account id")
+        return if (id.startsWith("t2_")) id else "t2_$id"
+    }
+
+    /**
+     * `/api/v1/me/friends`: a `UserList` thing (`{"data": {"children": [{"name", "date"}]}}`). Older responses
+     * wrap it in an array, so take the first element then.
+     */
+    fun friends(root: JsonElement): List<Friend> {
+        val list = (root as? JsonArray)?.firstOrNull() ?: root
+        val children = list.obj("data")?.arr("children") ?: (list as? JsonObject)?.arr("children")
+        return children.orEmpty().mapNotNull { child ->
+            val obj = child as? JsonObject ?: return@mapNotNull null
+            val name = obj.str("name")?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+            Friend(name = name, sinceUtcSeconds = obj.long("date") ?: 0)
+        }.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name })
     }
 
     private fun userComment(data: JsonObject) = UserComment(

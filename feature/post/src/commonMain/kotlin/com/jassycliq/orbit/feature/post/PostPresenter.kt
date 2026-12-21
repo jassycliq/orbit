@@ -20,6 +20,7 @@ import com.jassycliq.orbit.core.model.Post
 import com.jassycliq.orbit.core.model.VoteDirection
 import com.jassycliq.orbit.data.auth.AuthRepository
 import com.jassycliq.orbit.data.reddit.RedditRepository
+import com.jassycliq.orbit.data.settings.ReadHistoryRepository
 import com.jassycliq.orbit.feature.composer.screen.ComposerScreen
 import com.jassycliq.orbit.feature.feed.screen.FeedScreen
 import com.jassycliq.orbit.feature.media.screen.MediaItem
@@ -45,6 +46,7 @@ class PostPresenter(
     @Assisted private val navigator: Navigator,
     private val reddit: RedditRepository,
     private val auth: AuthRepository,
+    private val readHistory: ReadHistoryRepository,
 ) : Presenter<PostState> {
 
     @CircuitInject(PostScreen::class, AppScope::class)
@@ -72,6 +74,11 @@ class PostPresenter(
         var externalUrl by remember { mutableStateOf<String?>(null) }
         val authState by auth.authState.collectAsState()
         val username = (authState as? AuthState.SignedIn)?.username
+
+        // Opening a post's comments counts as reading it (feeds Recently Read and, later, read dimming).
+        LaunchedEffect(screen.postId) {
+            runCatching { readHistory.markRead(screen.postId) }
+        }
 
         LaunchedEffect(sort, reloadKey) {
             val key = sort to reloadKey

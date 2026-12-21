@@ -52,6 +52,14 @@ internal class InboxRepositoryImpl(private val api: RedditApiClient) : InboxRepo
         return InboxJson.postedReply(root)
     }
 
+    override suspend fun sendMessage(to: String, subject: String, text: String) {
+        val root = api.post(
+            "/api/compose",
+            mapOf("api_type" to "json", "to" to to.removePrefix("u/").removePrefix("/u/"), "subject" to subject, "text" to text),
+        )
+        RedditJson.checkErrors(root)
+    }
+
     private suspend fun requireSignedIn() {
         if (!api.isSignedIn()) throw NotSignedInException()
     }
