@@ -37,6 +37,7 @@ plugins {
 include(":androidApp")
 include(":desktopApp")
 include(":shared")
+include(":screenshot-tests")
 
 include(":core:model")
 include(":core:designsystem")

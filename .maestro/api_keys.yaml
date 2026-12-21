@@ -1,0 +1,37 @@
+# Entering a Reddit client ID saves it (encrypted in DataStore) and it survives an app restart.
+appId: com.jassycliq.orbit
+name: API keys are saved and persist
+tags:
+  - smoke
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "Settings"
+    timeout: 60000
+- tapOn: "Settings"
+- tapOn: "API keys"
+- assertVisible: "Stored only on this device"
+- tapOn:
+    text: "Client ID"
+    index: 0
+- inputText: "maestro-client-id"
+- hideKeyboard
+# The Save button appears once the draft differs from what's stored.
+- extendedWaitUntil:
+    visible: "Save"
+    timeout: 10000
+- tapOn: "Save"
+- extendedWaitUntil:
+    visible: "Saved.*"
+    timeout: 5000
+- tapOn: "Back"
+- assertVisible: "Reddit client ID set"
+# Cold start: the key comes back from disk.
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible: "Settings"
+    timeout: 60000
+- tapOn: "Settings"
+- assertVisible: "Reddit client ID set"

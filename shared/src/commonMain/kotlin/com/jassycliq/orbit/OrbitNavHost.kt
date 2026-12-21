@@ -25,12 +25,13 @@ import dev.zacsweers.metro.SingleIn
 class OrbitNavHost(private val circuit: Circuit) {
     @Composable
     operator fun invoke(modifier: Modifier = Modifier) {
-        val navStack = rememberSaveableNavStack(root = HomeScreen)
-        val navigator = rememberCircuitNavigator(navStack = navStack, onRootPop = {}, enableBackHandler = false)
         val decorated = remember(circuit) {
             circuit.newBuilder().setAnimatedNavDecoratorFactory(GestureNavigationDecorationFactory()).build()
         }
+        // The saveable nav stack reads LocalCircuitSaver, so it must be remembered inside the locals.
         CircuitCompositionLocals(decorated) {
+            val navStack = rememberSaveableNavStack(root = HomeScreen)
+            val navigator = rememberCircuitNavigator(navStack = navStack, onRootPop = {}, enableBackHandler = false)
             ProvideNavigationBackDispatcher {
                 NavigableCircuitContent(navigator = navigator, navStack = navStack, modifier = modifier.fillMaxSize())
             }
