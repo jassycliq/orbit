@@ -11,6 +11,7 @@ import com.slack.circuit.runtime.CircuitUiEvent
 sealed interface FeedEvent : CircuitUiEvent {
     data object Refresh : FeedEvent
     data object LoadMore : FeedEvent
+    data object OpenApiKeys : FeedEvent
     data class ChangeSort(val sort: FeedSort, val timeRange: TimeRange?) : FeedEvent
 
     /** [inline] = the window has room for a detail pane, so show the post beside the feed. */
