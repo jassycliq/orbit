@@ -5,12 +5,18 @@
 // RotationRequests are app-scoped singletons from the graph, provided to composables by OrbitApp.
 // Android plays through Media3 ExoPlayer (progressive mp4 + v.redd.it HLS with audio). Desktop has no
 // player yet and falls back to the poster + "open in browser".
+import com.android.build.api.dsl.KotlinMultiplatformAndroidLibraryTarget
+
 plugins {
     id("orbit.compose")
     id("dev.zacsweers.metro")
 }
 
 kotlin {
+    // Robolectric tests for the Media3 player wrapper (ExoPlayer needs an Android Looper): testAndroidHostTest.
+    extensions.configure<KotlinMultiplatformAndroidLibraryTarget>("android") {
+        withHostTest {}
+    }
     sourceSets.commonMain.dependencies {
         implementation(project(":core:model"))
         implementation(project(":core:coroutines"))
@@ -27,5 +33,9 @@ kotlin {
         implementation(libs.media3.uiCompose)
         // "Open Links in": web links in a Custom Tab over Orbit.
         implementation(libs.androidx.browser)
+    }
+    sourceSets.getByName("androidHostTest").dependencies {
+        implementation(libs.junit)
+        implementation(libs.robolectric)
     }
 }

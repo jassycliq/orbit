@@ -86,9 +86,10 @@ jobs:
       # Every module's screenshot tests (orbit.screenshots). Fails when a screen no longer matches its golden in
       # <module>/src/androidHostTest/screenshots. Intended UI change? Run
       # ./gradlew :<module>:recordRoborazziAndroidHostTest and commit the PNGs.
-      # Both share the Android compiles, so one call builds them once.
-      - name: Debug APK and screenshot tests
-        run: ./gradlew :androidApp:assembleDebug verifyRoborazziAndroidHostTest --continue
+      # Plus the Robolectric tests of Android-only code (:core:media's Media3 player wrapper).
+      # All share the Android compiles, so one call builds them once.
+      - name: Debug APK, screenshot and Robolectric tests
+        run: ./gradlew :androidApp:assembleDebug verifyRoborazziAndroidHostTest :core:media:testAndroidHostTest --continue
 
       - name: Upload APK
         if: ${{ !cancelled() && hashFiles('androidApp/build/outputs/apk/debug/*.apk') != '' }}
