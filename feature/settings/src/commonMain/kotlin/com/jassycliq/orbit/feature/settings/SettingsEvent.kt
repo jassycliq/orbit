@@ -1,6 +1,7 @@
 package com.jassycliq.orbit.feature.settings
 
 import com.jassycliq.orbit.data.settings.CommentSettings
+import com.jassycliq.orbit.data.settings.FeedSettings
 import com.jassycliq.orbit.data.settings.PostLayout
 import com.jassycliq.orbit.data.settings.ThemeMode
 import com.slack.circuit.runtime.CircuitUiEvent
@@ -14,4 +15,5 @@ sealed interface SettingsEvent : CircuitUiEvent {
     data class SetAutoplayMedia(val enabled: Boolean) : SettingsEvent
     data class SetShowMediaProgress(val enabled: Boolean) : SettingsEvent
     data class UpdateComments(val transform: (CommentSettings) -> CommentSettings) : SettingsEvent
+    data class UpdateFeed(val transform: (FeedSettings) -> FeedSettings) : SettingsEvent
 }

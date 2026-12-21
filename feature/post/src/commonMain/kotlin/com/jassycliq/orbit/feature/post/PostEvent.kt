@@ -46,6 +46,12 @@ sealed interface PostEvent : CircuitUiEvent {
 
     /** Tap an author: open their profile. */
     data class OpenUser(val username: String) : PostEvent
+    /** "Saved!" toast → Category: pick, assign, or delete a saved category. */
+    data class PickCategory(val fullname: String) : PostEvent
+    data class AssignCategory(val fullname: String, val category: String?) : PostEvent
+    data class DeleteCategory(val category: String) : PostEvent
+    data object DismissCategoryPicker : PostEvent
+    data object SavedPromptShown : PostEvent
     data object MessageShown : PostEvent
     data object Back : PostEvent
 }

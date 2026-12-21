@@ -90,6 +90,8 @@ class ProfilePresenter(
         var error by remember { mutableStateOf<String?>(null) }
         var message by remember { mutableStateOf<String?>(null) }
         var selected by rememberSaveable { mutableStateOf<String?>(null) }
+        // Set when the pane shows a comment's thread (Apollo's isolated context view) instead of the whole post.
+        var selectedComment by rememberSaveable { mutableStateOf<String?>(null) }
         var friends by remember { mutableStateOf(emptyList<Friend>()) }
         var categoryFilter by rememberSaveable { mutableStateOf<String?>(null) }
         var savedPrompt by remember { mutableStateOf<String?>(null) }
@@ -223,7 +225,7 @@ class ProfilePresenter(
         LaunchedEffect(filter, visible.size, items.size, endReached, appending) {
             if (filter != null && !loading && !endReached && !appending && visible.size < FILTER_MIN_ROWS) loadMore()
         }
-        val selectedPost = selected?.let { PostScreen(it) }
+        val selectedPost = selected?.let { PostScreen(it, commentId = selectedComment) }
 
         return ProfileState(
             username = screen.username,
@@ -270,13 +272,22 @@ class ProfilePresenter(
                     timeRange = event.timeRange
                 }
                 is ProfileEvent.OpenPost ->
-                    if (event.inline) selected = event.post.id else navigator.goTo(PostScreen(event.post.id, event.post.subreddit))
-                is ProfileEvent.OpenComment ->
                     if (event.inline) {
-                        selected = event.comment.postId
+                        selected = event.post.id
+                        selectedComment = null
                     } else {
-                        navigator.goTo(PostScreen(event.comment.postId, event.comment.subreddit))
+                        navigator.goTo(PostScreen(event.post.id, event.post.subreddit))
                     }
+                // A profile comment opens its own thread (with parents), not the top of the post.
+                is ProfileEvent.OpenComment -> {
+                    val c = event.comment
+                    if (event.inline) {
+                        selected = c.postId
+                        selectedComment = c.id
+                    } else {
+                        navigator.goTo(PostScreen(c.postId, c.subreddit, commentId = c.id))
+                    }
+                }
                 ProfileEvent.ClosePostPane -> selected = null
                 is ProfileEvent.OpenMedia -> {
                     val viewerItems = event.post.media.toViewerItems()

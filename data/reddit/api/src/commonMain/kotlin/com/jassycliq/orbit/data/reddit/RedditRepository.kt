@@ -40,6 +40,11 @@ interface RedditRepository {
     /** Hides a post from listings (Reddit-side, so it syncs), or unhides it. */
     suspend fun setHidden(fullname: String, hidden: Boolean)
 
+    /** Hides several posts at once: Reddit's /api/hide takes a comma-separated list of fullnames. */
+    suspend fun hideAll(fullnames: List<String>) {
+        fullnames.chunked(HIDE_BATCH).forEach { setHidden(it.joinToString(","), hidden = true) }
+    }
+
     suspend fun user(username: String): UserProfile
 
     /**
@@ -86,5 +91,7 @@ interface RedditRepository {
 }
 
 class NotSignedInException : IllegalStateException("Sign in to Reddit to do that.")
+
+private const val HIDE_BATCH = 50
 
 class RedditApiException(val status: Int, message: String) : IllegalStateException(message)

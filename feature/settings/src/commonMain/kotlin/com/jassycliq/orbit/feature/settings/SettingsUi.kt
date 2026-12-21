@@ -20,7 +20,9 @@ import com.jassycliq.orbit.core.designsystem.theme.Dimens
 import com.jassycliq.orbit.core.model.JumpHorizontal
 import com.jassycliq.orbit.core.model.JumpMode
 import com.jassycliq.orbit.core.model.JumpVertical
+import com.jassycliq.orbit.core.model.FeedFilters
 import com.jassycliq.orbit.data.settings.CommentSettings
+import com.jassycliq.orbit.data.settings.FeedSettings
 import com.jassycliq.orbit.data.settings.PostLayout
 import com.jassycliq.orbit.data.settings.ThemeMode
 import com.jassycliq.orbit.feature.settings.screen.SettingsScreen
@@ -64,6 +66,7 @@ fun SettingsUi(state: SettingsState, modifier: Modifier = Modifier) {
                         onSelect = { state.eventSink(SettingsEvent.SetPostLayout(it)) },
                     )
                 }
+                feedSettings(state.feed) { state.eventSink(SettingsEvent.UpdateFeed(it)) }
                 item { SectionHeader("Media") }
                 item {
                     SwitchRow("Autoplay GIFs & videos", state.appearance.autoplayMedia) { state.eventSink(SettingsEvent.SetAutoplayMedia(it)) }
@@ -79,8 +82,53 @@ fun SettingsUi(state: SettingsState, modifier: Modifier = Modifier) {
                 item {
                     SwitchRow("Blur spoiler previews", state.appearance.blurSpoilers) { state.eventSink(SettingsEvent.SetBlurSpoilers(it)) }
                 }
+                filterSettings(state.feed.filters) { transform -> state.eventSink(SettingsEvent.UpdateFeed { it.copy(filters = transform(it.filters)) }) }
             }
         }
+    }
+}
+
+/** Apollo's Mark Read / Hiding Posts and Hide Bars on Scroll, plus the per-subreddit post sizes you've set. */
+private fun LazyListScope.feedSettings(feed: FeedSettings, update: ((FeedSettings) -> FeedSettings) -> Unit) {
+    item { SectionHeader("Posts") }
+    item { SwitchRow("Hide bars on scroll", feed.hideBarsOnScroll) { on -> update { it.copy(hideBarsOnScroll = on) } } }
+    item { SwitchRow("Mark read on scroll", feed.markReadOnScroll) { on -> update { it.copy(markReadOnScroll = on) } } }
+    item { SwitchRow("Show hide read button", feed.showHideReadButton) { on -> update { it.copy(showHideReadButton = on) } } }
+    item { SwitchRow("Auto hide read posts", feed.autoHideRead) { on -> update { it.copy(autoHideRead = on) } } }
+    if (feed.layoutByFeed.isNotEmpty()) {
+        item {
+            NavigationRow(
+                title = "Reset post size per subreddit",
+                subtitle = feed.layoutByFeed.entries.sortedBy { it.key }
+                    .joinToString { (key, layout) -> "${if (key == "home") "Home" else "r/$key"}: ${layout.name}" },
+                onClick = { update { it.copy(layoutByFeed = emptyMap()) } },
+            )
+        }
+    }
+}
+
+/** Apollo's Filters & Blocks: keywords hide matching posts everywhere; subreddits drop out of All and Popular. */
+private fun LazyListScope.filterSettings(filters: FeedFilters, update: ((FeedFilters) -> FeedFilters) -> Unit) {
+    item {
+        FilterListEditor(
+            title = "Filtered keywords",
+            hint = "Hides posts with this in the title, link or flair",
+            items = filters.keywords,
+            normalize = FeedFilters::normalizeKeyword,
+            onAdd = { word -> update { it.withKeyword(word) } },
+            onRemove = { word -> update { it.withoutKeyword(word) } },
+        )
+    }
+    item {
+        FilterListEditor(
+            title = "Filtered subreddits",
+            hint = "Left out of r/all and r/popular",
+            items = filters.subreddits,
+            normalize = FeedFilters::normalizeSubreddit,
+            label = { "r/$it" },
+            onAdd = { name -> update { it.withSubreddit(name) } },
+            onRemove = { name -> update { it.withoutSubreddit(name) } },
+        )
     }
 }
 

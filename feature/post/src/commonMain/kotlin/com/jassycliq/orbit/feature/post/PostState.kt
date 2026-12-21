@@ -31,6 +31,12 @@ data class PostState(
     /** Comments posted since your last visit (not counting yours). */
     val newCount: Int,
     val commentSettings: CommentSettings,
+    /** Fullname of a post or comment just saved: show the "Saved!" toast with its Category button. */
+    val savedPrompt: String?,
+    /** Fullname of the saved item whose category is being picked. */
+    val categoryPicker: String?,
+    val categories: List<String>,
+    val categoryOf: Map<String, String>,
     val eventSink: (PostEvent) -> Unit,
 ) : CircuitUiState {
     fun isMine(author: String): Boolean = username != null && author.equals(username, ignoreCase = true)
