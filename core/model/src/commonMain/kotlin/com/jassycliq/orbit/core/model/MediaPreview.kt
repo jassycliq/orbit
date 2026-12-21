@@ -10,6 +10,12 @@ fun Media.previewImageUrl(): String? = when (this) {
     Media.None -> null
 }
 
+/**
+ * A video that came with no poster (Lemmy and PieFed often send none for direct .mp4 links): its file, so a row
+ * can show a frame from it instead of nothing. Null when there's a poster or the media isn't a video.
+ */
+fun Media.posterlessVideoUrl(): String? = (this as? Media.Video)?.takeIf { posterUrl == null }?.url
+
 /** The largest still for the long-press peek: the full image, a video's poster, or a hosted cover. Links have none. */
 fun Media.peekImageUrl(): String? = when (this) {
     is Media.Image -> url

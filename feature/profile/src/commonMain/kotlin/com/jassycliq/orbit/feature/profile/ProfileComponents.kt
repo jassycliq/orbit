@@ -135,6 +135,7 @@ import com.jassycliq.orbit.core.model.UserProfile
 import com.jassycliq.orbit.core.model.VoteDirection
 import com.jassycliq.orbit.core.model.compactCount
 import com.jassycliq.orbit.core.model.peekImageUrl
+import com.jassycliq.orbit.core.model.posterlessVideoUrl
 import com.jassycliq.orbit.core.model.previewImageUrl
 import com.jassycliq.orbit.core.model.relativeAge
 import com.jassycliq.orbit.core.model.webUrlOf
@@ -449,7 +450,9 @@ fun ProfilePostRow(
                     }
                 }
                 val thumb = post.thumbnailUrl ?: post.media.previewImageUrl()
-                if (thumb != null) {
+                // A video with no poster shows a frame from the video.
+                val frame = post.media.posterlessVideoUrl()
+                if (thumb != null || frame != null) {
                     PeekableMedia(peekUrl = post.media.peekImageUrl() ?: thumb, onOpen = { openMedia(post, onEvent) }) {
                         val blurred = (post.isNsfw && appearance.blurNsfw) || (post.isSpoiler && appearance.blurSpoilers)
                         SharedRowElement(
@@ -457,7 +460,7 @@ fun ProfilePostRow(
                             detailShowsThis = if (twoPane) selected else null,
                             shape = MaterialTheme.shapes.medium,
                             modifier = Modifier.size(Dimens.compactThumbnail).clip(MaterialTheme.shapes.medium),
-                            content = { RemoteImage(url = thumb, contentDescription = null, blurred = blurred, modifier = Modifier.fillMaxSize()) },
+                            content = { RemoteImage(url = thumb, contentDescription = null, blurred = blurred, videoFrameUrl = frame, modifier = Modifier.fillMaxSize()) },
                         )
                     }
                 }
