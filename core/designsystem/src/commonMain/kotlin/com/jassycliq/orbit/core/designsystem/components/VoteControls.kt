@@ -11,6 +11,7 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -18,6 +19,9 @@ import com.jassycliq.orbit.core.designsystem.theme.OrbitColors
 import com.jassycliq.orbit.core.model.VoteDirection
 import com.jassycliq.orbit.core.model.compactCount
 
+/** The vote color for this direction in the current theme, or [default] when there's no vote. */
+@Composable
+@ReadOnlyComposable
 fun VoteDirection.tint(default: Color): Color = when (this) {
     VoteDirection.Up -> OrbitColors.Upvote
     VoteDirection.Down -> OrbitColors.Downvote

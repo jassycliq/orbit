@@ -1,7 +1,8 @@
-// Material 3 Expressive theme, adaptive window info, and the shared Orbit components (swipe actions,
-// vote controls, comment thread rails, remote images).
+// Material 3 Expressive theme built from design/orbit.tokens.json (see design/DESIGN.md), adaptive window
+// info, and the shared Orbit components (swipe actions, vote controls, comment thread rails, remote images).
 plugins {
     id("orbit.compose")
+    id("orbit.design-tokens")
 }
 
 kotlin {

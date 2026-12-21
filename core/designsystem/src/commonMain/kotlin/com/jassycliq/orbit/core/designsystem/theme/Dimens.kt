@@ -1,17 +1,29 @@
 package com.jassycliq.orbit.core.designsystem.theme
 
-import androidx.compose.ui.unit.dp
+import com.jassycliq.orbit.core.designsystem.tokens.OrbitTokens
 
+/** Spacing and sizes, backed by the design tokens (8dp grid with a 4dp half step). See design/DESIGN.md. */
 object Dimens {
-    val space2 = 2.dp
-    val space4 = 4.dp
-    val space8 = 8.dp
-    val space12 = 12.dp
-    val space16 = 16.dp
-    val space24 = 24.dp
-    val pagePadding = 16.dp
-    val threadIndent = 10.dp
-    val compactThumbnail = 64.dp
+    val space2 = OrbitTokens.Space.x2
+    val space4 = OrbitTokens.Space.x4
+    val space8 = OrbitTokens.Space.x8
+    val space12 = OrbitTokens.Space.x12
+    val space16 = OrbitTokens.Space.x16
+    val space24 = OrbitTokens.Space.x24
+    val space32 = OrbitTokens.Space.x32
+    val space48 = OrbitTokens.Space.x48
+    val pagePadding = OrbitTokens.Space.page
+    val threadIndent = OrbitTokens.Space.threadIndent
+    val compactThumbnail = OrbitTokens.Size.thumbnail
+
+    /** Minimum size of anything tappable. */
+    val touchTarget = OrbitTokens.Size.touchTarget
+    val icon = OrbitTokens.Size.icon
+    val iconSmall = OrbitTokens.Size.iconSmall
+    val iconInline = OrbitTokens.Size.iconInline
+    val threadRail = OrbitTokens.Size.rail
+    val loadingIndicator = OrbitTokens.Size.loadingIndicator
+
     /** Readable line length for single-pane content on wide windows. */
-    val contentMaxWidth = 840.dp
+    val contentMaxWidth = OrbitTokens.Size.contentMaxWidth
 }
