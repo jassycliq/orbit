@@ -187,6 +187,25 @@ class OverlayNavigationScreenshots : ScreenshotTest() {
         assertEquals(1, viewerSwipes)
     }
 
+    /**
+     * Closed (popped) and flying home: the leaving viewer is only drawing now, so a swipe goes to the screen
+     * it lands on (Jose: swipes on Home were ignored while the media settled back).
+     */
+    @Test
+    fun screenUnderneathTakesSwipeWhileViewerFliesHome() {
+        start()
+        open()
+        compose.runOnIdle { navigator.pop() }
+        repeat(2) {
+            compose.mainClock.advanceTimeByFrame()
+            compose.waitForIdle()
+        }
+        compose.onRoot().performTouchInput { swipeRight() }
+        compose.onNodeWithText(VIEWER_LABEL).assertExists()
+        assertEquals(1, listSwipes)
+        assertEquals(0, viewerSwipes)
+    }
+
     /** While the viewer shows, it keeps its touches from the screen underneath. */
     @Test
     fun viewerCoversScreenUnderneath() {
