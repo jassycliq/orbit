@@ -26,6 +26,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.PointerEvent
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.node.ModifierNodeElement
+import androidx.compose.ui.node.PointerInputModifierNode
+import androidx.compose.ui.unit.IntSize
 import com.jassycliq.orbit.core.designsystem.components.LocalNavigationGesture
 import com.jassycliq.orbit.core.designsystem.components.OverlayUnderlay
 import com.jassycliq.orbit.core.designsystem.theme.OrbitMotion
@@ -116,24 +121,52 @@ internal class OverlayNavDecoration(private val base: NavDecoration) : NavDecora
                     },
                     onBackCompleted = { currentNavigator.pop() },
                 )
+                // Once the overlay is off the stack, its flight home is just drawing: touches go through it to
+                // the screen it lands on (a swipe on Home mid-flight), not to the viewer that's leaving.
+                val popped = overlay == null
                 transition.AnimatedContent(
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier.fillMaxSize().then(if (popped) Modifier.passTouchesBelow() else Modifier),
                     transitionSpec = { overlay(if (gesture.value) OverlayFades.Linked else fades) },
                     contentKey = { it.record?.key },
                 ) { state ->
                     val record = state.record
                     if (record != null) {
                         val overlay = this
-                        ProvideAnimatedTransitionScope(
-                            Navigation,
-                            overlay,
-                            content = { content(record) },
-                        )
+                        Box(propagateMinConstraints = true) {
+                            ProvideAnimatedTransitionScope(Navigation, overlay, content = { content(record) })
+                            if (popped && overlay.transition.targetState != EnterExitState.Visible) TouchCover(Modifier.matchParentSize())
+                        }
                     }
                 }
             }
         }
     }
+}
+
+/** Lets touches on this layout go on to the sibling drawn under it (the screen under the overlay). */
+private fun Modifier.passTouchesBelow(): Modifier = then(TouchCatcherElement(shareWithSiblings = true))
+
+/** Keeps touches off what it's drawn over (the leaving overlay's content) without consuming them. Draws nothing. */
+@Composable
+private fun TouchCover(modifier: Modifier) {
+    Box(modifier.then(TouchCatcherElement(shareWithSiblings = false)))
+}
+
+/** A hit-test participant that does nothing with the touch, optionally letting it on to the sibling below. */
+private data class TouchCatcherElement(val shareWithSiblings: Boolean) : ModifierNodeElement<TouchCatcherNode>() {
+    override fun create() = TouchCatcherNode(shareWithSiblings)
+
+    override fun update(node: TouchCatcherNode) {
+        node.shareWithSiblings = shareWithSiblings
+    }
+}
+
+private class TouchCatcherNode(var shareWithSiblings: Boolean) : Modifier.Node(), PointerInputModifierNode {
+    override fun onPointerEvent(pointerEvent: PointerEvent, pass: PointerEventPass, bounds: IntSize) = Unit
+
+    override fun onCancelPointerInput() = Unit
+
+    override fun sharePointerInputWithSiblings(): Boolean = shareWithSiblings
 }
 
 /** While [off], back handlers and key commands composed in [content] don't take anything. */

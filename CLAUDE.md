@@ -101,7 +101,8 @@ and fast tests. Read README.md for the module map.
   (its record isn't current, so `isScreenShowing` is false and inline video pauses), and shared elements fly between
   them through `OverlayCoverScope`/`OverlayUnderlay` (designsystem `SharedElements.kt`); back seeks that flight.
   While an overlay is on the stack it owns back and the keyboard: the screen underneath runs inside
-  `BackHandlersEnabled(false)` (`:core:navigation`) and `KeyCommandsEnabled(false)` (`:core:keyboard`). Screens keep
+  `BackHandlersEnabled(false)` (`:core:navigation`) and `KeyCommandsEnabled(false)` (`:core:keyboard`). Once it's popped,
+  its flight home only draws: touches pass through it to the screen underneath. Screens keep
   taking input mid-transition; something that shouldn't start then (a sheet over a viewer flying home) checks
   `isScreenSettled` (designsystem).
 - Adaptive: read `LocalWindowAdaptiveInfo` (provided in `OrbitApp`) and feed `calculatePaneScaffoldDirective`.
