@@ -10,6 +10,8 @@ kotlin {
         implementation(project(":core:model"))
         api(libs.material3.adaptive)
         api(libs.coil.compose)
+        // Shared element transitions: the root layout and the Navigation scope come from Circuit.
+        implementation(libs.circuit.sharedelements)
     }
 }
 

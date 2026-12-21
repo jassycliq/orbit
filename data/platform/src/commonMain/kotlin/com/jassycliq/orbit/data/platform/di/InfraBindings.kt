@@ -14,9 +14,6 @@ import dev.zacsweers.metro.Provides
 import dev.zacsweers.metro.SingleIn
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.HttpTimeout
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.serialization.json.Json
 
 /**
@@ -26,10 +23,6 @@ import kotlinx.serialization.json.Json
 @ContributesTo(AppScope::class)
 @BindingContainer
 object InfraBindings {
-    @Provides
-    @SingleIn(AppScope::class)
-    fun appScope(): CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-
     @Provides
     @SingleIn(AppScope::class)
     fun json(): Json = Json {

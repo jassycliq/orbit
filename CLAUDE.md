@@ -25,6 +25,13 @@ and fast tests. Read README.md for the module map.
   profile sections) live in `:core:designsystem` (`DsRes`, `ModelLabels.kt`); model enums carry no display text,
   so map them to resources in the module that shows them. `checkUiStrings` (runs with `jvmTest`) fails on new
   literals; a line that really isn't UI text (icon vector name, HTTP header) takes `// not-ui-text`.
+- Coroutines come from DI (`:core:coroutines`): presenters inject `PresenterScopes` and use
+  `scopes.rememberScope { message = it.userMessage() }`, then `scope.launch {}` / `scope.LaunchedEffect(keys) {}`;
+  a failure goes to that handler (or a call's own `onError`, e.g. to roll back an optimistic edit), never a
+  try/catch. App-lifetime work takes `@AppCoroutineScope CoroutineScope`, dispatchers come from `OrbitDispatchers`
+  (`LocalOrbitDispatchers` in non-DI composables), and an expected failure uses `runSuspendCatching`.
+  `checkCoroutineScopes` (runs with `jvmTest`) fails on self-made scopes, raw `Dispatchers`, `rememberCoroutineScope`
+  in a presenter and `catch (CancellationException)`; UI code may keep `rememberCoroutineScope` for animations.
 - `:core:model` stays pure (no Compose/DI) and gets unit tests for logic.
 - Lambda style: trailing-lambda syntax is for multi-line UI blocks; a one-line lambda for a `@Composable` slot goes
   in as a named argument (`OrbitButton(onClick = save, content = { Text(label) })`). Non-UI lambdas (`launch`,

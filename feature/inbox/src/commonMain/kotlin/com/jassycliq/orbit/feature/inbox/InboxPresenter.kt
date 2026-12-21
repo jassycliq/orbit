@@ -1,17 +1,17 @@
 package com.jassycliq.orbit.feature.inbox
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import com.jassycliq.orbit.core.designsystem.resources.error_generic
+import com.jassycliq.orbit.core.coroutines.PresenterScopes
+import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
 import com.jassycliq.orbit.core.designsystem.resources.error_load_more
+import com.jassycliq.orbit.core.designsystem.userMessage
 import com.jassycliq.orbit.core.model.AuthState
 import com.jassycliq.orbit.core.model.InboxBox
 import com.jassycliq.orbit.core.model.InboxItem
@@ -38,10 +38,7 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
-import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
 
 @AssistedInject
 class InboxPresenter(
@@ -49,6 +46,7 @@ class InboxPresenter(
     private val inbox: InboxRepository,
     private val source: ContentRepository,
     private val auth: AuthRepository,
+    private val scopes: PresenterScopes,
 ) : Presenter<InboxState> {
 
     @CircuitInject(InboxScreen::class, AppScope::class)
@@ -60,7 +58,6 @@ class InboxPresenter(
     @Composable
     override fun present(): InboxState {
         val capabilities by source.capabilities.collectAsState()
-        val scope = rememberCoroutineScope()
         val authState by auth.authState.collectAsState()
         val unread by inbox.unreadCount.collectAsState()
         val signedIn = authState is AuthState.SignedIn
@@ -77,8 +74,18 @@ class InboxPresenter(
         var replyingTo by remember { mutableStateOf<InboxItem?>(null) }
         var sending by remember { mutableStateOf(false) }
         var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
+        val scope = scopes.rememberScope { message = it.userMessage() }
 
-        LaunchedEffect(box, reloadKey, signedIn) {
+        scope.LaunchedEffect(
+            box,
+            reloadKey,
+            signedIn,
+            onError = {
+                error = it.userMessage(Res.string.inbox_load_failed)
+                loading = false
+                refreshing = false
+            },
+        ) {
             if (!signedIn) {
                 items = emptyList()
                 loading = false
@@ -86,33 +93,23 @@ class InboxPresenter(
                 return@LaunchedEffect
             }
             error = null
-            try {
-                val page = inbox.inbox(box, after = null)
-                items = page.items
-                after = page.after
-                endReached = page.after == null
-                inbox.refreshUnreadCount()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                error = e.message ?: getString(Res.string.inbox_load_failed)
-            } finally {
-                loading = false
-                refreshing = false
-            }
+            val page = inbox.inbox(box, after = null)
+            items = page.items
+            after = page.after
+            endReached = page.after == null
+            loading = false
+            refreshing = false
+            inbox.refreshUnreadCount()
         }
 
+        /** Runs an optimistic edit's call; on failure [rollback] undoes it and the error shows. */
         fun launchGuarded(rollback: () -> Unit = {}, block: suspend () -> Unit) {
-            scope.launch {
-                try {
-                    block()
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
+            scope.launch(
+                onError = {
                     rollback()
-                    message = e.message ?: getString(DsRes.string.error_generic)
-                }
-            }
+                    message = it.userMessage()
+                },
+            ) { block() }
         }
 
         fun setRead(item: InboxItem, read: Boolean) {
@@ -161,20 +158,18 @@ class InboxPresenter(
                     val cursor = after
                     if (cursor != null && !appending && !endReached) {
                         appending = true
-                        scope.launch {
-                            try {
-                                val page = inbox.inbox(box, cursor)
-                                val known = items.mapTo(HashSet()) { it.ref }
-                                items = items + page.items.filter { it.ref !in known }
-                                after = page.after
-                                endReached = page.after == null
-                            } catch (e: CancellationException) {
-                                throw e
-                            } catch (e: Exception) {
-                                message = e.message ?: getString(DsRes.string.error_load_more)
-                            } finally {
+                        scope.launch(
+                            onError = {
+                                message = it.userMessage(DsRes.string.error_load_more)
                                 appending = false
-                            }
+                            },
+                        ) {
+                            val page = inbox.inbox(box, cursor)
+                            val known = items.mapTo(HashSet()) { it.ref }
+                            items = items + page.items.filter { it.ref !in known }
+                            after = page.after
+                            endReached = page.after == null
+                            appending = false
                         }
                     }
                 }
@@ -214,19 +209,17 @@ class InboxPresenter(
                     val target = replyingTo
                     if (target != null && event.text.isNotBlank() && !sending) {
                         sending = true
-                        scope.launch {
-                            try {
-                                inbox.reply(target.ref, event.text.trim())
-                                replyingTo = null
-                                message = getString(Res.string.inbox_reply_sent)
-                                setRead(target, read = true)
-                            } catch (e: CancellationException) {
-                                throw e
-                            } catch (e: Exception) {
-                                message = e.message ?: getString(Res.string.inbox_reply_failed)
-                            } finally {
+                        scope.launch(
+                            onError = {
+                                message = it.userMessage(Res.string.inbox_reply_failed)
                                 sending = false
-                            }
+                            },
+                        ) {
+                            inbox.reply(target.ref, event.text.trim())
+                            replyingTo = null
+                            sending = false
+                            message = getString(Res.string.inbox_reply_sent)
+                            setRead(target, read = true)
                         }
                     }
                 }

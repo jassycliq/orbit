@@ -29,6 +29,7 @@ that opens Settings › API keys.
 | `design/` | `DESIGN.md` (design spec), `orbit.tokens.json` (W3C DTCG tokens, the source of truth), `AUDIT.md` |
 | `:core:designsystem` | M3 Expressive theme generated from the design tokens, swipe actions, vote controls, state views, peek-able media, window-size local |
 | `:core:navigation` | `@CommonParcelize`, predictive-back bridge, `DeepLinkResolver` |
+| `:core:coroutines` | Coroutine plumbing from DI: `OrbitDispatchers`, the `@AppCoroutineScope` app scope, `PresenterScopes` (presenter scopes whose failures go to the screen's `onError` instead of crashing) and the shared `CoroutineErrors` handler |
 | `:core:media` | Inline video/GIF player (Media3 ExoPlayer on Android, poster fallback on desktop) and playback memory |
 | `:data:platform` | DataStore + Ktor engine per platform, app-wide singletons contributed to `AppScope` (`InfraBindings`), `SecretCipher` (tokens and API keys are AES-GCM encrypted at rest; Android Keystore key on Android) |
 | `:data:source:api` | The source-neutral content API features use: `ContentRepository`, `InboxRepository`, `SubmitRepository`, plus `SourceCapabilities` (what the source can do) and `SourceStatus` (which source, and what it still needs set up). Items are addressed by `ContentRef`, never by a source's own ids. |

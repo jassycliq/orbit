@@ -52,7 +52,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
@@ -67,6 +66,13 @@ import com.jassycliq.orbit.core.designsystem.components.ActionSheet
 import com.jassycliq.orbit.core.designsystem.components.ActionSheetButton
 import com.jassycliq.orbit.core.designsystem.components.MarkdownText
 import com.jassycliq.orbit.core.designsystem.components.PeekableMedia
+import com.jassycliq.orbit.core.designsystem.components.SharedElementSources
+import com.jassycliq.orbit.core.designsystem.components.orbitSharedBounds
+import com.jassycliq.orbit.core.designsystem.components.orbitSharedElement
+import com.jassycliq.orbit.core.navigation.PostMediaKey
+import com.jassycliq.orbit.core.navigation.PostTitleKey
+import com.jassycliq.orbit.core.navigation.SubredditNameKey
+import com.jassycliq.orbit.core.navigation.UserNameKey
 import com.jassycliq.orbit.core.designsystem.components.RemoteImage
 import com.jassycliq.orbit.core.designsystem.components.SheetAction
 import com.jassycliq.orbit.core.designsystem.components.SwipeAction
@@ -104,7 +110,6 @@ import com.jassycliq.orbit.core.model.VoteDirection
 import com.jassycliq.orbit.core.model.compactCount
 import com.jassycliq.orbit.core.model.relativeAge
 import com.jassycliq.orbit.data.settings.AppearanceSettings
-import com.jassycliq.orbit.feature.media.screen.MediaOrigin
 import com.jassycliq.orbit.feature.post.resources.Res
 import com.jassycliq.orbit.feature.post.resources.collapse_child_comments
 import com.jassycliq.orbit.feature.post.resources.collapse_to_top
@@ -136,19 +141,42 @@ fun PostHeader(
     val uriHandler = LocalUriHandler.current
     val now = Clock.System.now().epochSeconds
     Column(modifier.padding(Dimens.pagePadding), verticalArrangement = Arrangement.spacedBy(Dimens.space12)) {
-        Text(post.title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+        // Where the feed row's title lands (shared bounds: the type size changes, so it scales, not reflows).
+        Text(
+            post.title,
+            style = MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.orbitSharedBounds(PostTitleKey(post.id)),
+        )
         Row(horizontalArrangement = Arrangement.spacedBy(Dimens.space4)) {
+            // The r/ and u/ links fly into the title of the feed or profile they open.
+            val source = "post:${post.id}"
             Text(
                 "r/${post.subreddit}",
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.clickable { onEvent(PostEvent.OpenSubreddit(post.subreddit)) },
+                modifier = Modifier
+                    .orbitSharedBounds(SubredditNameKey(post.subreddit), source = source)
+                    .clickable {
+                        SharedElementSources.claim(SubredditNameKey(post.subreddit), source)
+                        onEvent(PostEvent.OpenSubreddit(post.subreddit))
+                    },
             )
             Text(
-                "· u/${post.author}",
+                "·",
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.clickable { onEvent(PostEvent.OpenUser(post.author)) },
+            )
+            Text(
+                "u/${post.author}",
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier
+                    .orbitSharedBounds(UserNameKey(post.author), source = source)
+                    .clickable {
+                        SharedElementSources.claim(UserNameKey(post.author), source)
+                        onEvent(PostEvent.OpenUser(post.author))
+                    },
             )
             Text(
                 "· ${relativeAge(post.createdUtcSeconds, now)}",
@@ -168,7 +196,7 @@ fun PostHeader(
                     Text(media.url, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
             }
-            else -> PostHeaderMedia(post, media, appearance, onOpen = { onEvent(PostEvent.OpenMedia(origin = it.toMediaOrigin())) })
+            else -> PostHeaderMedia(post, media, appearance, onOpen = { onEvent(PostEvent.OpenMedia()) })
         }
         if (post.selfText.isNotBlank()) {
             MarkdownText(post.selfText, style = MaterialTheme.typography.bodyLarge, onLinkClick = { onEvent(PostEvent.OpenLink(it)) })
@@ -195,7 +223,7 @@ fun PostHeader(
  * viewer, which continues from the same spot. Blurred (NSFW/spoiler) media never autoplays.
  */
 @Composable
-private fun PostHeaderMedia(post: Post, media: Media, appearance: AppearanceSettings, onOpen: (thumbnail: Rect) -> Unit) {
+private fun PostHeaderMedia(post: Post, media: Media, appearance: AppearanceSettings, onOpen: () -> Unit) {
     val preview = when (media) {
         is Media.Image -> media.previewUrl ?: media.url
         is Media.Gallery -> media.images.first().let { it.previewUrl ?: it.url }
@@ -240,6 +268,12 @@ private fun PostHeaderMedia(post: Post, media: Media, appearance: AppearanceSett
                     modifier = Modifier.fillMaxSize(),
                 )
             }
+            // The poster is the shared element (feed row → here → media viewer); a playing video covers it at
+            // rest, since its surface can't be drawn mid-flight.
+            Box(
+                Modifier.fillMaxSize().orbitSharedElement(PostMediaKey(post.id, blurred), MaterialTheme.shapes.large),
+                content = { poster() },
+            )
             if (autoplay && media is Media.Video) {
                 InlineVideo(
                     source = VideoSource(media.url, media.hlsUrl, media.isGif),
@@ -250,8 +284,6 @@ private fun PostHeaderMedia(post: Post, media: Media, appearance: AppearanceSett
                     modifier = Modifier.fillMaxSize(),
                     poster = poster,
                 )
-            } else {
-                poster()
             }
         }
     }
@@ -309,7 +341,12 @@ fun CommentItem(
                             style = MaterialTheme.typography.labelLarge,
                             color = if (comment.isSubmitter) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                             fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.clickable { onEvent(PostEvent.OpenUser(comment.author)) },
+                            modifier = Modifier
+                                .orbitSharedBounds(UserNameKey(comment.author), source = "comment:${comment.id}")
+                                .clickable {
+                                    SharedElementSources.claim(UserNameKey(comment.author), "comment:${comment.id}")
+                                    onEvent(PostEvent.OpenUser(comment.author))
+                                },
                         )
                         Text(
                             "· ${compactCount(comment.score)} · ${relativeAge(comment.createdUtcSeconds, now)}",
@@ -494,4 +531,3 @@ fun commentActions(
     }
 }
 
-private fun Rect.toMediaOrigin() = MediaOrigin(left, top, width, height)

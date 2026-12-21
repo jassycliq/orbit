@@ -13,25 +13,27 @@ import androidx.annotation.RequiresApi
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
+import com.jassycliq.orbit.core.coroutines.LocalOrbitDispatchers
 import com.jassycliq.orbit.core.model.MediaLinks
 import java.io.File
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import java.nio.ByteBuffer
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
 
 @Composable
 actual fun rememberMediaSaver(): MediaSaver {
     val context = LocalContext.current.applicationContext
-    return remember(context) { AndroidMediaSaver(context) }
+    val io = LocalOrbitDispatchers.current.io
+    return remember(context, io) { AndroidMediaSaver(context, io) }
 }
 
 /** Saves into MediaStore (Pictures/Orbit, Movies/Orbit), which needs no storage permission on Android 10+. */
-private class AndroidMediaSaver(private val context: Context) : MediaSaver {
+private class AndroidMediaSaver(private val context: Context, private val io: CoroutineDispatcher) : MediaSaver {
 
-    override suspend fun save(request: SaveRequest) = withContext(Dispatchers.IO) {
+    override suspend fun save(request: SaveRequest) = withContext(io) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) throw IOException("Saving media needs Android 10 or newer")
         val dir = File(context.cacheDir, "media-save").apply { mkdirs() }
         val temps = ArrayList<File>()

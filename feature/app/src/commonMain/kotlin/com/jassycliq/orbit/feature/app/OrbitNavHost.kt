@@ -1,5 +1,6 @@
 package com.jassycliq.orbit.feature.app
 
+import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -17,6 +18,7 @@ import com.slack.circuit.foundation.navstack.rememberSaveableNavStack
 import com.slack.circuit.foundation.rememberCircuitNavigator
 import com.slack.circuit.runtime.Navigator
 import com.slack.circuit.runtime.navigation.NavStack
+import com.slack.circuit.sharedelements.SharedElementTransitionLayout
 import com.slack.circuit.runtime.screen.Screen
 import com.slack.circuitx.gesturenavigation.GestureNavigationDecorationFactory
 import dev.zacsweers.metro.AppScope
@@ -33,9 +35,11 @@ import dev.zacsweers.metro.SingleIn
  * The tab shell keeps a back stack per tab; this stack only holds what covers the tabs (the shell itself,
  * [FullWindowScreen]s, or a deep link's screens). Anything else opened here while the shell is on top goes
  * to the selected tab through [TabRouter].
+ * Shared elements (designsystem `SharedElements.kt`) fly between screens on top of these transitions.
  */
 @Inject
 @SingleIn(AppScope::class)
+@OptIn(ExperimentalSharedTransitionApi::class)
 class OrbitNavHost(private val circuit: Circuit) {
     @Composable
     operator fun invoke(
@@ -53,10 +57,14 @@ class OrbitNavHost(private val circuit: Circuit) {
             val tabRouter = remember { TabRouter() }
             val navigator = remember(circuitNavigator, tabRouter) { TabAwareNavigator(circuitNavigator, navStack, tabRouter) }
             ProvideNavigationBackDispatcher {
-                CompositionLocalProvider(
-                    LocalTabRouter provides tabRouter,
-                    content = { NavigableCircuitContent(navigator = navigator, navStack = navStack, modifier = modifier.fillMaxSize()) },
-                )
+                CompositionLocalProvider(LocalTabRouter provides tabRouter) {
+                    // One shared transition layout for the whole app: screen pushes (Navigation scope, from
+                    // the animated decorator) and list-detail panes (DetailPaneScope) match keys inside it.
+                    SharedElementTransitionLayout(
+                        modifier.fillMaxSize(),
+                        content = { NavigableCircuitContent(navigator = navigator, navStack = navStack, modifier = Modifier.fillMaxSize()) },
+                    )
+                }
             }
         }
     }

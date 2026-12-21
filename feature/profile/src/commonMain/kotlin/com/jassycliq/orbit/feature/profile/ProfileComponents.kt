@@ -70,7 +70,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.style.TextOverflow
@@ -80,6 +79,11 @@ import com.jassycliq.orbit.core.designsystem.components.EmptyState
 import com.jassycliq.orbit.core.designsystem.components.ErrorState
 import com.jassycliq.orbit.core.designsystem.components.PeekableMedia
 import com.jassycliq.orbit.core.designsystem.components.RemoteImage
+import com.jassycliq.orbit.core.designsystem.components.SharedRowElement
+import com.jassycliq.orbit.core.designsystem.components.orbitSharedBounds
+import com.jassycliq.orbit.core.navigation.PostMediaKey
+import com.jassycliq.orbit.core.navigation.PostTitleKey
+import com.jassycliq.orbit.core.navigation.UserNameKey
 import com.jassycliq.orbit.core.designsystem.components.SavedCategoryDialog
 import com.jassycliq.orbit.core.designsystem.components.SheetAction
 import com.jassycliq.orbit.core.designsystem.components.SortSheetButton
@@ -128,7 +132,6 @@ import com.jassycliq.orbit.core.model.peekImageUrl
 import com.jassycliq.orbit.core.model.previewImageUrl
 import com.jassycliq.orbit.core.model.relativeAge
 import com.jassycliq.orbit.data.settings.AppearanceSettings
-import com.jassycliq.orbit.feature.media.screen.MediaOrigin
 import com.jassycliq.orbit.feature.profile.resources.Res
 import com.jassycliq.orbit.feature.profile.resources.profile_account_age
 import com.jassycliq.orbit.feature.profile.resources.profile_add_friend
@@ -323,7 +326,14 @@ fun ProfileHeader(username: String, profile: UserProfile?, modifier: Modifier = 
                 Icon(Icons.Filled.AccountCircle, null, Modifier.size(64.dp), tint = MaterialTheme.colorScheme.primary)
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Dimens.space4)) {
-                Text("u/${profile?.name ?: username}", style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    "u/${profile?.name ?: username}",
+                    style = MaterialTheme.typography.titleLarge,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    // Where the tapped u/ name lands.
+                    modifier = Modifier.orbitSharedBounds(UserNameKey(username)),
+                )
                 if (profile != null) {
                     if (profile.isSuspended) {
                         Text(stringResource(Res.string.profile_suspended), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.error)
@@ -395,7 +405,14 @@ fun ProfilePostRow(
                 horizontalArrangement = Arrangement.spacedBy(Dimens.space12),
             ) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Dimens.space4)) {
-                    Text(post.title, style = MaterialTheme.typography.titleSmall, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        post.title,
+                        style = MaterialTheme.typography.titleSmall,
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis,
+                        // On a push the title flies into the post page; beside a detail pane only the media does.
+                        modifier = if (twoPane) Modifier else Modifier.orbitSharedBounds(PostTitleKey(post.id)),
+                    )
                     ItemMeta(post.subreddit, post.author, post.createdUtcSeconds) { onEvent(ProfileEvent.OpenSubreddit(post.subreddit)) }
                     Row(horizontalArrangement = Arrangement.spacedBy(Dimens.space12)) {
                         Text(compactCount(post.score), style = MaterialTheme.typography.labelMedium, color = post.vote.tint(MaterialTheme.colorScheme.onSurfaceVariant))
@@ -406,12 +423,14 @@ fun ProfilePostRow(
                 }
                 val thumb = post.thumbnailUrl ?: post.media.previewImageUrl()
                 if (thumb != null) {
-                    PeekableMedia(peekUrl = post.media.peekImageUrl() ?: thumb, onOpen = { openMedia(post, onEvent, it) }) {
-                        RemoteImage(
-                            url = thumb,
-                            contentDescription = null,
-                            blurred = (post.isNsfw && appearance.blurNsfw) || (post.isSpoiler && appearance.blurSpoilers),
+                    PeekableMedia(peekUrl = post.media.peekImageUrl() ?: thumb, onOpen = { openMedia(post, onEvent) }) {
+                        val blurred = (post.isNsfw && appearance.blurNsfw) || (post.isSpoiler && appearance.blurSpoilers)
+                        SharedRowElement(
+                            key = PostMediaKey(post.id, blurred),
+                            detailShowsThis = if (twoPane) selected else null,
+                            shape = MaterialTheme.shapes.medium,
                             modifier = Modifier.size(Dimens.compactThumbnail).clip(MaterialTheme.shapes.medium),
+                            content = { RemoteImage(url = thumb, contentDescription = null, blurred = blurred, modifier = Modifier.fillMaxSize()) },
                         )
                     }
                 }
@@ -551,11 +570,11 @@ private fun emptyLabel(state: ProfileState): String = when {
     else -> stringResource(Res.string.profile_empty_section, state.section.label().lowercase())
 }
 
-private fun openMedia(post: Post, onEvent: (ProfileEvent) -> Unit, thumbnail: Rect) {
+private fun openMedia(post: Post, onEvent: (ProfileEvent) -> Unit) {
     if (post.media is Media.Link || post.media == Media.None) {
         onEvent(ProfileEvent.OpenPost(post, inline = false))
     } else {
-        onEvent(ProfileEvent.OpenMedia(post, MediaOrigin(thumbnail.left, thumbnail.top, thumbnail.width, thumbnail.height)))
+        onEvent(ProfileEvent.OpenMedia(post))
     }
 }
 

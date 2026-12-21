@@ -1,5 +1,7 @@
 package com.jassycliq.orbit.feature.inbox
 
+import com.jassycliq.orbit.core.designsystem.components.orbitSharedElement
+import com.jassycliq.orbit.core.navigation.MessageSubjectKey
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -63,7 +65,13 @@ fun MessageThreadUi(state: MessageThreadState, modifier: Modifier = Modifier) {
             TopAppBar(
                 title = {
                     Column {
-                        Text(state.subject.ifBlank { stringResource(Res.string.inbox_message) }, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(
+                            state.subject.ifBlank { stringResource(Res.string.inbox_message) },
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            // Where the inbox row's subject lands.
+                            modifier = Modifier.orbitSharedElement(MessageSubjectKey(state.threadId), shape = null),
+                        )
                         state.partner?.let {
                             Text(
                                 stringResource(Res.string.inbox_with_user, it),
