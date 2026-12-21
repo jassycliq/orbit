@@ -22,6 +22,7 @@ import com.jassycliq.orbit.core.model.PostWithComments
 import com.jassycliq.orbit.core.model.ProfileItem
 import com.jassycliq.orbit.core.model.ProfileSection
 import com.jassycliq.orbit.core.model.ProfileSort
+import com.jassycliq.orbit.core.model.SearchSort
 import com.jassycliq.orbit.core.model.SourceCapabilities
 import com.jassycliq.orbit.core.model.SourceKind
 import com.jassycliq.orbit.core.model.SourceSetup
@@ -172,6 +173,40 @@ class FeedPresenterTest {
     }
 
     @Test
+    fun inFeedSearchShowsResultsThenTheFeedAgain() = runTest {
+        val source = FakeContent()
+        presenter(source, FeedScreen("pics")).test(LocalDensity provides Density(1f)) {
+            val feed = awaitLoaded()
+            feed.eventSink(FeedEvent.OpenSearch)
+            awaitItem().eventSink(FeedEvent.SearchTextChanged(" cats "))
+            awaitItem().eventSink(FeedEvent.SubmitSearch)
+            var state = awaitItem()
+            while (state.isLoading || state.posts.map { it.id } != listOf("s")) state = awaitItem()
+            assertEquals("cats", state.search?.query)
+            state.eventSink(FeedEvent.CloseSearch)
+            state = awaitItem()
+            while (state.isLoading || state.search != null || state.posts.map { it.id } != listOf("a", "b")) state = awaitItem()
+            assertEquals(null, state.search)
+            cancelAndIgnoreRemainingEvents()
+        }
+        // Searched inside the feed's own community, with the source's first search sort.
+        assertEquals(listOf<Triple<String, String?, SearchSort>>(Triple("cats", "pics", SearchSort.Relevance)), source.searches)
+    }
+
+    @Test
+    fun searchScreenOpensOnItsQuery() = runTest {
+        val source = FakeContent()
+        presenter(source, FeedScreen(query = "kotlin")).test(LocalDensity provides Density(1f)) {
+            val loaded = awaitLoaded()
+            assertEquals(listOf("s"), loaded.posts.map { it.id })
+            assertEquals(false, loaded.search?.canClose)
+            cancelAndIgnoreRemainingEvents()
+        }
+        assertEquals(0, source.feedRequests)
+        assertEquals(listOf<Triple<String, String?, SearchSort>>(Triple("kotlin", null, SearchSort.Relevance)), source.searches)
+    }
+
+    @Test
     fun predictionsPostsNeverShow() = runTest {
         val source = FakeContent(extra = listOf(post("p").copy(url = "https://www.reddit.com/r/pics/predictions?tournament=1")))
         presenter(source).test(LocalDensity provides Density(1f)) {
@@ -247,6 +282,11 @@ class FeedPresenterTest {
         override suspend fun setBlocked(username: String, blocked: Boolean) = unused()
         override suspend fun friends(): List<Friend> = unused()
         override suspend fun searchCommunities(query: String): List<Subreddit> = unused()
+        val searches = mutableListOf<Triple<String, String?, SearchSort>>()
+        override suspend fun searchPosts(query: String, community: String?, sort: SearchSort, time: TimeRange?, after: String?): Page<Post> {
+            searches += Triple(query, community, sort)
+            return Page(listOf(post("s")), after = null)
+        }
         override suspend fun subscriptions(): List<Subreddit> = emptyList()
         override suspend fun reply(parent: ContentRef, markdown: String): CommentNode.Comment = unused()
         override suspend fun editText(target: ContentRef, markdown: String): String = unused()

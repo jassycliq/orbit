@@ -4,6 +4,8 @@ import com.jassycliq.orbit.core.model.CommunityInfo
 import com.jassycliq.orbit.core.model.FeedSort
 import com.jassycliq.orbit.core.model.Media
 import com.jassycliq.orbit.core.model.Post
+import com.jassycliq.orbit.core.model.SearchSort
+import com.jassycliq.orbit.core.model.TimeRange
 import com.jassycliq.orbit.core.model.SourceRequirement
 import com.jassycliq.orbit.core.screenshots.Devices
 import com.jassycliq.orbit.core.screenshots.Fixtures
@@ -59,6 +61,24 @@ class FeedScreenshots : ScreenshotTest() {
 
     @Test
     fun large() = snapshot("feed_large", content = { FeedUi(feed()) })
+
+    /** In-feed search: the field under the bar, results in the list and the search sort in the subtitle. */
+    @Test
+    fun searchResults() = snapshot("feed_search_results", content = { FeedUi(searching()) })
+
+    @Test
+    fun searchNoResults() = snapshot("feed_search_empty", content = { FeedUi(searching().copy(posts = emptyList())) })
+
+    @Test
+    @Config(qualifiers = Devices.TABLET)
+    fun searchResultsTablet() = snapshot("feed_search_results_tablet", content = { FeedUi(searching()) })
+
+    private fun searching() = feed().copy(
+        title = "r/Kotlin",
+        subreddit = "Kotlin",
+        canGoBack = true,
+        search = FeedSearch(text = "compose", query = "compose", sort = SearchSort.Relevance, timeRange = TimeRange.Year),
+    )
 
     @Test
     fun subredditHeader() = snapshot(

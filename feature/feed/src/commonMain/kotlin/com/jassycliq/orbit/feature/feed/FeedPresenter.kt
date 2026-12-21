@@ -26,7 +26,9 @@ import com.jassycliq.orbit.core.model.Multireddit
 import com.jassycliq.orbit.core.model.FeedFilters
 import com.jassycliq.orbit.core.model.FeedSort
 import com.jassycliq.orbit.core.model.FeedSortChoice
+import com.jassycliq.orbit.core.model.Page
 import com.jassycliq.orbit.core.model.Post
+import com.jassycliq.orbit.core.model.SearchSort
 import com.jassycliq.orbit.core.model.ReadMarking
 import com.jassycliq.orbit.core.model.SourceRequirement
 import com.jassycliq.orbit.core.model.TimeRange
@@ -58,6 +60,7 @@ import com.jassycliq.orbit.feature.feed.resources.feed_title_all
 import com.jassycliq.orbit.feature.feed.resources.feed_unsubscribed
 import com.jassycliq.orbit.feature.feed.resources.feed_title_home
 import com.jassycliq.orbit.feature.feed.resources.feed_title_popular
+import com.jassycliq.orbit.feature.feed.resources.feed_title_search
 import com.jassycliq.orbit.feature.feed.resources.feed_unknown_error
 import com.jassycliq.orbit.feature.feed.screen.FeedScreen
 import com.jassycliq.orbit.feature.media.screen.toViewerScreen
@@ -122,6 +125,16 @@ class FeedPresenter(
         var pickedSort by rememberSaveable { mutableStateOf<FeedSort?>(null) }
         var pickedRange by rememberSaveable { mutableStateOf<TimeRange?>(null) }
         val sortChoice = pickedSort?.let { FeedSortChoice(it, pickedRange) } ?: openingSort
+        // In-feed search (Apollo's search in place): the field's text, and the query the feed shows once it's
+        // submitted. A screen opened with a query (the Search tab's post results) starts on it.
+        var searchOpen by rememberSaveable { mutableStateOf(screen.query != null) }
+        var searchText by rememberSaveable { mutableStateOf(screen.query.orEmpty()) }
+        var activeQuery by rememberSaveable { mutableStateOf(screen.query?.trim()?.takeIf { it.isNotEmpty() }) }
+        var pickedSearchSort by rememberSaveable { mutableStateOf<SearchSort?>(null) }
+        var pickedSearchRange by rememberSaveable { mutableStateOf<TimeRange?>(null) }
+        val searchSort = pickedSearchSort?.takeIf { it in capabilities.searchSorts } ?: capabilities.searchSorts.firstOrNull() ?: SearchSort.Relevance
+        val searchRange = pickedSearchRange?.takeIf { searchSort.supportsTimeRange }
+        val searchKey = activeQuery?.takeIf { capabilities.canSearchPosts }?.let { FeedSearchKey(it, searchSort, searchRange) }
         // The loaded pages are retained: the feed leaves composition whenever something covers it (the media
         // viewer, the composer, another tab) and must come back with the same posts, not reload from page 1.
         var reloadKey by rememberRetained { mutableIntStateOf(0) }
@@ -200,7 +213,19 @@ class FeedPresenter(
         val appearance = accountBlur?.takeIf { followAccountBlur }?.let { savedAppearance.copy(blurNsfw = it) } ?: savedAppearance
 
         // Page 1 loads once per key; returning to the feed with the same key keeps what's already loaded.
-        val loadKey = FeedLoadKey(sortChoice, reloadKey, activeAccount, credentials)
+        val loadKey = FeedLoadKey(sortChoice, reloadKey, activeAccount, credentials, searchKey)
+
+        // A page of the feed, or of the search it's showing.
+        suspend fun page(key: FeedLoadKey, choice: FeedSortChoice, cursor: String?): Page<Post> = when (val search = key.search) {
+            null -> source.feed(screen.subreddit, choice.sort, choice.timeRange, after = cursor)
+            else -> source.searchPosts(search.query, screen.subreddit, search.sort, search.timeRange, after = cursor)
+        }
+
+        /** Swaps what the feed shows (a new search or sort): the list empties and page 1 loads for the new key. */
+        fun startOver() {
+            loading = true
+            posts = emptyList()
+        }
         scope.LaunchedEffect(
             loadKey,
             onError = {
@@ -216,7 +241,7 @@ class FeedPresenter(
             if (loadKey.credentials == null || choice == null || loadedKey == loadKey) return@LaunchedEffect
             error = null
             missingKeyFor = null
-            val page = source.feed(screen.subreddit, choice.sort, choice.timeRange, after = null)
+            val page = page(loadKey, choice, cursor = null)
             posts = page.items
             autoHide(page.items)
             after = page.after
@@ -238,7 +263,7 @@ class FeedPresenter(
                 },
             ) {
                 val choice = sortChoice ?: return@launch
-                val page = source.feed(screen.subreddit, choice.sort, choice.timeRange, after = cursor)
+                val page = page(loadKey, choice, cursor)
                 val known = posts.mapTo(HashSet()) { it.id }
                 val fresh = page.items.filter { it.id !in known }
                 posts = posts + fresh
@@ -288,6 +313,7 @@ class FeedPresenter(
         return FeedState(
             capabilities = capabilities,
             title = screen.title ?: when (val sub = screen.subreddit) {
+                null if screen.query != null -> stringResource(Res.string.feed_title_search)
                 null -> stringResource(Res.string.feed_title_home)
                 "all" -> stringResource(Res.string.feed_title_all)
                 "popular" -> stringResource(Res.string.feed_title_popular)
@@ -326,6 +352,7 @@ class FeedPresenter(
             categoryPicker = categoryPicker,
             categories = categories,
             categoryOf = categoryOf,
+            search = if (searchOpen) FeedSearch(searchText, searchKey?.query, searchSort, searchRange, canClose = screen.query == null) else null,
         ) { event ->
             when (event) {
                 FeedEvent.Refresh -> {
@@ -334,9 +361,30 @@ class FeedPresenter(
                 }
                 FeedEvent.LoadMore -> loadMore()
                 FeedEvent.OpenApiKeys -> navigator.goTo(ApiKeysScreen())
+                FeedEvent.OpenSearch -> searchOpen = true
+                is FeedEvent.SearchTextChanged -> searchText = event.text
+                FeedEvent.SubmitSearch -> {
+                    val query = searchText.trim()
+                    if (query.isNotEmpty() && query != activeQuery) {
+                        startOver()
+                        activeQuery = query
+                    }
+                }
+                FeedEvent.CloseSearch -> {
+                    if (activeQuery != null) {
+                        startOver()
+                        activeQuery = null
+                    }
+                    searchOpen = false
+                    searchText = ""
+                }
+                is FeedEvent.ChangeSearchSort -> {
+                    startOver()
+                    pickedSearchSort = event.sort
+                    pickedSearchRange = event.timeRange
+                }
                 is FeedEvent.ChangeSort -> {
-                    loading = true
-                    posts = emptyList()
+                    startOver()
                     pickedSort = event.sort
                     pickedRange = event.timeRange
                     if (feedSettings.rememberSubredditSort) {
@@ -475,10 +523,17 @@ class FeedPresenter(
     }
 }
 
-/** What page 1 of the feed was loaded for; a new key (sort, refresh, account, keys or source) loads it again. */
+/**
+ * What page 1 of the feed was loaded for; a new key (sort, refresh, account, keys, source or search) loads it
+ * again.
+ */
 private data class FeedLoadKey(
     val sort: FeedSortChoice?,
     val reload: Int,
     val account: String?,
     val credentials: ApiCredentials?,
+    val search: FeedSearchKey? = null,
 )
+
+/** A submitted in-feed search and its order. */
+private data class FeedSearchKey(val query: String, val sort: SearchSort, val timeRange: TimeRange?)

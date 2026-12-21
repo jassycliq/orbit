@@ -2,6 +2,7 @@ package com.jassycliq.orbit.data.lemmy
 
 import com.jassycliq.orbit.core.model.FeedSort
 import com.jassycliq.orbit.core.model.ProfileSort
+import com.jassycliq.orbit.core.model.SearchSort
 import com.jassycliq.orbit.core.model.SourceCapabilities
 import com.jassycliq.orbit.core.model.SourceKind
 import com.jassycliq.orbit.data.auth.AuthRepository
@@ -75,10 +76,12 @@ internal enum class LemmyDialect(
     val capabilities: SourceCapabilities
         get() = when (this) {
             Lemmy -> LemmyCapabilities
-            // PieFed's post and profile listings have no Controversial sort.
+            // PieFed's post and profile listings have no Controversial sort; its search ranks by relevance but
+            // can't order by comment count.
             PieFed -> LemmyCapabilities.copy(
                 feedSorts = LemmyCapabilities.feedSorts - FeedSort.Controversial,
                 profileSorts = LemmyCapabilities.profileSorts - ProfileSort.Controversial,
+                searchSorts = listOf(SearchSort.Relevance, SearchSort.Top, SearchSort.Hot, SearchSort.New),
             )
         }
 

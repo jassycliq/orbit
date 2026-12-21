@@ -13,6 +13,18 @@ enum class FeedSort(val supportsTimeRange: Boolean) {
     Controversial(true),
 }
 
+/**
+ * How post search results are ordered. Each source maps them to its own API values and lists the ones it offers
+ * in [SourceCapabilities.searchSorts] (Lemmy has no relevance ranking; PieFed no "most comments").
+ */
+enum class SearchSort(val supportsTimeRange: Boolean) {
+    Relevance(true),
+    Hot(false),
+    Top(true),
+    New(false),
+    Comments(false),
+}
+
 enum class TimeRange {
     Hour,
     Day,

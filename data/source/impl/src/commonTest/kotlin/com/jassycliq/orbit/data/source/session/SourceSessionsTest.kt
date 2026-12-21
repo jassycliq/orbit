@@ -8,6 +8,7 @@ import com.jassycliq.orbit.data.settings.CommunityPrefsRepository
 import com.jassycliq.orbit.data.settings.PostVisitRepository
 import com.jassycliq.orbit.data.settings.ReadHistoryRepository
 import com.jassycliq.orbit.data.settings.SavedCategoryRepository
+import com.jassycliq.orbit.data.settings.SearchHistoryRepository
 import com.jassycliq.orbit.data.source.ContentRepository
 import com.jassycliq.orbit.data.source.InboxRepository
 import com.jassycliq.orbit.data.source.SourceSession
@@ -100,6 +101,7 @@ class SourceSessionsTest {
         }
         override val communityPrefs: CommunityPrefsRepository get() = error("unused")
         override val commentSorts: CommentSortMemoryRepository get() = error("unused")
+        override val searchHistory: SearchHistoryRepository get() = error("unused")
         override val content: ContentRepository get() = error("unused")
         override val inbox: InboxRepository get() = error("unused")
         override val submit: SubmitRepository get() = error("unused")

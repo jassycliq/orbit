@@ -35,6 +35,11 @@
     <string name="feed_title_home">Home</string>
     <string name="feed_title_all">All</string>
     <string name="feed_title_popular">Popular</string>
+    <string name="feed_title_search">Search results</string>
+    <string name="feed_search_hint">Search posts</string>
+    <string name="feed_search_hint_in">Search %1$s</string>
+    <string name="feed_search_empty_title">No posts found</string>
+    <string name="feed_search_empty_message">Nothing matches “%1$s”. Try other words or another sort.</string>
     <string name="feed_subreddit_filtered">r/%1$s is filtered from All and Popular</string>
     <string name="feed_subreddit_unfiltered">r/%1$s is no longer filtered</string>
     <string name="feed_sidebar">Sidebar</string>

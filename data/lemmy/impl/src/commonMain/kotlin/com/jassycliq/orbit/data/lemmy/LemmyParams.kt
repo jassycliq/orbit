@@ -6,6 +6,7 @@ import com.jassycliq.orbit.core.model.FeedSort
 import com.jassycliq.orbit.core.model.InboxBox
 import com.jassycliq.orbit.core.model.ProfileSection
 import com.jassycliq.orbit.core.model.ProfileSort
+import com.jassycliq.orbit.core.model.SearchSort
 import com.jassycliq.orbit.core.model.SignInMethod
 import com.jassycliq.orbit.core.model.SourceCapabilities
 import com.jassycliq.orbit.core.model.SourceFeature
@@ -40,6 +41,8 @@ internal val LemmyCapabilities = SourceCapabilities(
         ProfileSection.RecentlyRead,
     ),
     inboxBoxes = listOf(InboxBox.All, InboxBox.Unread, InboxBox.Messages, InboxBox.CommentReplies, InboxBox.Mentions, InboxBox.Sent),
+    // Lemmy's search has no relevance ranking, so it opens on Top (all time).
+    searchSorts = listOf(SearchSort.Top, SearchSort.Hot, SearchSort.New, SearchSort.Comments),
     signIn = SignInMethod.Password,
 )
 
@@ -67,6 +70,15 @@ internal fun sortType(sort: ProfileSort, time: TimeRange?): String = when (sort)
     ProfileSort.Hot -> "Hot"
     ProfileSort.Top -> topSort(time)
     ProfileSort.Controversial -> "Controversial"
+}
+
+/** `/search`'s `sort`: Top defaults to all time there, since a search isn't about what's new today. */
+internal fun sortType(sort: SearchSort, time: TimeRange?): String = when (sort) {
+    SearchSort.Relevance -> "Relevance"
+    SearchSort.Hot -> "Hot"
+    SearchSort.New -> "New"
+    SearchSort.Comments -> "MostComments"
+    SearchSort.Top -> topSort(time ?: TimeRange.All)
 }
 
 private fun topSort(time: TimeRange?): String = when (time ?: TimeRange.Day) {

@@ -1,0 +1,26 @@
+# Fresh install, signed out: typing in Search offers post search and go-to rows, and a post search is
+# remembered under Recent searches (per source, on the device).
+appId: com.jassycliq.orbit
+name: Search tab offers posts, subreddits and users
+tags:
+  - smoke
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "Search"
+    timeout: 60000
+- tapOn: "Search"
+- tapOn: "Search posts, subreddits and users"
+- inputText: "kotlin"
+- assertVisible: "Posts with .kotlin."
+- assertVisible: "Go to r/kotlin"
+- assertVisible: "Go to u/kotlin"
+- tapOn: "Posts with .kotlin."
+- extendedWaitUntil:
+    visible: "Search results"
+    timeout: 15000
+- back
+- tapOn: "Clear"
+- assertVisible: "Recent searches"
+- assertVisible: "kotlin"

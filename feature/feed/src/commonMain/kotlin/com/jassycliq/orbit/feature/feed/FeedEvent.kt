@@ -3,6 +3,7 @@ package com.jassycliq.orbit.feature.feed
 import com.jassycliq.orbit.core.model.FeedSort
 import com.jassycliq.orbit.core.model.Multireddit
 import com.jassycliq.orbit.core.model.Post
+import com.jassycliq.orbit.core.model.SearchSort
 import com.jassycliq.orbit.core.model.TimeRange
 import com.jassycliq.orbit.core.model.VoteDirection
 import com.jassycliq.orbit.data.settings.PostLayout
@@ -16,6 +17,15 @@ sealed interface FeedEvent : CircuitUiEvent {
     data object LoadMore : FeedEvent
     data object OpenApiKeys : FeedEvent
     data class ChangeSort(val sort: FeedSort, val timeRange: TimeRange?) : FeedEvent
+
+    // In-feed search.
+    data object OpenSearch : FeedEvent
+    data class SearchTextChanged(val text: String) : FeedEvent
+    data object SubmitSearch : FeedEvent
+
+    /** Closes the field and goes back to the plain feed. */
+    data object CloseSearch : FeedEvent
+    data class ChangeSearchSort(val sort: SearchSort, val timeRange: TimeRange?) : FeedEvent
 
     /** [inline] = the window has room for a detail pane, so show the post beside the feed. */
     data class OpenPost(val post: Post, val inline: Boolean) : FeedEvent

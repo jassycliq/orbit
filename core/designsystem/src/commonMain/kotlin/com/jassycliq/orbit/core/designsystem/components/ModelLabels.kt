@@ -18,6 +18,8 @@ import com.jassycliq.orbit.core.designsystem.resources.sort_best
 import com.jassycliq.orbit.core.designsystem.resources.sort_controversial
 import com.jassycliq.orbit.core.designsystem.resources.sort_hot
 import com.jassycliq.orbit.core.designsystem.resources.sort_new
+import com.jassycliq.orbit.core.designsystem.resources.sort_most_comments
+import com.jassycliq.orbit.core.designsystem.resources.sort_relevance
 import com.jassycliq.orbit.core.designsystem.resources.sort_rising
 import com.jassycliq.orbit.core.designsystem.resources.sort_top
 import com.jassycliq.orbit.core.designsystem.resources.source_lemmy
@@ -33,6 +35,7 @@ import com.jassycliq.orbit.core.model.CommentSort
 import com.jassycliq.orbit.core.model.FeedSort
 import com.jassycliq.orbit.core.model.ProfileSection
 import com.jassycliq.orbit.core.model.ProfileSort
+import com.jassycliq.orbit.core.model.SearchSort
 import com.jassycliq.orbit.core.model.SourceKind
 import com.jassycliq.orbit.core.model.TimeRange
 import org.jetbrains.compose.resources.StringResource
@@ -49,6 +52,15 @@ val FeedSort.labelRes: StringResource
         FeedSort.Top -> Res.string.sort_top
         FeedSort.Rising -> Res.string.sort_rising
         FeedSort.Controversial -> Res.string.sort_controversial
+    }
+
+val SearchSort.labelRes: StringResource
+    get() = when (this) {
+        SearchSort.Relevance -> Res.string.sort_relevance
+        SearchSort.Hot -> Res.string.sort_hot
+        SearchSort.Top -> Res.string.sort_top
+        SearchSort.New -> Res.string.sort_new
+        SearchSort.Comments -> Res.string.sort_most_comments
     }
 
 val ProfileSort.labelRes: StringResource
@@ -102,6 +114,8 @@ val SourceKind.labelRes: StringResource
 @Composable fun SourceKind.label(): String = stringResource(labelRes)
 
 @Composable fun FeedSort.label(): String = stringResource(labelRes)
+
+@Composable fun SearchSort.label(): String = stringResource(labelRes)
 
 @Composable fun ProfileSort.label(): String = stringResource(labelRes)
 

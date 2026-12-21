@@ -2,6 +2,7 @@ package com.jassycliq.orbit.data.lemmy
 
 import com.jassycliq.orbit.core.model.FeedSort
 import com.jassycliq.orbit.core.model.ProfileSort
+import com.jassycliq.orbit.core.model.SearchSort
 import com.jassycliq.orbit.core.model.SignInMethod
 import com.jassycliq.orbit.core.model.SourceFeature
 import com.jassycliq.orbit.core.model.TimeRange
@@ -18,6 +19,18 @@ class LemmyParamsTest {
         assertEquals("TopDay", sortType(FeedSort.Top, null))
         assertEquals("Scaled", sortType(FeedSort.Best, TimeRange.Week))
         assertEquals("TopAll", sortType(ProfileSort.Top, TimeRange.All))
+    }
+
+    @Test
+    fun searchSortsMapToLemmysNames() {
+        assertEquals("TopAll", sortType(SearchSort.Top, null))
+        assertEquals("TopMonth", sortType(SearchSort.Top, TimeRange.Month))
+        assertEquals("MostComments", sortType(SearchSort.Comments, null))
+        assertEquals("Relevance", sortType(SearchSort.Relevance, TimeRange.Week))
+        // Lemmy can't rank by relevance; PieFed can, but has no "most comments".
+        assertFalse(SearchSort.Relevance in LemmyDialect.Lemmy.capabilities.searchSorts)
+        assertEquals(SearchSort.Relevance, LemmyDialect.PieFed.capabilities.searchSorts.first())
+        assertFalse(SearchSort.Comments in LemmyDialect.PieFed.capabilities.searchSorts)
     }
 
     @Test

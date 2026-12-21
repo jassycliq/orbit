@@ -4,6 +4,7 @@ import com.jassycliq.orbit.core.model.CommunityInfo
 import com.jassycliq.orbit.core.model.FeedSort
 import com.jassycliq.orbit.core.model.Multireddit
 import com.jassycliq.orbit.core.model.Post
+import com.jassycliq.orbit.core.model.SearchSort
 import com.jassycliq.orbit.core.model.SourceCapabilities
 import com.jassycliq.orbit.core.model.SourceRequirement
 import com.jassycliq.orbit.core.model.TimeRange
@@ -68,5 +69,19 @@ data class FeedState(
     val webUrl: String? = null,
     /** What the data source supports; hides sorts and actions it lacks. */
     val capabilities: SourceCapabilities = SourceCapabilities.All,
+    /** The in-feed search field, while it is open (Apollo's feed search). */
+    val search: FeedSearch? = null,
     val eventSink: (FeedEvent) -> Unit,
 ) : CircuitUiState
+
+/**
+ * In-feed search: [text] is what's in the field, [query] the search the feed is showing (null = still the plain
+ * feed, until the field is submitted). [canClose] is false on the Search tab's results, which are only a search.
+ */
+data class FeedSearch(
+    val text: String,
+    val query: String?,
+    val sort: SearchSort,
+    val timeRange: TimeRange?,
+    val canClose: Boolean = true,
+)

@@ -71,8 +71,17 @@ internal object RedditJson {
     }
 
     /** `/user/{name}/about` returns a `t2` thing. */
-    fun userAbout(root: JsonElement): UserProfile {
-        val data = root.obj("data") ?: error("User not found")
+    /** `/users/search`: a listing of accounts (`t2`), each shaped like `/user/{name}/about`'s data. */
+    fun userListing(root: JsonElement): List<UserProfile> =
+        root.obj("data")?.arr("children").orEmpty().mapNotNull { child ->
+            val obj = child as? JsonObject ?: return@mapNotNull null
+            if (obj.str("kind") != "t2") return@mapNotNull null
+            obj.obj("data")?.takeIf { it.str("name") != null }?.let(::user)
+        }
+
+    fun userAbout(root: JsonElement): UserProfile = user(root.obj("data") ?: error("User not found"))
+
+    private fun user(data: JsonObject): UserProfile {
         val suspended = data.bool("is_suspended") ?: false
         return UserProfile(
             name = data.str("name").orEmpty(),

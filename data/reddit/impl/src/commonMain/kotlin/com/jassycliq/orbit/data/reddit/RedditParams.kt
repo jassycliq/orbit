@@ -6,6 +6,7 @@ import com.jassycliq.orbit.core.model.FeedSort
 import com.jassycliq.orbit.core.model.InboxBox
 import com.jassycliq.orbit.core.model.ProfileSection
 import com.jassycliq.orbit.core.model.ProfileSort
+import com.jassycliq.orbit.core.model.SearchSort
 import com.jassycliq.orbit.core.model.TimeRange
 
 /** Reddit's own names for Orbit's source-neutral types: fullnames, sort and listing paths. */
@@ -17,6 +18,9 @@ internal val ContentRef.fullname: String
     }
 
 internal val FeedSort.path: String get() = name.lowercase()
+
+/** `/search`'s `sort`. */
+internal val SearchSort.apiValue: String get() = name.lowercase()
 
 internal val TimeRange.apiValue: String get() = name.lowercase()
 
