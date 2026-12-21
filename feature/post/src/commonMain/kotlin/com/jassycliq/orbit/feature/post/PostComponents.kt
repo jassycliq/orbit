@@ -163,7 +163,9 @@ import com.jassycliq.orbit.core.model.MediaHost
 import com.jassycliq.orbit.core.model.albumLink
 import com.jassycliq.orbit.core.model.mediaLink
 import com.jassycliq.orbit.core.model.saveKind
-import com.jassycliq.orbit.core.media.VideoSource
+import com.jassycliq.orbit.core.media.toVideoSource
+import com.jassycliq.orbit.core.media.videoInFlight
+import com.jassycliq.orbit.core.media.warmVideoOnPress
 import com.jassycliq.orbit.core.media.inlineVideoSupported
 import com.jassycliq.orbit.core.media.rememberOnUnmeteredNetwork
 import com.jassycliq.orbit.core.model.CommentNode
@@ -349,6 +351,7 @@ private fun PostHeaderMedia(post: Post, media: Media, appearance: AppearanceSett
         peekUrl = preview.takeIf { !video },
         onOpen = onOpen,
         onHold = if (video && holdLink != null) { { holdMenu = true } } else null,
+        modifier = Modifier.warmVideoOnPress(media.takeIf { !blurred }),
     ) {
         Box(
             Modifier
@@ -368,34 +371,33 @@ private fun PostHeaderMedia(post: Post, media: Media, appearance: AppearanceSett
                     },
                 ),
         ) {
-            val poster = @Composable {
-                RemoteImage(
-                    url = preview,
-                    videoFrameUrl = media.posterlessVideoUrl(),
-                    contentDescription = post.title,
-                    contentScale = ContentScale.Crop,
-                    blurred = blurred,
-                    modifier = Modifier.fillMaxSize(),
-                )
-            }
+            val source = (media as? Media.Video)?.toVideoSource()
             // The poster is the shared element (feed row → here → media viewer); a playing video covers it at
-            // rest, since its surface can't be drawn mid-flight.
+            // rest, and shows the video while it flies (videoInFlight), as the video's surface can't.
             Box(
                 Modifier.fillMaxSize().orbitSharedElement(PostMediaKey(post.id, blurred), MaterialTheme.shapes.large),
-                content = { poster() },
+                content = {
+                    RemoteImage(
+                        url = preview,
+                        videoFrameUrl = media.posterlessVideoUrl(),
+                        contentDescription = post.title,
+                        contentScale = ContentScale.Crop,
+                        blurred = blurred,
+                        modifier = Modifier.fillMaxSize().videoInFlight(media.takeIf { !blurred }),
+                    )
+                },
             )
             if (autoplay && media is Media.Image && inView) {
                 // A GIF file plays as an animated image over its still poster while it's in view.
                 RemoteImage(media.url, post.title, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, animate = true)
-            } else if (autoplay && media is Media.Video) {
+            } else if (autoplay && source != null) {
                 InlineVideo(
-                    source = VideoSource(media.url, media.hlsUrl, media.isGif),
+                    source = source,
                     muted = muted,
                     onToggleMute = { muted = !muted },
                     showProgress = appearance.showMediaProgress,
                     active = inView,
                     modifier = Modifier.fillMaxSize(),
-                    poster = poster,
                 )
             }
         }

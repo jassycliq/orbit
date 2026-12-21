@@ -21,6 +21,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.TestTimeSource
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
@@ -34,6 +36,27 @@ class HostedMediaResolverTest {
         HostedMediaResolver(HttpClient(MockEngine(handler)), FakeSettings(imgurKey), json)
 
     private fun MockRequestHandleScope.ok(body: String, status: HttpStatusCode = HttpStatusCode.OK) = respond(body, status, jsonHeaders)
+
+    // A thumbnail looks its video up before the viewer opens it; the viewer gets that answer, until it's old.
+    @Test
+    fun answersAreKeptForAWhileAndFailuresAreNot() = runTest {
+        var requests = 0
+        var up = false
+        val time = TestTimeSource()
+        val resolver = resolver {
+            requests++
+            if (up) ok("""{"data":{"id":"a","images":[{"id":"one","type":"image/jpeg","width":1,"height":1,"link":"https://i.imgur.com/one.jpg"}]}}""") else ok("{}", HttpStatusCode.TooManyRequests)
+        }.also { it.clock = time }
+        val album = HostedMedia(MediaHost.ImgurAlbum, "a")
+        assertFailsWith<MediaResolveException> { resolver.resolve(album) }
+        up = true
+        val files = resolver.resolve(album)
+        assertEquals(files, resolver.resolve(album))
+        assertEquals(2, requests)
+        time += 11.minutes
+        resolver.resolve(album)
+        assertEquals(3, requests)
+    }
 
     @Test
     fun imgurAlbumsLoadImagesAndAnimatedEntries() = runTest {

@@ -1,5 +1,8 @@
 package com.jassycliq.orbit.core.media
 
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.ContentScale
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -44,5 +47,8 @@ class VideoScrubbingTest {
         override fun updateLoop(loop: Boolean) = Unit
         override fun refresh() = Unit
         override fun release() = Unit
+
+        @Composable
+        override fun Surface(modifier: Modifier, contentScale: ContentScale, onDrawingChange: (Boolean) -> Unit) = Unit
     }
 }

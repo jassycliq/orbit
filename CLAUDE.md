@@ -108,6 +108,11 @@ and fast tests. Read README.md for the module map.
   Nav decorations a finger can drive (`OverlayNavDecoration`, `TabSlideNavDecoration`) run on
   `rememberInterruptibleTransition` (designsystem), not a raw `SeekableTransitionState`: a dismiss or back swipe turns
   a screen around while it's still on its way in. Awaiting `seekTo` in a gesture waits for the running animation to end.
+- Video (`:core:media`): every view of a stream borrows the one player from `SharedVideoPlayers`
+  (`rememberSharedVideoPlayer`, `InlineVideo`), never its own. The playing video itself flies between a row and the
+  viewer: any poster that can fly takes `Modifier.videoInFlight(media)` (null while blurred). Rows call
+  `PreloadVideo(media)` when autoplay is allowed, and whatever opens the viewer takes `Modifier.warmVideoOnPress(media)`,
+  so the player is ready by the tap.
 - Adaptive: read `LocalWindowAdaptiveInfo` (provided in `OrbitApp`) and feed `calculatePaneScaffoldDirective`.
 - Behavior target: Apollo's UX, catalogued in the project's apollo-behaviors checklist (gestures, media viewer,
   comments). Don't copy Apollo's assets or visual design.

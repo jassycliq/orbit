@@ -1,5 +1,9 @@
 package com.jassycliq.orbit.core.media
 
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.ContentScale
+
 /**
  * This platform's video plumbing: it builds the players [SharedVideoPlayers] hands out, and fetches the start of
  * a stream before any player asks for it, the way the image loader fetches a row's picture as the list composes
@@ -54,4 +58,7 @@ private class UnsupportedVideoPlayer(muted: Boolean) : VideoPlayer() {
     override fun updateLoop(loop: Boolean) = Unit
     override fun refresh() = Unit
     override fun release() = Unit
+
+    @Composable
+    override fun Surface(modifier: Modifier, contentScale: ContentScale, onDrawingChange: (Boolean) -> Unit) = Unit
 }

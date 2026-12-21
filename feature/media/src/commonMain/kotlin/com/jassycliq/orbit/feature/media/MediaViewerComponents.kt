@@ -93,7 +93,12 @@ import com.jassycliq.orbit.core.media.HOLD_SPEED
 import com.jassycliq.orbit.core.media.PlaybackSpeeds
 import com.jassycliq.orbit.core.media.isFastHoldZone
 import com.jassycliq.orbit.core.media.SharedVideo
+import com.jassycliq.orbit.core.media.HoldVideoStill
+import com.jassycliq.orbit.core.media.MediaLoadingIndicator
 import com.jassycliq.orbit.core.media.VideoPlayer
+import com.jassycliq.orbit.core.media.videoFlightSource
+import com.jassycliq.orbit.core.media.videoInFlight
+import com.jassycliq.orbit.core.media.videoStill
 import com.jassycliq.orbit.core.media.VideoSource
 import com.jassycliq.orbit.core.media.VideoSurface
 import com.jassycliq.orbit.core.media.formatPlaybackTime
@@ -168,6 +173,7 @@ import org.jetbrains.compose.resources.stringResource
  * browser, except on a video's right third, where holding plays it at 2× until you let go. Each bump of
  * [unmuteRequests] (a volume-up key press) unmutes the active video. [playback] decides whether videos start
  * muted and whether ones with sound loop; [onMuteChosen] reports a mute choice so the viewer can remember it.
+ * While the viewer is [flying] open or home, a video plays on in the media that flies.
  */
 @Composable
 fun MediaPage(
@@ -183,6 +189,7 @@ fun MediaPage(
     onSave: () -> Unit,
     onShare: () -> Unit,
     modifier: Modifier = Modifier,
+    flying: Boolean = false,
     onTap: () -> Unit,
 ) {
     var scale by remember { mutableFloatStateOf(1f) }
@@ -308,7 +315,7 @@ fun MediaPage(
             video != null && player != null -> {
                 VideoSurface(
                     video = video,
-                    modifier = contentModifier,
+                    modifier = contentModifier.videoFlightSource(video, flying),
                     contentScale = ContentScale.Fit,
                     shutter = {
                         RemoteImage(
@@ -319,11 +326,13 @@ fun MediaPage(
                             // No poster: a frame from the video stands in until it plays.
                             videoFrameUrl = item.url.takeIf { item.posterUrl == null },
                         )
+                        // Where the feed or post page was in the video, until it draws here.
+                        Box(Modifier.fillMaxSize().videoStill(item.videoSource(), ContentScale.Fit))
                     },
                 )
                 when {
                     player.error != null -> MediaErrorCard(item.url) { uriHandler.openUri(item.url) }
-                    player.isBuffering && !player.hasFirstFrame -> OrbitLoadingIndicator()
+                    else -> MediaLoadingIndicator(player.isBuffering && !video.isDrawing)
                 }
                 // The 2× badge shows while the right third is held.
                 AnimatedVisibility(
@@ -355,7 +364,7 @@ fun MediaPage(
                     }
                 }
                 AnimatedVisibility(
-                    visible = controlsVisible && player.error == null,
+                    visible = controlsVisible && !flying && player.error == null,
                     enter = fadeIn(OrbitMotion.defaultEffects()),
                     exit = fadeOut(OrbitMotion.fastEffects()),
                     modifier = Modifier
@@ -407,7 +416,7 @@ fun MediaPage(
  */
 @Composable
 private fun rememberViewerPlayer(item: MediaItem, active: Boolean, speed: Float, playback: ViewerPlayback): SharedVideo {
-    val source = remember(item) { VideoSource(item.url, item.hlsUrl, item.isGif) }
+    val source = remember(item) { item.videoSource() }
     return rememberSharedVideoPlayer(
         source = source,
         active = active,
@@ -416,6 +425,8 @@ private fun rememberViewerPlayer(item: MediaItem, active: Boolean, speed: Float,
         speed = speed,
     )
 }
+
+private fun MediaItem.videoSource() = VideoSource(url, hlsUrl, isGif)
 
 /**
  * Apollo's press-drag scrub: a horizontal drag anywhere on the video; the full width spans the video. The
@@ -731,7 +742,7 @@ fun HostedPlaceholder(state: MediaViewerState, modifier: Modifier = Modifier) {
                     }
                 }
             }
-            state.hostedLoading -> OrbitLoadingIndicator(size = OrbitLoadingSize.Large)
+            else -> MediaLoadingIndicator(state.hostedLoading, size = OrbitLoadingSize.Large)
         }
     }
 }
@@ -766,14 +777,16 @@ private val ZOOM_LIMITS = ZoomLimits(min = 1f, max = 5f, underTravel = 0.2f, ove
 
 /**
  * The image that flies between the tapped thumbnail and the viewer (shared element [key]): the item's
- * preview (a video's poster, never its surface, which can't be drawn mid-flight), cropped like the
- * thumbnail and fitted to the media's shape. It's only drawn while [visible] (a flight is running); at rest
+ * preview, and over it a video as soon as it plays (one opened mid-play starts from the frame the thumbnail
+ * was on), cropped like the thumbnail and fitted to the media's shape. It's only drawn while [visible] (a flight is running); at rest
  * the pager shows the real media in the same place. When the source gives no size (Lemmy and PieFed often
  * don't), the shape comes from the image itself once it loads, so the flight lands where the page shows the
  * media instead of filling the screen and then shrinking.
  */
 @Composable
 fun FlightImage(key: Any, item: MediaItem?, hosted: HostedSource?, visible: Boolean, modifier: Modifier = Modifier) {
+    val source = item?.takeIf { it.isVideo }?.videoSource()
+    HoldVideoStill(source)
     val url = item?.posterUrl ?: item?.url?.takeUnless { item.isVideo } ?: hosted?.coverUrl
     val (w, h) = when {
         item != null && item.width > 0 && item.height > 0 -> item.width to item.height
@@ -794,7 +807,9 @@ fun FlightImage(key: Any, item: MediaItem?, hosted: HostedSource?, visible: Bool
                     url,
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier.fillMaxSize().videoInFlight(source),
+                    // No poster: the same frame from the video the thumbnail shows.
+                    videoFrameUrl = source?.url.takeIf { url == null },
                     onLoaded = { loaded = it },
                 )
             },

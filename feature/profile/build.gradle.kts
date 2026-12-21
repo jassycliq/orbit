@@ -4,6 +4,7 @@ plugins {
 
 kotlin {
     sourceSets.commonMain.dependencies {
+        implementation(project(":core:media"))
         implementation(project(":feature:profile:screen"))
         implementation(project(":feature:feed:screen"))
         implementation(project(":feature:post:screen"))

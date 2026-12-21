@@ -1,30 +1,44 @@
 package com.jassycliq.orbit.core.media
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.RememberObserver
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.ImageBitmap
+import com.jassycliq.orbit.core.model.HostedMedia
+import com.jassycliq.orbit.core.model.Media
+import com.jassycliq.orbit.core.model.MediaHost
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.delay
 
 /**
  * The app's live players, one per stream, shared by every view that shows it (Apollo hands the feed's
  * player to the fullscreen viewer the same way). Views borrow a player through a [SharedVideo] lease;
- * the view that joined last owns it. A player lives exactly as long as its leases: when the last one goes,
- * it is released and its position saved in [memory], so a later view of the stream starts where this one
- * stopped. Players come from the platform's [engine], which also preloads streams no view plays yet
- * ([preload], [PreloadVideo]). Touched from the main thread only (composition and its effects). The app graph
+ * the view that joined last owns it. A player lives as long as its leases (and any [warm] hold): when the last
+ * one goes, it is released and its position saved in [memory], so a later view of the stream starts where this
+ * one stopped. While the picture moves from one view to another, [still] is the frame it was on. Players come from
+ * the platform's [engine], which also preloads streams no view plays yet ([preload], [PreloadVideo]). Touched from the main thread only (composition and its effects). The app graph
  * holds the one instance and OrbitApp provides it as [LocalSharedVideoPlayers].
  */
 @Inject
 @SingleIn(AppScope::class)
-class SharedVideoPlayers(private val memory: PlaybackMemory, private val engine: VideoEngine) {
+class SharedVideoPlayers(private val memory: PlaybackMemory, private val engine: VideoEngine, private val hosted: HostedVideoLookup) {
     private val streams = HashMap<String, Stream>()
+    private val stills = mutableStateMapOf<String, ImageBitmap>()
+    private val flights = mutableStateMapOf<String, VideoFlight>()
+    private val hostedKeys = mutableStateMapOf<HostedMedia, String>()
+
+    /** The stream whose last view just left with its [still] behind, for its poster to dissolve. */
+    internal var leftBehind by mutableStateOf<String?>(null)
+        private set
 
     /** How many streams have a live player right now. */
     internal val liveCount: Int get() = streams.size
@@ -34,8 +48,13 @@ class SharedVideoPlayers(private val memory: PlaybackMemory, private val engine:
      * has it. The lease takes ownership once it is remembered, and gives the player back when forgotten.
      */
     internal fun lease(key: String, create: (startPositionMs: Long) -> VideoPlayer): SharedVideo {
-        val stream = streams.getOrPut(key) { Stream(create(memory.position(key))) }
+        val stream = streamOf(key, create)
         return SharedVideo(key, stream.player, this).also { stream.leases += it }
+    }
+
+    private fun streamOf(key: String, create: (startPositionMs: Long) -> VideoPlayer): Stream = streams.getOrPut(key) {
+        if (leftBehind == key) clearStill(key)
+        Stream(create(memory.position(key))).also { it.player.onViewLeaving = { refreshStill(key) } }
     }
 
     /** Borrows [source]'s player, building it with the [engine] if no view has it. */
@@ -49,9 +68,81 @@ class SharedVideoPlayers(private val memory: PlaybackMemory, private val engine:
     fun preload(source: VideoSource): VideoPreload =
         if (source.key in streams) VideoPreload.None else engine.preload(source, memory.position(source.key))
 
+    /**
+     * Builds [source]'s player before any view shows it (the user has pressed its thumbnail), so the decoder and
+     * the first frames are ready when the viewer borrows it. Paused and muted until then. The caller cancels the
+     * hold once a view had time to take over; if none did, that releases the player.
+     */
+    internal fun warm(source: VideoSource): VideoPreload {
+        val key = source.key
+        val stream = streamOf(key) { start -> engine.createPlayer(source, loop = true, muted = true, start) }
+        stream.holds++
+        var held = true
+        return VideoPreload {
+            if (held) {
+                held = false
+                stream.holds--
+                releaseIfUnused(key, stream)
+            }
+        }
+    }
+
+    /** What plays when [media] opens, looking it up on its host if need be; null if it isn't one video. */
+    internal suspend fun sourceOf(media: Media): VideoSource? = when (media) {
+        is Media.Video -> media.toVideoSource()
+        is Media.Hosted -> HostedMedia(media.host, media.id).let { page -> hosted.videoOf(page)?.also { hostedKeys[page] = it.key } }
+        else -> null
+    }
+
+    /** The stream [media] plays, as far as it's known; null if it isn't a video (or hasn't been looked up). */
+    internal fun keyOf(media: Media): String? = when (media) {
+        is Media.Video -> media.toVideoSource().key
+        is Media.Hosted -> hostedKeys[HostedMedia(media.host, media.id)]
+        else -> null
+    }
+
+    /** The live picture of [key]'s video while its view is flying; null at rest and before it has a frame. */
+    internal fun flight(key: String): VideoFlight? = flights[key]?.takeIf { it.isLive }
+
+    internal fun startFlight(key: String, flight: VideoFlight) {
+        flights[key] = flight
+    }
+
+    internal fun endFlight(key: String, flight: VideoFlight) {
+        if (flights[key] === flight) flights.remove(key)
+    }
+
+    /**
+     * The frame [key]'s video was on when it started moving to another view (a flight into the viewer or back, a
+     * row handing over to the post page); null at rest. Posters draw it on top ([videoInFlight]) wherever there's
+     * no live [flight] to draw: until a view that takes over has its first frame.
+     */
+    internal fun still(key: String): ImageBitmap? = stills[key]
+
+    /** Takes [still] from whichever view shows [key] now, unless this move already has one. */
+    internal fun captureStill(key: String) {
+        if (key in stills) return
+        streams[key]?.player?.captureFrame()?.let { stills[key] = it }
+    }
+
+    /** A view of [key] is going away mid-move: the next one carries on from the frame it ends on, not an older one. */
+    private fun refreshStill(key: String) {
+        val stream = streams[key] ?: return
+        // A row just scrolled away moves nowhere; reading its frame back would only cost time.
+        if (key !in stills && stream.leases.size < 2) return
+        stream.player.captureFrame()?.let { stills[key] = it }
+    }
+
+    /** The video is playing in its new place, so the still has done its job. */
+    internal fun clearStill(key: String) {
+        stills.remove(key)
+        if (leftBehind == key) leftBehind = null
+    }
+
     /** [video] becomes the owner: the view on top (composed last) is the one the user is looking at. */
     internal fun claim(video: SharedVideo) {
         val stream = streams[video.key]?.takeIf { video in it.leases } ?: return
+        if (stream.leases.any { it.isOwner && it !== video }) captureStill(video.key)
         stream.leases.remove(video)
         stream.leases += video
         stream.updateOwner()
@@ -61,18 +152,28 @@ class SharedVideoPlayers(private val memory: PlaybackMemory, private val engine:
         val stream = streams[video.key] ?: return
         if (!stream.leases.remove(video)) return
         video.isOwner = false
-        if (stream.leases.isEmpty()) {
-            streams.remove(video.key)
-            stream.player.refresh()
-            memory.save(video.key, stream.player.positionMs)
-            stream.player.release()
-        } else {
-            stream.updateOwner()
+        stream.updateOwner()
+        releaseIfUnused(video.key, stream)
+    }
+
+    private fun releaseIfUnused(key: String, stream: Stream) {
+        if (stream.leases.isNotEmpty() || stream.holds > 0) return
+        streams.remove(key)
+        if (key in stills) {
+            // Only the latest can still be on its way to a poster; one nobody dissolved goes now.
+            leftBehind?.takeIf { it != key }?.let(stills::remove)
+            leftBehind = key
         }
+        stream.player.refresh()
+        memory.save(key, stream.player.positionMs)
+        stream.player.release()
     }
 
     private class Stream(val player: VideoPlayer) {
         val leases = ArrayList<SharedVideo>()
+
+        /** [warm] holds: they keep the player alive but never own it. */
+        var holds = 0
 
         fun updateOwner() {
             val owner = leases.lastOrNull()
@@ -94,6 +195,10 @@ class SharedVideo internal constructor(
     var isOwner by mutableStateOf(false)
         internal set
 
+    /** True once this view's own surface shows the video (a player handed over still has to draw there). */
+    var isDrawing by mutableStateOf(false)
+        internal set
+
     override fun onRemembered() = players.claim(this)
     override fun onForgotten() = players.giveBack(this)
     override fun onAbandoned() = players.giveBack(this)
@@ -103,19 +208,27 @@ class SharedVideo internal constructor(
  * The app's [SharedVideoPlayers]. Without OrbitApp around it (tests, previews) each read gets its own, with no
  * player (views show their poster).
  */
-val LocalSharedVideoPlayers = staticCompositionLocalOf { SharedVideoPlayers(PlaybackMemory(), UnsupportedVideoEngine) }
+val LocalSharedVideoPlayers = staticCompositionLocalOf { SharedVideoPlayers(PlaybackMemory(), UnsupportedVideoEngine, HostedVideoLookup.None) }
 
 /**
- * Preloads [source] while this call site is in composition, the way a row's poster image loads as soon as the
- * list composes the row (lazy lists compose rows just before they scroll into view). Leaving composition stops
- * a preload that hasn't finished. Call it wherever a video will probably play soon, and only when it may: not
- * while autoplay is off (or Wi-Fi only on a metered network), and not for media hidden behind a blur.
+ * Preloads [media]'s video while this call site is in composition, the way a row's poster image loads as soon as
+ * the list composes the row (lazy lists compose rows just before they scroll into view). A video behind a host's
+ * page (RedGIFs, Streamable) is looked up first, once the row has stayed a moment, so a fling asks the host
+ * nothing. Leaving composition stops a preload that hasn't finished. Call it wherever a video will probably play
+ * soon, and only when it may: not while autoplay is off (or Wi-Fi only on a metered network), and not for media
+ * hidden behind a blur. Anything that isn't a video does nothing.
  */
 @Composable
-fun PreloadVideo(source: VideoSource) {
+fun PreloadVideo(media: Media) {
+    if (media !is Media.Video && (media !is Media.Hosted || media.host == MediaHost.ImgurAlbum)) return
     val players = LocalSharedVideoPlayers.current
-    DisposableEffect(source, players) {
-        val preload = players.preload(source)
-        onDispose { preload.cancel() }
+    LaunchedEffect(media, players) {
+        if (media is Media.Hosted) delay(AUTOPLAY_SETTLE_MS)
+        val preload = players.sourceOf(media)?.let(players::preload) ?: return@LaunchedEffect
+        try {
+            awaitCancellation()
+        } finally {
+            preload.cancel()
+        }
     }
 }

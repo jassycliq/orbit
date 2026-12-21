@@ -202,7 +202,9 @@ import com.jassycliq.orbit.core.media.postMediaActions
 import com.jassycliq.orbit.core.model.albumLink
 import com.jassycliq.orbit.core.model.mediaLink
 import com.jassycliq.orbit.core.model.saveKind
-import com.jassycliq.orbit.core.media.VideoSource
+import com.jassycliq.orbit.core.media.toVideoSource
+import com.jassycliq.orbit.core.media.videoInFlight
+import com.jassycliq.orbit.core.media.warmVideoOnPress
 import com.jassycliq.orbit.core.media.PreloadVideo
 import com.jassycliq.orbit.core.media.rememberOnUnmeteredNetwork
 import com.jassycliq.orbit.core.media.settledAutoplay
@@ -338,8 +340,9 @@ fun FeedListPane(state: FeedState, listState: LazyListState, twoPane: Boolean, m
     // Apollo autoplays feed videos muted; Orbit plays only the one nearest the middle of the list, and at
     // most one is audible (unmuting another, or scrolling the audible one out of focus, mutes it).
     // Wi-Fi only autoplay on a metered network turns preloading off with it: neither spends the user's data.
-    val autoplay = state.appearance.autoplayMedia.allows(rememberOnUnmeteredNetwork()) && state.layout == PostLayout.Large
-    val activeVideoId by rememberActiveVideoId(state.posts, autoplay, listState)
+    // Compact rows don't play, but preload the same way, so their videos open playing.
+    val autoplay = state.appearance.autoplayMedia.allows(rememberOnUnmeteredNetwork())
+    val activeVideoId by rememberActiveVideoId(state.posts, autoplay && state.layout == PostLayout.Large, listState)
     var unmutedVideoId by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(activeVideoId) { if (activeVideoId != unmutedVideoId) unmutedVideoId = null }
     val onToggleMute = remember { { id: String -> unmutedVideoId = if (unmutedVideoId == id) null else id } }
@@ -608,7 +611,7 @@ fun PostRow(
             val detailShowsThis = if (twoPane) selected else null
             when (layout) {
                 PostLayout.Large -> LargePost(post, isRead, blur, playback, menu, detailShowsThis, onEvent, onMenu = { menuOpen = true })
-                PostLayout.Compact -> CompactPost(post, isRead, appearance, blur, menu, detailShowsThis, onEvent)
+                PostLayout.Compact -> CompactPost(post, isRead, appearance, blur, menu, playback.autoplay, detailShowsThis, onEvent)
             }
         }
         if (menuOpen) {
@@ -724,6 +727,7 @@ private fun CompactPost(
     appearance: AppearanceSettings,
     blur: MediaBlur,
     menu: PostMenuOptions,
+    preloadVideo: Boolean,
     detailShowsThis: Boolean?,
     onEvent: (FeedEvent) -> Unit,
 ) {
@@ -736,7 +740,9 @@ private fun CompactPost(
         thumb != null || frame != null -> {
             {
                 val hold = rememberMediaHold(post, onEvent)
+                if (preloadVideo && !blur.blurred) PreloadVideo(post.media)
                 PeekableMedia(
+                    modifier = Modifier.warmVideoOnPress(post.media.takeIf { !blur.blurred }),
                     peekUrl = if (blur.blurred || hold != null) null else post.media.peekImageUrl() ?: thumb,
                     onOpen = { if (blur.blurred) blur.onReveal() else openMedia(post, onEvent) },
                     onHold = hold?.takeIf { !blur.blurred },
@@ -746,7 +752,7 @@ private fun CompactPost(
                         detailShowsThis = detailShowsThis,
                         shape = MaterialTheme.shapes.medium,
                         modifier = Modifier.size(thumbSize).clip(MaterialTheme.shapes.medium),
-                        content = { RemoteImage(url = thumb, contentDescription = null, blurred = blur.blurred, videoFrameUrl = frame, modifier = Modifier.fillMaxSize()) },
+                        content = { RemoteImage(url = thumb, contentDescription = null, blurred = blur.blurred, videoFrameUrl = frame, modifier = Modifier.fillMaxSize().videoInFlight(post.media.takeIf { !blur.blurred })) },
                     )
                 }
             }
@@ -847,7 +853,7 @@ private fun PostMediaPreview(
             val playing = media.playsInline() && playback.activeId == post.id && !blurred
             // Like the poster image, the video starts loading as soon as the list composes the row (just before
             // it scrolls in), so it plays at once when it reaches the middle instead of buffering then.
-            if (media is Media.Video && playback.autoplay && !blurred) PreloadVideo(media.toVideoSource())
+            if (playback.autoplay && !blurred) PreloadVideo(media)
             val poster = @Composable { posterModifier: Modifier ->
                 RemoteImage(
                     url = media.previewImageUrl(),
@@ -855,11 +861,11 @@ private fun PostMediaPreview(
                     contentDescription = post.title,
                     contentScale = ContentScale.Crop,
                     blurred = blurred,
-                    modifier = posterModifier,
+                    modifier = posterModifier.videoInFlight(media.takeIf { !blurred }),
                 )
             }
-            // The poster is what flies to the post or the viewer: a playing video's surface can't be drawn
-            // mid-flight, so the poster sits under it and goes in its place.
+            // The poster is what flies to the post or the viewer: a playing video's surface can't fly itself,
+            // so the poster sits under it and goes in its place, showing the video as it goes (videoInFlight).
             val sharedPoster = @Composable { sharedModifier: Modifier, shape: Shape ->
                 SharedRowElement(
                     key = PostMediaKey(post.id, blurred),
@@ -888,6 +894,7 @@ private fun PostMediaPreview(
                 peekUrl = if (blurred || hold != null) null else media.peekImageUrl(),
                 onOpen = { if (blurred) blur.onReveal() else openMedia(post, onEvent) },
                 onHold = hold?.takeIf { !blurred },
+                modifier = Modifier.warmVideoOnPress(media.takeIf { !blurred }),
             ) {
                 Box(Modifier.fillMaxWidth().heightIn(max = 520.dp).aspectRatio(aspect).clip(MaterialTheme.shapes.large)) {
                     sharedPoster(Modifier.fillMaxSize(), MaterialTheme.shapes.large)
@@ -901,7 +908,6 @@ private fun PostMediaPreview(
                             onToggleMute = { playback.onToggleMute(post.id) },
                             showProgress = playback.showProgress,
                             modifier = Modifier.fillMaxSize(),
-                            poster = { poster(Modifier.fillMaxSize()) },
                         )
                     }
                     if (blurred) RevealPill(post, Modifier.align(Alignment.Center))
@@ -1292,8 +1298,6 @@ private fun rememberActiveVideoId(posts: List<Post>, enabled: Boolean, listState
     }
     return remember(nearestMiddle) { snapshotFlow { nearestMiddle.value }.settledAutoplay() }.collectAsState(null)
 }
-
-private fun Media.Video.toVideoSource() = VideoSource(url = url, hlsUrl = hlsUrl, isGif = isGif)
 
 /** The feed's whole-body states, which [OrbitCrossfade] fades between. */
 /** List rows above the first post: the community header, or the note that Home is showing All. */
