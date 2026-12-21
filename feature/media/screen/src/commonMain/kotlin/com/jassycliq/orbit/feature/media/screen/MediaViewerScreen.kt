@@ -7,6 +7,7 @@ import com.jassycliq.orbit.core.model.MediaHost
 import com.jassycliq.orbit.core.navigation.CommonParcelable
 import com.jassycliq.orbit.core.navigation.CommonParcelize
 import com.jassycliq.orbit.core.navigation.FullWindowScreen
+import com.jassycliq.orbit.core.navigation.OverlayScreen
 import com.slack.circuit.runtime.screen.Screen
 
 /** Full-screen media viewer: images, albums (paged), and videos/GIFs. */
@@ -28,7 +29,7 @@ data class MediaViewerScreen(
      * (votes, save, comments, share), and Comments goes back to the page it came from (Apollo's linked albums).
      */
     val fromPostLink: Boolean = false,
-) : Screen, CommonParcelable, FullWindowScreen
+) : Screen, CommonParcelable, FullWindowScreen, OverlayScreen
 
 @CommonParcelize
 data class MediaItem(
