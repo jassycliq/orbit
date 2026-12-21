@@ -52,7 +52,6 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import com.jassycliq.orbit.core.designsystem.components.LeavingScreenGuard
 import com.jassycliq.orbit.core.designsystem.components.LocalNavigationGesture
 import com.jassycliq.orbit.core.designsystem.theme.OrbitMotion
 import com.slack.circuit.foundation.NavDecoration
@@ -188,7 +187,7 @@ internal class TabSlideNavDecoration(private val swipeEnabled: @Composable () ->
                     ProvideAnimatedTransitionScope(
                         Navigation,
                         slide,
-                        content = { Box(screen, content = { LeavingScreenGuard(slide, content = { content(state.args.active) }) }) },
+                        content = { Box(screen, content = { content(state.args.active) }) },
                     )
                 }
             }

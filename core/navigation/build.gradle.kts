@@ -10,6 +10,7 @@ kotlin {
     sourceSets.commonMain.dependencies {
         implementation(libs.compose.runtime)
         implementation(libs.circuit.foundation)
+        implementation(libs.jetbrains.navigationevent.compose)
     }
     sourceSets.androidMain.dependencies {
         implementation(libs.androidx.activity.compose)

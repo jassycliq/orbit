@@ -100,6 +100,10 @@ and fast tests. Read README.md for the module map.
   `OverlayScreen` (`:core:navigation`). `OverlayNavDecoration` (`:feature:app`) keeps the screen underneath composed
   (its record isn't current, so `isScreenShowing` is false and inline video pauses), and shared elements fly between
   them through `OverlayCoverScope`/`OverlayUnderlay` (designsystem `SharedElements.kt`); back seeks that flight.
+  While an overlay is on the stack it owns back and the keyboard: the screen underneath runs inside
+  `BackHandlersEnabled(false)` (`:core:navigation`) and `KeyCommandsEnabled(false)` (`:core:keyboard`). Screens keep
+  taking input mid-transition; something that shouldn't start then (a sheet over a viewer flying home) checks
+  `isScreenSettled` (designsystem).
 - Adaptive: read `LocalWindowAdaptiveInfo` (provided in `OrbitApp`) and feed `calculatePaneScaffoldDirective`.
 - Behavior target: Apollo's UX, catalogued in the project's apollo-behaviors checklist (gestures, media viewer,
   comments). Don't copy Apollo's assets or visual design.

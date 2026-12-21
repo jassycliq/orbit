@@ -31,7 +31,8 @@ import org.junit.Test
 
 /**
  * Jose's report: swiping media away and then quickly swiping up opened the comments sheet over the closing
- * viewer. Once a dismiss starts, the viewer ignores touches. (Input only; no goldens.)
+ * viewer. The viewer keeps taking input, but the comments sheet only opens once it has settled and isn't
+ * dismissing. (Input only; no goldens.)
  */
 @OptIn(ExperimentalSharedTransitionApi::class)
 class MediaViewerDismissScreenshots : ScreenshotTest() {
