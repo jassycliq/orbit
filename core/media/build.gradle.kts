@@ -16,6 +16,9 @@ kotlin {
         implementation(project(":core:designsystem"))
         implementation(libs.kotlinx.coroutinesCore)
     }
+    sourceSets.commonTest.dependencies {
+        implementation(libs.kotlinx.coroutinesTest)
+    }
     sourceSets.androidMain.dependencies {
         implementation(libs.media3.exoplayer)
         implementation(libs.media3.exoplayerHls)

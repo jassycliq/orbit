@@ -60,6 +60,8 @@ include(":data:imgur:api")
 include(":data:imgur:impl")
 include(":data:media:api")
 include(":data:media:impl")
+include(":data:diagnostics:api")
+include(":data:diagnostics:impl")
 include(":data:update:api")
 include(":data:update:impl")
 
