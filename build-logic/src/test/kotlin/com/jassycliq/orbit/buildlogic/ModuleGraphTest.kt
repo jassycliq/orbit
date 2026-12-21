@@ -27,6 +27,16 @@ class ModuleGraphTest {
     }
 
     @Test
+    fun profileGeneratorOnlyPairsWithTheAndroidShell() {
+        allowed(":androidApp", ":baselineprofile")
+        allowed(":baselineprofile", ":androidApp")
+        refused(":desktopApp", ":baselineprofile")
+        refused(":baselineprofile", ":shared")
+        refused(":baselineprofile", ":feature:feed")
+        refused(":baselineprofile", ":core:model")
+    }
+
+    @Test
     fun featuresSeeScreensAndApisOnly() {
         allowed(":feature:feed", ":feature:post:screen")
         allowed(":feature:feed", ":data:reddit:api")

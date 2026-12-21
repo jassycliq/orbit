@@ -7,6 +7,8 @@ package com.jassycliq.orbit.buildlogic
  *
  *  - `:shared` is the one composition root: it may depend on anything except the app shells.
  *  - `:androidApp` / `:desktopApp` are thin shells over `:shared`.
+ *  - `:baselineprofile` drives the installed `:androidApp` APK to record its baseline and startup profiles, and
+ *    `:androidApp` reads the profile files back from it. Neither side compiles against the other's code.
  *  - `:core:*` depends on `:core:*` only; `:data:platform` on `:core:*`.
  *  - `:data:x:api` on `:core:*` and other `:data:*:api`; `:data:x:impl` also on `:data:platform`.
  *  - `:feature:x:screen` on `:core:*` only (every navigating feature compiles against it).
@@ -15,6 +17,7 @@ package com.jassycliq.orbit.buildlogic
  */
 object ModuleGraph {
     const val ROOT = ":shared"
+    const val PROFILES = ":baselineprofile"
     private val appShells = setOf(":androidApp", ":desktopApp")
 
     /** Null when [owner] may depend on [target], otherwise why not. */
@@ -22,6 +25,8 @@ object ModuleGraph {
         if (owner == target) return null
         val allowed = when {
             owner == ROOT -> target !in appShells
+            owner == ":androidApp" && target == PROFILES -> true
+            owner == PROFILES -> target == ":androidApp"
             owner in appShells -> target == ROOT || target.isCore()
             owner.isCore() -> target.isCore()
             owner == ":data:platform" -> target.isCore()
@@ -34,7 +39,8 @@ object ModuleGraph {
     }
 
     private fun rule(owner: String): String = when {
-        owner in appShells -> "app shells depend on $ROOT and :core:* only"
+        owner in appShells -> "app shells depend on $ROOT and :core:* only (:androidApp also on $PROFILES)"
+        owner == PROFILES -> "$PROFILES only targets :androidApp; it drives the APK and never sees module code"
         owner.isCore() -> ":core:* modules may depend on :core:* only"
         owner == ":data:platform" -> ":data:platform may depend on :core:* only"
         owner.isDataApi() -> ":data:*:api modules may depend on :core:* and :data:*:api only"

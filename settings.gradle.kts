@@ -37,6 +37,8 @@ plugins {
 }
 
 include(":androidApp")
+// Records :androidApp's baseline + startup profiles on a device (see README, "Release build").
+include(":baselineprofile")
 include(":desktopApp")
 include(":shared")
 

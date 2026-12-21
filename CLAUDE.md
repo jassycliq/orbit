@@ -82,6 +82,10 @@ and fast tests. Read README.md for the module map.
   comments). Don't copy Apollo's assets or visual design.
 - API keys are user-entered at runtime and stored in DataStore. Never commit keys; the repo is public.
 
+- Release build: R8 full mode + resource shrinking, keep rules in `androidApp/proguard-rules.pro`. Baseline and startup
+  profiles are committed in `androidApp/src/main/generated/baselineProfiles`, recorded by `:baselineprofile` (the
+  "Baseline profiles" workflow, on an emulator); add a journey there when you add a main screen.
+
 ## Verify
 `./gradlew jvmTest :androidApp:assembleDebug :desktopApp:compileKotlin verifyRoborazziAndroidHostTest`
 (same as CI). Screenshot tests live in the module they cover (`orbit.screenshots`; `<Thing>Screenshots` classes in
