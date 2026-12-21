@@ -13,11 +13,4 @@ enum class AutoplayMode {
         WifiOnly -> onUnmeteredNetwork
         Never -> false
     }
-
-    val label: String
-        get() = when (this) {
-            Always -> "Always"
-            WifiOnly -> "Wi-Fi only"
-            Never -> "Never"
-        }
 }

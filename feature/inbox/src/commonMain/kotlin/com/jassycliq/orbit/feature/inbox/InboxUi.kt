@@ -17,10 +17,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import com.jassycliq.orbit.core.designsystem.components.LocalWindowAdaptiveInfo
 import com.jassycliq.orbit.core.designsystem.theme.Dimens
+import com.jassycliq.orbit.feature.inbox.resources.Res
+import com.jassycliq.orbit.feature.inbox.resources.inbox_pick_message
 import com.jassycliq.orbit.feature.inbox.screen.InboxScreen
 import com.slack.circuit.codegen.annotations.CircuitInject
 import com.slack.circuit.foundation.CircuitContent
 import dev.zacsweers.metro.AppScope
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * The Inbox tab. Signed out it's a sign-in splash. Signed in it's the mailbox list; on expanded windows
@@ -70,7 +73,7 @@ fun InboxUi(state: InboxState, modifier: Modifier = Modifier) {
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(
-                                "Pick a message",
+                                stringResource(Res.string.inbox_pick_message),
                                 style = MaterialTheme.typography.titleMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )

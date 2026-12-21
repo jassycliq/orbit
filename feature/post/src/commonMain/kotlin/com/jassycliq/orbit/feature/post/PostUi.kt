@@ -1,8 +1,5 @@
 package com.jassycliq.orbit.feature.post
 
-import com.jassycliq.orbit.feature.post.resources.Res
-import com.jassycliq.orbit.feature.post.resources.comment_sheet_title
-import org.jetbrains.compose.resources.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -45,6 +42,14 @@ import com.jassycliq.orbit.core.designsystem.components.ActionSheet
 import com.jassycliq.orbit.core.designsystem.components.ErrorState
 import com.jassycliq.orbit.core.designsystem.components.LoadingState
 import com.jassycliq.orbit.core.designsystem.components.SavedCategoryDialog
+import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
+import com.jassycliq.orbit.core.designsystem.resources.action_back
+import com.jassycliq.orbit.core.designsystem.resources.action_cancel
+import com.jassycliq.orbit.core.designsystem.resources.action_category
+import com.jassycliq.orbit.core.designsystem.resources.action_delete
+import com.jassycliq.orbit.core.designsystem.resources.comment_count
+import com.jassycliq.orbit.core.designsystem.resources.comments
+import com.jassycliq.orbit.core.designsystem.resources.toast_saved
 import com.jassycliq.orbit.core.designsystem.theme.Dimens
 import com.jassycliq.orbit.core.model.CommentNode
 import com.jassycliq.orbit.core.model.CommentRow
@@ -52,10 +57,20 @@ import com.jassycliq.orbit.core.model.CommentTree
 import com.jassycliq.orbit.core.model.JumpHorizontal
 import com.jassycliq.orbit.core.model.JumpMode
 import com.jassycliq.orbit.core.model.JumpVertical
+import com.jassycliq.orbit.feature.post.resources.Res
+import com.jassycliq.orbit.feature.post.resources.comment_sheet_title
+import com.jassycliq.orbit.feature.post.resources.post_delete_comment_title
+import com.jassycliq.orbit.feature.post.resources.post_delete_message
+import com.jassycliq.orbit.feature.post.resources.post_delete_post_title
+import com.jassycliq.orbit.feature.post.resources.post_not_found
+import com.jassycliq.orbit.feature.post.resources.post_single_thread
 import com.jassycliq.orbit.feature.post.screen.PostScreen
 import com.slack.circuit.codegen.annotations.CircuitInject
 import dev.zacsweers.metro.AppScope
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.getString
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
 
 @CircuitInject(PostScreen::class, AppScope::class)
 @Composable
@@ -73,7 +88,7 @@ fun PostUi(state: PostState, modifier: Modifier = Modifier) {
     // Apollo's "Saved!" toast carries a button to file the item under a category.
     LaunchedEffect(state.savedPrompt) {
         state.savedPrompt?.let { fullname ->
-            val result = snackbar.showSnackbar("Saved!", actionLabel = "Category", duration = SnackbarDuration.Short)
+            val result = snackbar.showSnackbar(getString(DsRes.string.toast_saved), actionLabel = getString(DsRes.string.action_category), duration = SnackbarDuration.Short)
             if (result == SnackbarResult.ActionPerformed) state.eventSink(PostEvent.PickCategory(fullname))
             state.eventSink(PostEvent.SavedPromptShown)
         }
@@ -127,13 +142,14 @@ fun PostUi(state: PostState, modifier: Modifier = Modifier) {
                 title = {
                     Text(
                         when {
-                            state.isContextView -> "Single comment thread"
-                            else -> state.post?.let { "${it.commentCount} comments" } ?: "Comments"
+                            state.isContextView -> stringResource(Res.string.post_single_thread)
+                            else -> state.post?.let { pluralStringResource(DsRes.plurals.comment_count, it.commentCount, it.commentCount.toString()) }
+                                ?: stringResource(DsRes.string.comments)
                         },
                     )
                 },
                 navigationIcon = {
-                    IconButton(onClick = { state.eventSink(PostEvent.Back) }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") }
+                    IconButton(onClick = { state.eventSink(PostEvent.Back) }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(DsRes.string.action_back)) }
                 },
                 actions = { CommentSortMenu(state.sort) { state.eventSink(PostEvent.ChangeSort(it)) } },
                 scrollBehavior = scrollBehavior,
@@ -145,7 +161,7 @@ fun PostUi(state: PostState, modifier: Modifier = Modifier) {
             val post = state.post
             when {
                 state.isLoading && post == null -> LoadingState()
-                post == null -> ErrorState(state.error ?: "Post not found.", onRetry = { state.eventSink(PostEvent.Refresh) })
+                post == null -> ErrorState(state.error ?: stringResource(Res.string.post_not_found), onRetry = { state.eventSink(PostEvent.Refresh) })
                 else -> PullToRefreshBox(
                     isRefreshing = state.isRefreshing,
                     onRefresh = { state.eventSink(PostEvent.Refresh) },
@@ -233,7 +249,7 @@ fun PostUi(state: PostState, modifier: Modifier = Modifier) {
     }
     confirmDeleteComment?.let { comment ->
         DeleteDialog(
-            what = "comment",
+            title = stringResource(Res.string.post_delete_comment_title),
             onConfirm = {
                 confirmDeleteComment = null
                 state.eventSink(PostEvent.DeleteComment(comment))
@@ -243,7 +259,7 @@ fun PostUi(state: PostState, modifier: Modifier = Modifier) {
     }
     if (confirmDeletePost) {
         DeleteDialog(
-            what = "post",
+            title = stringResource(Res.string.post_delete_post_title),
             onConfirm = {
                 confirmDeletePost = false
                 state.eventSink(PostEvent.DeletePost)
@@ -254,12 +270,12 @@ fun PostUi(state: PostState, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun DeleteDialog(what: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+private fun DeleteDialog(title: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Delete this $what?") },
-        text = { Text("This can't be undone.") },
-        confirmButton = { TextButton(onClick = onConfirm) { Text("Delete") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        title = { Text(title) },
+        text = { Text(stringResource(Res.string.post_delete_message)) },
+        confirmButton = { TextButton(onClick = onConfirm) { Text(stringResource(DsRes.string.action_delete)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(DsRes.string.action_cancel)) } },
     )
 }

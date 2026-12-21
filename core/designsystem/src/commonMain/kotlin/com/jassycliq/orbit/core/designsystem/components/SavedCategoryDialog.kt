@@ -26,8 +26,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextOverflow
+import com.jassycliq.orbit.core.designsystem.resources.Res
+import com.jassycliq.orbit.core.designsystem.resources.action_add
+import com.jassycliq.orbit.core.designsystem.resources.action_cancel
+import com.jassycliq.orbit.core.designsystem.resources.saved_category
+import com.jassycliq.orbit.core.designsystem.resources.saved_category_delete
+import com.jassycliq.orbit.core.designsystem.resources.saved_category_new
+import com.jassycliq.orbit.core.designsystem.resources.saved_category_none
 import com.jassycliq.orbit.core.designsystem.theme.Dimens
 import com.jassycliq.orbit.core.model.SavedCategories
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * Apollo's saved-category picker, opened from the "Saved!" toast's Category button: pick a category for a
@@ -45,10 +53,10 @@ fun SavedCategoryDialog(
     val normalized = SavedCategories.normalize(newName)
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Saved category") },
+        title = { Text(stringResource(Res.string.saved_category)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                CategoryOption("None", selected = current == null) { onAssign(null) }
+                CategoryOption(stringResource(Res.string.saved_category_none), selected = current == null) { onAssign(null) }
                 categories.forEach { category ->
                     CategoryOption(
                         category,
@@ -59,16 +67,16 @@ fun SavedCategoryDialog(
                 OutlinedTextField(
                     value = newName,
                     onValueChange = { newName = it.take(SavedCategories.MAX_LENGTH) },
-                    label = { Text("New category") },
+                    label = { Text(stringResource(Res.string.saved_category_new)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth().padding(top = Dimens.space12),
                 )
             }
         },
         confirmButton = {
-            TextButton(enabled = normalized != null, onClick = { onAssign(normalized) }) { Text("Add") }
+            TextButton(enabled = normalized != null, onClick = { onAssign(normalized) }) { Text(stringResource(Res.string.action_add)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.action_cancel)) } },
     )
 }
 
@@ -81,7 +89,7 @@ private fun CategoryOption(label: String, selected: Boolean, onDelete: (() -> Un
         RadioButton(selected = selected, onClick = onSelect)
         Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (onDelete != null) {
-            IconButton(onClick = onDelete) { Icon(Icons.Filled.Delete, "Delete $label") }
+            IconButton(onClick = onDelete) { Icon(Icons.Filled.Delete, stringResource(Res.string.saved_category_delete, label)) }
         }
     }
 }

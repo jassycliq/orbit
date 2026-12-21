@@ -71,4 +71,5 @@ sealed interface UploadStatus {
 
 data class MentionSuggestions(val kind: MentionKind, val items: List<Suggestion>)
 
-data class Suggestion(val name: String, val detail: String?, val iconUrl: String?)
+/** [memberCount] is set for subreddits that report one. */
+data class Suggestion(val name: String, val memberCount: Int?, val iconUrl: String?)

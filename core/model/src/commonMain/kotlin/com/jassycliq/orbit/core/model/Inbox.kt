@@ -1,14 +1,14 @@
 package com.jassycliq.orbit.core.model
 
 /** Apollo's "Boxes": the mailboxes the inbox can show. [path] is the `/message/{path}` listing. */
-enum class InboxBox(val label: String, val path: String) {
-    All("Inbox", "inbox"),
-    Unread("Unread", "unread"),
-    Messages("Messages", "messages"),
-    CommentReplies("Comment Replies", "comments"),
-    PostReplies("Post Replies", "selfreply"),
-    Mentions("Username Mentions", "mentions"),
-    Sent("Sent", "sent"),
+enum class InboxBox(val path: String) {
+    All("inbox"),
+    Unread("unread"),
+    Messages("messages"),
+    CommentReplies("comments"),
+    PostReplies("selfreply"),
+    Mentions("mentions"),
+    Sent("sent"),
 }
 
 /** One row of an inbox listing: a private message, or a comment that replied to / mentioned you. */

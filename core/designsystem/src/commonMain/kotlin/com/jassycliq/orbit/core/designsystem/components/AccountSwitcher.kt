@@ -9,9 +9,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
@@ -34,13 +34,19 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import com.jassycliq.orbit.core.designsystem.resources.Res
+import com.jassycliq.orbit.core.designsystem.resources.account_active
+import com.jassycliq.orbit.core.designsystem.resources.account_add
 import com.jassycliq.orbit.core.designsystem.resources.account_move_down
 import com.jassycliq.orbit.core.designsystem.resources.account_move_up
 import com.jassycliq.orbit.core.designsystem.resources.account_options
 import com.jassycliq.orbit.core.designsystem.resources.account_sign_out
+import com.jassycliq.orbit.core.designsystem.resources.account_sign_out_message
+import com.jassycliq.orbit.core.designsystem.resources.account_sign_out_title
+import com.jassycliq.orbit.core.designsystem.resources.accounts
+import com.jassycliq.orbit.core.designsystem.resources.action_cancel
 import com.jassycliq.orbit.core.designsystem.theme.Dimens
-import org.jetbrains.compose.resources.stringResource
 import com.jassycliq.orbit.core.model.Accounts
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * Apollo's account switcher as a bottom sheet: tap an account to make it active, ••• to reorder or sign it
@@ -60,7 +66,7 @@ fun AccountSwitcherSheet(
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = Dimens.space16)) {
             Text(
-                "Accounts",
+                stringResource(Res.string.accounts),
                 style = MaterialTheme.typography.titleLarge,
                 modifier = Modifier.padding(horizontal = Dimens.pagePadding, vertical = Dimens.space8),
             )
@@ -90,7 +96,7 @@ fun AccountSwitcherSheet(
                 )
             }
             ListItem(
-                headlineContent = { Text("Add account") },
+                headlineContent = { Text(stringResource(Res.string.account_add)) },
                 leadingContent = { Icon(Icons.Filled.Add, null) },
                 colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                 modifier = Modifier.clickable(onClick = onAdd),
@@ -100,12 +106,12 @@ fun AccountSwitcherSheet(
     confirmRemove?.let { name ->
         AlertDialog(
             onDismissRequest = { confirmRemove = null },
-            title = { Text("Sign out u/$name?") },
-            text = { Text("Orbit forgets this account's sign-in. You can add it again later.") },
+            title = { Text(stringResource(Res.string.account_sign_out_title, name)) },
+            text = { Text(stringResource(Res.string.account_sign_out_message)) },
             confirmButton = {
-                TextButton(onClick = { confirmRemove = null; onRemove(name) }) { Text("Sign out") }
+                TextButton(onClick = { confirmRemove = null; onRemove(name) }) { Text(stringResource(Res.string.account_sign_out)) }
             },
-            dismissButton = { TextButton(onClick = { confirmRemove = null }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { confirmRemove = null }) { Text(stringResource(Res.string.action_cancel)) } },
         )
     }
 }
@@ -120,7 +126,7 @@ private fun AccountRowMenu(
     onRemove: () -> Unit,
 ) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        if (active) Icon(Icons.Filled.Check, "Active", tint = MaterialTheme.colorScheme.primary)
+        if (active) Icon(Icons.Filled.Check, stringResource(Res.string.account_active), tint = MaterialTheme.colorScheme.primary)
         ActionSheetButton(contentDescription = stringResource(Res.string.account_options)) {
             buildList {
                 if (canMoveUp) add(SheetAction(stringResource(Res.string.account_move_up), Icons.Filled.KeyboardArrowUp, onClick = onMoveUp))

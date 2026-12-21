@@ -75,12 +75,52 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.jassycliq.orbit.core.designsystem.components.MarkdownText
+import com.jassycliq.orbit.core.designsystem.components.label
+import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
+import com.jassycliq.orbit.core.designsystem.resources.action_back
+import com.jassycliq.orbit.core.designsystem.resources.action_retry
+import com.jassycliq.orbit.core.designsystem.resources.nsfw
+import com.jassycliq.orbit.core.designsystem.resources.preview
+import com.jassycliq.orbit.core.designsystem.resources.selected
+import com.jassycliq.orbit.core.designsystem.resources.spoiler
 import com.jassycliq.orbit.core.designsystem.theme.Dimens
 import com.jassycliq.orbit.core.model.FlairTemplate
 import com.jassycliq.orbit.core.model.MarkdownAction
 import com.jassycliq.orbit.core.model.MentionKind
 import com.jassycliq.orbit.core.model.PostFlair
 import com.jassycliq.orbit.core.model.PostKind
+import com.jassycliq.orbit.core.model.PostSubmission
+import com.jassycliq.orbit.core.model.compactCount
+import com.jassycliq.orbit.feature.composer.resources.Res
+import com.jassycliq.orbit.feature.composer.resources.composer_add_photo
+import com.jassycliq.orbit.feature.composer.resources.composer_change
+import com.jassycliq.orbit.feature.composer.resources.composer_char_count
+import com.jassycliq.orbit.feature.composer.resources.composer_choose_image
+import com.jassycliq.orbit.feature.composer.resources.composer_crosspost_to
+import com.jassycliq.orbit.feature.composer.resources.composer_crossposting_from
+import com.jassycliq.orbit.feature.composer.resources.composer_flair
+import com.jassycliq.orbit.feature.composer.resources.composer_flair_editable
+import com.jassycliq.orbit.feature.composer.resources.composer_flair_required
+import com.jassycliq.orbit.feature.composer.resources.composer_flair_text
+import com.jassycliq.orbit.feature.composer.resources.composer_link
+import com.jassycliq.orbit.feature.composer.resources.composer_members
+import com.jassycliq.orbit.feature.composer.resources.composer_no_flair
+import com.jassycliq.orbit.feature.composer.resources.composer_no_text
+import com.jassycliq.orbit.feature.composer.resources.composer_nothing_to_preview
+import com.jassycliq.orbit.feature.composer.resources.composer_post_flair
+import com.jassycliq.orbit.feature.composer.resources.composer_remove_image
+import com.jassycliq.orbit.feature.composer.resources.composer_selected_image
+import com.jassycliq.orbit.feature.composer.resources.composer_subreddit
+import com.jassycliq.orbit.feature.composer.resources.composer_text_optional
+import com.jassycliq.orbit.feature.composer.resources.composer_title
+import com.jassycliq.orbit.feature.composer.resources.composer_uploaded
+import com.jassycliq.orbit.feature.composer.resources.composer_uploading_to_imgur
+import com.jassycliq.orbit.feature.composer.resources.composer_use_flair
+import com.jassycliq.orbit.feature.composer.resources.composer_write
+import com.jassycliq.orbit.feature.composer.resources.composer_write_something
+import com.jassycliq.orbit.feature.composer.resources.markdown_link
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
 
 /** The parent comment or post, collapsed to a few blocks until tapped. */
 @Composable
@@ -115,12 +155,12 @@ fun PostFieldsEditor(
 ) {
     Column(modifier.fillMaxWidth().padding(bottom = Dimens.space12), verticalArrangement = Arrangement.spacedBy(Dimens.space8)) {
         fields.crosspost?.let { source ->
-            ReplyContext(author = "Crossposting from r/${source.subreddit} · u/${source.author}", context = source.title)
+            ReplyContext(author = stringResource(Res.string.composer_crossposting_from, source.subreddit, source.author), context = source.title)
         }
         OutlinedTextField(
             value = fields.subreddit,
             onValueChange = { onEvent(ComposerEvent.SubredditChanged(it)) },
-            label = { Text(if (fields.crosspost != null) "Crosspost to" else "Subreddit") },
+            label = { Text(stringResource(if (fields.crosspost != null) Res.string.composer_crosspost_to else Res.string.composer_subreddit)) },
             prefix = { Text("r/") },
             singleLine = true,
             enabled = enabled,
@@ -145,8 +185,8 @@ fun PostFieldsEditor(
         OutlinedTextField(
             value = fields.title,
             onValueChange = { onEvent(ComposerEvent.TitleChanged(it)) },
-            label = { Text("Title") },
-            supportingText = { Text("${fields.title.length}/300") },
+            label = { Text(stringResource(Res.string.composer_title)) },
+            supportingText = { Text(stringResource(Res.string.composer_char_count, fields.title.length, PostSubmission.MAX_TITLE)) },
             enabled = enabled,
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
             modifier = Modifier.fillMaxWidth(),
@@ -155,7 +195,7 @@ fun PostFieldsEditor(
             PostKind.Link -> OutlinedTextField(
                 value = fields.url,
                 onValueChange = { onEvent(ComposerEvent.UrlChanged(it)) },
-                label = { Text("Link") },
+                label = { Text(stringResource(Res.string.composer_link)) },
                 placeholder = { Text("https://") },
                 singleLine = true,
                 enabled = enabled,
@@ -173,14 +213,14 @@ fun PostFieldsEditor(
             FilterChip(
                 selected = fields.isNsfw,
                 onClick = { onEvent(ComposerEvent.ToggleNsfw) },
-                label = { Text("NSFW") },
+                label = { Text(stringResource(DsRes.string.nsfw)) },
                 leadingIcon = if (fields.isNsfw) ({ Icon(Icons.Filled.Check, null) }) else null,
                 enabled = enabled,
             )
             FilterChip(
                 selected = fields.isSpoiler,
                 onClick = { onEvent(ComposerEvent.ToggleSpoiler) },
-                label = { Text("Spoiler") },
+                label = { Text(stringResource(DsRes.string.spoiler)) },
                 leadingIcon = if (fields.isSpoiler) ({ Icon(Icons.Filled.Check, null) }) else null,
                 enabled = enabled,
             )
@@ -201,7 +241,9 @@ fun SubredditSuggestions(items: List<Suggestion>, modifier: Modifier = Modifier,
             items.forEach { item ->
                 ListItem(
                     headlineContent = { Text("r/${item.name}") },
-                    supportingContent = item.detail?.let { { Text(it) } },
+                    supportingContent = item.memberCount?.let { count ->
+                        { Text(pluralStringResource(Res.plurals.composer_members, count, compactCount(count))) }
+                    },
                     leadingContent = { SuggestionIcon(item, MentionKind.Subreddit) },
                     colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                     modifier = Modifier.clickable { onPick(item.name) },
@@ -264,7 +306,7 @@ fun ImagePostField(
         OutlinedButton(onClick = onPickImage, enabled = enabled, modifier = modifier.fillMaxWidth().heightIn(min = 120.dp)) {
             Icon(PhotoIcon, null)
             Spacer(Modifier.width(Dimens.space8))
-            Text("Choose an image")
+            Text(stringResource(Res.string.composer_choose_image))
         }
         return
     }
@@ -277,7 +319,7 @@ fun ImagePostField(
             Box(contentAlignment = Alignment.Center) {
                 AsyncImage(
                     model = image.preview,
-                    contentDescription = "Selected image",
+                    contentDescription = stringResource(Res.string.composer_selected_image),
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(MaterialTheme.shapes.large),
                 )
@@ -294,17 +336,17 @@ fun ImagePostField(
                 Column(Modifier.weight(1f).padding(vertical = Dimens.space8)) {
                     Text(image.label, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     val (status, color) = when (val s = image.status) {
-                        UploadStatus.Uploading -> "Uploading to Imgur…" to MaterialTheme.colorScheme.onSurfaceVariant
-                        is UploadStatus.Uploaded -> "Uploaded" to MaterialTheme.colorScheme.primary
+                        UploadStatus.Uploading -> stringResource(Res.string.composer_uploading_to_imgur) to MaterialTheme.colorScheme.onSurfaceVariant
+                        is UploadStatus.Uploaded -> stringResource(Res.string.composer_uploaded) to MaterialTheme.colorScheme.primary
                         is UploadStatus.Failed -> s.message to MaterialTheme.colorScheme.error
                     }
                     Text(status, style = MaterialTheme.typography.bodySmall, color = color)
                 }
                 if (image.status is UploadStatus.Failed) {
-                    TextButton(onClick = { onEvent(ComposerEvent.RetryImageUpload) }, enabled = enabled) { Text("Retry") }
+                    TextButton(onClick = { onEvent(ComposerEvent.RetryImageUpload) }, enabled = enabled) { Text(stringResource(DsRes.string.action_retry)) }
                 }
-                TextButton(onClick = onPickImage, enabled = enabled) { Text("Change") }
-                IconButton(onClick = { onEvent(ComposerEvent.RemoveImage) }, enabled = enabled) { Icon(Icons.Filled.Close, "Remove image") }
+                TextButton(onClick = onPickImage, enabled = enabled) { Text(stringResource(Res.string.composer_change)) }
+                IconButton(onClick = { onEvent(ComposerEvent.RemoveImage) }, enabled = enabled) { Icon(Icons.Filled.Close, stringResource(Res.string.composer_remove_image)) }
             }
         }
     }
@@ -318,7 +360,7 @@ fun FlairChip(picker: FlairPicker, enabled: Boolean, modifier: Modifier = Modifi
     FilterChip(
         selected = picker.selected != null,
         onClick = { open = true },
-        label = { Text(picker.selected?.text?.ifBlank { null } ?: if (picker.isRequired) "Flair (required)" else "Flair", maxLines = 1) },
+        label = { Text(picker.selected?.text?.ifBlank { null } ?: stringResource(if (picker.isRequired) Res.string.composer_flair_required else Res.string.composer_flair), maxLines = 1) },
         trailingIcon = { Icon(Icons.Filled.ArrowDropDown, null) },
         enabled = enabled,
         modifier = modifier,
@@ -338,7 +380,7 @@ private fun FlairSheet(picker: FlairPicker, onDismiss: () -> Unit, onSelect: (Po
     var editText by remember { mutableStateOf("") }
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Text(
-            "Post flair",
+            stringResource(Res.string.composer_post_flair),
             style = MaterialTheme.typography.titleLarge,
             modifier = Modifier.padding(horizontal = Dimens.pagePadding, vertical = Dimens.space8),
         )
@@ -349,14 +391,14 @@ private fun FlairSheet(picker: FlairPicker, onDismiss: () -> Unit, onSelect: (Po
                 OutlinedTextField(
                     value = editText,
                     onValueChange = { editText = it.take(MAX_FLAIR_TEXT) },
-                    label = { Text("Flair text") },
-                    supportingText = { Text("${editText.length}/$MAX_FLAIR_TEXT") },
+                    label = { Text(stringResource(Res.string.composer_flair_text)) },
+                    supportingText = { Text(stringResource(Res.string.composer_char_count, editText.length, MAX_FLAIR_TEXT)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    TextButton(onClick = { editing = null }) { Text("Back") }
-                    Button(onClick = { onSelect(PostFlair(current.id, editText.ifBlank { current.text })) }) { Text("Use flair") }
+                    TextButton(onClick = { editing = null }) { Text(stringResource(DsRes.string.action_back)) }
+                    Button(onClick = { onSelect(PostFlair(current.id, editText.ifBlank { current.text })) }) { Text(stringResource(Res.string.composer_use_flair)) }
                 }
             }
         } else {
@@ -364,8 +406,8 @@ private fun FlairSheet(picker: FlairPicker, onDismiss: () -> Unit, onSelect: (Po
                 if (!picker.isRequired) {
                     item(key = "none") {
                         ListItem(
-                            headlineContent = { Text("No flair") },
-                            trailingContent = if (picker.selected == null) ({ Icon(Icons.Filled.Check, "Selected") }) else null,
+                            headlineContent = { Text(stringResource(Res.string.composer_no_flair)) },
+                            trailingContent = if (picker.selected == null) ({ Icon(Icons.Filled.Check, stringResource(DsRes.string.selected)) }) else null,
                             modifier = Modifier.clickable { onSelect(null) },
                         )
                     }
@@ -374,8 +416,8 @@ private fun FlairSheet(picker: FlairPicker, onDismiss: () -> Unit, onSelect: (Po
                     val selected = picker.selected?.templateId == template.id
                     ListItem(
                         headlineContent = { FlairLabel(template, if (selected) picker.selected!!.text else template.text) },
-                        supportingContent = if (template.isEditable) ({ Text("Editable") }) else null,
-                        trailingContent = if (selected) ({ Icon(Icons.Filled.Check, "Selected") }) else null,
+                        supportingContent = if (template.isEditable) ({ Text(stringResource(Res.string.composer_flair_editable)) }) else null,
+                        trailingContent = if (selected) ({ Icon(Icons.Filled.Check, stringResource(DsRes.string.selected)) }) else null,
                         modifier = Modifier.clickable {
                             if (template.isEditable) {
                                 editText = if (selected) picker.selected!!.text else template.text
@@ -407,7 +449,7 @@ private fun FlairLabel(template: FlairTemplate, text: String) {
         contentColor = content,
     ) {
         Text(
-            text.ifBlank { "(no text)" },
+            text.ifBlank { stringResource(Res.string.composer_no_text) },
             style = MaterialTheme.typography.labelLarge,
             modifier = Modifier.padding(horizontal = Dimens.space8, vertical = Dimens.space4),
         )
@@ -423,7 +465,7 @@ fun BodyEditor(state: ComposerState, modifier: Modifier = Modifier) {
     val uriHandler = LocalUriHandler.current
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Dimens.space8)) {
         SingleChoiceSegmentedButtonRow {
-            listOf("Write" to false, "Preview" to true).forEachIndexed { index, (label, preview) ->
+            listOf(stringResource(Res.string.composer_write) to false, stringResource(DsRes.string.preview) to true).forEachIndexed { index, (label, preview) ->
                 SegmentedButton(
                     selected = state.showPreview == preview,
                     onClick = { state.eventSink(ComposerEvent.ShowPreview(preview)) },
@@ -438,7 +480,7 @@ fun BodyEditor(state: ComposerState, modifier: Modifier = Modifier) {
                 modifier = Modifier.fillMaxWidth().heightIn(min = 200.dp),
             ) {
                 if (state.body.text.isBlank()) {
-                    Text("Nothing to preview", Modifier.padding(Dimens.space12), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(Res.string.composer_nothing_to_preview), Modifier.padding(Dimens.space12), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 } else {
                     MarkdownText(
                         state.body.text,
@@ -452,7 +494,7 @@ fun BodyEditor(state: ComposerState, modifier: Modifier = Modifier) {
             TextField(
                 value = state.body,
                 onValueChange = { state.eventSink(ComposerEvent.BodyChanged(it)) },
-                placeholder = { Text(if (state.post != null) "Text (optional)" else "Write something…") },
+                placeholder = { Text(stringResource(if (state.post != null) Res.string.composer_text_optional else Res.string.composer_write_something)) },
                 enabled = !state.isSubmitting,
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                 colors = TextFieldDefaults.colors(
@@ -488,15 +530,17 @@ fun MarkdownBar(
         if (isUploadingPhoto) {
             LoadingIndicator(Modifier.padding(horizontal = Dimens.space8).size(32.dp))
         } else {
-            IconButton(onClick = onPhoto, enabled = enabled) { Icon(PhotoIcon, "Add photo") }
+            IconButton(onClick = onPhoto, enabled = enabled) { Icon(PhotoIcon, stringResource(Res.string.composer_add_photo)) }
         }
+        val linkLabel = stringResource(Res.string.markdown_link)
         MarkdownAction.entries.forEach { action ->
+            val label = action.label()
             TextButton(
                 onClick = { onAction(action) },
                 enabled = enabled,
-                modifier = Modifier.semantics { contentDescription = action.label },
+                modifier = Modifier.semantics { contentDescription = label },
             ) {
-                Text(barLabel(action), style = MaterialTheme.typography.titleSmall)
+                Text(barLabel(action, linkLabel), style = MaterialTheme.typography.titleSmall)
             }
         }
     }
@@ -504,6 +548,7 @@ fun MarkdownBar(
 
 /** Material's "image" glyph; material-icons-core doesn't ship it. */
 private val PhotoIcon: ImageVector by lazy {
+    // not-ui-text: vector name
     ImageVector.Builder(name = "Photo", defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f)
         .addPath(
             pathData = addPathNodes(
@@ -515,7 +560,8 @@ private val PhotoIcon: ImageVector by lazy {
         .build()
 }
 
-private fun barLabel(action: MarkdownAction) = buildAnnotatedString {
+/** The button face; [linkLabel] is the localized word shown for [MarkdownAction.Link]. */
+private fun barLabel(action: MarkdownAction, linkLabel: String) = buildAnnotatedString {
     when (action) {
         MarkdownAction.Bold -> withStyle(SpanStyle(fontWeight = FontWeight.Black)) { append("B") }
         MarkdownAction.Italic -> withStyle(SpanStyle(fontStyle = FontStyle.Italic)) { append("I") }
@@ -528,6 +574,8 @@ private fun barLabel(action: MarkdownAction) = buildAnnotatedString {
         MarkdownAction.Quote -> append("❝")
         MarkdownAction.BulletList -> append("•≡")
         MarkdownAction.NumberedList -> append("1.≡")
-        else -> append(action.label)
+        MarkdownAction.SubredditMention -> append("r/")
+        MarkdownAction.UserMention -> append("u/")
+        MarkdownAction.Link -> append(linkLabel)
     }
 }

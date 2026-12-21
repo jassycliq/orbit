@@ -1,34 +1,5 @@
 package com.jassycliq.orbit.feature.profile
 
-import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
-import com.jassycliq.orbit.core.designsystem.resources.action_downvote
-import com.jassycliq.orbit.core.designsystem.resources.action_go_to_subreddit
-import com.jassycliq.orbit.core.designsystem.resources.action_hide
-import com.jassycliq.orbit.core.designsystem.resources.action_more
-import com.jassycliq.orbit.core.designsystem.resources.action_open_in_browser
-import com.jassycliq.orbit.core.designsystem.resources.action_save
-import com.jassycliq.orbit.core.designsystem.resources.action_share
-import com.jassycliq.orbit.core.designsystem.resources.action_undo_downvote
-import com.jassycliq.orbit.core.designsystem.resources.action_undo_upvote
-import com.jassycliq.orbit.core.designsystem.resources.action_unhide
-import com.jassycliq.orbit.core.designsystem.resources.action_unsave
-import com.jassycliq.orbit.core.designsystem.resources.action_upvote
-import com.jassycliq.orbit.feature.profile.resources.Res
-import com.jassycliq.orbit.feature.profile.resources.profile_add_friend
-import com.jassycliq.orbit.feature.profile.resources.profile_block
-import com.jassycliq.orbit.feature.profile.resources.profile_empty_category
-import com.jassycliq.orbit.feature.profile.resources.profile_empty_friends
-import com.jassycliq.orbit.feature.profile.resources.profile_empty_recently_read
-import com.jassycliq.orbit.feature.profile.resources.profile_empty_section
-import com.jassycliq.orbit.feature.profile.resources.profile_follow
-import com.jassycliq.orbit.feature.profile.resources.profile_link_copied
-import com.jassycliq.orbit.feature.profile.resources.profile_private_message
-import com.jassycliq.orbit.feature.profile.resources.profile_remove_friend
-import com.jassycliq.orbit.feature.profile.resources.profile_saved_category
-import com.jassycliq.orbit.feature.profile.resources.profile_sheet_title
-import com.jassycliq.orbit.feature.profile.resources.profile_unblock
-import com.jassycliq.orbit.feature.profile.resources.profile_unfollow
-import org.jetbrains.compose.resources.stringResource
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -99,22 +70,47 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.jassycliq.orbit.core.designsystem.components.ActionSheetButton
+import com.jassycliq.orbit.core.designsystem.components.EmptyState
+import com.jassycliq.orbit.core.designsystem.components.ErrorState
 import com.jassycliq.orbit.core.designsystem.components.PeekableMedia
 import com.jassycliq.orbit.core.designsystem.components.RemoteImage
 import com.jassycliq.orbit.core.designsystem.components.SavedCategoryDialog
-import com.jassycliq.orbit.core.designsystem.components.SwipeAction
-import com.jassycliq.orbit.core.designsystem.components.SwipeActions
-import com.jassycliq.orbit.core.designsystem.components.rememberShareText
-import com.jassycliq.orbit.core.designsystem.components.tint
-import com.jassycliq.orbit.core.designsystem.components.EmptyState
-import com.jassycliq.orbit.core.designsystem.components.ErrorState
-import com.jassycliq.orbit.core.designsystem.components.ActionSheetButton
 import com.jassycliq.orbit.core.designsystem.components.SheetAction
 import com.jassycliq.orbit.core.designsystem.components.SortSheetButton
+import com.jassycliq.orbit.core.designsystem.components.SwipeAction
+import com.jassycliq.orbit.core.designsystem.components.SwipeActions
+import com.jassycliq.orbit.core.designsystem.components.label
+import com.jassycliq.orbit.core.designsystem.components.rememberShareText
+import com.jassycliq.orbit.core.designsystem.components.tint
+import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
+import com.jassycliq.orbit.core.designsystem.resources.action_back
+import com.jassycliq.orbit.core.designsystem.resources.action_block
+import com.jassycliq.orbit.core.designsystem.resources.action_cancel
+import com.jassycliq.orbit.core.designsystem.resources.action_category
+import com.jassycliq.orbit.core.designsystem.resources.action_downvote
+import com.jassycliq.orbit.core.designsystem.resources.action_go_to_subreddit
+import com.jassycliq.orbit.core.designsystem.resources.action_hide
+import com.jassycliq.orbit.core.designsystem.resources.action_more
+import com.jassycliq.orbit.core.designsystem.resources.action_open_in_browser
+import com.jassycliq.orbit.core.designsystem.resources.action_reply
+import com.jassycliq.orbit.core.designsystem.resources.action_save
+import com.jassycliq.orbit.core.designsystem.resources.action_send
+import com.jassycliq.orbit.core.designsystem.resources.action_share
+import com.jassycliq.orbit.core.designsystem.resources.action_undo_downvote
+import com.jassycliq.orbit.core.designsystem.resources.action_undo_upvote
+import com.jassycliq.orbit.core.designsystem.resources.action_unhide
+import com.jassycliq.orbit.core.designsystem.resources.action_unsave
+import com.jassycliq.orbit.core.designsystem.resources.action_upvote
+import com.jassycliq.orbit.core.designsystem.resources.comment_count
+import com.jassycliq.orbit.core.designsystem.resources.saved
+import com.jassycliq.orbit.core.designsystem.resources.sort_with_time_range
+import com.jassycliq.orbit.core.designsystem.resources.toast_saved
 import com.jassycliq.orbit.core.designsystem.theme.Dimens
 import com.jassycliq.orbit.core.designsystem.theme.OrbitColors
 import com.jassycliq.orbit.core.model.Friend
@@ -127,12 +123,49 @@ import com.jassycliq.orbit.core.model.TimeRange
 import com.jassycliq.orbit.core.model.UserProfile
 import com.jassycliq.orbit.core.model.VoteDirection
 import com.jassycliq.orbit.core.model.compactCount
+import com.jassycliq.orbit.core.model.peekImageUrl
+import com.jassycliq.orbit.core.model.previewImageUrl
 import com.jassycliq.orbit.core.model.relativeAge
 import com.jassycliq.orbit.data.settings.AppearanceSettings
+import com.jassycliq.orbit.feature.media.screen.MediaOrigin
+import com.jassycliq.orbit.feature.profile.resources.Res
+import com.jassycliq.orbit.feature.profile.resources.profile_account_age
+import com.jassycliq.orbit.feature.profile.resources.profile_add_friend
+import com.jassycliq.orbit.feature.profile.resources.profile_badge_blocked
+import com.jassycliq.orbit.feature.profile.resources.profile_badge_following
+import com.jassycliq.orbit.feature.profile.resources.profile_badge_friend
+import com.jassycliq.orbit.feature.profile.resources.profile_block
+import com.jassycliq.orbit.feature.profile.resources.profile_block_message
+import com.jassycliq.orbit.feature.profile.resources.profile_block_title
+import com.jassycliq.orbit.feature.profile.resources.profile_category_all
+import com.jassycliq.orbit.feature.profile.resources.profile_comment_karma
+import com.jassycliq.orbit.feature.profile.resources.profile_empty_category
+import com.jassycliq.orbit.feature.profile.resources.profile_empty_friends
+import com.jassycliq.orbit.feature.profile.resources.profile_empty_recently_read
+import com.jassycliq.orbit.feature.profile.resources.profile_empty_section
+import com.jassycliq.orbit.feature.profile.resources.profile_follow
+import com.jassycliq.orbit.feature.profile.resources.profile_friends_for
+import com.jassycliq.orbit.feature.profile.resources.profile_hidden
+import com.jassycliq.orbit.feature.profile.resources.profile_label_pair
+import com.jassycliq.orbit.feature.profile.resources.profile_link_copied
+import com.jassycliq.orbit.feature.profile.resources.profile_message_body
+import com.jassycliq.orbit.feature.profile.resources.profile_message_subject
+import com.jassycliq.orbit.feature.profile.resources.profile_message_title
+import com.jassycliq.orbit.feature.profile.resources.profile_post_karma
+import com.jassycliq.orbit.feature.profile.resources.profile_private_message
+import com.jassycliq.orbit.feature.profile.resources.profile_remove_friend
+import com.jassycliq.orbit.feature.profile.resources.profile_remove_friend_named
+import com.jassycliq.orbit.feature.profile.resources.profile_saved_category
+import com.jassycliq.orbit.feature.profile.resources.profile_saved_in_category
+import com.jassycliq.orbit.feature.profile.resources.profile_sheet_title
+import com.jassycliq.orbit.feature.profile.resources.profile_suspended
+import com.jassycliq.orbit.feature.profile.resources.profile_unblock
+import com.jassycliq.orbit.feature.profile.resources.profile_unfollow
 import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
-import com.jassycliq.orbit.feature.media.screen.MediaOrigin
-import androidx.compose.ui.geometry.Rect
+import org.jetbrains.compose.resources.getString
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun ProfileListPane(state: ProfileState, listState: LazyListState, twoPane: Boolean, modifier: Modifier = Modifier) {
@@ -148,7 +181,7 @@ fun ProfileListPane(state: ProfileState, listState: LazyListState, twoPane: Bool
     // Apollo's "Saved!" toast carries a button to file the item under a category.
     LaunchedEffect(state.savedPrompt) {
         state.savedPrompt?.let { fullname ->
-            val result = snackbar.showSnackbar("Saved!", actionLabel = "Category", duration = SnackbarDuration.Short)
+            val result = snackbar.showSnackbar(getString(DsRes.string.toast_saved), actionLabel = getString(DsRes.string.action_category), duration = SnackbarDuration.Short)
             if (result == SnackbarResult.ActionPerformed) state.eventSink(ProfileEvent.PickCategory(fullname))
             state.eventSink(ProfileEvent.SavedPromptShown)
         }
@@ -173,7 +206,7 @@ fun ProfileListPane(state: ProfileState, listState: LazyListState, twoPane: Bool
                 subtitle = { Text(sortLabel(state)) },
                 navigationIcon = {
                     IconButton(onClick = { state.eventSink(ProfileEvent.Back) }) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(DsRes.string.action_back))
                     }
                 },
                 actions = {
@@ -181,7 +214,7 @@ fun ProfileListPane(state: ProfileState, listState: LazyListState, twoPane: Bool
                         SortSheetButton(
                             options = ProfileSort.entries,
                             current = state.sort,
-                            label = { it.label },
+                            label = { it.label() },
                             currentTimeRange = state.timeRange,
                             needsTimeRange = { it.supportsTimeRange },
                             onSelect = { sort, time -> state.eventSink(ProfileEvent.ChangeSort(sort, time)) },
@@ -220,7 +253,7 @@ fun ProfileListPane(state: ProfileState, listState: LazyListState, twoPane: Bool
                             Tab(
                                 selected = section == state.section,
                                 onClick = { state.eventSink(ProfileEvent.SelectSection(section)) },
-                                text = { Text(section.label) },
+                                text = { Text(section.label()) },
                             )
                         }
                     }
@@ -283,18 +316,18 @@ fun ProfileHeader(username: String, profile: UserProfile?, modifier: Modifier = 
                 Text("u/${profile?.name ?: username}", style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (profile != null) {
                     if (profile.isSuspended) {
-                        Text("Suspended", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.error)
+                        Text(stringResource(Res.string.profile_suspended), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.error)
                     } else {
                         Row(horizontalArrangement = Arrangement.spacedBy(Dimens.space16)) {
-                            KarmaStat(profile.postKarma, "post karma")
-                            KarmaStat(profile.commentKarma, "comment karma")
-                            KarmaStat(null, "${relativeAge(profile.createdUtcSeconds, now)} old")
+                            KarmaStat(profile.postKarma, stringResource(Res.string.profile_post_karma))
+                            KarmaStat(profile.commentKarma, stringResource(Res.string.profile_comment_karma))
+                            KarmaStat(null, stringResource(Res.string.profile_account_age, relativeAge(profile.createdUtcSeconds, now)))
                         }
                     }
                     val badges = listOfNotNull(
-                        "Blocked".takeIf { profile.isBlocked },
-                        "Friend".takeIf { profile.isFriend },
-                        "Following".takeIf { profile.isFollowing },
+                        stringResource(Res.string.profile_badge_blocked).takeIf { profile.isBlocked },
+                        stringResource(Res.string.profile_badge_friend).takeIf { profile.isFriend },
+                        stringResource(Res.string.profile_badge_following).takeIf { profile.isFollowing },
                     )
                     if (badges.isNotEmpty()) {
                         Text(
@@ -332,14 +365,14 @@ fun ProfilePostRow(
 ) {
     val post = item.post
     SwipeActions(
-        leadingShort = SwipeAction(Icons.Filled.KeyboardArrowUp, "Upvote", OrbitColors.Upvote) {
+        leadingShort = SwipeAction(Icons.Filled.KeyboardArrowUp, stringResource(DsRes.string.action_upvote), OrbitColors.Upvote) {
             onEvent(ProfileEvent.Vote(item, item.vote.toggled(VoteDirection.Up)))
         },
-        leadingLong = SwipeAction(Icons.Filled.KeyboardArrowDown, "Downvote", OrbitColors.Downvote) {
+        leadingLong = SwipeAction(Icons.Filled.KeyboardArrowDown, stringResource(DsRes.string.action_downvote), OrbitColors.Downvote) {
             onEvent(ProfileEvent.Vote(item, item.vote.toggled(VoteDirection.Down)))
         },
-        trailingShort = SwipeAction(Icons.Filled.Edit, "Reply", OrbitColors.Reply) { onEvent(ProfileEvent.OpenPost(post, inline = false)) },
-        trailingLong = SwipeAction(Icons.Filled.Star, if (item.isSaved) "Unsave" else "Save", OrbitColors.Save) {
+        trailingShort = SwipeAction(Icons.Filled.Edit, stringResource(DsRes.string.action_reply), OrbitColors.Reply) { onEvent(ProfileEvent.OpenPost(post, inline = false)) },
+        trailingLong = SwipeAction(Icons.Filled.Star, stringResource(if (item.isSaved) DsRes.string.action_unsave else DsRes.string.action_save), OrbitColors.Save) {
             onEvent(ProfileEvent.ToggleSave(item))
         },
     ) {
@@ -356,14 +389,14 @@ fun ProfilePostRow(
                     ItemMeta(post.subreddit, post.author, post.createdUtcSeconds) { onEvent(ProfileEvent.OpenSubreddit(post.subreddit)) }
                     Row(horizontalArrangement = Arrangement.spacedBy(Dimens.space12)) {
                         Text(compactCount(post.score), style = MaterialTheme.typography.labelMedium, color = post.vote.tint(MaterialTheme.colorScheme.onSurfaceVariant))
-                        Text("${compactCount(post.commentCount)} comments", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(pluralStringResource(DsRes.plurals.comment_count, post.commentCount, compactCount(post.commentCount)), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         if (item.isSaved) SavedLabel(category)
-                        if (item.isHidden) Text("Hidden", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (item.isHidden) Text(stringResource(Res.string.profile_hidden), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
-                val thumb = post.thumbnailUrl ?: previewUrl(post.media)
+                val thumb = post.thumbnailUrl ?: post.media.previewImageUrl()
                 if (thumb != null) {
-                    PeekableMedia(peekUrl = fullUrl(post.media) ?: thumb, onOpen = { openMedia(post, onEvent, it) }) {
+                    PeekableMedia(peekUrl = post.media.peekImageUrl() ?: thumb, onOpen = { openMedia(post, onEvent, it) }) {
                         RemoteImage(
                             url = thumb,
                             contentDescription = null,
@@ -389,16 +422,16 @@ fun ProfileCommentRow(
 ) {
     val comment = item.comment
     SwipeActions(
-        leadingShort = SwipeAction(Icons.Filled.KeyboardArrowUp, "Upvote", OrbitColors.Upvote) {
+        leadingShort = SwipeAction(Icons.Filled.KeyboardArrowUp, stringResource(DsRes.string.action_upvote), OrbitColors.Upvote) {
             onEvent(ProfileEvent.Vote(item, item.vote.toggled(VoteDirection.Up)))
         },
-        leadingLong = SwipeAction(Icons.Filled.KeyboardArrowDown, "Downvote", OrbitColors.Downvote) {
+        leadingLong = SwipeAction(Icons.Filled.KeyboardArrowDown, stringResource(DsRes.string.action_downvote), OrbitColors.Downvote) {
             onEvent(ProfileEvent.Vote(item, item.vote.toggled(VoteDirection.Down)))
         },
-        trailingShort = SwipeAction(Icons.Filled.Star, if (item.isSaved) "Unsave" else "Save", OrbitColors.Save) {
+        trailingShort = SwipeAction(Icons.Filled.Star, stringResource(if (item.isSaved) DsRes.string.action_unsave else DsRes.string.action_save), OrbitColors.Save) {
             onEvent(ProfileEvent.ToggleSave(item))
         },
-        trailingLong = SwipeAction(Icons.Filled.Edit, "Reply", OrbitColors.Reply) { onEvent(ProfileEvent.OpenComment(comment, inline = false)) },
+        trailingLong = SwipeAction(Icons.Filled.Edit, stringResource(DsRes.string.action_reply), OrbitColors.Reply) { onEvent(ProfileEvent.OpenComment(comment, inline = false)) },
     ) {
         Surface(
             color = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface,
@@ -483,12 +516,21 @@ private fun CenteredBox(content: @Composable () -> Unit) {
     Box(Modifier.fillMaxWidth().padding(Dimens.space24), contentAlignment = Alignment.Center) { content() }
 }
 
+@Composable
 private fun sortLabel(state: ProfileState): String {
-    if (state.section == ProfileSection.Saved) return listOfNotNull(state.section.label, state.categoryFilter).joinToString(" · ")
-    if (!state.section.sortable) return state.section.label
+    val section = state.section.label()
+    val category = state.categoryFilter
+    if (state.section == ProfileSection.Saved) {
+        return if (category != null) stringResource(Res.string.profile_label_pair, section, category) else section
+    }
+    if (!state.section.sortable) return section
     val time = state.timeRange
-    val sort = if (time != null && state.sort.supportsTimeRange) "${state.sort.label} · ${time.label}" else state.sort.label
-    return "${state.section.label} · $sort"
+    val sort = if (time != null && state.sort.supportsTimeRange) {
+        stringResource(DsRes.string.sort_with_time_range, state.sort.label(), time.label())
+    } else {
+        state.sort.label()
+    }
+    return stringResource(Res.string.profile_label_pair, section, sort)
 }
 
 @Composable
@@ -496,7 +538,7 @@ private fun emptyLabel(state: ProfileState): String = when {
     state.section == ProfileSection.Friends -> stringResource(Res.string.profile_empty_friends)
     state.section == ProfileSection.RecentlyRead -> stringResource(Res.string.profile_empty_recently_read)
     state.categoryFilter != null -> stringResource(Res.string.profile_empty_category, state.categoryFilter)
-    else -> stringResource(Res.string.profile_empty_section, state.section.label.lowercase())
+    else -> stringResource(Res.string.profile_empty_section, state.section.label().lowercase())
 }
 
 private fun openMedia(post: Post, onEvent: (ProfileEvent) -> Unit, thumbnail: Rect) {
@@ -507,22 +549,7 @@ private fun openMedia(post: Post, onEvent: (ProfileEvent) -> Unit, thumbnail: Re
     }
 }
 
-private fun previewUrl(media: Media): String? = when (media) {
-    is Media.Image -> media.previewUrl ?: media.url
-    is Media.Gallery -> media.images.firstOrNull()?.let { it.previewUrl ?: it.url }
-    is Media.Video -> media.posterUrl
-    is Media.Link -> media.previewUrl
-    is Media.Hosted -> media.previewUrl
-    Media.None -> null
-}
 
-private fun fullUrl(media: Media): String? = when (media) {
-    is Media.Image -> media.url
-    is Media.Gallery -> media.images.firstOrNull()?.url
-    is Media.Video -> media.posterUrl
-    is Media.Hosted -> media.previewUrl
-    else -> null
-}
 
 /**
  * The profile ••• sheet (Apollo's ProfileMoreMenu). On someone else's profile, when signed in: Message,
@@ -563,15 +590,15 @@ private fun ProfileDialogs(state: ProfileState) {
         is ProfileDialog.Message -> MessageDialog(state.profile?.name ?: state.username, dialog.sending, state.eventSink)
         ProfileDialog.ConfirmBlock -> AlertDialog(
             onDismissRequest = { state.eventSink(ProfileEvent.DismissDialog) },
-            title = { Text("Block u/${state.profile?.name ?: state.username}?") },
-            text = { Text("You won't see their posts, comments or messages, and they can't message you.") },
+            title = { Text(stringResource(Res.string.profile_block_title, state.profile?.name ?: state.username)) },
+            text = { Text(stringResource(Res.string.profile_block_message)) },
             confirmButton = {
                 TextButton(
                     onClick = { state.eventSink(ProfileEvent.ConfirmBlock) },
                     colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                ) { Text("Block") }
+                ) { Text(stringResource(DsRes.string.action_block)) }
             },
-            dismissButton = { TextButton(onClick = { state.eventSink(ProfileEvent.DismissDialog) }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { state.eventSink(ProfileEvent.DismissDialog) }) { Text(stringResource(DsRes.string.action_cancel)) } },
         )
         is ProfileDialog.CategoryPicker ->
             SavedCategoryDialog(
@@ -590,13 +617,13 @@ private fun MessageDialog(username: String, sending: Boolean, onEvent: (ProfileE
     var body by rememberSaveable { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = { onEvent(ProfileEvent.DismissDialog) },
-        title = { Text("Message u/$username") },
+        title = { Text(stringResource(Res.string.profile_message_title, username)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(Dimens.space12)) {
                 OutlinedTextField(
                     value = subject,
                     onValueChange = { subject = it.take(MAX_SUBJECT) },
-                    label = { Text("Subject") },
+                    label = { Text(stringResource(Res.string.profile_message_subject)) },
                     singleLine = true,
                     enabled = !sending,
                     modifier = Modifier.fillMaxWidth(),
@@ -604,7 +631,7 @@ private fun MessageDialog(username: String, sending: Boolean, onEvent: (ProfileE
                 OutlinedTextField(
                     value = body,
                     onValueChange = { body = it },
-                    label = { Text("Message") },
+                    label = { Text(stringResource(Res.string.profile_message_body)) },
                     minLines = 4,
                     maxLines = 10,
                     enabled = !sending,
@@ -619,11 +646,11 @@ private fun MessageDialog(username: String, sending: Boolean, onEvent: (ProfileE
                 TextButton(
                     enabled = subject.isNotBlank() && body.isNotBlank(),
                     onClick = { onEvent(ProfileEvent.SendMessage(subject, body)) },
-                ) { Text("Send") }
+                ) { Text(stringResource(DsRes.string.action_send)) }
             }
         },
         dismissButton = {
-            TextButton(enabled = !sending, onClick = { onEvent(ProfileEvent.DismissDialog) }) { Text("Cancel") }
+            TextButton(enabled = !sending, onClick = { onEvent(ProfileEvent.DismissDialog) }) { Text(stringResource(DsRes.string.action_cancel)) }
         },
     )
 }
@@ -635,7 +662,7 @@ private fun CategoryFilterRow(categories: List<String>, selected: String?, onEve
         Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = Dimens.pagePadding, vertical = Dimens.space8),
         horizontalArrangement = Arrangement.spacedBy(Dimens.space8),
     ) {
-        FilterChip(selected = selected == null, onClick = { onEvent(ProfileEvent.FilterCategory(null)) }, label = { Text("All") })
+        FilterChip(selected = selected == null, onClick = { onEvent(ProfileEvent.FilterCategory(null)) }, label = { Text(stringResource(Res.string.profile_category_all)) })
         categories.forEach { category ->
             FilterChip(
                 selected = selected.equals(category, ignoreCase = true),
@@ -653,14 +680,14 @@ private fun FriendRow(friend: Friend, onEvent: (ProfileEvent) -> Unit) {
     ListItem(
         headlineContent = { Text("u/${friend.name}") },
         supportingContent = if (friend.sinceUtcSeconds > 0) {
-            { Text("Friends for ${relativeAge(friend.sinceUtcSeconds, now)}") }
+            { Text(stringResource(Res.string.profile_friends_for, relativeAge(friend.sinceUtcSeconds, now))) }
         } else {
             null
         },
         leadingContent = { Icon(Icons.Filled.Face, null, tint = MaterialTheme.colorScheme.primary) },
         trailingContent = {
             IconButton(onClick = { onEvent(ProfileEvent.RemoveFriend(friend.name)) }) {
-                Icon(Icons.Filled.Close, "Remove u/${friend.name} from friends")
+                Icon(Icons.Filled.Close, stringResource(Res.string.profile_remove_friend_named, friend.name))
             }
         },
         modifier = Modifier.clickable { onEvent(ProfileEvent.OpenUser(friend.name)) },
@@ -670,7 +697,7 @@ private fun FriendRow(friend: Friend, onEvent: (ProfileEvent) -> Unit) {
 @Composable
 private fun SavedLabel(category: String?) {
     Text(
-        if (category != null) "Saved · $category" else "Saved",
+        if (category != null) stringResource(Res.string.profile_saved_in_category, category) else stringResource(DsRes.string.saved),
         style = MaterialTheme.typography.labelMedium,
         color = OrbitColors.Save,
         maxLines = 1,

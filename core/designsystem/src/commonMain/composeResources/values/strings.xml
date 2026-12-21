@@ -31,4 +31,80 @@
     <string name="account_move_up">Move up</string>
     <string name="account_move_down">Move down</string>
     <string name="account_sign_out">Sign out</string>
+
+    <!-- Shared labels used by many screens -->
+    <string name="action_cancel">Cancel</string>
+    <string name="action_back">Back</string>
+    <string name="action_close">Close</string>
+    <string name="action_send">Send</string>
+    <string name="action_retry">Retry</string>
+    <string name="action_ok">OK</string>
+    <string name="action_add">Add</string>
+    <string name="action_try_again">Try again</string>
+    <string name="action_category">Category</string>
+    <string name="action_view">View</string>
+    <string name="action_block">Block</string>
+    <string name="action_discard">Discard</string>
+    <string name="action_mark_read">Mark read</string>
+    <string name="action_mark_unread">Mark unread</string>
+    <string name="action_collapse_thread">Collapse thread</string>
+    <string name="toast_saved">Saved!</string>
+    <string name="toast_reply_posted">Reply posted</string>
+    <string name="toast_link_copied">Link copied</string>
+    <string name="error_generic">That didn't go through.</string>
+    <string name="error_load_more">Couldn't load more.</string>
+    <string name="pick_a_post">Pick a post</string>
+    <string name="comments">Comments</string>
+    <string name="saved">Saved</string>
+    <string name="selected">Selected</string>
+    <plurals name="comment_count">
+        <item quantity="one">%1$s comment</item>
+        <item quantity="other">%1$s comments</item>
+    </plurals>
+    <string name="preview">Preview</string>
+    <string name="video">Video</string>
+    <string name="mute">Mute</string>
+    <string name="unmute">Unmute</string>
+    <string name="nsfw">NSFW</string>
+    <string name="spoiler">Spoiler</string>
+    <string name="pinned">Pinned</string>
+
+    <!-- Sorts and time ranges -->
+    <string name="sort_best">Best</string>
+    <string name="sort_hot">Hot</string>
+    <string name="sort_new">New</string>
+    <string name="sort_top">Top</string>
+    <string name="sort_rising">Rising</string>
+    <string name="sort_controversial">Controversial</string>
+    <string name="comment_sort_best">Best</string>
+    <string name="comment_sort_old">Old</string>
+    <string name="comment_sort_qa">Q&amp;A</string>
+    <string name="sort_with_time_range">%1$s · %2$s</string>
+    <string name="time_range_hour">Past hour</string>
+    <string name="time_range_day">Past 24 hours</string>
+    <string name="time_range_week">Past week</string>
+    <string name="time_range_month">Past month</string>
+    <string name="time_range_year">Past year</string>
+    <string name="time_range_all">All time</string>
+
+    <!-- Profile sections -->
+    <string name="profile_section_overview">Overview</string>
+    <string name="profile_section_posts">Posts</string>
+    <string name="profile_section_comments">Comments</string>
+    <string name="profile_section_saved">Saved</string>
+    <string name="profile_section_upvoted">Upvoted</string>
+    <string name="profile_section_hidden">Hidden</string>
+    <string name="profile_section_friends">Friends</string>
+    <string name="profile_section_recently_read">Recently Read</string>
+
+    <!-- Account switcher and saved categories -->
+    <string name="accounts">Accounts</string>
+    <string name="account_add">Add account</string>
+    <string name="account_sign_out_title">Sign out u/%1$s?</string>
+    <string name="account_sign_out_message">Orbit forgets this account's sign-in. You can add it again later.</string>
+    <string name="account_active">Active</string>
+    <string name="saved_category">Saved category</string>
+    <string name="saved_category_none">None</string>
+    <string name="saved_category_new">New category</string>
+    <string name="saved_category_delete">Delete %1$s</string>
 </resources>

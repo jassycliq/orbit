@@ -5,4 +5,23 @@
     <string name="collapse_child_comments">Collapse child comments</string>
     <string name="collapse_to_top">Collapse to top</string>
     <string name="comment_sheet_title">u/%1$s</string>
+    <string name="post_collapse_thread">Collapse thread</string>
+    <string name="post_load_more">Load %1$d more</string>
+    <string name="post_continue_thread">Continue this thread</string>
+    <string name="post_load_parents">Load parent comments…</string>
+    <plurals name="post_view_all_comments">
+        <item quantity="one">View all %1$s comments</item>
+        <item quantity="other">View all %1$s comments</item>
+    </plurals>
+    <string name="post_next_comment">Next comment</string>
+    <string name="post_previous_comment">Previous comment</string>
+    <string name="post_single_thread">Single comment thread</string>
+    <string name="post_not_found">Post not found.</string>
+    <string name="post_delete_comment_title">Delete this comment?</string>
+    <string name="post_delete_post_title">Delete this post?</string>
+    <string name="post_delete_message">This can't be undone.</string>
+    <string name="post_load_failed">Couldn't load comments.</string>
+    <string name="post_load_more_failed">Couldn't load more comments.</string>
+    <string name="post_sign_in_to_reply">Sign in to reply.</string>
+    <string name="post_comment_deleted">Comment deleted</string>
 </resources>

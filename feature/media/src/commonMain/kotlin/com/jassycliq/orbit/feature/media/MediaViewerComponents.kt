@@ -1,12 +1,5 @@
 package com.jassycliq.orbit.feature.media
 
-import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
-import com.jassycliq.orbit.core.designsystem.resources.action_open_in_browser
-import com.jassycliq.orbit.core.designsystem.resources.action_share_link
-import com.jassycliq.orbit.feature.media.resources.Res
-import com.jassycliq.orbit.feature.media.resources.media_playback_speed
-import com.jassycliq.orbit.feature.media.resources.media_save_all
-import org.jetbrains.compose.resources.stringResource
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -33,11 +26,11 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Done
-import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Done
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
@@ -68,15 +61,36 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.jassycliq.orbit.core.designsystem.components.ActionSheet
-import com.jassycliq.orbit.core.designsystem.components.SheetAction
 import coil3.compose.AsyncImage
 import coil3.compose.rememberAsyncImagePainter
+import com.jassycliq.orbit.core.designsystem.components.ActionSheet
 import com.jassycliq.orbit.core.designsystem.components.RemoteImage
+import com.jassycliq.orbit.core.designsystem.components.SheetAction
+import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
+import com.jassycliq.orbit.core.designsystem.resources.action_close
+import com.jassycliq.orbit.core.designsystem.resources.action_more
+import com.jassycliq.orbit.core.designsystem.resources.action_open_in_browser
+import com.jassycliq.orbit.core.designsystem.resources.action_share_link
+import com.jassycliq.orbit.core.designsystem.resources.comments
+import com.jassycliq.orbit.core.designsystem.resources.mute
+import com.jassycliq.orbit.core.designsystem.resources.unmute
 import com.jassycliq.orbit.core.designsystem.theme.Dimens
+import com.jassycliq.orbit.core.media.MediaIcons
+import com.jassycliq.orbit.core.media.PlaybackMemory
+import com.jassycliq.orbit.core.media.PlaybackSpeeds
+import com.jassycliq.orbit.core.media.VideoPlayer
+import com.jassycliq.orbit.core.media.VideoSource
+import com.jassycliq.orbit.core.media.VideoSurface
+import com.jassycliq.orbit.core.media.formatPlaybackTime
+import com.jassycliq.orbit.core.media.hostOf
+import com.jassycliq.orbit.core.media.inlineVideoSupported
+import com.jassycliq.orbit.core.media.rememberVideoPlayer
+import com.jassycliq.orbit.core.media.scrubTarget
+import com.jassycliq.orbit.core.media.speedLabel
 import com.jassycliq.orbit.core.model.MediaHost
 import com.jassycliq.orbit.data.media.MediaError
 import com.jassycliq.orbit.data.media.MediaFailure
+import com.jassycliq.orbit.feature.media.resources.Res
 import com.jassycliq.orbit.feature.media.resources.host_imgur
 import com.jassycliq.orbit.feature.media.resources.host_redgifs
 import com.jassycliq.orbit.feature.media.resources.host_streamable
@@ -93,19 +107,18 @@ import com.jassycliq.orbit.feature.media.resources.hosted_error_unreachable
 import com.jassycliq.orbit.feature.media.resources.hosted_open_in_browser
 import com.jassycliq.orbit.feature.media.resources.hosted_try_again
 import com.jassycliq.orbit.feature.media.resources.hosted_video_failed_title
-import com.jassycliq.orbit.core.media.MediaIcons
-import com.jassycliq.orbit.core.media.PlaybackMemory
-import com.jassycliq.orbit.core.media.PlaybackSpeeds
-import com.jassycliq.orbit.core.media.VideoPlayer
-import com.jassycliq.orbit.core.media.VideoSource
-import com.jassycliq.orbit.core.media.VideoSurface
-import com.jassycliq.orbit.core.media.formatPlaybackTime
-import com.jassycliq.orbit.core.media.hostOf
-import com.jassycliq.orbit.core.media.inlineVideoSupported
-import com.jassycliq.orbit.core.media.rememberVideoPlayer
-import com.jassycliq.orbit.core.media.scrubTarget
-import com.jassycliq.orbit.core.media.speedLabel
+import com.jassycliq.orbit.feature.media.resources.media_host_error
+import com.jassycliq.orbit.feature.media.resources.media_page_position
+import com.jassycliq.orbit.feature.media.resources.media_pause
+import com.jassycliq.orbit.feature.media.resources.media_play
+import com.jassycliq.orbit.feature.media.resources.media_play_video
+import com.jassycliq.orbit.feature.media.resources.media_playback_position
+import com.jassycliq.orbit.feature.media.resources.media_playback_speed
+import com.jassycliq.orbit.feature.media.resources.media_save_all
+import com.jassycliq.orbit.feature.media.resources.media_speed_normal
+import com.jassycliq.orbit.feature.media.resources.media_tap_to_open
 import com.jassycliq.orbit.feature.media.screen.MediaItem
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * One page: a zoomable image, or a video. Pinch zooms; while zoomed, one-finger drags pan (and the pager +
@@ -198,7 +211,7 @@ fun MediaPage(
                 if (scrubbing) {
                     Surface(shape = MaterialTheme.shapes.extraLarge, color = Color.Black.copy(alpha = 0.7f), contentColor = Color.White) {
                         Text(
-                            "${formatPlaybackTime(player.positionMs)} / ${formatPlaybackTime(player.durationMs)}",
+                            stringResource(Res.string.media_playback_position, formatPlaybackTime(player.positionMs), formatPlaybackTime(player.durationMs)),
                             Modifier.padding(horizontal = Dimens.space16, vertical = Dimens.space8),
                             style = MaterialTheme.typography.titleMedium,
                         )
@@ -228,7 +241,7 @@ fun MediaPage(
                 // No inline player on this platform (desktop): hand the stream to the system.
                 FilledTonalButton(onClick = { uriHandler.openUri(item.url) }) {
                     Icon(Icons.Filled.PlayArrow, null)
-                    Text("Play video")
+                    Text(stringResource(Res.string.media_play_video))
                 }
             }
             else -> ViewerImage(item, contentModifier)
@@ -302,7 +315,7 @@ private fun VideoControls(player: VideoPlayer, hasAudio: Boolean, onToggleMute: 
     ) {
         Row(Modifier.padding(horizontal = Dimens.space4), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = { player.togglePlay() }) {
-                Icon(if (player.isPlaying) MediaIcons.Pause else Icons.Filled.PlayArrow, if (player.isPlaying) "Pause" else "Play")
+                Icon(if (player.isPlaying) MediaIcons.Pause else Icons.Filled.PlayArrow, stringResource(if (player.isPlaying) Res.string.media_pause else Res.string.media_play))
             }
             Text(formatPlaybackTime(player.positionMs), style = MaterialTheme.typography.labelMedium)
             @Suppress("DEPRECATION") // The value overload maps straight onto the player's progress; no SliderState to sync.
@@ -314,7 +327,7 @@ private fun VideoControls(player: VideoPlayer, hasAudio: Boolean, onToggleMute: 
             Text(formatPlaybackTime(player.durationMs), style = MaterialTheme.typography.labelMedium)
             if (hasAudio) {
                 IconButton(onClick = onToggleMute) {
-                    Icon(if (player.isMuted) MediaIcons.VolumeOff else MediaIcons.VolumeUp, if (player.isMuted) "Unmute" else "Mute")
+                    Icon(if (player.isMuted) MediaIcons.VolumeOff else MediaIcons.VolumeUp, stringResource(if (player.isMuted) DsRes.string.unmute else DsRes.string.mute))
                 }
             } else {
                 Spacer(Modifier.size(Dimens.space12))
@@ -348,7 +361,7 @@ private fun MediaMenu(
                 PlaybackSpeeds.forEach { option ->
                     add(
                         SheetAction(
-                            label = speedLabel(option),
+                            label = if (option == 1f) stringResource(Res.string.media_speed_normal) else speedLabel(option),
                             icon = Icons.Filled.PlayArrow,
                             supportingText = if (option == PlaybackSpeeds.first()) stringResource(Res.string.media_playback_speed) else null,
                             selected = option == current,
@@ -366,8 +379,8 @@ private fun MediaMenu(
 private fun MediaErrorCard(url: String, onOpen: () -> Unit) {
     Surface(onClick = onOpen, shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
         Column(Modifier.padding(Dimens.space16), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("${hostOf(url)} error :(", style = MaterialTheme.typography.titleMedium)
-            Text("Tap to open in browser", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(Res.string.media_host_error, hostOf(url)), style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(Res.string.media_tap_to_open), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -395,15 +408,15 @@ fun BoxScope.ViewerChrome(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        FilledTonalIconButton(onClick = onClose) { Icon(Icons.Filled.Close, "Close") }
+        FilledTonalIconButton(onClick = onClose) { Icon(Icons.Filled.Close, stringResource(DsRes.string.action_close)) }
         if (count > 1) {
             Surface(shape = MaterialTheme.shapes.extraLarge, color = Color.Black.copy(alpha = 0.6f)) {
-                Text("${current + 1} / $count", Modifier.padding(horizontal = Dimens.space12, vertical = Dimens.space4), color = Color.White)
+                Text(stringResource(Res.string.media_page_position, current + 1, count), Modifier.padding(horizontal = Dimens.space12, vertical = Dimens.space4), color = Color.White)
             }
         }
         Box {
             FilledTonalIconButton(onClick = { menuOpen = true }) {
-                if (isSaving) LoadingIndicator(Modifier.size(24.dp)) else Icon(Icons.Filled.MoreVert, "More")
+                if (isSaving) LoadingIndicator(Modifier.size(24.dp)) else Icon(Icons.Filled.MoreVert, stringResource(DsRes.string.action_more))
             }
             if (menuOpen && item != null) {
                 ActionSheet(
@@ -432,7 +445,7 @@ fun BoxScope.ViewerChrome(
                 Text(it, Modifier.padding(Dimens.space12), color = Color.White)
             }
         }
-        if (hasComments) FilledTonalButton(onClick = onComments) { Text("Comments") }
+        if (hasComments) FilledTonalButton(onClick = onComments) { Text(stringResource(DsRes.string.comments)) }
     }
 }
 

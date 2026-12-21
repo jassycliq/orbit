@@ -27,8 +27,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -44,6 +44,8 @@ import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.jassycliq.orbit.core.designsystem.components.rememberShareText
+import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
+import com.jassycliq.orbit.core.designsystem.resources.toast_link_copied
 import com.jassycliq.orbit.core.media.AllowRotation
 import com.jassycliq.orbit.core.media.shareableMediaUrl
 import com.jassycliq.orbit.feature.media.screen.MediaItem
@@ -53,6 +55,7 @@ import dev.zacsweers.metro.AppScope
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.getString
 
 /**
  * Apollo-style media viewer: swipe sideways through albums, pinch or double-tap to zoom, and flick up or
@@ -97,7 +100,7 @@ fun MediaViewerUi(state: MediaViewerState, modifier: Modifier = Modifier) {
         }
     }
     fun shareLink(item: MediaItem) {
-        if (share(shareableMediaUrl(item.url))) scope.launch { snackbar.showSnackbar("Link copied") }
+        if (share(shareableMediaUrl(item.url))) scope.launch { snackbar.showSnackbar(getString(DsRes.string.toast_link_copied)) }
     }
     val progress = (abs(dismissOffset.value) / (heightPx * 0.5f)).coerceIn(0f, 1f)
 

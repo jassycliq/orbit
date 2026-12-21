@@ -9,12 +9,18 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
+import com.jassycliq.orbit.core.designsystem.resources.error_generic
 import com.jassycliq.orbit.core.model.AuthState
 import com.jassycliq.orbit.core.model.InboxItem
 import com.jassycliq.orbit.core.model.MessageThread
 import com.jassycliq.orbit.core.model.withRead
 import com.jassycliq.orbit.data.auth.AuthRepository
 import com.jassycliq.orbit.data.reddit.InboxRepository
+import com.jassycliq.orbit.feature.inbox.resources.Res
+import com.jassycliq.orbit.feature.inbox.resources.inbox_load_conversation_failed
+import com.jassycliq.orbit.feature.inbox.resources.inbox_marked_unread
+import com.jassycliq.orbit.feature.inbox.resources.inbox_send_message_failed
 import com.jassycliq.orbit.feature.inbox.screen.MessageThreadScreen
 import com.slack.circuit.codegen.annotations.CircuitInject
 import com.slack.circuit.runtime.Navigator
@@ -25,6 +31,7 @@ import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.getString
 
 @AssistedInject
 class MessageThreadPresenter(
@@ -63,7 +70,7 @@ class MessageThreadPresenter(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                if (thread == null) error = e.message ?: "Couldn't load this conversation." else message = e.message
+                if (thread == null) error = e.message ?: getString(Res.string.inbox_load_conversation_failed) else message = e.message
             } finally {
                 loading = false
             }
@@ -99,7 +106,7 @@ class MessageThreadPresenter(
                             } catch (e: CancellationException) {
                                 throw e
                             } catch (e: Exception) {
-                                message = e.message ?: "Couldn't send your message."
+                                message = e.message ?: getString(Res.string.inbox_send_message_failed)
                             } finally {
                                 sending = false
                             }
@@ -114,12 +121,12 @@ class MessageThreadPresenter(
                         scope.launch {
                             try {
                                 inbox.setRead(listOf(event.message.fullname), read = false, unreadDelta = delta)
-                                message = "Marked unread."
+                                message = getString(Res.string.inbox_marked_unread)
                             } catch (e: CancellationException) {
                                 throw e
                             } catch (e: Exception) {
                                 thread = now
-                                message = e.message ?: "That didn't go through."
+                                message = e.message ?: getString(DsRes.string.error_generic)
                             }
                         }
                     }

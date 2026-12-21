@@ -25,15 +25,27 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.ui.unit.dp
+import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
+import com.jassycliq.orbit.core.designsystem.resources.action_cancel
+import com.jassycliq.orbit.core.designsystem.resources.action_close
+import com.jassycliq.orbit.core.designsystem.resources.action_discard
+import com.jassycliq.orbit.core.designsystem.resources.action_ok
+import com.jassycliq.orbit.core.designsystem.resources.action_retry
 import com.jassycliq.orbit.core.designsystem.theme.Dimens
+import com.jassycliq.orbit.feature.composer.resources.Res
+import com.jassycliq.orbit.feature.composer.resources.composer_discard_title
+import com.jassycliq.orbit.feature.composer.resources.composer_keep_editing
+import com.jassycliq.orbit.feature.composer.resources.composer_send_failed
+import com.jassycliq.orbit.feature.composer.resources.composer_upload_failed_title
 import com.jassycliq.orbit.feature.composer.screen.ComposerScreen
 import com.slack.circuit.codegen.annotations.CircuitInject
 import dev.zacsweers.metro.AppScope
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * Apollo-style composer: the thing you're replying to on top, a markdown editor with a Write/Preview
@@ -56,7 +68,7 @@ fun ComposerUi(state: ComposerState, modifier: Modifier = Modifier) {
             TopAppBar(
                 title = { Text(state.title, maxLines = 1) },
                 navigationIcon = {
-                    IconButton(onClick = { state.eventSink(ComposerEvent.Close) }) { Icon(Icons.Filled.Close, "Close") }
+                    IconButton(onClick = { state.eventSink(ComposerEvent.Close) }) { Icon(Icons.Filled.Close, stringResource(DsRes.string.action_close)) }
                 },
                 actions = {
                     if (state.isSubmitting) {
@@ -114,26 +126,26 @@ fun ComposerUi(state: ComposerState, modifier: Modifier = Modifier) {
     state.error?.let { message ->
         AlertDialog(
             onDismissRequest = { state.eventSink(ComposerEvent.DismissError) },
-            title = { Text("Couldn't send") },
+            title = { Text(stringResource(Res.string.composer_send_failed)) },
             text = { Text(message) },
-            confirmButton = { TextButton(onClick = { state.eventSink(ComposerEvent.Submit) }) { Text("Retry") } },
-            dismissButton = { TextButton(onClick = { state.eventSink(ComposerEvent.DismissError) }) { Text("Cancel") } },
+            confirmButton = { TextButton(onClick = { state.eventSink(ComposerEvent.Submit) }) { Text(stringResource(DsRes.string.action_retry)) } },
+            dismissButton = { TextButton(onClick = { state.eventSink(ComposerEvent.DismissError) }) { Text(stringResource(DsRes.string.action_cancel)) } },
         )
     }
     state.uploadError?.let { message ->
         AlertDialog(
             onDismissRequest = { state.eventSink(ComposerEvent.DismissUploadError) },
-            title = { Text("Couldn't upload image") },
+            title = { Text(stringResource(Res.string.composer_upload_failed_title)) },
             text = { Text(message) },
-            confirmButton = { TextButton(onClick = { state.eventSink(ComposerEvent.DismissUploadError) }) { Text("OK") } },
+            confirmButton = { TextButton(onClick = { state.eventSink(ComposerEvent.DismissUploadError) }) { Text(stringResource(DsRes.string.action_ok)) } },
         )
     }
     if (state.confirmDiscard) {
         AlertDialog(
             onDismissRequest = { state.eventSink(ComposerEvent.KeepEditing) },
-            title = { Text("Discard this draft?") },
-            confirmButton = { TextButton(onClick = { state.eventSink(ComposerEvent.ConfirmDiscard) }) { Text("Discard") } },
-            dismissButton = { TextButton(onClick = { state.eventSink(ComposerEvent.KeepEditing) }) { Text("Keep editing") } },
+            title = { Text(stringResource(Res.string.composer_discard_title)) },
+            confirmButton = { TextButton(onClick = { state.eventSink(ComposerEvent.ConfirmDiscard) }) { Text(stringResource(DsRes.string.action_discard)) } },
+            dismissButton = { TextButton(onClick = { state.eventSink(ComposerEvent.KeepEditing) }) { Text(stringResource(Res.string.composer_keep_editing)) } },
         )
     }
 }
