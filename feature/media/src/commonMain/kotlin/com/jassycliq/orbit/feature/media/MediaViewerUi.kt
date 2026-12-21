@@ -40,14 +40,12 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import com.jassycliq.orbit.core.designsystem.components.InputBlocker
 import com.jassycliq.orbit.core.designsystem.components.OrbitSnackbarHost
-import com.jassycliq.orbit.core.designsystem.components.isScreenLeaving
 import com.jassycliq.orbit.core.designsystem.components.isScreenTransitionRunning
 import com.jassycliq.orbit.core.designsystem.components.rememberShareText
 import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
@@ -121,17 +119,16 @@ fun MediaViewerUi(state: MediaViewerState, modifier: Modifier = Modifier) {
     // Hardware keyboard: ←/→ (and ↓/↑) page through an album; back on the first page closes, as does Escape.
     // Return opens the comments.
     val pageSpec = OrbitMotion.defaultSpatial<Float>()
-    // Once a dismiss starts (a flick, the close button, system back), the viewer is leaving: touches and keys
-    // made during its exit must not act on it, or a quick swipe up right after a dismiss opens the comments.
+    // Once a dismiss starts the viewer takes no more input, or a quick swipe up right after a dismiss opens the
+    // comments. The nav decorations guard every screen once it pops (LeavingScreenGuard); this covers the
+    // stretch before that, while the media flies off on its own, and a double send of Dismiss.
     var dismissing by remember { mutableStateOf(false) }
-    val leaving = dismissing || isScreenLeaving
     fun dismiss() {
         if (dismissing) return
         dismissing = true
         state.eventSink(MediaViewerEvent.Dismiss)
     }
-    KeyCommandHandler { command ->
-        if (leaving) return@KeyCommandHandler true
+    KeyCommandHandler(enabled = !dismissing) { command ->
         val target = when (command) {
             KeyCommand.Forward, KeyCommand.NextItem -> pager.currentPage + 1
             KeyCommand.Back, KeyCommand.PreviousItem -> pager.currentPage - 1
@@ -187,10 +184,10 @@ fun MediaViewerUi(state: MediaViewerState, modifier: Modifier = Modifier) {
             .drawBehind { drawRect(Color.Black, alpha = (1f - progress * 0.85f) * (1f - exitFade)) }
             .draggable(
                 orientation = Orientation.Vertical,
-                enabled = !zoomed && !leaving,
+                enabled = !zoomed && !dismissing,
                 state = rememberDraggableState { delta -> scope.launch { dismissOffset.snapTo(dismissOffset.value + delta) } },
                 onDragStopped = { velocity ->
-                    if (leaving) return@draggable
+                    if (dismissing) return@draggable
                     val flicked = abs(dismissOffset.value) > heightPx * DISMISS_FRACTION || abs(velocity) > DISMISS_VELOCITY
                     val upward = velocity < 0f || (velocity == 0f && dismissOffset.value < 0f)
                     if (flicked && upward && state.commentsPostId != null) {
@@ -276,17 +273,8 @@ fun MediaViewerUi(state: MediaViewerState, modifier: Modifier = Modifier) {
                 )
             }
         }
-        // Swallows every touch while the viewer leaves, so the pages (zoom, hold for 2×, hold menu, taps) and the
-        // chrome can't act on it mid-exit either.
-        if (leaving) {
-            Box(
-                Modifier.fillMaxSize().pointerInput(Unit) {
-                    awaitPointerEventScope {
-                        while (true) awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }
-                    }
-                },
-            )
-        }
+        // The pages (zoom, hold for 2×, hold menu, taps) and the chrome can't act on it mid-exit either.
+        if (dismissing) InputBlocker(Modifier.fillMaxSize())
         if (commentsOpen) {
             state.commentsPostId?.let { postId ->
                 CommentsSheet(
