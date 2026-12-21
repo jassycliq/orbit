@@ -45,7 +45,8 @@ and fast tests. Read README.md for the module map.
   in-flight flag whose job dies with the screen (`appending`, `sending`) stays `remember` with
   `// presenter-state-ok: in flight, cancelled with the screen`. The `presenter-state` compile check
   (`checks-presenters`, `orbit.feature`) fails on `remember { mutableStateOf/...StateOf/mutableStateListOf }`,
-  `collectAsState(initial)` and `produceState` in `*Presenter.kt`.
+  `collectAsState(initial)` and `produceState` in `*Presenter.kt`. Composable helpers a presenter calls live in a
+  `*Presenter.kt` file too, so the check covers them.
 - Permissions: check and request them through the injected `Permissions` (`:core:permissions`; Android impl in
   `:data:permissions:impl`), never the platform APIs (`checkSelfPermission`, `RequestPermission`,
   `BiometricManager.canAuthenticate`, `canRequestPackageInstalls`, ...). `request` suspends, shows Orbit's
