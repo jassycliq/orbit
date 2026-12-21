@@ -135,7 +135,7 @@ internal class RedditAuthRepository(
         appAccessToken(creds)?.let { AccessToken(it, isUser = false) }
     }
 
-    override suspend fun invalidate(token: AccessToken) = mutex.withLock {
+    override suspend fun invalidate(token: AccessToken): Unit = mutex.withLock {
         if (token.isUser) {
             userToken = null
             dataStore.edit { it.remove(ACCESS_TOKEN); it.remove(EXPIRES_AT) }
