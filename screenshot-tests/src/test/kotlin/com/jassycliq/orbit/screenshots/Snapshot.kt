@@ -26,7 +26,9 @@ object Devices {
  */
 fun snapshot(name: String, dark: Boolean = false, content: @Composable () -> Unit) {
     captureRoboImage(filePath = "src/test/screenshots/$name.png") {
-        OrbitTheme(darkTheme = dark) {
+        // Orbit's own palette (design/orbit.tokens.json), not Robolectric's stock Material You colors,
+        // so the goldens catch token changes.
+        OrbitTheme(darkTheme = dark, dynamicColor = false) {
             Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                 BoxWithConstraints(Modifier.fillMaxSize()) {
                     val info = WindowAdaptiveInfo(windowSizeClassFor(maxWidth, maxHeight), Posture())
