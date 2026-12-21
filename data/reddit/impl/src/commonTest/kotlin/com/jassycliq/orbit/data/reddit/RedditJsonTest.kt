@@ -6,6 +6,7 @@ import com.jassycliq.orbit.core.model.VoteDirection
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 import kotlinx.serialization.json.Json
 
@@ -65,6 +66,40 @@ class RedditJsonTest {
             "https://oauth.reddit.com/r/android/hot?limit=50&raw_json=1",
             RedditApiClient.buildUrl("/r/android/hot", mapOf("limit" to "50"), keyless = false),
         )
+    }
+
+    @Test
+    fun parsesPostedCommentAndEditAndSubmitResponses() {
+        val posted = RedditJson.postedComment(
+            json.parseToJsonElement(
+                """{"json":{"errors":[],"data":{"things":[{"kind":"t1","data":{"id":"new1","author":"me",
+                "body":"**hi**","score":1,"likes":true,"created_utc":1700000000.0,"parent_id":"t3_p1"}}]}}}""",
+            ),
+        )
+        assertEquals("new1", posted.id)
+        assertEquals("**hi**", posted.body)
+        assertEquals(VoteDirection.Up, posted.vote)
+
+        val edited = RedditJson.editedText(
+            json.parseToJsonElement("""{"json":{"errors":[],"data":{"things":[{"kind":"t3","data":{"selftext":"new text"}}]}}}"""),
+        )
+        assertEquals("new text", edited)
+
+        assertEquals("abc", RedditJson.submittedPostId(json.parseToJsonElement("""{"json":{"errors":[],"data":{"id":"abc","name":"t3_abc"}}}""")))
+        assertEquals(
+            "xyz",
+            RedditJson.submittedPostId(json.parseToJsonElement("""{"json":{"errors":[],"data":{"url":"https://www.reddit.com/r/a/comments/xyz/t/"}}}""")),
+        )
+    }
+
+    @Test
+    fun surfacesRedditErrorMessages() {
+        val error = assertFailsWith<RedditApiException> {
+            RedditJson.submittedPostId(
+                json.parseToJsonElement("""{"json":{"errors":[["SUBREDDIT_NOEXIST","that subreddit doesn't exist","sr"]]}}"""),
+            )
+        }
+        assertEquals("That subreddit doesn't exist", error.message)
     }
 
     private companion object {

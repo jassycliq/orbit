@@ -41,6 +41,7 @@ kotlin {
             implementation(projects.feature.home.screen)
             implementation(projects.feature.feed)
             implementation(projects.feature.post)
+            implementation(projects.feature.composer)
             implementation(projects.feature.media)
             implementation(projects.feature.search)
             implementation(projects.feature.account)

@@ -1,0 +1,39 @@
+package com.jassycliq.orbit.core.model
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+class LinkRouterTest {
+    @Test
+    fun redditLinksOpenInApp() {
+        assertEquals(LinkTarget.Subreddit("Android"), LinkRouter.route("https://www.reddit.com/r/Android"))
+        assertEquals(LinkTarget.Subreddit("Android"), LinkRouter.route("/r/Android/"))
+        assertEquals(LinkTarget.Post("abc123"), LinkRouter.route("https://old.reddit.com/r/Android/comments/abc123/some_title/"))
+        assertEquals(LinkTarget.Post("abc123", "c9"), LinkRouter.route("https://reddit.com/r/Android/comments/abc123/t/c9/?context=3"))
+        assertEquals(LinkTarget.Post("xyz"), LinkRouter.route("https://redd.it/xyz"))
+        assertEquals(LinkTarget.User("spez"), LinkRouter.route("https://www.reddit.com/user/spez/"))
+        assertEquals(LinkTarget.User("spez"), LinkRouter.route("u/spez"))
+    }
+
+    @Test
+    fun imagesOpenInTheViewer() {
+        assertEquals(LinkTarget.Image("https://i.redd.it/a.png"), LinkRouter.route("https://i.redd.it/a.png"))
+        assertEquals(LinkTarget.Image("https://i.imgur.com/a.jpg"), LinkRouter.route("https://i.imgur.com/a.jpg"))
+        assertEquals(LinkTarget.Image("https://example.com/pic.JPEG?x=1"), LinkRouter.route("https://example.com/pic.JPEG?x=1"))
+    }
+
+    @Test
+    fun everythingElseIsExternal() {
+        assertEquals(LinkTarget.External("https://example.com/r/x"), LinkRouter.route("https://example.com/r/x"))
+        assertEquals(LinkTarget.External("https://www.reddit.com/r/Android/s/AbC"), LinkRouter.route("https://www.reddit.com/r/Android/s/AbC"))
+        assertEquals(LinkTarget.External("mailto:a@b.c"), LinkRouter.route("mailto:a@b.c"))
+    }
+
+    @Test
+    fun submissionValidation() {
+        assertEquals("Add a title.", PostSubmission("a", "", PostKind.Text).problem)
+        assertEquals(null, PostSubmission("a", "t", PostKind.Text).problem)
+        assertEquals("Add a link that starts with http:// or https://.", PostSubmission("a", "t", PostKind.Link, url = "x").problem)
+        assertEquals("Android", PostSubmission.normalizeSubreddit(" /r/Android/ "))
+    }
+}

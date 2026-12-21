@@ -14,5 +14,11 @@ data class PostState(
     val loadingMoreIds: Set<String>,
     val error: String?,
     val message: String?,
+    /** Signed-in username, for showing Edit/Delete on your own posts and comments. */
+    val username: String?,
+    /** A non-Reddit link the UI should hand to the browser. */
+    val externalUrl: String?,
     val eventSink: (PostEvent) -> Unit,
-) : CircuitUiState
+) : CircuitUiState {
+    fun isMine(author: String): Boolean = username != null && author.equals(username, ignoreCase = true)
+}

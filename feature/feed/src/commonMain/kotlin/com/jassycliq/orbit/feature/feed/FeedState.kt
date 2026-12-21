@@ -22,5 +22,7 @@ data class FeedState(
     val selectedPost: PostScreen?,
     val canGoBack: Boolean,
     val message: String?,
+    /** Set right after submitting a post; drives the "Posted!" banner. */
+    val posted: PostScreen?,
     val eventSink: (FeedEvent) -> Unit,
 ) : CircuitUiState

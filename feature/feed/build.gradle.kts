@@ -7,6 +7,7 @@ kotlin {
         implementation(project(":feature:feed:screen"))
         implementation(project(":feature:post:screen"))
         implementation(project(":feature:media:screen"))
+        implementation(project(":feature:composer:screen"))
         implementation(project(":data:reddit:api"))
         implementation(project(":data:settings:api"))
     }
