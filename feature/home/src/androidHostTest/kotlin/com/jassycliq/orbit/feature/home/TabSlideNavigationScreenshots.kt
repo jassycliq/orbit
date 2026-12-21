@@ -1,5 +1,8 @@
 package com.jassycliq.orbit.feature.home
 
+import androidx.activity.BackEventCompat
+import androidx.activity.OnBackPressedDispatcher
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -11,7 +14,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -20,6 +25,7 @@ import androidx.compose.ui.test.swipe
 import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.jassycliq.orbit.core.designsystem.components.orbitSharedBounds
+import com.jassycliq.orbit.core.navigation.ProvideNavigationBackDispatcher
 import com.jassycliq.orbit.core.screenshots.OrbitSurface
 import com.jassycliq.orbit.core.screenshots.ScreenshotTest
 import com.jassycliq.orbit.core.screenshots.goldenPath
@@ -35,6 +41,7 @@ import com.slack.circuit.runtime.CircuitUiState
 import com.slack.circuit.runtime.Navigator
 import com.slack.circuit.runtime.presenter.presenterOf
 import com.slack.circuit.sharedelements.SharedElementTransitionLayout
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 
@@ -49,6 +56,7 @@ class TabSlideNavigationScreenshots : ScreenshotTest() {
     val compose = createComposeRule()
 
     private lateinit var navigator: Navigator
+    private lateinit var backDispatcher: OnBackPressedDispatcher
 
     /** A tap opens the page: the title is mid-flight from the row toward the header. */
     @Test
@@ -99,6 +107,40 @@ class TabSlideNavigationScreenshots : ScreenshotTest() {
         compose.onNodeWithText(PAGE_BODY).assertIsDisplayed()
     }
 
+    /**
+     * A system predictive back (the edge gesture on Android 14+) drags the page part way, then lets go:
+     * the screen underneath comes back without the slide's scrim. It used to keep the scrim, so a tab's
+     * root looked dimmed until it was recomposed.
+     */
+    @Test
+    fun predictiveBackLeavesNoScrim() {
+        start()
+        val background = compose.onRoot().captureToImage().asAndroidBitmap().getPixel(SAMPLE_X, SAMPLE_Y)
+        compose.runOnIdle { navigator.goTo(PAGE) }
+        compose.mainClock.advanceTimeBy(SETTLE_MS)
+        compose.runOnUiThread {
+            backDispatcher.dispatchOnBackStarted(BackEventCompat(0f, 0f, 0f, BackEventCompat.EDGE_LEFT))
+            listOf(0.2f, 0.4f, 0.6f).forEach { backDispatcher.dispatchOnBackProgressed(BackEventCompat(0f, 0f, it, BackEventCompat.EDGE_LEFT)) }
+        }
+        compose.mainClock.advanceTimeBy(FRAMES_MS)
+        compose.runOnUiThread { backDispatcher.onBackPressed() }
+        compose.mainClock.advanceTimeBy(SETTLE_MS)
+        compose.onNodeWithText(LIST_TITLE).assertIsDisplayed()
+        compose.onRoot().captureRoboImage(goldenPath("tab_slide_predictive_back_settled"))
+        assertEquals(background, compose.onRoot().captureToImage().asAndroidBitmap().getPixel(SAMPLE_X, SAMPLE_Y))
+    }
+
+    private fun bg() = compose.onRoot().captureToImage().asAndroidBitmap().getPixel(SAMPLE_X, SAMPLE_Y)
+
+    private fun back(vararg progress: Float, complete: Boolean = true) {
+        compose.runOnUiThread {
+            backDispatcher.dispatchOnBackStarted(BackEventCompat(0f, 0f, 0f, BackEventCompat.EDGE_LEFT))
+            progress.forEach { backDispatcher.dispatchOnBackProgressed(BackEventCompat(0f, 0f, it, BackEventCompat.EDGE_LEFT)) }
+        }
+        compose.mainClock.advanceTimeBy(FRAMES_MS)
+        compose.runOnUiThread { if (complete) backDispatcher.onBackPressed() else backDispatcher.dispatchOnBackCancelled() }
+    }
+
     private fun start() {
         compose.mainClock.autoAdvance = false
         val circuit = Circuit.Builder()
@@ -110,11 +152,15 @@ class TabSlideNavigationScreenshots : ScreenshotTest() {
         compose.setContent {
             OrbitSurface(dark = false, pureBlack = false) {
                 CircuitCompositionLocals(circuit) {
-                    SharedElementTransitionLayout {
-                        val stack = rememberSaveableNavStack(SettingsScreen)
-                        navigator = rememberCircuitNavigator(stack, onRootPop = {})
-                        val decoration = rememberTabNavDecoration()
-                        NavigableCircuitContent(navigator = navigator, navStack = stack, decoration = decoration)
+                    backDispatcher = LocalOnBackPressedDispatcherOwner.current!!.onBackPressedDispatcher
+                    // As in the app: the tab's navigator leaves back to the decoration's predictive handler.
+                    ProvideNavigationBackDispatcher {
+                        SharedElementTransitionLayout {
+                            val stack = rememberSaveableNavStack(SettingsScreen)
+                            navigator = rememberCircuitNavigator(stack, onRootPop = {}, enableBackHandler = false)
+                            val decoration = rememberTabNavDecoration()
+                            NavigableCircuitContent(navigator = navigator, navStack = stack, decoration = decoration)
+                        }
                     }
                 }
             }
@@ -153,5 +199,7 @@ class TabSlideNavigationScreenshots : ScreenshotTest() {
         const val MID_FLIGHT_MS = 112L
         const val FRAMES_MS = 64L
         const val STEPS = 6
+        const val SAMPLE_X = 600
+        const val SAMPLE_Y = 1600
     }
 }
