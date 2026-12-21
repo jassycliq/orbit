@@ -51,8 +51,6 @@
     <string name="settings_unmute_videos">Unmute videos when opened</string>
     <string name="settings_loop_videos_with_audio">Loop videos with audio</string>
     <string name="settings_loop_videos_with_audio_summary">GIFs and silent videos always loop</string>
-    <string name="settings_shared_video_surface">Shared video surface (experimental)</string>
-    <string name="settings_shared_video_surface_summary">Keeps the same picture as a video moves between the feed and full screen</string>
     <string name="section_filters">Filters &amp; blocks</string>
     <string name="settings_blur_nsfw">Blur NSFW previews</string>
     <string name="settings_blur_spoilers">Blur spoiler previews</string>

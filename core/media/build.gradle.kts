@@ -31,11 +31,10 @@ kotlin {
         implementation(libs.kotlinx.coroutinesTest)
     }
     sourceSets.androidMain.dependencies {
-        // One surface per player and Media3 video stills, behind the shared video surface setting.
+        // One surface per player and Media3 video stills.
         implementation(project(":core:coil-media3"))
         implementation(libs.media3.exoplayer)
         implementation(libs.media3.exoplayerHls)
-        implementation(libs.media3.uiCompose)
         // "Open Links in": web links in a Custom Tab over Orbit.
         implementation(libs.androidx.browser)
     }

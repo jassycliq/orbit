@@ -1,6 +1,5 @@
 package com.jassycliq.orbit.core.media
 
-import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -15,8 +14,7 @@ import android.os.Looper
 @RunWith(RobolectricTestRunner::class)
 class ExoVideoPlayerTest {
     private val source = VideoSource(url = "https://example.com/clip.mp4", hlsUrl = null, isGif = false)
-    private val sharedSurface = MutableStateFlow(false)
-    private val engine = AndroidVideoEngine(RuntimeEnvironment.getApplication(), testVideoStreams(), testSharedSurface(sharedSurface))
+    private val engine = AndroidVideoEngine(RuntimeEnvironment.getApplication(), testVideoStreams())
 
     // 0.1.15 crashed here: prepare() ran inside the `exo` initializer and synchronously told the listener the
     // state changed, whose refresh() read `exo` before it was assigned (NullPointerException in composition).
@@ -37,10 +35,9 @@ class ExoVideoPlayerTest {
         shadowOf(Looper.getMainLooper()).idle()
     }
 
-    // Settings › Media › Shared video surface applies from the next player on, and those own a surface to give back.
+    // Every player owns a surface: with no view on it there's nothing to capture, and releasing gives it back.
     @Test
-    fun aSharedSurfacePlayerPreparesAndReleases() {
-        sharedSurface.value = true
+    fun aPlayerWithoutAViewPreparesAndReleases() {
         val player = engine.createPlayer(source, loop = true, muted = true, startPositionMs = 1_500)
         shadowOf(Looper.getMainLooper()).idle()
         assertEquals(1_500L, player.positionMs)
