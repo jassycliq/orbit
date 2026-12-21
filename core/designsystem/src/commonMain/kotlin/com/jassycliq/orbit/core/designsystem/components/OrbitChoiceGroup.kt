@@ -51,7 +51,7 @@ import kotlin.math.sin
  * The segments meet: only the two outer ends are rounded, and each separator is one soft S down the full
  * height instead of a straight line. The selected fill's inner edges follow the same curve. On a tap the
  * fill stretches over to the new segment (its leading edge first, the trailing edge catching up) while the
- * curves ripple and settle.
+ * curves ripple and settle. Groups of more than four options keep straight separators.
  */
 @Composable
 fun <T> OrbitChoiceGroup(
@@ -114,6 +114,9 @@ private const val DisabledAlpha = 0.38f
 /** Where the selected fill is (its two edges, animated separately) and how lively its squiggles are. */
 @Stable
 private class ChoiceIndicator(count: Int) {
+    /** Soft-S separators only for small groups; longer ones get straight lines (Jose: 3 or 4 items max). */
+    val playful = count <= MaxPlayfulOptions
+
     private val starts = mutableStateListOf(*Array(count) { -1f })
     private val widths = mutableStateListOf(*Array(count) { 0f })
     val left = Animatable(0f)
@@ -167,6 +170,9 @@ private class ChoiceIndicator(count: Int) {
 /** A tap makes the squiggles swing this much wider, then they settle back. */
 private const val WiggleSwing = 1.8f
 
+/** Groups with more options than this keep straight separators and edges. */
+private const val MaxPlayfulOptions = 4
+
 /** Waves per separator: one soft S over the full height, not a zigzag. */
 private const val SquiggleWaves = 1
 
@@ -176,7 +182,7 @@ private fun DrawScope.squiggleX(centerX: Float, y: Float, amplitude: Float, phas
 
 /** The selected fill: full height, its inner edges following the same squiggle as the separators. */
 private fun DrawScope.drawFill(indicator: ChoiceIndicator, color: Color) {
-    val amplitude = Dimens.squiggleAmplitude.toPx() * indicator.swing.value
+    val amplitude = if (indicator.playful) Dimens.squiggleAmplitude.toPx() * indicator.swing.value else 0f
     val phase = indicator.phase.value
     val total = indicator.total
     // Springs overshoot; keep the fill inside the pill.
@@ -207,7 +213,7 @@ private fun DrawScope.drawFill(indicator: ChoiceIndicator, color: Color) {
 
 /** A squiggle down the full height of each seam, fading out where the fill reaches it. */
 private fun DrawScope.drawSeparators(indicator: ChoiceIndicator, color: Color) {
-    val amplitude = Dimens.squiggleAmplitude.toPx() * indicator.swing.value
+    val amplitude = if (indicator.playful) Dimens.squiggleAmplitude.toPx() * indicator.swing.value else 0f
     val phase = indicator.phase.value
     val inset = Dimens.squiggleStroke.toPx() / 2
     val fade = Dimens.space8.toPx()
