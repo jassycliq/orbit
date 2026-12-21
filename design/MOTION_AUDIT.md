@@ -25,6 +25,14 @@ the window with a post open showed the panes already in their final place one fr
 `animateBounds` on the panes or not, so fold, unfold, rotation and resize keep the instant relayout. The
 avatar part of M32 has no source (posts don't show avatars).
 
+Tab stacks slide with Orbit's own `TabSlideNavDecoration` (`:feature:home`), built on a seekable
+`AnimatedContent` so shared elements (M31, M32, M33 on phones, settings titles) fly on a tap and follow the
+finger on a swipe back or forward or a predictive back. CircuitX's `SlideOverNavDecoration` was dropped for tabs:
+under it Compose measured each element's resting place off by the distance between its two ends, more every
+frame, so titles jumped across the screen, hung mid-screen during a swipe and doubled up on landing. While a
+finger drives the slide, `LocalNavigationGesture` switches flights and fades to linear `OrbitMotion.seekLinked`
+specs so they stay in step with the screens.
+
 Done (polish PR): the remaining P2/P3s, on new helpers in designsystem `OrbitTransitions.kt` (`OrbitCrossfade`,
 `OrbitPopVisibility`, `Modifier.pressScale`, `LazyListState.jumpToItem`, `animateListItem(insertOrder)` with
 `rememberInsertOrder`, `BodyPhase`) and pure math in `:core:model` `MotionMath.kt` (`rubberBand`, `ZoomLimits`,

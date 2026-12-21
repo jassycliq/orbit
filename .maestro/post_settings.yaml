@@ -18,6 +18,8 @@ tags:
     checked: true
     containsChild: "Upvote on save"
 - back
+# The category page slides away over the list; until it's gone a tap lands on it.
+- waitForAnimationToEnd
 - tapOn: "General"
 # On by default; a tap turns it off.
 - assertVisible:

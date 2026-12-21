@@ -7,6 +7,9 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.ComponentActivity
+import androidx.activity.enableEdgeToEdge
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import com.jassycliq.orbit.OrbitApplication
 
 /** Minimal WebView host for Reddit's OAuth consent page. Finishes as soon as the redirect URI is hit. */
@@ -16,6 +19,9 @@ class OAuthActivity : ComponentActivity() {
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
+        // Android 15+ draws every app edge to edge. The sign-in page is a web page that follows the system's
+        // dark mode, so the bar icons do too (the default), and the page is padded clear of the bars.
+        enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         val url = intent.getStringExtra(EXTRA_URL)
         val redirect = intent.getStringExtra(EXTRA_REDIRECT)
@@ -40,6 +46,11 @@ class OAuthActivity : ComponentActivity() {
                     return false
                 }
             }
+        }
+        ViewCompat.setOnApplyWindowInsetsListener(webView) { view, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout() or WindowInsetsCompat.Type.ime())
+            view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+            WindowInsetsCompat.CONSUMED
         }
         setContentView(webView)
         webView.loadUrl(url)
