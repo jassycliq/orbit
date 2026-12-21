@@ -18,7 +18,7 @@ import com.jassycliq.orbit.core.designsystem.theme.Dimens
 import com.jassycliq.orbit.core.model.ApiCredentials
 
 @Composable
-fun ApiKeysForm(draft: ApiCredentials, onChange: (ApiCredentials) -> Unit, modifier: Modifier = Modifier) {
+fun ApiKeysForm(draft: ApiCredentials, modifier: Modifier = Modifier, onChange: (ApiCredentials) -> Unit) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(Dimens.space16)) {
         ServiceCard(
             title = "Reddit",

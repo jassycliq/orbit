@@ -29,7 +29,7 @@ import androidx.compose.ui.unit.dp
 import com.jassycliq.orbit.core.designsystem.theme.Dimens
 
 @Composable
-fun SignedOutCard(working: Boolean, onSignIn: () -> Unit, onOpenKeys: () -> Unit, modifier: Modifier = Modifier) {
+fun SignedOutCard(working: Boolean, onSignIn: () -> Unit, modifier: Modifier = Modifier, onOpenKeys: () -> Unit) {
     Card(modifier, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
         Column(Modifier.padding(Dimens.space24), verticalArrangement = Arrangement.spacedBy(Dimens.space12)) {
             Text("Sign in to Reddit", style = MaterialTheme.typography.headlineSmall)
@@ -48,7 +48,7 @@ fun SignedOutCard(working: Boolean, onSignIn: () -> Unit, onOpenKeys: () -> Unit
 }
 
 @Composable
-fun SignedInCard(username: String, onSignOut: () -> Unit, modifier: Modifier = Modifier) {
+fun SignedInCard(username: String, modifier: Modifier = Modifier, onSignOut: () -> Unit) {
     Card(modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)) {
         Row(
             Modifier.padding(Dimens.space24),
@@ -67,7 +67,7 @@ fun SignedInCard(username: String, onSignOut: () -> Unit, modifier: Modifier = M
 
 /** Desktop fallback: Reddit's consent page opened in the system browser; paste where it redirected. */
 @Composable
-fun PasteRedirectCard(working: Boolean, onSubmit: (String) -> Unit, modifier: Modifier = Modifier) {
+fun PasteRedirectCard(working: Boolean, modifier: Modifier = Modifier, onSubmit: (String) -> Unit) {
     var url by remember { mutableStateOf("") }
     Card(modifier.fillMaxWidth()) {
         Column(Modifier.padding(Dimens.space16), verticalArrangement = Arrangement.spacedBy(Dimens.space12)) {

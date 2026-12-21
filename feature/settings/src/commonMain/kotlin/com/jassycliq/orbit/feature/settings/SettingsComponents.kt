@@ -33,7 +33,7 @@ fun SectionHeader(title: String, modifier: Modifier = Modifier) {
 }
 
 @Composable
-fun NavigationRow(title: String, subtitle: String?, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun NavigationRow(title: String, subtitle: String?, modifier: Modifier = Modifier, onClick: () -> Unit) {
     ListItem(
         headlineContent = { Text(title) },
         supportingContent = subtitle?.let { { Text(it) } },
@@ -43,7 +43,7 @@ fun NavigationRow(title: String, subtitle: String?, onClick: () -> Unit, modifie
 }
 
 @Composable
-fun SwitchRow(title: String, checked: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier = Modifier) {
+fun SwitchRow(title: String, checked: Boolean, modifier: Modifier = Modifier, onChange: (Boolean) -> Unit) {
     ListItem(
         headlineContent = { Text(title) },
         trailingContent = { Switch(checked = checked, onCheckedChange = null) },
@@ -60,8 +60,8 @@ fun <T> ChoiceRow(
     options: List<T>,
     selected: T,
     label: (T) -> String,
-    onSelect: (T) -> Unit,
     modifier: Modifier = Modifier,
+    onSelect: (T) -> Unit,
 ) {
     Column(modifier.fillMaxWidth().padding(horizontal = Dimens.pagePadding, vertical = Dimens.space8)) {
         Text(title, style = MaterialTheme.typography.bodyLarge)

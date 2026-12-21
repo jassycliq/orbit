@@ -53,7 +53,7 @@ import com.jassycliq.orbit.feature.media.screen.MediaItem
  * (and the pager + dismiss gesture are disabled by the host). Double-tap toggles 1x / 2.5x.
  */
 @Composable
-fun MediaPage(item: MediaItem, onZoomChanged: (Boolean) -> Unit, onTap: () -> Unit, modifier: Modifier = Modifier) {
+fun MediaPage(item: MediaItem, onZoomChanged: (Boolean) -> Unit, modifier: Modifier = Modifier, onTap: () -> Unit) {
     var scale by remember { mutableFloatStateOf(1f) }
     var offset by remember { mutableStateOf(Offset.Zero) }
     fun setScale(value: Float) {

@@ -169,8 +169,8 @@ fun PostRow(
     appearance: AppearanceSettings,
     selected: Boolean,
     twoPane: Boolean,
-    onEvent: (FeedEvent) -> Unit,
     modifier: Modifier = Modifier,
+    onEvent: (FeedEvent) -> Unit,
 ) {
     SwipeActions(
         modifier = modifier,

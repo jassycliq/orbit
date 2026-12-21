@@ -32,8 +32,8 @@ import com.jassycliq.orbit.core.model.Subreddit
 fun SubredditSearchField(
     query: String,
     onQueryChange: (String) -> Unit,
-    onSubmit: (String) -> Unit,
     modifier: Modifier = Modifier,
+    onSubmit: (String) -> Unit,
 ) {
     OutlinedTextField(
         value = query,
@@ -78,7 +78,7 @@ fun ListHeader(title: String, modifier: Modifier = Modifier) {
 }
 
 @Composable
-fun SubredditRow(subreddit: Subreddit, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun SubredditRow(subreddit: Subreddit, modifier: Modifier = Modifier, onClick: () -> Unit) {
     ListItem(
         headlineContent = { Text("r/${subreddit.name}") },
         supportingContent = subreddit.publicDescription.takeIf { it.isNotBlank() }?.let { { Text(it, maxLines = 2) } },

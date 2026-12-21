@@ -29,8 +29,8 @@ fun VoteDirection.tint(default: Color): Color = when (this) {
 fun VoteControls(
     score: Int,
     vote: VoteDirection,
-    onVote: (VoteDirection) -> Unit,
     modifier: Modifier = Modifier,
+    onVote: (VoteDirection) -> Unit,
 ) {
     val neutral = LocalContentColor.current
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
