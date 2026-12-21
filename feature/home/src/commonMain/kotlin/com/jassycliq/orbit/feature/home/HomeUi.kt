@@ -20,10 +20,7 @@ import androidx.compose.material3.adaptive.navigationsuite.rememberNavigationSui
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
@@ -56,9 +53,6 @@ import org.jetbrains.compose.resources.stringResource
 fun HomeUi(state: HomeState, modifier: Modifier = Modifier) {
     val suiteType = NavigationSuiteScaffoldDefaults.navigationSuiteType(LocalWindowAdaptiveInfo.current)
     val tabStates = rememberSaveableStateHolder()
-    // Bumped when a tab is re-tapped: its content starts over at the root instead of animating the pops,
-    // which can leave the popped screen on screen when it interrupts that screen's push animation.
-    var resets by remember { mutableIntStateOf(0) }
     val stacks = rememberTabStacks()
     val tab = state.selectedTab
     val stack = stacks.getValue(tab)
@@ -88,7 +82,7 @@ fun HomeUi(state: HomeState, modifier: Modifier = Modifier) {
         navigationItems = {
             HomeTab.entries.forEach { tab ->
                 val select = {
-                    if (tab == state.selectedTab && stacks.getValue(tab).popToRoot()) resets++
+                    if (tab == state.selectedTab) stacks.getValue(tab).popToRoot()
                     state.eventSink(HomeEvent.SelectTab(tab))
                 }
                 // Apollo: long-press the Profile tab to switch accounts. The tab shows your username.
@@ -134,7 +128,7 @@ fun HomeUi(state: HomeState, modifier: Modifier = Modifier) {
         }
         CompositionLocalProvider(LocalBarsVisibility provides bars) {
             tabStates.SaveableStateProvider(tab.name) {
-                key(tab, resets) { NavigableCircuitContent(navigator = navigator, navStack = stack) }
+                key(tab) { NavigableCircuitContent(navigator = navigator, navStack = stack) }
             }
         }
     }

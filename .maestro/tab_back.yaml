@@ -33,10 +33,13 @@ tags:
 - back
 - assertNotVisible: "Search or go to a subreddit"
 - assertVisible: "Home"
-# Tapping the tab you're on goes back to its first screen.
+# Tapping the tab you're on goes back to its first screen. Under a pushed screen the tab's first screen
+# stays composed (for the swipe-back preview), so its own "Settings" title would match a text tap: tap the
+# bar item by position instead (droidsim is 1080x2400; Settings is the last of five items).
 - tapOn: "Settings"
 - tapOn: "API keys"
 - assertVisible: "Stored only on this device"
-- tapOn: "Settings"
-- assertVisible: "Add your Reddit client ID to sign in"
+- tapOn:
+    point: "90%,98%"
 - assertNotVisible: "Stored only on this device"
+- assertVisible: "API keys"
