@@ -55,14 +55,6 @@
     <string name="feed_exclude_subscriptions_summary">Leave out communities you subscribe to</string>
     <string name="feed_subscribed">Subscribed to r/%1$s</string>
     <string name="feed_unsubscribed">Unsubscribed from r/%1$s</string>
-    <string name="feed_upvote_ratio">%1$d%</string>
-    <string name="feed_edited">Edited</string>
-    <string name="feed_post_details">Post details</string>
-    <string name="feed_post_details_hint">Show post details</string>
-    <string name="feed_details_posted">Posted %1$s ago</string>
-    <string name="feed_details_edited">Edited %1$s ago</string>
-    <string name="feed_details_ratio">%1$d% upvoted</string>
-    <string name="feed_details_score">%1$s points</string>
     <string name="feed_text_post">Text post</string>
     <string name="feed_tap_to_reveal">%1$s · Tap to show</string>
     <string name="feed_gallery_more">+%1$d</string>

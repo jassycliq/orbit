@@ -10,6 +10,7 @@ import com.jassycliq.orbit.core.model.FeedSort
 import com.jassycliq.orbit.core.model.LinkRouter
 import com.jassycliq.orbit.core.model.LinkTarget
 import com.jassycliq.orbit.core.model.Multireddit
+import com.jassycliq.orbit.core.model.FlairTemplate
 import com.jassycliq.orbit.core.model.Friend
 import com.jassycliq.orbit.core.model.Page
 import com.jassycliq.orbit.core.model.Post
@@ -185,6 +186,30 @@ interface ContentRepository {
         throw UnsupportedBySourceException("Multireddits")
 
     suspend fun deleteMultireddit(multireddit: Multireddit): Unit = throw UnsupportedBySourceException("Multireddits")
+
+    /** Marks your own post NSFW or not. Needs [com.jassycliq.orbit.core.model.SourceCapabilities.canMarkNsfw]. */
+    suspend fun setNsfw(target: ContentRef.Post, nsfw: Boolean): Unit = throw UnsupportedBySourceException("Marking NSFW")
+
+    /** Marks your own post as a spoiler or not. Needs [com.jassycliq.orbit.core.model.SourceCapabilities.canMarkSpoiler]. */
+    suspend fun setSpoiler(target: ContentRef.Post, spoiler: Boolean): Unit = throw UnsupportedBySourceException("Marking spoilers")
+
+    /**
+     * [community]'s flair templates you can pick: link flair for posts, or user flair when [forUser]. Needs
+     * [com.jassycliq.orbit.core.model.SourceCapabilities.canSetPostFlair] / `canSetUserFlair`.
+     */
+    suspend fun flairTemplates(community: String, forUser: Boolean): List<FlairTemplate> = throw UnsupportedBySourceException("Flair")
+
+    /** Sets your own post's flair to [template]. */
+    suspend fun setPostFlair(target: ContentRef.Post, community: String, template: FlairTemplate): Unit = throw UnsupportedBySourceException("Flair")
+
+    /** Sets [username]'s (your own) user flair in [community] to [template]. */
+    suspend fun setUserFlair(community: String, username: String, template: FlairTemplate): Unit = throw UnsupportedBySourceException("Flair")
+
+    /**
+     * The communities the signed-in account moderates, A-Z; empty when signed out. Needs
+     * [com.jassycliq.orbit.core.model.SourceCapabilities.hasModeratedCommunities].
+     */
+    suspend fun moderatedCommunities(): List<Subreddit> = throw UnsupportedBySourceException("Moderated communities")
 
     /** Posts a comment under [parent] (a post or a comment) and returns it as the source stored it. */
     suspend fun reply(parent: ContentRef, markdown: String): CommentNode.Comment

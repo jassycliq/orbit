@@ -33,6 +33,7 @@ import com.jassycliq.orbit.core.designsystem.components.shareContent
 import com.jassycliq.orbit.core.designsystem.components.throttledCombinedClickable
 import com.jassycliq.orbit.core.designsystem.resources.action_author
 import com.jassycliq.orbit.core.designsystem.resources.action_report
+import com.jassycliq.orbit.core.designsystem.resources.action_set_user_flair
 import com.jassycliq.orbit.core.designsystem.resources.action_share
 import com.jassycliq.orbit.core.designsystem.resources.action_share_as_image
 import androidx.compose.foundation.background
@@ -125,6 +126,12 @@ import com.slack.circuit.runtime.screen.Screen
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Person
 import com.jassycliq.orbit.core.designsystem.components.ActionSheetButton
+import com.jassycliq.orbit.core.designsystem.components.ContentStatsRow
+import com.jassycliq.orbit.core.designsystem.components.DeletePostDialog
+import com.jassycliq.orbit.core.designsystem.components.FlairPickerSheet
+import com.jassycliq.orbit.core.designsystem.components.OwnPostAction
+import com.jassycliq.orbit.core.designsystem.components.ownPostActions
+import com.jassycliq.orbit.core.designsystem.components.stats
 import com.jassycliq.orbit.core.designsystem.components.EmptyState
 import com.jassycliq.orbit.core.designsystem.components.ErrorState
 import com.jassycliq.orbit.core.designsystem.components.LoadingState
@@ -275,6 +282,14 @@ fun FeedListPane(state: FeedState, listState: LazyListState, twoPane: Boolean, m
             onAssign = { state.eventSink(FeedEvent.AssignCategory(key, it)) },
             onDelete = { state.eventSink(FeedEvent.DeleteCategory(it)) },
             onDismiss = { state.eventSink(FeedEvent.DismissCategoryPicker) },
+        )
+    }
+    state.flairPicker?.let { picker ->
+        FlairPickerSheet(
+            picker = picker,
+            onPick = { state.eventSink(FeedEvent.PickFlair(it)) },
+            onDismiss = { state.eventSink(FeedEvent.DismissFlairPicker) },
+            current = picker.postId?.let { id -> state.posts.firstOrNull { it.id == id }?.flair },
         )
     }
     if (state.showSwitcher) {
@@ -465,6 +480,7 @@ fun FeedListPane(state: FeedState, listState: LazyListState, twoPane: Boolean, m
                                         isRead = post.id in state.readIds,
                                         canFilterSubreddit = state.canFilterSubreddits,
                                         capabilities = state.capabilities,
+                                        username = state.username,
                                         playback = playback,
                                         selected = twoPane && state.selectedPost?.postId == post.id,
                                         onEvent = state.eventSink,
@@ -499,6 +515,7 @@ fun PostRow(
     twoPane: Boolean,
     modifier: Modifier = Modifier,
     capabilities: SourceCapabilities = SourceCapabilities.All,
+    username: String? = null,
     onEvent: (FeedEvent) -> Unit,
 ) {
     SwipeActions(
@@ -516,7 +533,7 @@ fun PostRow(
             }
         },
     ) {
-        val menu = PostMenuOptions(canFilterSubreddit, capabilities)
+        val menu = PostMenuOptions(canFilterSubreddit, capabilities, isMine = username != null && post.author.equals(username, ignoreCase = true))
         // The ••• sheet opens from the button and from a long-press anywhere on the row (media keeps its peek).
         var menuOpen by remember { mutableStateOf(false) }
         var followUp by remember { mutableStateOf<PostFollowUp?>(null) }
@@ -573,7 +590,7 @@ private fun rememberMediaHold(post: Post, onEvent: (FeedEvent) -> Unit): (() -> 
 }
 
 /** A sheet or dialog that a post's ••• menu leads to. */
-private enum class PostFollowUp { Share, ShareImage, Report }
+private enum class PostFollowUp { Share, ShareImage, Report, Delete }
 
 @Composable
 private fun PostFollowUpSheet(post: Post, followUp: PostFollowUp?, onEvent: (FeedEvent) -> Unit, onDismiss: () -> Unit) {
@@ -585,6 +602,13 @@ private fun PostFollowUpSheet(post: Post, followUp: PostFollowUp?, onEvent: (Fee
             onCopied = { onEvent(FeedEvent.Copied) },
             onFailed = { onEvent(FeedEvent.ShareImageFailed) },
             card = { SharePostCard(post) },
+        )
+        PostFollowUp.Delete -> DeletePostDialog(
+            onConfirm = {
+                onDismiss()
+                onEvent(FeedEvent.DeletePost(post))
+            },
+            onDismiss = onDismiss,
         )
         PostFollowUp.Report -> ReportDialog(
             onReport = { reason ->
@@ -900,7 +924,7 @@ private fun PostMeta(post: Post, showSubreddit: Boolean = true, subredditSource:
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
         )
-        PostStats(post, now)
+        ContentStatsRow(post.stats(), now)
         Text(
             "· ${compactCount(post.commentCount)} 💬",
             style = MaterialTheme.typography.labelMedium,
@@ -959,6 +983,18 @@ private fun postActions(post: Post, menu: PostMenuOptions, onEvent: (FeedEvent) 
         // Apollo's Save Image / Save GIF / Download Video and Share Album Link.
         addAll(postMediaActions(post.media, post.albumLink(), onSave = { onEvent(FeedEvent.SaveMedia(post)) }))
         if (can.canCrosspost) add(SheetAction(stringResource(DsRes.string.action_crosspost), Icons.Filled.Refresh) { onEvent(FeedEvent.Crosspost(post)) })
+        // Edit, Mark NSFW / Spoiler and Delete on your own post.
+        addAll(
+            ownPostActions(post, menu.isMine, can) { action ->
+                when (action) {
+                    OwnPostAction.Edit -> onEvent(FeedEvent.EditPost(post))
+                    OwnPostAction.RequestDelete -> onFollowUp(PostFollowUp.Delete)
+                    is OwnPostAction.SetNsfw -> onEvent(FeedEvent.SetNsfw(post, action.nsfw))
+                    is OwnPostAction.SetSpoiler -> onEvent(FeedEvent.SetSpoiler(post, action.spoiler))
+                    OwnPostAction.SetFlair -> onEvent(FeedEvent.OpenFlairPicker(post))
+                }
+            },
+        )
         if (can.canReport) add(SheetAction(stringResource(DsRes.string.action_report), Icons.Filled.Warning, destructive = true) { onFollowUp(PostFollowUp.Report) })
         if (menu.canFilterSubreddit) {
             add(SheetAction(stringResource(Res.string.filter_named_subreddit, post.subreddit), Icons.Filled.Clear) { onEvent(FeedEvent.SetSubredditFiltered(post.subreddit, filtered = true)) })
@@ -969,7 +1005,12 @@ private fun postActions(post: Post, menu: PostMenuOptions, onEvent: (FeedEvent) 
 
 /** What a post's ••• menu offers: depends on the feed it's in and on what the source can do. */
 @Immutable
-data class PostMenuOptions(val canFilterSubreddit: Boolean, val capabilities: SourceCapabilities = SourceCapabilities.All)
+data class PostMenuOptions(
+    val canFilterSubreddit: Boolean,
+    val capabilities: SourceCapabilities = SourceCapabilities.All,
+    /** Your own post: Edit, Mark NSFW / Spoiler and Delete join the menu. */
+    val isMine: Boolean = false,
+)
 
 /**
  * The feed's own ••• sheet. New post comes first, as in Apollo (and keeps the top bar to two actions),
@@ -1043,6 +1084,9 @@ private fun MutableList<SheetAction>.communityActions(state: FeedState) {
     }
     if (caps.hasMultireddits && state.signedIn) {
         add(SheetAction(stringResource(Res.string.feed_add_to_multireddit), Icons.Filled.Add) { state.eventSink(FeedEvent.PickMultireddit) })
+    }
+    if (caps.canSetUserFlair && state.signedIn) {
+        add(SheetAction(stringResource(DsRes.string.action_set_user_flair), Icons.Filled.Face) { state.eventSink(FeedEvent.OpenFlairPicker(post = null)) })
     }
     if (caps.hasModerators) {
         add(SheetAction(stringResource(Res.string.feed_view_moderators), Icons.Filled.Person) { state.eventSink(FeedEvent.OpenCommunityInfo(CommunityInfoScreen.Section.Moderators)) })

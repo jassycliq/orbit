@@ -14,7 +14,7 @@ import com.jassycliq.orbit.core.model.TimeRange
 import kotlinx.serialization.json.JsonObject
 
 /**
- * What Orbit can do on Lemmy (API v3): no friends, user follows, flair, crossposts or karma. ShareLinks here
+ * What Orbit can do on Lemmy (API v3): no friends, user follows, post or user flair, crossposts or karma. ShareLinks here
  * means looking up other instances' links on this one (`resolve_object`).
  */
 internal val LemmyCapabilities = SourceCapabilities(
@@ -22,11 +22,14 @@ internal val LemmyCapabilities = SourceCapabilities(
         SourceFeature.Friends,
         SourceFeature.FollowUsers,
         SourceFeature.PostFlair,
+        SourceFeature.UserFlair,
         SourceFeature.Crosspost,
         SourceFeature.Karma,
         // Lemmy keeps rules in the community description (the sidebar) and has no multireddits.
         SourceFeature.CommunityRules,
         SourceFeature.Multireddits,
+        // Lemmy marks NSFW on a post, but has no spoiler flag.
+        SourceFeature.MarkSpoiler,
     ),
     feedSorts = FeedSort.entries,
     commentSorts = listOf(CommentSort.Confidence, CommentSort.Top, CommentSort.New, CommentSort.Controversial, CommentSort.Old, CommentSort.Live),

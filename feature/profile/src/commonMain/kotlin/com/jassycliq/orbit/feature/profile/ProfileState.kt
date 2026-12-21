@@ -31,6 +31,8 @@ data class ProfileState(
     val selectedPost: PostScreen?,
     val message: String?,
     val isSignedIn: Boolean = false,
+    /** The signed-in username: rows by it get Edit, Delete and Mark NSFW / Spoiler. */
+    val me: String? = null,
     /** Your friends, on the Friends section of your own profile. */
     val friends: List<Friend> = emptyList(),
     /** Saved categories A-Z, and which saved item is in which. */

@@ -106,6 +106,10 @@ import com.jassycliq.orbit.core.designsystem.components.LinkReach
 import com.jassycliq.orbit.core.designsystem.components.OrbitTextLink
 import com.jassycliq.orbit.core.designsystem.components.ActionSheet
 import com.jassycliq.orbit.core.designsystem.components.ActionSheetButton
+import com.jassycliq.orbit.core.designsystem.components.ContentStatsRow
+import com.jassycliq.orbit.core.designsystem.components.OwnPostAction
+import com.jassycliq.orbit.core.designsystem.components.ownPostActions
+import com.jassycliq.orbit.core.designsystem.components.stats
 import com.jassycliq.orbit.core.designsystem.components.LocalClickThrottleWindow
 import com.jassycliq.orbit.core.designsystem.components.MarkdownText
 import com.jassycliq.orbit.core.designsystem.components.OrbitBadgedBox
@@ -165,6 +169,7 @@ import com.jassycliq.orbit.core.model.CommentSort
 import com.jassycliq.orbit.core.model.Media
 import com.jassycliq.orbit.core.model.Post
 import com.jassycliq.orbit.core.model.SourceCapabilities
+import com.jassycliq.orbit.core.model.SourceFeature
 import com.jassycliq.orbit.core.model.VoteDirection
 import com.jassycliq.orbit.core.model.compactCount
 import com.jassycliq.orbit.core.model.relativeAge
@@ -252,6 +257,8 @@ fun PostHeader(
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            // Apollo's edited pencil and % upvoted, tappable for the post's details.
+            ContentStatsRow(post.stats(scoreVisible = SourceFeature.Scores in capabilities), now, Modifier.padding(start = Dimens.space4))
         }
         when (val media = post.media) {
             Media.None -> Unit
@@ -471,6 +478,7 @@ fun CommentItem(
                             style = MaterialTheme.typography.labelMedium,
                             color = comment.vote.tint(MaterialTheme.colorScheme.onSurfaceVariant),
                         )
+                        ContentStatsRow(comment.stats(), now, leadingDot = false)
                         comment.flair?.let { OrbitTagChip(it) }
                         if (comment.isSaved) Icon(Icons.Filled.Star, stringResource(DsRes.string.saved), Modifier.size(14.dp), tint = OrbitColors.Save)
                         // The hidden-replies count grows in with the collapse that caused it.
@@ -752,9 +760,18 @@ private fun PostHeaderMenu(
             add(SheetAction(stringResource(DsRes.string.action_share), Icons.Filled.Share) { onFollowUp(PostFollowUp.Share(post.shareContent(), post.title)) })
             add(SheetAction(stringResource(DsRes.string.action_share_as_image), Icons.Filled.Face) { onFollowUp(PostFollowUp.PostImage) })
             if (capabilities.canReport) add(SheetAction(stringResource(DsRes.string.action_report), Icons.Filled.Warning, destructive = true) { onFollowUp(PostFollowUp.Report(post.ref.key)) })
-            val canEdit = isMine && capabilities.canEditOwn
-            if (canEdit && post.isSelf) add(SheetAction(stringResource(DsRes.string.action_edit), Icons.Filled.Edit) { onEvent(PostEvent.EditPost) })
-            if (canEdit) add(SheetAction(stringResource(DsRes.string.action_delete), Icons.Filled.Delete, destructive = true, onClick = onRequestDelete))
+            // Edit, Mark NSFW / Spoiler and Delete on your own post.
+            addAll(
+                ownPostActions(post, isMine, capabilities) { action ->
+                    when (action) {
+                        OwnPostAction.Edit -> onEvent(PostEvent.EditPost)
+                        OwnPostAction.RequestDelete -> onRequestDelete()
+                        is OwnPostAction.SetNsfw -> onEvent(PostEvent.SetNsfw(action.nsfw))
+                        is OwnPostAction.SetSpoiler -> onEvent(PostEvent.SetSpoiler(action.spoiler))
+                        OwnPostAction.SetFlair -> onEvent(PostEvent.OpenFlairPicker)
+                    }
+                },
+            )
             add(
                 SheetAction(
                     if (allCollapsed) stringResource(Res.string.expand_child_comments) else stringResource(Res.string.collapse_child_comments),

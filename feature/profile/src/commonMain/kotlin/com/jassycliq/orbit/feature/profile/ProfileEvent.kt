@@ -26,6 +26,13 @@ sealed interface ProfileEvent : CircuitUiEvent {
     data class ToggleSave(val item: ProfileItem) : ProfileEvent
     data class ToggleHidden(val item: ProfileItem.PostItem) : ProfileEvent
 
+    // Your own posts and comments: Edit, Mark NSFW / Spoiler, and Delete (asks first, then DeleteItem).
+    data class EditItem(val item: ProfileItem) : ProfileEvent
+    data class RequestDelete(val item: ProfileItem) : ProfileEvent
+    data class DeleteItem(val item: ProfileItem) : ProfileEvent
+    data class SetNsfw(val item: ProfileItem.PostItem, val nsfw: Boolean) : ProfileEvent
+    data class SetSpoiler(val item: ProfileItem.PostItem, val spoiler: Boolean) : ProfileEvent
+
     // ••• menu on someone else's profile.
     data object ToggleFollow : ProfileEvent
     data object ToggleFriend : ProfileEvent

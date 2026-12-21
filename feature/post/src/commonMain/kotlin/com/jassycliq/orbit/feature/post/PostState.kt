@@ -1,5 +1,6 @@
 package com.jassycliq.orbit.feature.post
 
+import com.jassycliq.orbit.core.designsystem.components.FlairPicker
 import com.jassycliq.orbit.core.model.CommentFind
 import com.jassycliq.orbit.core.model.CommentNode
 import com.jassycliq.orbit.core.model.CommentRow
@@ -41,6 +42,8 @@ data class PostState(
     val savedPrompt: String?,
     /** Key of the saved item whose category is being picked. */
     val categoryPicker: String?,
+    /** Set Flair on your own post, while its sheet is open. */
+    val flairPicker: FlairPicker? = null,
     val categories: List<String>,
     val categoryOf: Map<String, String>,
     /** Autoplay, media progress and blur options for the header media. */

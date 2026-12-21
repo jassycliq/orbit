@@ -104,6 +104,38 @@ class LemmyJsonTest {
     )
 
     @Test
+    fun commentEditTimeComesFromUpdated() {
+        val edited = obj(
+            """
+            {
+              "comment": {"id": 5, "creator_id": 9, "post_id": 42, "content": "c", "path": "0.5",
+                          "published": "2026-12-20T06:35:42Z", "updated": "2026-12-20T07:35:42Z"},
+              "creator": {"id": 9, "name": "bob", "actor_id": "https://lemmy.world/u/bob"},
+              "counts": {"score": 1}
+            }
+            """,
+        )
+        assertEquals(1_797_748_542L + 3600, mapper.comment(edited, depth = 0).editedUtcSeconds)
+        assertNull(mapper.comment(commentView(1, "0.1"), depth = 0).editedUtcSeconds)
+    }
+
+    @Test
+    fun moderatedCommunitiesComeFromTheSiteAnswer() {
+        val site = obj(
+            """
+            {"my_user": {"moderates": [
+              {"community": {"id": 2, "name": "zeta", "title": "Zeta", "actor_id": "https://lemmy.world/c/zeta"},
+               "moderator": {"id": 9, "name": "me", "actor_id": "https://lemmy.world/u/me"}},
+              {"community": {"id": 1, "name": "alpha", "title": "Alpha", "actor_id": "https://lemmy.ml/c/alpha"},
+               "moderator": {"id": 9, "name": "me", "actor_id": "https://lemmy.world/u/me"}}
+            ]}}
+            """,
+        )
+        assertEquals(listOf("alpha@lemmy.ml", "zeta"), mapper.moderatedCommunities(site).map { it.name })
+        assertEquals(emptyList(), mapper.moderatedCommunities(obj("{}")))
+    }
+
+    @Test
     fun buildsTheTreeFromPaths() {
         val tree = mapper.commentTree(
             listOf(

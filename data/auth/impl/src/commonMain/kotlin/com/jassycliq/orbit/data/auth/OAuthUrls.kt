@@ -12,6 +12,8 @@ internal object OAuthUrls {
     val SCOPES = listOf(
         "identity", "read", "vote", "save", "submit", "subscribe", "history",
         "mysubreddits", "privatemessages", "edit", "report", "flair", "account",
+        // Marking your own posts NSFW or spoiler (/api/marknsfw, /api/spoiler) needs modposts, even as the author.
+        "modposts",
     )
 
     fun authorizeUrl(clientId: String, redirectUri: String, state: String): String =
