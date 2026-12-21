@@ -24,7 +24,8 @@ import kotlinx.coroutines.delay
  * player to the fullscreen viewer the same way). Views borrow a player through a [SharedVideo] lease;
  * the view that joined last owns it. A player lives as long as its leases (and any [warm] hold): when the last
  * one goes, it is released and its position saved in [memory], so a later view of the stream starts where this
- * one stopped. While the picture moves from one view to another, [still] is the frame it was on. Players come from
+ * one stopped, and its [still] stays behind so thumbnails show that same frame. While the picture moves from one
+ * view to another, [still] is the frame it was on. Players come from
  * the platform's [engine], which also preloads streams no view plays yet ([preload], [PreloadVideo]). Touched from the main thread only (composition and its effects). The app graph
  * holds the one instance and OrbitApp provides it as [LocalSharedVideoPlayers].
  */
@@ -36,9 +37,8 @@ class SharedVideoPlayers(private val memory: PlaybackMemory, private val engine:
     private val flights = mutableStateMapOf<String, VideoFlight>()
     private val hostedKeys = mutableStateMapOf<HostedMedia, String>()
 
-    /** The stream whose last view just left with its [still] behind, for its poster to dissolve. */
-    internal var leftBehind by mutableStateOf<String?>(null)
-        private set
+    /** Streams with no player left whose [still] is kept for their thumbnails, the longest gone first. */
+    private val kept = LinkedHashSet<String>()
 
     /** How many streams have a live player right now. */
     internal val liveCount: Int get() = streams.size
@@ -53,7 +53,8 @@ class SharedVideoPlayers(private val memory: PlaybackMemory, private val engine:
     }
 
     private fun streamOf(key: String, create: (startPositionMs: Long) -> VideoPlayer): Stream = streams.getOrPut(key) {
-        if (leftBehind == key) clearStill(key)
+        // Its still bridges to the new player's first frame, so it isn't up for eviction any more.
+        kept.remove(key)
         Stream(create(memory.position(key))).also { it.player.onViewLeaving = { refreshStill(key) } }
     }
 
@@ -113,9 +114,10 @@ class SharedVideoPlayers(private val memory: PlaybackMemory, private val engine:
     }
 
     /**
-     * The frame [key]'s video was on when it started moving to another view (a flight into the viewer or back, a
-     * row handing over to the post page); null at rest. Posters draw it on top ([videoInFlight]) wherever there's
-     * no live [flight] to draw: until a view that takes over has its first frame.
+     * The frame [key]'s video was last on, while no view plays it: as it moves to another view (a flight into the
+     * viewer or back, a row handing over to the post page) and after the last view is gone, where a player picks up
+     * again. Null for a video that's playing or never did. Posters draw it on top ([videoInFlight]) wherever there's
+     * no live [flight] to draw.
      */
     internal fun still(key: String): ImageBitmap? = stills[key]
 
@@ -125,18 +127,15 @@ class SharedVideoPlayers(private val memory: PlaybackMemory, private val engine:
         streams[key]?.player?.captureFrame()?.let { stills[key] = it }
     }
 
-    /** A view of [key] is going away mid-move: the next one carries on from the frame it ends on, not an older one. */
+    /** A view of [key] is going away: the next view, or its thumbnail, shows the frame it ends on, not an older one. */
     private fun refreshStill(key: String) {
-        val stream = streams[key] ?: return
-        // A row just scrolled away moves nowhere; reading its frame back would only cost time.
-        if (key !in stills && stream.leases.size < 2) return
-        stream.player.captureFrame()?.let { stills[key] = it }
+        streams[key]?.player?.captureFrame()?.let { stills[key] = it }
     }
 
     /** The video is playing in its new place, so the still has done its job. */
     internal fun clearStill(key: String) {
         stills.remove(key)
-        if (leftBehind == key) leftBehind = null
+        kept.remove(key)
     }
 
     /** [video] becomes the owner: the view on top (composed last) is the one the user is looking at. */
@@ -158,15 +157,21 @@ class SharedVideoPlayers(private val memory: PlaybackMemory, private val engine:
 
     private fun releaseIfUnused(key: String, stream: Stream) {
         if (stream.leases.isNotEmpty() || stream.holds > 0) return
+        // Its view may still be there to read (whether it goes before or after its lease is up to Compose).
+        refreshStill(key)
         streams.remove(key)
         if (key in stills) {
-            // Only the latest can still be on its way to a poster; one nobody dissolved goes now.
-            leftBehind?.takeIf { it != key }?.let(stills::remove)
-            leftBehind = key
+            kept += key
+            if (kept.size > MAX_KEPT_STILLS) clearStill(kept.first())
         }
         stream.player.refresh()
         memory.save(key, stream.player.positionMs)
         stream.player.release()
+    }
+
+    private companion object {
+        /** A few screens of rows; each is a bitmap of up to about 3.5 MB, and an older one goes back to its poster. */
+        const val MAX_KEPT_STILLS = 10
     }
 
     private class Stream(val player: VideoPlayer) {

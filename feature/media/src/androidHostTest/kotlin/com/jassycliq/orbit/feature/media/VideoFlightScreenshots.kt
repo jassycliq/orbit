@@ -106,6 +106,19 @@ class VideoFlightScreenshots : ScreenshotTest() {
         assertTrue("the poster came back: $reds", reds.drop(first).all { it != null })
     }
 
+    /** Back from the viewer, a thumbnail rests on the frame the video was on, not its poster, with the player gone. */
+    @Test
+    fun aThumbnailKeepsTheFrameTheViewerLeftOn() {
+        start(inline = false)
+        open()
+        compose.runOnIdle { navigator.pop() }
+        compose.mainClock.advanceTimeBy(HOLD_ENDS_MS)
+        compose.waitForIdle()
+        assertTrue(engine.built.single().released)
+        val thumbnail = compose.onNodeWithTag(THUMBNAIL).captureToImage().asAndroidBitmap()
+        assertTrue("the poster is back", videoRed(thumbnail.getPixel(thumbnail.width / 2, thumbnail.height / 2)) != null)
+    }
+
     /** The finger landing on the thumbnail builds the player; the tap's viewer gets that one. */
     @Test
     fun pressingAThumbnailBuildsThePlayer() {

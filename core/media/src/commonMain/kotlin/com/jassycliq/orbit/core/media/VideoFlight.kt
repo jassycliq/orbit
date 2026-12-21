@@ -1,12 +1,9 @@
 package com.jassycliq.orbit.core.media
 
-import androidx.compose.animation.core.Animatable
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -27,7 +24,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
-import com.jassycliq.orbit.core.designsystem.theme.OrbitMotion
 import com.jassycliq.orbit.core.model.Media
 import kotlin.math.max
 import kotlin.math.min
@@ -76,9 +72,9 @@ fun Modifier.videoFlightSource(video: SharedVideo, flying: Boolean): Modifier {
 
 /**
  * Draws [media]'s video over this poster while it moves between views: the playing video during the viewer's flight,
- * or the frame it was on until the view taking over has one. At rest it draws nothing. If no view took over (back
- * to a small thumbnail) the last frame dissolves into the poster. Put it on every poster that can fly, with null for
- * a blurred one.
+ * or the frame it was on until the view taking over has one. If no view takes over (back to a small thumbnail, or a
+ * row whose turn to autoplay is over) it stays on that frame, which is where the video picks up again. Put it on every
+ * poster that can fly, with null for a blurred one.
  */
 @Composable
 fun Modifier.videoInFlight(media: Media?): Modifier {
@@ -101,16 +97,6 @@ fun Modifier.videoStill(source: VideoSource, contentScale: ContentScale): Modifi
 private fun Modifier.videoInFlight(key: String?, contentScale: ContentScale, live: Boolean = true): Modifier {
     if (key == null) return this
     val players = LocalSharedVideoPlayers.current
-    val leftBehind by remember(key, players) { derivedStateOf { players.leftBehind == key } }
-    val dissolve = remember(key, players) { Animatable(1f) }
-    val fade = OrbitMotion.defaultEffects<Float>()
-    LaunchedEffect(key, players, leftBehind) {
-        dissolve.snapTo(1f)
-        if (leftBehind) {
-            dissolve.animateTo(0f, fade)
-            players.clearStill(key)
-        }
-    }
     // All read while drawing, so a flight that starts in this frame shows the video in this frame.
     return drawWithContent {
         drawContent()
@@ -118,7 +104,7 @@ private fun Modifier.videoInFlight(key: String?, contentScale: ContentScale, liv
         val still = players.still(key)
         when {
             flight != null -> drawFlight(flight)
-            still != null -> drawStill(still, contentScale, alpha = if (leftBehind) dissolve.value else 1f)
+            still != null -> drawStill(still, contentScale)
         }
     }
 }
@@ -151,7 +137,7 @@ private fun DrawScope.drawFlight(flight: VideoFlight) {
 }
 
 /** [image] centered at [contentScale]; what falls outside this layout is cut from the source, so nothing spills. */
-private fun DrawScope.drawStill(image: ImageBitmap, contentScale: ContentScale, alpha: Float) {
+private fun DrawScope.drawStill(image: ImageBitmap, contentScale: ContentScale) {
     if (size.minDimension <= 0f) return
     val scale = contentScale.computeScaleFactor(Size(image.width.toFloat(), image.height.toFloat()), size)
     val srcWidth = (size.width / scale.scaleX).roundToInt().coerceIn(1, image.width)
@@ -163,6 +149,5 @@ private fun DrawScope.drawStill(image: ImageBitmap, contentScale: ContentScale, 
         srcSize = IntSize(srcWidth, srcHeight),
         dstOffset = IntOffset(((size.width - dst.width) / 2f).roundToInt(), ((size.height - dst.height) / 2f).roundToInt()),
         dstSize = dst,
-        alpha = alpha,
     )
 }
