@@ -1,0 +1,18 @@
+# Settings › App lock and Filters & blocks: the lock's page opens, and the filters page is renamed for blocks.
+# Turning the lock on needs a screen lock on the device, which CI's simulator doesn't have.
+appId: com.jassycliq.orbit
+name: App lock settings
+tags:
+  - smoke
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "Settings"
+    timeout: 60000
+- tapOn: "Settings"
+- scrollUntilVisible:
+    element: "App lock"
+    direction: DOWN
+- tapOn: "App lock"
+- assertVisible: "Lock Orbit"

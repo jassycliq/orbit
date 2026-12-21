@@ -39,6 +39,9 @@ data class SourceCapabilities(
     val canCrosspost: Boolean get() = canSubmit && SourceFeature.Crosspost in features
     val canReport: Boolean get() = SourceFeature.Report in features
 
+    /** Settings › Filters & Blocks lists the people you blocked and can unblock them. */
+    val hasBlockedUsersList: Boolean get() = SourceFeature.BlockUsers in features && SourceFeature.BlockedUsersList in features
+
     // The subreddit list, Jump Bar and community ••• menu.
     val canSubscribe: Boolean get() = SourceFeature.Communities in features && SourceFeature.Subscribe in features
     val hasCommunityInfo: Boolean get() = SourceFeature.Communities in features && SourceFeature.CommunityInfo in features
@@ -131,6 +134,9 @@ enum class SourceFeature {
     FollowUsers,
     BlockUsers,
 
+    /** The list of users you blocked, for Settings › Filters & Blocks (with [BlockUsers] to unblock them). */
+    BlockedUsersList,
+
     /** Reporting posts and comments to the community's moderators. */
     Report,
 
@@ -151,7 +157,7 @@ enum class SourceFeature {
         /** Everything that needs a signed-in account: what a read-only source drops. */
         val NeedsAccount: Set<SourceFeature> = setOf(
             SignIn, MultipleAccounts, Vote, Downvote, Save, Hide, Comment, EditOwn, Submit, ImagePosts, Crosspost,
-            PostFlair, Inbox, PrivateMessages, Friends, FollowUsers, BlockUsers, Report, Subscribe, Multireddits,
+            PostFlair, Inbox, PrivateMessages, Friends, FollowUsers, BlockUsers, BlockedUsersList, Report, Subscribe, Multireddits,
         )
     }
 }

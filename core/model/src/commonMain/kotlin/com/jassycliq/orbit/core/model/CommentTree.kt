@@ -133,12 +133,18 @@ object CommentTree {
     fun topLevelParentIds(roots: List<CommentNode>): Set<String> =
         roots.filter { it is CommentNode.Comment && it.replies.isNotEmpty() }.mapTo(LinkedHashSet()) { it.id }
 
-    /** Comments collapsed when a thread opens: AutoModerator's and stickied ones, per the user's settings. */
-    fun autoCollapsedIds(roots: List<CommentNode>, autoModerator: Boolean, stickied: Boolean): Set<String> {
+    /**
+     * Comments collapsed when a thread opens: AutoModerator's, stickied ones and those by people you blocked, per
+     * the user's settings.
+     */
+    fun autoCollapsedIds(roots: List<CommentNode>, autoModerator: Boolean, stickied: Boolean, blocked: Boolean = false): Set<String> {
         val out = LinkedHashSet<String>()
         fun visit(node: CommentNode) {
             if (node !is CommentNode.Comment) return
-            if (autoModerator && node.author.equals(AUTOMODERATOR, ignoreCase = true) || stickied && node.isStickied) out += node.id
+            val auto = autoModerator && node.author.equals(AUTOMODERATOR, ignoreCase = true) ||
+                stickied && node.isStickied ||
+                blocked && node.authorBlocked
+            if (auto) out += node.id
             node.replies.forEach(::visit)
         }
         roots.forEach(::visit)

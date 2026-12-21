@@ -1,5 +1,8 @@
 package com.jassycliq.orbit.feature.inbox
 
+import com.jassycliq.orbit.core.designsystem.components.swipeActionOf
+import com.jassycliq.orbit.core.model.SwipeCommand
+import com.jassycliq.orbit.core.model.SwipeList
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -201,8 +204,9 @@ fun BoxChips(selected: InboxBox, boxes: List<InboxBox>, onSelect: (InboxBox) -> 
 }
 
 /**
- * An inbox row with Apollo's default inbox swipes: drag right = upvote (long: downvote, comments only),
- * drag left = mark read/unread (long: reply). Votes and replies only where the source has them.
+ * An inbox row with the Inbox swipes from Settings › Gestures (Apollo's default: drag right = upvote, long:
+ * downvote, comments only; drag left = mark read/unread, long: reply). Votes and replies only where the source
+ * has them.
  */
 @Composable
 fun InboxRow(
@@ -216,25 +220,18 @@ fun InboxRow(
 ) {
     val canReply = if (item.isComment) capabilities.canComment else SourceFeature.PrivateMessages in capabilities
     SwipeActions(
+        list = SwipeList.Inbox,
         modifier = modifier,
-        leadingShort = if (item.isComment && capabilities.canVote) {
-            SwipeAction(Icons.Filled.KeyboardArrowUp, stringResource(DsRes.string.action_upvote), OrbitColors.Upvote) {
-                onEvent(InboxEvent.Vote(item, item.vote.toggled(VoteDirection.Up)))
+        actionFor = { command ->
+            when (command) {
+                // Only comment replies and mentions can be voted on.
+                SwipeCommand.Upvote -> swipeActionOf(command, onTrigger = { onEvent(InboxEvent.Vote(item, item.vote.toggled(VoteDirection.Up))) }).takeIf { item.isComment && capabilities.canVote }
+                SwipeCommand.Downvote -> swipeActionOf(command, onTrigger = { onEvent(InboxEvent.Vote(item, item.vote.toggled(VoteDirection.Down))) }).takeIf { item.isComment && capabilities.canDownvote }
+                SwipeCommand.MarkRead -> swipeActionOf(command, on = !item.isUnread, onTrigger = { onEvent(InboxEvent.ToggleRead(item)) })
+                SwipeCommand.Reply -> swipeActionOf(command, onTrigger = { onEvent(InboxEvent.StartReply(item)) }).takeIf { canReply }
+                else -> null
             }
-        } else {
-            null
         },
-        leadingLong = if (item.isComment && capabilities.canDownvote) {
-            SwipeAction(Icons.Filled.KeyboardArrowDown, stringResource(DsRes.string.action_downvote), OrbitColors.Downvote) {
-                onEvent(InboxEvent.Vote(item, item.vote.toggled(VoteDirection.Down)))
-            }
-        } else {
-            null
-        },
-        trailingShort = SwipeAction(Icons.Filled.Done, stringResource(if (item.isUnread) DsRes.string.action_mark_read else DsRes.string.action_mark_unread), OrbitColors.Save) {
-            onEvent(InboxEvent.ToggleRead(item))
-        },
-        trailingLong = if (!canReply) null else SwipeAction(Icons.Filled.Edit, stringResource(DsRes.string.action_reply), OrbitColors.Reply) { onEvent(InboxEvent.StartReply(item)) },
     ) {
         Surface(
             color = when {

@@ -1,5 +1,6 @@
 package com.jassycliq.orbit.data.source.active
 
+import com.jassycliq.orbit.core.model.BlockedUser
 import com.jassycliq.orbit.core.model.CommentNode
 import com.jassycliq.orbit.core.model.CommentSort
 import com.jassycliq.orbit.core.model.CommunityInfo
@@ -94,6 +95,8 @@ internal class ActiveContentRepository(private val sessions: SourceSessions) : C
     override suspend fun setFriend(username: String, friend: Boolean) = source().setFriend(username, friend)
 
     override suspend fun setBlocked(username: String, blocked: Boolean) = source().setBlocked(username, blocked)
+
+    override suspend fun blockedUsers(): List<BlockedUser> = source().blockedUsers()
 
     override suspend fun friends(): List<Friend> = source().friends()
 

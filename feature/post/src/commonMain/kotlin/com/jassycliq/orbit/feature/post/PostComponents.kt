@@ -1,5 +1,8 @@
 package com.jassycliq.orbit.feature.post
 
+import com.jassycliq.orbit.core.designsystem.components.swipeActionOf
+import com.jassycliq.orbit.core.model.SwipeCommand
+import com.jassycliq.orbit.core.model.SwipeList
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -415,17 +418,18 @@ fun CommentItem(
         else -> surface
     }
     SwipeActions(
+        list = SwipeList.Comments,
         modifier = modifier,
-        leadingShort = if (!capabilities.canVote) null else SwipeAction(Icons.Filled.KeyboardArrowUp, stringResource(DsRes.string.action_upvote), OrbitColors.Upvote) {
-            onEvent(PostEvent.VoteComment(comment, comment.vote.toggled(VoteDirection.Up)))
+        actionFor = { command ->
+            when (command) {
+                SwipeCommand.Upvote -> swipeActionOf(command, onTrigger = { onEvent(PostEvent.VoteComment(comment, comment.vote.toggled(VoteDirection.Up))) }).takeIf { capabilities.canVote }
+                SwipeCommand.Downvote -> swipeActionOf(command, onTrigger = { onEvent(PostEvent.VoteComment(comment, comment.vote.toggled(VoteDirection.Down))) }).takeIf { capabilities.canDownvote }
+                SwipeCommand.Collapse -> swipeActionOf(command, onTrigger = { onEvent(PostEvent.CollapseToTop(row.topLevelId)) })
+                SwipeCommand.Reply -> swipeActionOf(command, onTrigger = { onEvent(PostEvent.Reply(comment)) }).takeIf { capabilities.canComment }
+                SwipeCommand.Save -> swipeActionOf(command, on = comment.isSaved, onTrigger = { onEvent(PostEvent.ToggleSaveComment(comment)) }).takeIf { capabilities.canSave }
+                else -> null
+            }
         },
-        leadingLong = if (!capabilities.canDownvote) null else SwipeAction(Icons.Filled.KeyboardArrowDown, stringResource(DsRes.string.action_downvote), OrbitColors.Downvote) {
-            onEvent(PostEvent.VoteComment(comment, comment.vote.toggled(VoteDirection.Down)))
-        },
-        trailingShort = SwipeAction(Icons.Filled.KeyboardArrowUp, stringResource(DsRes.string.action_collapse_thread), OrbitColors.Collapse) {
-            onEvent(PostEvent.CollapseToTop(row.topLevelId))
-        },
-        trailingLong = if (!capabilities.canComment) null else SwipeAction(Icons.Filled.Edit, stringResource(DsRes.string.action_reply), OrbitColors.Reply) { onEvent(PostEvent.Reply(comment)) },
     ) {
         // "Tap to Collapse…": the whole comment, its author row or its text. A collapsed comment shows no text, so
         // any tap on it expands it again (unless taps are off). Long-press opens the ••• sheet everywhere.

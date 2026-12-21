@@ -1,5 +1,8 @@
 package com.jassycliq.orbit.feature.profile
 
+import com.jassycliq.orbit.core.designsystem.components.swipeActionOf
+import com.jassycliq.orbit.core.model.SwipeCommand
+import com.jassycliq.orbit.core.model.SwipeList
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -346,8 +349,8 @@ private fun KarmaStat(value: Int?, label: String) {
 }
 
 /**
- * Apollo's default Profile Posts swipes: right = upvote (long: downvote), left = reply (long: save), each
- * only where the source has it.
+ * The Profile Posts swipes from Settings › Gestures (Apollo's default: right = upvote, long: downvote; left =
+ * reply, long: save), each only where the source has it.
  */
 @Composable
 fun ProfilePostRow(
@@ -361,15 +364,16 @@ fun ProfilePostRow(
 ) {
     val post = item.post
     SwipeActions(
-        leadingShort = if (!capabilities.canVote) null else SwipeAction(Icons.Filled.KeyboardArrowUp, stringResource(DsRes.string.action_upvote), OrbitColors.Upvote) {
-            onEvent(ProfileEvent.Vote(item, item.vote.toggled(VoteDirection.Up)))
-        },
-        leadingLong = if (!capabilities.canDownvote) null else SwipeAction(Icons.Filled.KeyboardArrowDown, stringResource(DsRes.string.action_downvote), OrbitColors.Downvote) {
-            onEvent(ProfileEvent.Vote(item, item.vote.toggled(VoteDirection.Down)))
-        },
-        trailingShort = if (!capabilities.canComment) null else SwipeAction(Icons.Filled.Edit, stringResource(DsRes.string.action_reply), OrbitColors.Reply) { onEvent(ProfileEvent.OpenPost(post, inline = false)) },
-        trailingLong = if (!capabilities.canSave) null else SwipeAction(Icons.Filled.Star, stringResource(if (item.isSaved) DsRes.string.action_unsave else DsRes.string.action_save), OrbitColors.Save) {
-            onEvent(ProfileEvent.ToggleSave(item))
+        list = SwipeList.ProfilePosts,
+        actionFor = { command ->
+            when (command) {
+                SwipeCommand.Upvote -> swipeActionOf(command, onTrigger = { onEvent(ProfileEvent.Vote(item, item.vote.toggled(VoteDirection.Up))) }).takeIf { capabilities.canVote }
+                SwipeCommand.Downvote -> swipeActionOf(command, onTrigger = { onEvent(ProfileEvent.Vote(item, item.vote.toggled(VoteDirection.Down))) }).takeIf { capabilities.canDownvote }
+                SwipeCommand.Reply -> swipeActionOf(command, onTrigger = { onEvent(ProfileEvent.OpenPost(post, inline = false)) }).takeIf { capabilities.canComment }
+                SwipeCommand.Save -> swipeActionOf(command, on = item.isSaved, onTrigger = { onEvent(ProfileEvent.ToggleSave(item)) }).takeIf { capabilities.canSave }
+                SwipeCommand.Hide -> swipeActionOf(command, on = item.isHidden, onTrigger = { onEvent(ProfileEvent.ToggleHidden(item)) }).takeIf { capabilities.canHide }
+                else -> null
+            }
         },
     ) {
         Surface(
@@ -417,8 +421,8 @@ fun ProfilePostRow(
 }
 
 /**
- * Apollo's default Profile Comments swipes: right = upvote (long: downvote), left = save (long: reply), each
- * only where the source has it.
+ * The Profile Comments swipes from Settings › Gestures (Apollo's default: right = upvote, long: downvote; left
+ * = save, long: reply), each only where the source has it.
  */
 @Composable
 fun ProfileCommentRow(
@@ -431,16 +435,16 @@ fun ProfileCommentRow(
 ) {
     val comment = item.comment
     SwipeActions(
-        leadingShort = if (!capabilities.canVote) null else SwipeAction(Icons.Filled.KeyboardArrowUp, stringResource(DsRes.string.action_upvote), OrbitColors.Upvote) {
-            onEvent(ProfileEvent.Vote(item, item.vote.toggled(VoteDirection.Up)))
+        list = SwipeList.ProfileComments,
+        actionFor = { command ->
+            when (command) {
+                SwipeCommand.Upvote -> swipeActionOf(command, onTrigger = { onEvent(ProfileEvent.Vote(item, item.vote.toggled(VoteDirection.Up))) }).takeIf { capabilities.canVote }
+                SwipeCommand.Downvote -> swipeActionOf(command, onTrigger = { onEvent(ProfileEvent.Vote(item, item.vote.toggled(VoteDirection.Down))) }).takeIf { capabilities.canDownvote }
+                SwipeCommand.Save -> swipeActionOf(command, on = item.isSaved, onTrigger = { onEvent(ProfileEvent.ToggleSave(item)) }).takeIf { capabilities.canSave }
+                SwipeCommand.Reply -> swipeActionOf(command, onTrigger = { onEvent(ProfileEvent.OpenComment(comment, inline = false)) }).takeIf { capabilities.canComment }
+                else -> null
+            }
         },
-        leadingLong = if (!capabilities.canDownvote) null else SwipeAction(Icons.Filled.KeyboardArrowDown, stringResource(DsRes.string.action_downvote), OrbitColors.Downvote) {
-            onEvent(ProfileEvent.Vote(item, item.vote.toggled(VoteDirection.Down)))
-        },
-        trailingShort = if (!capabilities.canSave) null else SwipeAction(Icons.Filled.Star, stringResource(if (item.isSaved) DsRes.string.action_unsave else DsRes.string.action_save), OrbitColors.Save) {
-            onEvent(ProfileEvent.ToggleSave(item))
-        },
-        trailingLong = if (!capabilities.canComment) null else SwipeAction(Icons.Filled.Edit, stringResource(DsRes.string.action_reply), OrbitColors.Reply) { onEvent(ProfileEvent.OpenComment(comment, inline = false)) },
     ) {
         Surface(
             color = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface,

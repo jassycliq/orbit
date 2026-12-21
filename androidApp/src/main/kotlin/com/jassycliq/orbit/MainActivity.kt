@@ -14,7 +14,9 @@ class MainActivity : ComponentActivity() {
         installSplashScreen()
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        val graph = (application as OrbitApplication).graph
-        setContent(content = { CompositionLocalProvider(LocalUriHandler provides ExternalUriHandler(this), content = { graph.app() }) })
+        // Built here rather than on the first frame so app-wide watchers (the app lock's activity tracking) see
+        // this activity start and resume.
+        val app = (application as OrbitApplication).graph.app
+        setContent(content = { CompositionLocalProvider(LocalUriHandler provides ExternalUriHandler(this), content = { app() }) })
     }
 }

@@ -43,6 +43,7 @@ source, and each instance, keeps its own accounts.
 | `:data:{settings,auth}:{api,impl}` | Repositories. Features only see `api`. |
 | `:data:diagnostics:{api,impl}` | Crash reports: an uncaught-exception handler writes the stack trace to a file, and the next launch offers it through the share sheet (`CrashReportPrompt` in `:feature:app`). |
 | `:data:update:{api,impl}` | Self-updates: reads the `latest.json` manifest each GitHub Release carries and installs the newer APK through a `PackageInstaller` session (SHA-256 checked first). Release builds on Android only; the prompt is `UpdatePrompt` in `:feature:app`. |
+| `:data:applock:{api,impl}` | Settings › App lock (Apollo's Passcode): the system BiometricPrompt with the screen lock as fallback, so Orbit stores no passcode; locks at launch and after the Require unlock delay, and keeps the Recents preview blank while on. The lock screen is `AppLockGate` in `:feature:app`. Android 10+ only. |
 | `:data:imgur:{api,impl}` | Image uploads for posts and comments, with the user's own Imgur client id |
 | `:feature:<name>` + `:feature:<name>:screen` | One feature each; other features navigate via the `:screen` module only |
 | `:feature:app` | Root UI: `OrbitApp` (theme, window info, app-wide locals), the Circuit nav host, the `Circuit` built from every feature's factories |

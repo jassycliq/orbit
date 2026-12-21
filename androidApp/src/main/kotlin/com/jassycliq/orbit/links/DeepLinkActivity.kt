@@ -37,13 +37,14 @@ class DeepLinkActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         generation = savedInstanceState?.getInt(KEY_GENERATION) ?: 0
         if (!route(intent)) return
-        val graph = (application as OrbitApplication).graph
+        // Built before the first frame, as in MainActivity, so the app lock sees this activity start.
+        val app = (application as OrbitApplication).graph.app
         setContent {
             CompositionLocalProvider(LocalUriHandler provides ExternalUriHandler(this)) {
                 val current = root ?: return@CompositionLocalProvider
                 // A new key means a fresh saveable nav stack; the same key restores it after rotation or
                 // process death.
-                key(generation, block = { graph.app(root = current, onRootPop = ::finish) })
+                key(generation, block = { app(root = current, onRootPop = ::finish) })
             }
         }
     }

@@ -150,6 +150,7 @@ private fun searchResults(query: String, state: SettingsState, linkHandling: Lin
                 values = state.values,
                 linkHandling = linkHandling,
                 onCheckForUpdates = { state.eventSink(SettingsEvent.CheckForUpdates) },
+                onOpenBlockedUsers = { state.eventSink(SettingsEvent.OpenBlockedUsers) },
                 onChange = { state.eventSink(SettingsEvent.Change(it)) },
             )
             val shown = if (category.title().contains(query, ignoreCase = true)) items else items.filter { it.matches(query) }

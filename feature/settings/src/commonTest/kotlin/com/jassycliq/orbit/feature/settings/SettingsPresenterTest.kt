@@ -1,5 +1,10 @@
 package com.jassycliq.orbit.feature.settings
 
+import com.jassycliq.orbit.data.applock.UnlockResult
+import com.jassycliq.orbit.core.model.SwipeList
+import com.jassycliq.orbit.core.model.SwipeSlot
+import com.jassycliq.orbit.core.model.SwipeCommand
+import com.jassycliq.orbit.core.model.SwipeLayouts
 import com.jassycliq.orbit.core.model.FeedSortChoice
 import com.jassycliq.orbit.core.coroutines.OrbitDispatchers
 import com.jassycliq.orbit.core.coroutines.PresenterScopes
@@ -33,7 +38,16 @@ class SettingsPresenterTest {
         navigator: FakeNavigator,
         settings: SettingsRepository = FakeSettings(),
         updater: AppUpdater = FakeUpdater(version = null),
-    ) = SettingsPresenter(navigator, settings, FakeCommunityPrefs(), updater, PresenterScopes.forTest(OrbitDispatchers.single(StandardTestDispatcher(testScheduler))))
+        appLock: FakeAppLock = FakeAppLock(),
+    ) = SettingsPresenter(
+        navigator,
+        settings,
+        FakeCommunityPrefs(),
+        updater,
+        appLock,
+        FakeContent(),
+        PresenterScopes.forTest(OrbitDispatchers.single(StandardTestDispatcher(testScheduler))),
+    )
 
     @Test
     fun phonesPushTheCategoryPage() = runTest {
@@ -92,6 +106,38 @@ class SettingsPresenterTest {
     fun buildsThatCantUpdateHideTheRow() = runTest {
         presenter(FakeNavigator(SettingsScreen)).test {
             assertNull(awaitItem().values.updates)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun appLockTurnsOnOnlyAfterAnUnlock() = runTest {
+        val lock = FakeAppLock(result = UnlockResult.Cancelled)
+        presenter(FakeNavigator(SettingsScreen), appLock = lock).test {
+            val first = awaitItem()
+            first.eventSink(SettingsEvent.Change(SettingsChange.AppLockEnabled(true)))
+            testScheduler.advanceUntilIdle()
+            assertEquals(false, lock.settings.value.enabled)
+            lock.result = UnlockResult.Unlocked
+            first.eventSink(SettingsEvent.Change(SettingsChange.AppLockEnabled(true)))
+            testScheduler.advanceUntilIdle()
+            assertEquals(true, lock.settings.value.enabled)
+            assertEquals(2, lock.prompts.size)
+            assertEquals(true, expectMostRecentItem().values.appLock.enabled)
+        }
+    }
+
+    @Test
+    fun swipeSlotsChangeAndRestore() = runTest {
+        val settings = FakeSettings()
+        presenter(FakeNavigator(SettingsScreen), settings).test {
+            val first = awaitItem()
+            first.eventSink(SettingsEvent.Change(SettingsChange.Appearance { it.copy(swipes = it.swipes.with(SwipeList.Posts, SwipeSlot.TrailingShort, SwipeCommand.Hide)) }))
+            testScheduler.advanceUntilIdle()
+            assertEquals(SwipeCommand.Hide, settings.appearance.value.swipes[SwipeList.Posts].trailingShort)
+            first.eventSink(SettingsEvent.Change(SettingsChange.Appearance { it.copy(swipes = SwipeLayouts.Default) }))
+            testScheduler.advanceUntilIdle()
+            assertEquals(true, settings.appearance.value.swipes.isDefault)
             cancelAndIgnoreRemainingEvents()
         }
     }

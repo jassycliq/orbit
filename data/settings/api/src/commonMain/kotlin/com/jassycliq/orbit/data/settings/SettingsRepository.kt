@@ -12,6 +12,7 @@ import com.jassycliq.orbit.core.model.JumpHorizontal
 import com.jassycliq.orbit.core.model.JumpMode
 import com.jassycliq.orbit.core.model.JumpVertical
 import com.jassycliq.orbit.core.model.LongSwipeTrigger
+import com.jassycliq.orbit.core.model.SwipeLayouts
 import com.jassycliq.orbit.core.model.UnmuteVideos
 import kotlinx.coroutines.flow.Flow
 
@@ -25,6 +26,9 @@ enum class ThumbnailSize { Small, Large }
 
 /** Which side of a compact row something sits on (thumbnail, vote buttons). */
 enum class RowSide { Left, Right }
+
+/** Apollo's "Open Links in": an in-app browser tab (Custom Tabs on Android) or the default browser app. */
+enum class LinkOpener { InApp, Browser }
 
 data class AppearanceSettings(
     val themeMode: ThemeMode = ThemeMode.Dark,
@@ -64,6 +68,8 @@ data class AppearanceSettings(
     val showMediaProgress: Boolean = true,
     /** Apollo's Gestures › "Long Swipe Trigger Point". */
     val longSwipeTrigger: LongSwipeTrigger = LongSwipeTrigger.Normal,
+    /** Apollo's Gestures › Posts / Comments / Inbox / Profile: what each swipe slot does, per list. */
+    val swipes: SwipeLayouts = SwipeLayouts.Default,
     /**
      * Apollo's Gestures › "Disable Left Swipes": rows drop their left (rightward-drag) actions, so a rightward
      * swipe anywhere goes back instead.
@@ -90,6 +96,8 @@ data class AppearanceSettings(
     val loopVideosWithAudio: Boolean = true,
     /** Apollo's General › Other "Haptic Feedback": the taps felt on votes, swipe thresholds, long-presses and toggles. */
     val hapticFeedback: Boolean = true,
+    /** Apollo's General › "Open Links in" (default the in-app browser). */
+    val openLinksIn: LinkOpener = LinkOpener.InApp,
 )
 
 /** Apollo's Mark Read / Hiding Posts and General › Other feed options, plus per-subreddit post size and filters. */
@@ -134,6 +142,8 @@ data class CommentSettings(
     val highlightNewComments: Boolean = true,
     val collapseAutoModerator: Boolean = true,
     val collapseStickied: Boolean = false,
+    /** Apollo's "Blocked Users" comment option (default Collapse): comments by people you blocked start collapsed. */
+    val collapseBlockedUsers: Boolean = true,
     /** Collapse every top-level thread when a post opens ("Auto Collapse Child Comments"). */
     val autoCollapseChildren: Boolean = false,
     /** The sort a post opens with when nothing else applies (Apollo: Top). Never Live. */

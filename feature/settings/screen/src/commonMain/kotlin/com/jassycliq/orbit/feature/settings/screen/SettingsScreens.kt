@@ -9,7 +9,7 @@ import com.slack.circuit.runtime.screen.Screen
 data object SettingsScreen : Screen, CommonParcelable
 
 /** The groups Settings splits into, in the order the list shows them (after API keys). */
-enum class SettingsCategory { General, Appearance, Posts, Comments, Media, Gestures, Filters }
+enum class SettingsCategory { General, Appearance, Posts, Comments, Media, Gestures, Filters, AppLock }
 
 /**
  * One category's settings. [inPane] is true when it fills the detail pane beside the category list, where
@@ -21,3 +21,7 @@ data class SettingsCategoryScreen(val category: SettingsCategory, val inPane: Bo
 /** Bring-your-own keys for every service Orbit talks to. [inPane] as for [SettingsCategoryScreen]. */
 @CommonParcelize
 data class ApiKeysScreen(val inPane: Boolean = false) : Screen, CommonParcelable
+
+/** Apollo's Filters & Blocks › Blocked Users: the people you blocked on the active source, to unblock. */
+@CommonParcelize
+data object BlockedUsersScreen : Screen, CommonParcelable

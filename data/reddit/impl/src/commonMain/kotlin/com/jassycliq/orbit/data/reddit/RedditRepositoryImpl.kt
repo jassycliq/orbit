@@ -1,5 +1,6 @@
 package com.jassycliq.orbit.data.reddit
 
+import com.jassycliq.orbit.core.model.BlockedUser
 import com.jassycliq.orbit.core.model.ApiCredentials
 import com.jassycliq.orbit.core.model.CommentNode
 import com.jassycliq.orbit.core.model.CommentSort
@@ -304,6 +305,11 @@ internal class RedditRepositoryImpl(
             val me = RedditJson.accountFullname(api.get("/api/v1/me"))
             api.post("/api/unfriend", mapOf("name" to username, "type" to "enemy", "container" to me))
         }
+    }
+
+    override suspend fun blockedUsers(): List<BlockedUser> {
+        if (!api.isSignedIn()) throw NotSignedInException()
+        return RedditJson.blockedUsers(api.get("/prefs/blocked"))
     }
 
     override suspend fun friends(): List<Friend> {

@@ -23,6 +23,8 @@ sealed interface CommentNode {
          * a reply Orbit inserted itself before the source sent it back.
          */
         val permalink: String = "",
+        /** You blocked the author; their comments start collapsed (Apollo's Blocked Users "Collapse"). */
+        val authorBlocked: Boolean = false,
     ) : CommentNode {
         val ref: ContentRef.Comment get() = ContentRef.Comment(id)
 

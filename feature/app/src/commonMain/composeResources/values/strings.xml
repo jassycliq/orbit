@@ -11,4 +11,8 @@
     <string name="crash_report_message">Share the crash report so the cause can be fixed. It has the error and the app version, nothing from your accounts.</string>
     <string name="crash_report_share">Share report</string>
     <string name="crash_report_not_now">Not now</string>
+    <string name="app_lock_title">Orbit is locked</string>
+    <string name="app_lock_message">Unlock with your fingerprint, face or screen lock.</string>
+    <string name="app_lock_unlock">Unlock</string>
+    <string name="app_lock_prompt_title">Unlock Orbit</string>
 </resources>

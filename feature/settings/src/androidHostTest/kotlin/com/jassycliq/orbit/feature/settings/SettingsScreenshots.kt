@@ -1,5 +1,13 @@
 package com.jassycliq.orbit.feature.settings
 
+import com.jassycliq.orbit.core.model.BlockedUser
+import com.jassycliq.orbit.core.model.SwipeCommand
+import com.jassycliq.orbit.core.model.SwipeLayouts
+import com.jassycliq.orbit.core.model.SwipeList
+import com.jassycliq.orbit.core.model.SwipeSlot
+import com.jassycliq.orbit.data.applock.AppLockSettings
+import com.jassycliq.orbit.data.applock.LockAvailability
+import com.jassycliq.orbit.data.applock.LockDelay
 import com.jassycliq.orbit.core.model.ApiCredentials
 import com.jassycliq.orbit.core.model.SourceKind
 import com.jassycliq.orbit.core.screenshots.ScreenshotTest
@@ -24,6 +32,9 @@ private val values = SettingsValues(
     comments = CommentSettings(),
     feed = FeedSettings(filters = FeedFilters(keywords = listOf("spoiler"), subreddits = listOf("funny"))),
     dynamicColorAvailable = true,
+    appLockAvailability = LockAvailability.Available,
+    hasBlockedUsersList = true,
+    inAppBrowserAvailable = true,
 )
 
 private fun listState(redditKeyConfigured: Boolean = false, query: String = "", selected: Screen? = null) =
@@ -36,6 +47,9 @@ private val circuit = Circuit.Builder()
     .addPresenter<SettingsCategoryScreen, SettingsCategoryState> { screen, _, _ -> presenterOf(body = { pageState(screen.category, screen.inPane) }) }
     .addUi<SettingsCategoryScreen, SettingsCategoryState>(content = { state, modifier -> SettingsCategoryUi(state, modifier) })
     .build()
+
+private fun blockedState(names: List<String>) =
+    BlockedUsersState(users = names.map { BlockedUser(it) }, refreshing = false, error = null, message = null, eventSink = {})
 
 class SettingsScreenshots : ScreenshotTest() {
     @Test
@@ -73,6 +87,42 @@ class SettingsScreenshots : ScreenshotTest() {
 
     @Test
     fun filtersPage() = snapshot("settings_filters", content = { SettingsCategoryUi(pageState(SettingsCategory.Filters)) })
+
+    /** Gestures: each list's four slots (Posts' right short swipe changed to Hide), then Restore and Other. */
+    @Test
+    fun gesturesPage() = snapshot(
+        "settings_gestures",
+        content = {
+            val swipes = SwipeLayouts.Default.with(SwipeList.Posts, SwipeSlot.TrailingShort, SwipeCommand.Hide)
+            SettingsCategoryUi(pageState(SettingsCategory.Gestures).copy(values = values.copy(appearance = values.appearance.copy(swipes = swipes))))
+        },
+    )
+
+    @Test
+    fun appLockPage() = snapshot(
+        "settings_app_lock",
+        content = {
+            val lock = AppLockSettings(enabled = true, requireAfter = LockDelay.FiveMinutes)
+            SettingsCategoryUi(pageState(SettingsCategory.AppLock).copy(values = values.copy(appLock = lock)))
+        },
+    )
+
+    /** No screen lock on the phone: the switch is off and says what to set up first. */
+    @Test
+    fun appLockNotSetUp() = snapshot(
+        "settings_app_lock_not_set_up",
+        content = { SettingsCategoryUi(pageState(SettingsCategory.AppLock).copy(values = values.copy(appLockAvailability = LockAvailability.NotSetUp))) },
+    )
+
+    @Test
+    fun blockedUsers() = snapshot("blocked_users", content = { BlockedUsersUi(blockedState(listOf("spammer_bot", "loud_neighbor", "someone@lemmy.world"))) })
+
+    @Test
+    fun blockedUsersEmpty() = snapshot("blocked_users_empty", content = { BlockedUsersUi(blockedState(emptyList())) })
+
+    @Test
+    @Config(qualifiers = Devices.TABLET)
+    fun blockedUsersTablet() = snapshot("blocked_users_tablet", content = { BlockedUsersUi(blockedState(listOf("spammer_bot", "loud_neighbor"))) })
 
     /** Tablets show the picked category's page beside the list. */
     @Test
