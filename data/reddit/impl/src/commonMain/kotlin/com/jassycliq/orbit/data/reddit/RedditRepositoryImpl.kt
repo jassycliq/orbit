@@ -8,8 +8,12 @@ import com.jassycliq.orbit.core.model.Post
 import com.jassycliq.orbit.core.model.PostKind
 import com.jassycliq.orbit.core.model.PostSubmission
 import com.jassycliq.orbit.core.model.PostWithComments
+import com.jassycliq.orbit.core.model.ProfileItem
+import com.jassycliq.orbit.core.model.ProfileSection
+import com.jassycliq.orbit.core.model.ProfileSort
 import com.jassycliq.orbit.core.model.Subreddit
 import com.jassycliq.orbit.core.model.TimeRange
+import com.jassycliq.orbit.core.model.UserProfile
 import com.jassycliq.orbit.core.model.VoteDirection
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
@@ -67,6 +71,33 @@ internal class RedditRepositoryImpl(private val api: RedditApiClient) : RedditRe
 
     override suspend fun setSaved(fullname: String, saved: Boolean) {
         api.post(if (saved) "/api/save" else "/api/unsave", mapOf("id" to fullname))
+    }
+
+    override suspend fun setHidden(fullname: String, hidden: Boolean) {
+        api.post(if (hidden) "/api/hide" else "/api/unhide", mapOf("id" to fullname))
+    }
+
+    override suspend fun user(username: String): UserProfile =
+        RedditJson.userAbout(api.get("/user/$username/about"))
+
+    override suspend fun userListing(
+        username: String,
+        section: ProfileSection,
+        sort: ProfileSort,
+        time: TimeRange?,
+        after: String?,
+    ): Page<ProfileItem> {
+        if (section.selfOnly && !api.isSignedIn()) throw NotSignedInException()
+        val root = api.get(
+            "/user/$username/${section.path}",
+            mapOf(
+                "after" to after,
+                "limit" to "50",
+                "sort" to sort.apiValue.takeIf { section.sortable },
+                "t" to time?.takeIf { section.sortable && sort.supportsTimeRange }?.apiValue,
+            ),
+        )
+        return RedditJson.profileListing(root, hidden = section == ProfileSection.Hidden)
     }
 
     override suspend fun searchSubreddits(query: String): List<Subreddit> {

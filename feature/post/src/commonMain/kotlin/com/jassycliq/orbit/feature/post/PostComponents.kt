@@ -90,7 +90,13 @@ fun PostHeader(
                 modifier = Modifier.clickable { onEvent(PostEvent.OpenSubreddit(post.subreddit)) },
             )
             Text(
-                "· u/${post.author} · ${relativeAge(post.createdUtcSeconds, now)}",
+                "· u/${post.author}",
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.clickable { onEvent(PostEvent.OpenUser(post.author)) },
+            )
+            Text(
+                "· ${relativeAge(post.createdUtcSeconds, now)}",
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -184,6 +190,7 @@ fun CommentItem(
                             style = MaterialTheme.typography.labelLarge,
                             color = if (comment.isSubmitter) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                             fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.clickable { onEvent(PostEvent.OpenUser(comment.author)) },
                         )
                         Text(
                             "· ${compactCount(comment.score)} · ${relativeAge(comment.createdUtcSeconds, now)}",

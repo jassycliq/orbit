@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.LargeFlexibleTopAppBar
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -21,6 +22,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.jassycliq.orbit.core.designsystem.components.AccountSwitcherSheet
 import com.jassycliq.orbit.core.designsystem.theme.Dimens
 import com.jassycliq.orbit.core.model.AuthState
 import com.jassycliq.orbit.feature.account.screen.AccountScreen
@@ -46,6 +48,16 @@ fun AccountUi(state: AccountState, modifier: Modifier = Modifier) {
         },
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
+        if (state.showSwitcher) {
+            AccountSwitcherSheet(
+                accounts = state.accounts,
+                onDismiss = { state.eventSink(AccountEvent.DismissSwitcher) },
+                onSwitch = { state.eventSink(AccountEvent.SwitchAccount(it)) },
+                onAdd = { state.eventSink(AccountEvent.SignIn) },
+                onMove = { from, to -> state.eventSink(AccountEvent.MoveAccount(from, to)) },
+                onRemove = { state.eventSink(AccountEvent.RemoveAccount(it)) },
+            )
+        }
         Box(
             Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(padding),
             contentAlignment = Alignment.TopCenter,
@@ -59,14 +71,18 @@ fun AccountUi(state: AccountState, modifier: Modifier = Modifier) {
                 verticalArrangement = Arrangement.spacedBy(Dimens.space16),
             ) {
                 when (val auth = state.auth) {
-                    is AuthState.SignedIn -> SignedInCard(auth.username) { state.eventSink(AccountEvent.SignOut) }
+                    is AuthState.SignedIn -> {
+                        SignedInCard(auth.username, state.accounts.usernames.size) { state.eventSink(AccountEvent.OpenSwitcher) }
+                        ProfileSectionsCard { state.eventSink(AccountEvent.OpenSection(it)) }
+                        if (state.isWorking) LoadingIndicator()
+                    }
                     AuthState.SignedOut -> SignedOutCard(
                         working = state.isWorking,
                         onSignIn = { state.eventSink(AccountEvent.SignIn) },
                         onOpenKeys = { state.eventSink(AccountEvent.OpenApiKeys) },
                     )
                 }
-                if (state.awaitingPastedUrl && state.auth is AuthState.SignedOut) {
+                if (state.awaitingPastedUrl) {
                     PasteRedirectCard(working = state.isWorking) { state.eventSink(AccountEvent.SubmitRedirectUrl(it)) }
                 }
             }

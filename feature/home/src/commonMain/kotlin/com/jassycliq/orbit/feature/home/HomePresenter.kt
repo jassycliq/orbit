@@ -5,9 +5,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import com.jassycliq.orbit.core.model.AuthState
 import com.jassycliq.orbit.data.auth.AuthRepository
 import com.jassycliq.orbit.data.reddit.InboxRepository
 import com.jassycliq.orbit.feature.home.screen.HomeScreen
@@ -22,6 +23,7 @@ import dev.zacsweers.metro.AssistedInject
 import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 @AssistedInject
 class HomePresenter(
@@ -38,12 +40,14 @@ class HomePresenter(
 
     @Composable
     override fun present(): HomeState {
+        val scope = rememberCoroutineScope()
+        val accounts by auth.accounts.collectAsState()
         var tab by rememberSaveable { mutableStateOf(HomeTab.Posts) }
-        val authState by auth.authState.collectAsState()
+        var showSwitcher by remember { mutableStateOf(false) }
         val unread by inbox.unreadCount.collectAsState()
 
-        // Keep the Inbox badge fresh while the app is open; restarts on sign-in/out.
-        LaunchedEffect(authState is AuthState.SignedIn) {
+        // Keep the Inbox badge fresh while the app is open; restarts on sign-in/out and account switches.
+        LaunchedEffect(accounts.active) {
             while (true) {
                 try {
                     inbox.refreshUnreadCount()
@@ -52,15 +56,30 @@ class HomePresenter(
                 } catch (e: Exception) {
                     // Offline or rate-limited: keep the last count and try again next tick.
                 }
-                if (authState !is AuthState.SignedIn) break
+                if (accounts.active == null) break
                 delay(UNREAD_POLL)
             }
         }
 
-        return HomeState(tab, unread) { event ->
+        return HomeState(tab, accounts.active, accounts, showSwitcher, unread) { event ->
             when (event) {
                 is HomeEvent.SelectTab -> tab = event.tab
                 is HomeEvent.ChildNavigation -> navigator.onNavEvent(event.event)
+                HomeEvent.OpenAccountSwitcher -> {
+                    // Signed out there's nothing to switch: the tab's own sign-in splash is the way in.
+                    if (accounts.isEmpty) tab = HomeTab.Account else showSwitcher = true
+                }
+                HomeEvent.DismissAccountSwitcher -> showSwitcher = false
+                is HomeEvent.SwitchAccount -> {
+                    showSwitcher = false
+                    scope.launch { auth.switchAccount(event.username) }
+                }
+                HomeEvent.AddAccount -> {
+                    showSwitcher = false
+                    tab = HomeTab.Account
+                }
+                is HomeEvent.MoveAccount -> scope.launch { auth.moveAccount(event.from, event.to) }
+                is HomeEvent.RemoveAccount -> scope.launch { auth.removeAccount(event.username) }
             }
         }
     }

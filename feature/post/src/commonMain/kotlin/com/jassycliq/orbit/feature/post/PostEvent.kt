@@ -34,6 +34,9 @@ sealed interface PostEvent : CircuitUiEvent {
     data object ExternalLinkOpened : PostEvent
     data class OpenMedia(val index: Int = 0) : PostEvent
     data class OpenSubreddit(val name: String) : PostEvent
+
+    /** Tap an author: open their profile. */
+    data class OpenUser(val username: String) : PostEvent
     data object MessageShown : PostEvent
     data object Back : PostEvent
 }

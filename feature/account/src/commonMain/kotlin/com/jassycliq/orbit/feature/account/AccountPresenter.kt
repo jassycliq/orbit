@@ -11,6 +11,7 @@ import com.jassycliq.orbit.data.auth.AuthRepository
 import com.jassycliq.orbit.data.auth.OAuthLaunchResult
 import com.jassycliq.orbit.data.auth.OAuthLauncher
 import com.jassycliq.orbit.feature.account.screen.AccountScreen
+import com.jassycliq.orbit.feature.profile.screen.ProfileScreen
 import com.jassycliq.orbit.feature.settings.screen.ApiKeysScreen
 import com.slack.circuit.codegen.annotations.CircuitInject
 import com.slack.circuit.runtime.Navigator
@@ -39,8 +40,10 @@ class AccountPresenter(
     override fun present(): AccountState {
         val scope = rememberCoroutineScope()
         val authState by auth.authState.collectAsState()
+        val accounts by auth.accounts.collectAsState()
         var working by remember { mutableStateOf(false) }
         var awaitingPaste by remember { mutableStateOf(false) }
+        var showSwitcher by remember { mutableStateOf(false) }
         var error by remember { mutableStateOf<String?>(null) }
 
         suspend fun complete(url: String) {
@@ -49,9 +52,10 @@ class AccountPresenter(
                 .onFailure { error = it.message ?: "Sign-in failed." }
         }
 
-        return AccountState(authState, working, awaitingPaste, error) { event ->
+        return AccountState(authState, accounts, working, awaitingPaste, showSwitcher, error) { event ->
             when (event) {
                 AccountEvent.SignIn -> scope.launch {
+                    showSwitcher = false
                     working = true
                     try {
                         val request = auth.beginAuthorization()
@@ -76,6 +80,15 @@ class AccountPresenter(
                 AccountEvent.SignOut -> scope.launch { auth.signOut() }
                 AccountEvent.OpenApiKeys -> navigator.goTo(ApiKeysScreen)
                 AccountEvent.DismissError -> error = null
+                is AccountEvent.OpenSection -> accounts.active?.let { navigator.goTo(ProfileScreen(it, event.section)) }
+                AccountEvent.OpenSwitcher -> showSwitcher = true
+                AccountEvent.DismissSwitcher -> showSwitcher = false
+                is AccountEvent.SwitchAccount -> {
+                    showSwitcher = false
+                    scope.launch { auth.switchAccount(event.username) }
+                }
+                is AccountEvent.MoveAccount -> scope.launch { auth.moveAccount(event.from, event.to) }
+                is AccountEvent.RemoveAccount -> scope.launch { auth.removeAccount(event.username) }
             }
         }
     }
