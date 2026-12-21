@@ -105,6 +105,12 @@ internal class ExoVideoPlayer(
 
     override fun updateSpeed(speed: Float) = exo.setPlaybackSpeed(speed)
 
+    // Media3's scrubbing mode: tuned for a stream of seeks (it drops stale ones, skips codec flushes where it
+    // can and renders each frame it lands on) and holds playback without touching playWhenReady, so a playing
+    // video carries on from the new spot once the scrub ends. Without it, each seek cancelled the last one
+    // before it drew, and the picture only caught up when the finger lifted.
+    override fun updateScrubbingMode(enabled: Boolean) = exo.setScrubbingModeEnabled(enabled)
+
     override fun updateLoop(loop: Boolean) {
         exo.repeatMode = if (loop) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
     }
