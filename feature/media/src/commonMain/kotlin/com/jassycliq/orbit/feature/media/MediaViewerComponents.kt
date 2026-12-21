@@ -222,7 +222,6 @@ fun MediaPage(
     val video = if (item.isVideo && inlineVideoSupported) rememberViewerPlayer(item, active, speed, playback) else null
     val player = video?.player
     var menuOpen by remember { mutableStateOf(false) }
-    var scrubbing by remember { mutableStateOf(false) }
     // Apollo-Reborn's hold for 2×: only while the finger stays down on the video's right third.
     var holdingFast by remember { mutableStateOf(false) }
     val currentSpeed by rememberUpdatedState(speed)
@@ -239,7 +238,7 @@ fun MediaPage(
         modifier
             .fillMaxSize()
             // Declared before the zoom handler so a zoomed pan (which that handler consumes) never scrubs.
-            .then(if (player != null) Modifier.scrubGesture(player, isZoomed = { scale > 1f }) { scrubbing = it } else Modifier)
+            .then(if (player != null) Modifier.scrubGesture(player, isZoomed = { scale > 1f }) else Modifier)
             .pointerInput(item.url, player) {
                 detectTapGestures(
                     onTap = { onTap() },
@@ -341,9 +340,9 @@ fun MediaPage(
                         )
                     }
                 }
-                // The scrub time fades in as the drag starts and out once it ends, on the fast spec both ways.
+                // The scrub time fades in as a scrub starts (press-drag or seek bar) and out once it ends.
                 AnimatedVisibility(
-                    visible = scrubbing,
+                    visible = player.isScrubbing,
                     enter = fadeIn(OrbitMotion.fastEffects()),
                     exit = fadeOut(OrbitMotion.fastEffects()),
                 ) {
@@ -418,34 +417,34 @@ private fun rememberViewerPlayer(item: MediaItem, active: Boolean, speed: Float,
     )
 }
 
-/** Apollo's press-drag scrub: a horizontal drag anywhere on the video; the full width spans the video. */
-private fun Modifier.scrubGesture(player: VideoPlayer, isZoomed: () -> Boolean, onScrubbing: (Boolean) -> Unit): Modifier =
+/**
+ * Apollo's press-drag scrub: a horizontal drag anywhere on the video; the full width spans the video. The
+ * picture follows the finger frame by frame (the player's scrubbing mode), then playback carries on.
+ */
+private fun Modifier.scrubGesture(player: VideoPlayer, isZoomed: () -> Boolean): Modifier =
     pointerInput(player) {
         var startMs = 0L
         var dragPx = 0f
-        var resume = false
-        fun finish() {
-            onScrubbing(false)
-            if (resume) player.play()
+        try {
+            detectHorizontalDragGestures(
+                onDragStart = {
+                    startMs = player.positionMs
+                    dragPx = 0f
+                },
+                onDragEnd = { player.stopScrubbing() },
+                onDragCancel = { player.stopScrubbing() },
+                onHorizontalDrag = { change, amount ->
+                    if (!isZoomed()) {
+                        change.consume()
+                        dragPx += amount
+                        player.scrubTo(scrubTarget(startMs, dragPx, size.width.toFloat(), player.durationMs))
+                    }
+                },
+            )
+        } finally {
+            // The page left mid-drag: never leave the shared player held in scrubbing mode.
+            player.stopScrubbing()
         }
-        detectHorizontalDragGestures(
-            onDragStart = {
-                startMs = player.positionMs
-                dragPx = 0f
-                resume = player.isPlaying
-                player.pause()
-                onScrubbing(true)
-            },
-            onDragEnd = { finish() },
-            onDragCancel = { finish() },
-            onHorizontalDrag = { change, amount ->
-                if (!isZoomed()) {
-                    change.consume()
-                    dragPx += amount
-                    player.seekTo(scrubTarget(startMs, dragPx, size.width.toFloat(), player.durationMs))
-                }
-            },
-        )
     }
 
 @Composable
@@ -464,7 +463,8 @@ private fun VideoControls(player: VideoPlayer, hasAudio: Boolean, onToggleMute: 
             Text(formatPlaybackTime(player.positionMs), style = MaterialTheme.typography.labelMedium)
             OrbitSlider(
                 value = player.progress,
-                onValueChange = { player.seekTo((it * player.durationMs).toLong()) },
+                onValueChange = { player.scrubTo((it * player.durationMs).toLong()) },
+                onValueChangeFinished = player::stopScrubbing,
                 modifier = Modifier.weight(1f).padding(horizontal = Dimens.space8),
             )
             Text(formatPlaybackTime(player.durationMs), style = MaterialTheme.typography.labelMedium)
