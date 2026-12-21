@@ -1,0 +1,3894 @@
+{
+  "$description": "Orbit design tokens (W3C DTCG 2025.10). Source of truth for :core:designsystem; see design/DESIGN.md. 1px here = 1dp (or 1sp for type) in Compose.",
+  "color": {
+    "$type": "color",
+    "palette": {
+      "$description": "Primitive tonal palettes. Never referenced from app code: use color.scheme roles.",
+      "$extensions": {
+        "com.jassycliq.orbit": {
+          "export": false
+        }
+      },
+      "violet": {
+        "$description": "Primary. Orbit violet, the brand hue. OKLCH hue 295, chroma up to 0.17. Keys are HCT-style tones (CIELAB L*).",
+        "10": {
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [
+              0.242,
+              0.132,
+              295
+            ],
+            "hex": "#280056"
+          }
+        },
+        "20": {
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [
+              0.3324,
+              0.17,
+              295
+            ],
+            "hex": "#410C81"
+          }
+        },
+        "30": {
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [
+              0.4159,
+              0.17,
+              295
+            ],
+            "hex": "#562D9C"
+          }
+        },
+        "40": {
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [
+              0.5005,
+              0.17,
+              295
+            ],
+            "hex": "#6D47B8"
+          }
+        },
+        "80": {
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [
+              0.8346,
+              0.092,
+              295
+            ],
+            "hex": "#CDBDFF"
+          }
+        },
+        "90": {
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [
+              0.9169,
+              0.044,
+              295
+            ],
+            "hex": "#E5DEFF"
+          }
+        },
+        "100": {
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [
+              1,
+              0,
+              295
+            ],
+            "hex": "#FFFFFF"
+          }
+        }
+      },
+      "apricot": {
+        "$description": "Secondary. Warm counterweight to violet. OKLCH hue 55, chroma up to 0.12. Keys are HCT-style tones (CIELAB L*).",
+        "10": {
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [
+              0.2287,
+              0.056,
+              55
+            ],
+            "hex": "#301400"
+          }
+        },
+        "20": {
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [
+              0.3167,
+              0.078,
+              55
+            ],
+            "hex": "#4F2500"
+          }
+        },
+        "30": {
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [
+              0.4048,
+              0.1,
+              55
+            ],
+            "hex": "#713700"
+          }
+        },
+        "40": {
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [
+              0.4926,
+              0.12,
+              55
+            ],
+            "hex": "#934B04"
+          }
+        },
+        "80": {
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [
+              0.8353,
+              0.106,
+              55
+            ],
+            "hex": "#FFB785"
+          }
+        },
+        "90": {
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [
+              0.917,
+              0.048,
+              55
+            ],
+            "hex": "#FEDCC6"
+          }
+        },
+        "100": {
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [
+              1,
+              0,
+              55
+            ],
+            "hex": "#FFFFFF"
+          }
+        }
+      },
+      "lagoon": {
+        "$description": "Tertiary. Cool accent for highlights and tags. OKLCH hue 185, chroma up to 0.1. Keys are HCT-style tones (CIELAB L*).",
+        "10": {
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [
+              0.2194,
+              0.038,
+              185
+            ],
+            "hex": "#01201D"
+          }
+        },
+        "20": {
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [
+              0.3039,
+              0.052,
+              185
+            ],
+            "hex": "#033732"
+          }
+        },
+        "30": {
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [
+              0.3881,
+              0.068,
+              185
+            ],
+            "hex": "#015049"
+          }
+        },
+        "40": {
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [
+              0.4726,
+              0.082,
+              185
+            ],
+            "hex": "#056A62"
+          }
+        },
+        "80": {
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [
+              0.8152,
+              0.1,
+              185
+            ],
+            "hex": "#6FD8CB"
+          }
+        },
+        "90": {
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [
+              0.9014,
+              0.1,
+              185
+            ],
+            "hex": "#8CF4E7"
+          }
+        },
+        "100": {
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [
+              1,
+              0,
+              185
+            ],
+            "hex": "#FFFFFF"
+          }
+        }
+      },
+      "neutral": {
+        "$description": "Surfaces and text, tinted toward the brand hue. OKLCH hue 295, chroma up to 0.008. Keys are HCT-style tones (CIELAB L*).",
+        "0": {
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [
+              0,
+              0,
+              295
+            ],
+            "hex": "#000000"
+          }
+        },
+        "4": {
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [
+              0.1648,
+              0.008,
+              295
+            ],
+            "hex": "#0E0E11"
+          }
+        },
+        "6": {
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [
+              0.1885,
+              0.008,
+              295
+            ],
+            "hex": "#141317"
+          }
+        },
+        "10": {
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [
+              0.2247,
+              0.008,
+              295
+            ],
+            "hex": "#1C1B1F"
+          }
+        },
+        "12": {
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [
+              0.2419,
+              0.008,
+              295
+            ],
+            "hex": "#201F23"
+          }
+        },
+        "17": {
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [
+              0.285,
+              0.008,
+              295
+            ],
+            "hex": "#2A292E"
+          }
+        },
+        "20": {
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [
+              0.3109,
+              0.008,
+              295
+            ],
+            "hex": "#313034"
+          }
+        },
+        "22": {
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [
+              0.3281,
+              0.008,
+              295
+            ],
+            "hex": "#353439"
+          }
+        },
+        "24": {
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [
+              0.3454,
+              0.008,
+              295
+            ],
+            "hex": "#39393D"
+          }
+        },
+        "87": {
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [
+              0.8885,
+              0.008,
+              295
+            ],
+            "hex": "#DAD9DF"
+          }
+        },
+        "90": {
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [
+              0.9143,
+              0.008,
+              295
+            ],
+            "hex": "#E3E2E8"
+          }
+        },
+        "92": {
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [
+              0.9316,
+              0.008,
+              295
+            ],
+            "hex": "#E8E7ED"
+          }
+        },
+        "94": {
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [
+              0.9488,
+              0.008,
+              295
+            ],
+            "hex": "#EEEDF3"
+          }
+        },
+        "95": {
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [
+              0.9574,
+              0.008,
+              295
+            ],
+            "hex": "#F1F0F6"
+          }
+        },
+        "96": {
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [
+              0.966,
+              0.008,
+              295
+            ],
+            "hex": "#F4F3F9"
+          }
+        },
+        "98": {
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [
+              0.9833,
+              0.008,
+              295
+            ],
+            "hex": "#FAF9FF"
+          }
+        },
+        "100": {
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [
+              1,
+              0,
+              295
+            ],
+            "hex": "#FFFFFF"
+          }
+        }
+      },
+      "neutralVariant": {
+        "$description": "Outlines and secondary text. OKLCH hue 295, chroma up to 0.022. Keys are HCT-style tones (CIELAB L*).",
+        "30": {
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [
+              0.3981,
+              0.022,
+              295
+            ],
+            "hex": "#484552"
+          }
+        },
+        "50": {
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [
+              0.5705,
+              0.022,
+              295
+            ],
+            "hex": "#787584"
+          }
+        },
+        "60": {
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [
+              0.6567,
+              0.022,
+              295
+            ],
+            "hex": "#928F9E"
+          }
+        },
+        "80": {
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [
+              0.8291,
+              0.022,
+              295
+            ],
+            "hex": "#C8C4D4"
+          }
+        },
+        "90": {
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [
+              0.9153,
+              0.022,
+              295
+            ],
+            "hex": "#E4E0F1"
+          }
+        }
+      },
+      "error": {
+        "$description": "Errors and destructive actions. OKLCH hue 27, chroma up to 0.19. Keys are HCT-style tones (CIELAB L*).",
+        "20": {
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [
+              0.3264,
+              0.132,
+              27
+            ],
+            "hex": "#680106"
+          }
+        },
+        "30": {
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [
+              0.4173,
+              0.17,
+              27
+            ],
+            "hex": "#93000C"
+          }
+        },
+        "40": {
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [
+              0.5057,
+              0.19,
+              27
+            ],
+            "hex": "#B91C1E"
+          }
+        },
+        "80": {
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [
+              0.8374,
+              0.088,
+              27
+            ],
+            "hex": "#FEB4AB"
+          }
+        },
+        "90": {
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [
+              0.9182,
+              0.04,
+              27
+            ],
+            "hex": "#FEDBD6"
+          }
+        },
+        "100": {
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [
+              1,
+              0,
+              27
+            ],
+            "hex": "#FFFFFF"
+          }
+        }
+      },
+      "ember": {
+        "$description": "Upvote. OKLCH hue 42, chroma up to 0.2. Keys are HCT-style tones (CIELAB L*).",
+        "20": {
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [
+              0.3203,
+              0.096,
+              42
+            ],
+            "hex": "#591D00"
+          }
+        },
+        "45": {
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [
+              0.5426,
+              0.162,
+              42
+            ],
+            "hex": "#B94504"
+          }
+        },
+        "80": {
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [
+              0.8363,
+              0.094,
+              42
+            ],
+            "hex": "#FEB599"
+          }
+        },
+        "100": {
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [
+              1,
+              0,
+              42
+            ],
+            "hex": "#FFFFFF"
+          }
+        }
+      },
+      "periwinkle": {
+        "$description": "Downvote. OKLCH hue 275, chroma up to 0.17. Keys are HCT-style tones (CIELAB L*).",
+        "20": {
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [
+              0.3278,
+              0.17,
+              275
+            ],
+            "hex": "#241C89"
+          }
+        },
+        "45": {
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [
+              0.5372,
+              0.17,
+              275
+            ],
+            "hex": "#545FCE"
+          }
+        },
+        "80": {
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [
+              0.8306,
+              0.084,
+              275
+            ],
+            "hex": "#B7C4FF"
+          }
+        },
+        "100": {
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [
+              1,
+              0,
+              275
+            ],
+            "hex": "#FFFFFF"
+          }
+        }
+      },
+      "clover": {
+        "$description": "Save, mark read. OKLCH hue 150, chroma up to 0.16. Keys are HCT-style tones (CIELAB L*).",
+        "20": {
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [
+              0.3015,
+              0.082,
+              150
+            ],
+            "hex": "#013916"
+          }
+        },
+        "45": {
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [
+              0.5108,
+              0.14,
+              150
+            ],
+            "hex": "#027B37"
+          }
+        },
+        "80": {
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [
+              0.81,
+              0.16,
+              150
+            ],
+            "hex": "#6ADD88"
+          }
+        },
+        "100": {
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [
+              1,
+              0,
+              150
+            ],
+            "hex": "#FFFFFF"
+          }
+        }
+      },
+      "sky": {
+        "$description": "Reply. OKLCH hue 245, chroma up to 0.14. Keys are HCT-style tones (CIELAB L*).",
+        "20": {
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [
+              0.3092,
+              0.076,
+              245
+            ],
+            "hex": "#023354"
+          }
+        },
+        "45": {
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [
+              0.5239,
+              0.13,
+              245
+            ],
+            "hex": "#066FAF"
+          }
+        },
+        "80": {
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [
+              0.8248,
+              0.092,
+              245
+            ],
+            "hex": "#93CCFE"
+          }
+        },
+        "100": {
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [
+              1,
+              0,
+              245
+            ],
+            "hex": "#FFFFFF"
+          }
+        }
+      },
+      "bark": {
+        "$description": "Collapse thread. OKLCH hue 60, chroma up to 0.05. Keys are HCT-style tones (CIELAB L*).",
+        "20": {
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [
+              0.3137,
+              0.05,
+              60
+            ],
+            "hex": "#442B15"
+          }
+        },
+        "45": {
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [
+              0.5289,
+              0.05,
+              60
+            ],
+            "hex": "#81654E"
+          }
+        },
+        "80": {
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [
+              0.8305,
+              0.05,
+              60
+            ],
+            "hex": "#E1C1A8"
+          }
+        },
+        "100": {
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [
+              1,
+              0,
+              60
+            ],
+            "hex": "#FFFFFF"
+          }
+        }
+      },
+      "rail1": {
+        "$description": "Comment rail, depth 1. OKLCH hue 25, chroma up to 0.14. Keys are HCT-style tones (CIELAB L*).",
+        "55": {
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [
+              0.6285,
+              0.14,
+              25
+            ],
+            "hex": "#D0625C"
+          }
+        },
+        "70": {
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [
+              0.7576,
+              0.14,
+              25
+            ],
+            "hex": "#FD8A83"
+          }
+        }
+      },
+      "rail2": {
+        "$description": "Comment rail, depth 2. OKLCH hue 65, chroma up to 0.14. Keys are HCT-style tones (CIELAB L*).",
+        "55": {
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [
+              0.6207,
+              0.138,
+              65
+            ],
+            "hex": "#BE7205"
+          }
+        },
+        "70": {
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [
+              0.7497,
+              0.14,
+              65
+            ],
+            "hex": "#EA9941"
+          }
+        }
+      },
+      "rail3": {
+        "$description": "Comment rail, depth 3. OKLCH hue 100, chroma up to 0.14. Keys are HCT-style tones (CIELAB L*).",
+        "55": {
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [
+              0.6104,
+              0.126,
+              100
+            ],
+            "hex": "#958404"
+          }
+        },
+        "70": {
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [
+              0.7393,
+              0.14,
+              100
+            ],
+            "hex": "#BFAC2D"
+          }
+        }
+      },
+      "rail4": {
+        "$description": "Comment rail, depth 4. OKLCH hue 145, chroma up to 0.14. Keys are HCT-style tones (CIELAB L*).",
+        "55": {
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [
+              0.5978,
+              0.14,
+              145
+            ],
+            "hex": "#409547"
+          }
+        },
+        "70": {
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [
+              0.7269,
+              0.14,
+              145
+            ],
+            "hex": "#69BD6E"
+          }
+        }
+      },
+      "rail5": {
+        "$description": "Comment rail, depth 5. OKLCH hue 220, chroma up to 0.12. Keys are HCT-style tones (CIELAB L*).",
+        "55": {
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [
+              0.6036,
+              0.108,
+              220
+            ],
+            "hex": "#0B90AE"
+          }
+        },
+        "70": {
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [
+              0.7318,
+              0.12,
+              220
+            ],
+            "hex": "#35B9DC"
+          }
+        }
+      },
+      "rail6": {
+        "$description": "Comment rail, depth 6. OKLCH hue 270, chroma up to 0.14. Keys are HCT-style tones (CIELAB L*).",
+        "55": {
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [
+              0.618,
+              0.14,
+              270
+            ],
+            "hex": "#657FD9"
+          }
+        },
+        "70": {
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [
+              0.7459,
+              0.13,
+              270
+            ],
+            "hex": "#8DA8FF"
+          }
+        }
+      },
+      "rail7": {
+        "$description": "Comment rail, depth 7. OKLCH hue 320, chroma up to 0.14. Keys are HCT-style tones (CIELAB L*).",
+        "55": {
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [
+              0.6286,
+              0.14,
+              320
+            ],
+            "hex": "#AD6ABD"
+          }
+        },
+        "70": {
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [
+              0.7576,
+              0.14,
+              320
+            ],
+            "hex": "#D792E7"
+          }
+        }
+      }
+    },
+    "scheme": {
+      "light": {
+        "$description": "Light theme roles.",
+        "$extensions": {
+          "com.jassycliq.orbit": {
+            "kotlinType": "OrbitColorSchemeTokens"
+          }
+        },
+        "primary": {
+          "$value": "{color.palette.violet.40}",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.light.surface}",
+                  "min": 3.0
+                },
+                {
+                  "against": "{color.scheme.light.surfaceContainerLowest}",
+                  "min": 3.0
+                },
+                {
+                  "against": "{color.scheme.light.surfaceContainerLow}",
+                  "min": 3.0
+                },
+                {
+                  "against": "{color.scheme.light.surfaceContainer}",
+                  "min": 3.0
+                },
+                {
+                  "against": "{color.scheme.light.surfaceContainerHigh}",
+                  "min": 3.0
+                },
+                {
+                  "against": "{color.scheme.light.surfaceContainerHighest}",
+                  "min": 3.0
+                },
+                {
+                  "against": "{color.scheme.light.surfaceBright}",
+                  "min": 3.0
+                },
+                {
+                  "against": "{color.scheme.light.surfaceDim}",
+                  "min": 3.0
+                }
+              ]
+            }
+          }
+        },
+        "onPrimary": {
+          "$value": "{color.palette.violet.100}",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.light.primary}",
+                  "min": 4.5
+                }
+              ]
+            }
+          }
+        },
+        "primaryContainer": {
+          "$value": "{color.palette.violet.90}"
+        },
+        "onPrimaryContainer": {
+          "$value": "{color.palette.violet.30}",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.light.primaryContainer}",
+                  "min": 4.5
+                }
+              ]
+            }
+          }
+        },
+        "inversePrimary": {
+          "$value": "{color.palette.violet.80}",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.light.inverseSurface}",
+                  "min": 3.0
+                }
+              ]
+            }
+          }
+        },
+        "secondary": {
+          "$value": "{color.palette.apricot.40}"
+        },
+        "onSecondary": {
+          "$value": "{color.palette.apricot.100}",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.light.secondary}",
+                  "min": 4.5
+                }
+              ]
+            }
+          }
+        },
+        "secondaryContainer": {
+          "$value": "{color.palette.apricot.90}"
+        },
+        "onSecondaryContainer": {
+          "$value": "{color.palette.apricot.30}",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.light.secondaryContainer}",
+                  "min": 4.5
+                }
+              ]
+            }
+          }
+        },
+        "tertiary": {
+          "$value": "{color.palette.lagoon.40}"
+        },
+        "onTertiary": {
+          "$value": "{color.palette.lagoon.100}",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.light.tertiary}",
+                  "min": 4.5
+                }
+              ]
+            }
+          }
+        },
+        "tertiaryContainer": {
+          "$value": "{color.palette.lagoon.90}"
+        },
+        "onTertiaryContainer": {
+          "$value": "{color.palette.lagoon.30}",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.light.tertiaryContainer}",
+                  "min": 4.5
+                }
+              ]
+            }
+          }
+        },
+        "error": {
+          "$value": "{color.palette.error.40}"
+        },
+        "onError": {
+          "$value": "{color.palette.error.100}",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.light.error}",
+                  "min": 4.5
+                }
+              ]
+            }
+          }
+        },
+        "errorContainer": {
+          "$value": "{color.palette.error.90}"
+        },
+        "onErrorContainer": {
+          "$value": "{color.palette.error.30}",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.light.errorContainer}",
+                  "min": 4.5
+                }
+              ]
+            }
+          }
+        },
+        "background": {
+          "$value": "{color.palette.neutral.98}"
+        },
+        "onBackground": {
+          "$value": "{color.palette.neutral.10}",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.light.background}",
+                  "min": 4.5
+                }
+              ]
+            }
+          }
+        },
+        "surface": {
+          "$value": "{color.palette.neutral.98}"
+        },
+        "onSurface": {
+          "$value": "{color.palette.neutral.10}",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.light.surface}",
+                  "min": 4.5
+                },
+                {
+                  "against": "{color.scheme.light.surfaceContainerLowest}",
+                  "min": 4.5
+                },
+                {
+                  "against": "{color.scheme.light.surfaceContainerLow}",
+                  "min": 4.5
+                },
+                {
+                  "against": "{color.scheme.light.surfaceContainer}",
+                  "min": 4.5
+                },
+                {
+                  "against": "{color.scheme.light.surfaceContainerHigh}",
+                  "min": 4.5
+                },
+                {
+                  "against": "{color.scheme.light.surfaceContainerHighest}",
+                  "min": 4.5
+                },
+                {
+                  "against": "{color.scheme.light.surfaceBright}",
+                  "min": 4.5
+                },
+                {
+                  "against": "{color.scheme.light.surfaceDim}",
+                  "min": 4.5
+                }
+              ]
+            }
+          }
+        },
+        "surfaceVariant": {
+          "$value": "{color.palette.neutralVariant.90}"
+        },
+        "onSurfaceVariant": {
+          "$value": "{color.palette.neutralVariant.30}",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.light.surface}",
+                  "min": 4.5
+                },
+                {
+                  "against": "{color.scheme.light.surfaceContainerLowest}",
+                  "min": 4.5
+                },
+                {
+                  "against": "{color.scheme.light.surfaceContainerLow}",
+                  "min": 4.5
+                },
+                {
+                  "against": "{color.scheme.light.surfaceContainer}",
+                  "min": 4.5
+                },
+                {
+                  "against": "{color.scheme.light.surfaceContainerHigh}",
+                  "min": 4.5
+                },
+                {
+                  "against": "{color.scheme.light.surfaceContainerHighest}",
+                  "min": 4.5
+                },
+                {
+                  "against": "{color.scheme.light.surfaceBright}",
+                  "min": 4.5
+                },
+                {
+                  "against": "{color.scheme.light.surfaceDim}",
+                  "min": 4.5
+                },
+                {
+                  "against": "{color.scheme.light.surfaceVariant}",
+                  "min": 4.5
+                }
+              ]
+            }
+          }
+        },
+        "surfaceTint": {
+          "$value": "{color.palette.violet.40}"
+        },
+        "inverseSurface": {
+          "$value": "{color.palette.neutral.20}"
+        },
+        "inverseOnSurface": {
+          "$value": "{color.palette.neutral.95}",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.light.inverseSurface}",
+                  "min": 4.5
+                }
+              ]
+            }
+          }
+        },
+        "outline": {
+          "$value": "{color.palette.neutralVariant.50}",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.light.surface}",
+                  "min": 3.0
+                },
+                {
+                  "against": "{color.scheme.light.surfaceContainerLowest}",
+                  "min": 3.0
+                },
+                {
+                  "against": "{color.scheme.light.surfaceContainerLow}",
+                  "min": 3.0
+                },
+                {
+                  "against": "{color.scheme.light.surfaceContainer}",
+                  "min": 3.0
+                },
+                {
+                  "against": "{color.scheme.light.surfaceContainerHigh}",
+                  "min": 3.0
+                },
+                {
+                  "against": "{color.scheme.light.surfaceContainerHighest}",
+                  "min": 3.0
+                },
+                {
+                  "against": "{color.scheme.light.surfaceBright}",
+                  "min": 3.0
+                },
+                {
+                  "against": "{color.scheme.light.surfaceDim}",
+                  "min": 3.0
+                }
+              ]
+            }
+          }
+        },
+        "outlineVariant": {
+          "$value": "{color.palette.neutralVariant.80}"
+        },
+        "scrim": {
+          "$value": "{color.palette.neutral.0}"
+        },
+        "surfaceBright": {
+          "$value": "{color.palette.neutral.98}"
+        },
+        "surfaceDim": {
+          "$value": "{color.palette.neutral.87}"
+        },
+        "surfaceContainerLowest": {
+          "$value": "{color.palette.neutral.100}"
+        },
+        "surfaceContainerLow": {
+          "$value": "{color.palette.neutral.96}"
+        },
+        "surfaceContainer": {
+          "$value": "{color.palette.neutral.94}"
+        },
+        "surfaceContainerHigh": {
+          "$value": "{color.palette.neutral.92}"
+        },
+        "surfaceContainerHighest": {
+          "$value": "{color.palette.neutral.90}"
+        },
+        "primaryFixed": {
+          "$value": "{color.palette.violet.90}"
+        },
+        "primaryFixedDim": {
+          "$value": "{color.palette.violet.80}"
+        },
+        "onPrimaryFixed": {
+          "$value": "{color.palette.violet.10}",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.light.primaryFixed}",
+                  "min": 4.5
+                }
+              ]
+            }
+          }
+        },
+        "onPrimaryFixedVariant": {
+          "$value": "{color.palette.violet.30}",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.light.primaryFixed}",
+                  "min": 4.5
+                }
+              ]
+            }
+          }
+        },
+        "secondaryFixed": {
+          "$value": "{color.palette.apricot.90}"
+        },
+        "secondaryFixedDim": {
+          "$value": "{color.palette.apricot.80}"
+        },
+        "onSecondaryFixed": {
+          "$value": "{color.palette.apricot.10}",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.light.secondaryFixed}",
+                  "min": 4.5
+                }
+              ]
+            }
+          }
+        },
+        "onSecondaryFixedVariant": {
+          "$value": "{color.palette.apricot.30}",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.light.secondaryFixed}",
+                  "min": 4.5
+                }
+              ]
+            }
+          }
+        },
+        "tertiaryFixed": {
+          "$value": "{color.palette.lagoon.90}"
+        },
+        "tertiaryFixedDim": {
+          "$value": "{color.palette.lagoon.80}"
+        },
+        "onTertiaryFixed": {
+          "$value": "{color.palette.lagoon.10}",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.light.tertiaryFixed}",
+                  "min": 4.5
+                }
+              ]
+            }
+          }
+        },
+        "onTertiaryFixedVariant": {
+          "$value": "{color.palette.lagoon.30}",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.light.tertiaryFixed}",
+                  "min": 4.5
+                }
+              ]
+            }
+          }
+        },
+        "upvote": {
+          "$value": "{color.palette.ember.45}",
+          "$description": "Upvote tint for icons and the score; also the swipe fill.",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.light.surface}",
+                  "min": 4.5
+                },
+                {
+                  "against": "{color.scheme.light.surfaceContainerHigh}",
+                  "min": 3.0
+                }
+              ]
+            }
+          }
+        },
+        "onUpvote": {
+          "$value": "{color.palette.ember.100}",
+          "$description": "Icon on an upvote fill.",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.light.upvote}",
+                  "min": 4.5
+                }
+              ]
+            }
+          }
+        },
+        "downvote": {
+          "$value": "{color.palette.periwinkle.45}",
+          "$description": "Downvote tint and swipe fill.",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.light.surface}",
+                  "min": 4.5
+                },
+                {
+                  "against": "{color.scheme.light.surfaceContainerHigh}",
+                  "min": 3.0
+                }
+              ]
+            }
+          }
+        },
+        "onDownvote": {
+          "$value": "{color.palette.periwinkle.100}",
+          "$description": "Icon on a downvote fill.",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.light.downvote}",
+                  "min": 4.5
+                }
+              ]
+            }
+          }
+        },
+        "save": {
+          "$value": "{color.palette.clover.45}",
+          "$description": "Saved star, mark-read swipe.",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.light.surface}",
+                  "min": 4.5
+                },
+                {
+                  "against": "{color.scheme.light.surfaceContainerHigh}",
+                  "min": 3.0
+                }
+              ]
+            }
+          }
+        },
+        "onSave": {
+          "$value": "{color.palette.clover.100}",
+          "$description": "Icon on a save fill.",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.light.save}",
+                  "min": 4.5
+                }
+              ]
+            }
+          }
+        },
+        "reply": {
+          "$value": "{color.palette.sky.45}",
+          "$description": "Reply swipe fill.",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.light.surface}",
+                  "min": 4.5
+                },
+                {
+                  "against": "{color.scheme.light.surfaceContainerHigh}",
+                  "min": 3.0
+                }
+              ]
+            }
+          }
+        },
+        "onReply": {
+          "$value": "{color.palette.sky.100}",
+          "$description": "Icon on a reply fill.",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.light.reply}",
+                  "min": 4.5
+                }
+              ]
+            }
+          }
+        },
+        "collapse": {
+          "$value": "{color.palette.bark.45}",
+          "$description": "Collapse-thread swipe fill.",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.light.surface}",
+                  "min": 4.5
+                },
+                {
+                  "against": "{color.scheme.light.surfaceContainerHigh}",
+                  "min": 3.0
+                }
+              ]
+            }
+          }
+        },
+        "onCollapse": {
+          "$value": "{color.palette.bark.100}",
+          "$description": "Icon on a collapse fill.",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.light.collapse}",
+                  "min": 4.5
+                }
+              ]
+            }
+          }
+        },
+        "rail1": {
+          "$value": "{color.palette.rail1.55}",
+          "$description": "Thread rail for comment depth 1 (wraps after 7).",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.light.surface}",
+                  "min": 3.0
+                }
+              ]
+            }
+          }
+        },
+        "rail2": {
+          "$value": "{color.palette.rail2.55}",
+          "$description": "Thread rail for comment depth 2 (wraps after 7).",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.light.surface}",
+                  "min": 3.0
+                }
+              ]
+            }
+          }
+        },
+        "rail3": {
+          "$value": "{color.palette.rail3.55}",
+          "$description": "Thread rail for comment depth 3 (wraps after 7).",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.light.surface}",
+                  "min": 3.0
+                }
+              ]
+            }
+          }
+        },
+        "rail4": {
+          "$value": "{color.palette.rail4.55}",
+          "$description": "Thread rail for comment depth 4 (wraps after 7).",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.light.surface}",
+                  "min": 3.0
+                }
+              ]
+            }
+          }
+        },
+        "rail5": {
+          "$value": "{color.palette.rail5.55}",
+          "$description": "Thread rail for comment depth 5 (wraps after 7).",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.light.surface}",
+                  "min": 3.0
+                }
+              ]
+            }
+          }
+        },
+        "rail6": {
+          "$value": "{color.palette.rail6.55}",
+          "$description": "Thread rail for comment depth 6 (wraps after 7).",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.light.surface}",
+                  "min": 3.0
+                }
+              ]
+            }
+          }
+        },
+        "rail7": {
+          "$value": "{color.palette.rail7.55}",
+          "$description": "Thread rail for comment depth 7 (wraps after 7).",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.light.surface}",
+                  "min": 3.0
+                }
+              ]
+            }
+          }
+        }
+      },
+      "dark": {
+        "$description": "Dark theme roles.",
+        "$extensions": {
+          "com.jassycliq.orbit": {
+            "kotlinType": "OrbitColorSchemeTokens"
+          }
+        },
+        "primary": {
+          "$value": "{color.palette.violet.80}",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.dark.surface}",
+                  "min": 3.0
+                },
+                {
+                  "against": "{color.scheme.dark.surfaceContainerLowest}",
+                  "min": 3.0
+                },
+                {
+                  "against": "{color.scheme.dark.surfaceContainerLow}",
+                  "min": 3.0
+                },
+                {
+                  "against": "{color.scheme.dark.surfaceContainer}",
+                  "min": 3.0
+                },
+                {
+                  "against": "{color.scheme.dark.surfaceContainerHigh}",
+                  "min": 3.0
+                },
+                {
+                  "against": "{color.scheme.dark.surfaceContainerHighest}",
+                  "min": 3.0
+                },
+                {
+                  "against": "{color.scheme.dark.surfaceBright}",
+                  "min": 3.0
+                },
+                {
+                  "against": "{color.scheme.dark.surfaceDim}",
+                  "min": 3.0
+                }
+              ]
+            }
+          }
+        },
+        "onPrimary": {
+          "$value": "{color.palette.violet.20}",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.dark.primary}",
+                  "min": 4.5
+                }
+              ]
+            }
+          }
+        },
+        "primaryContainer": {
+          "$value": "{color.palette.violet.30}"
+        },
+        "onPrimaryContainer": {
+          "$value": "{color.palette.violet.90}",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.dark.primaryContainer}",
+                  "min": 4.5
+                }
+              ]
+            }
+          }
+        },
+        "inversePrimary": {
+          "$value": "{color.palette.violet.40}",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.dark.inverseSurface}",
+                  "min": 3.0
+                }
+              ]
+            }
+          }
+        },
+        "secondary": {
+          "$value": "{color.palette.apricot.80}"
+        },
+        "onSecondary": {
+          "$value": "{color.palette.apricot.20}",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.dark.secondary}",
+                  "min": 4.5
+                }
+              ]
+            }
+          }
+        },
+        "secondaryContainer": {
+          "$value": "{color.palette.apricot.30}"
+        },
+        "onSecondaryContainer": {
+          "$value": "{color.palette.apricot.90}",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.dark.secondaryContainer}",
+                  "min": 4.5
+                }
+              ]
+            }
+          }
+        },
+        "tertiary": {
+          "$value": "{color.palette.lagoon.80}"
+        },
+        "onTertiary": {
+          "$value": "{color.palette.lagoon.20}",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.dark.tertiary}",
+                  "min": 4.5
+                }
+              ]
+            }
+          }
+        },
+        "tertiaryContainer": {
+          "$value": "{color.palette.lagoon.30}"
+        },
+        "onTertiaryContainer": {
+          "$value": "{color.palette.lagoon.90}",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.dark.tertiaryContainer}",
+                  "min": 4.5
+                }
+              ]
+            }
+          }
+        },
+        "error": {
+          "$value": "{color.palette.error.80}"
+        },
+        "onError": {
+          "$value": "{color.palette.error.20}",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.dark.error}",
+                  "min": 4.5
+                }
+              ]
+            }
+          }
+        },
+        "errorContainer": {
+          "$value": "{color.palette.error.30}"
+        },
+        "onErrorContainer": {
+          "$value": "{color.palette.error.90}",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.dark.errorContainer}",
+                  "min": 4.5
+                }
+              ]
+            }
+          }
+        },
+        "background": {
+          "$value": "{color.palette.neutral.6}"
+        },
+        "onBackground": {
+          "$value": "{color.palette.neutral.90}",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.dark.background}",
+                  "min": 4.5
+                }
+              ]
+            }
+          }
+        },
+        "surface": {
+          "$value": "{color.palette.neutral.6}"
+        },
+        "onSurface": {
+          "$value": "{color.palette.neutral.90}",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.dark.surface}",
+                  "min": 4.5
+                },
+                {
+                  "against": "{color.scheme.dark.surfaceContainerLowest}",
+                  "min": 4.5
+                },
+                {
+                  "against": "{color.scheme.dark.surfaceContainerLow}",
+                  "min": 4.5
+                },
+                {
+                  "against": "{color.scheme.dark.surfaceContainer}",
+                  "min": 4.5
+                },
+                {
+                  "against": "{color.scheme.dark.surfaceContainerHigh}",
+                  "min": 4.5
+                },
+                {
+                  "against": "{color.scheme.dark.surfaceContainerHighest}",
+                  "min": 4.5
+                },
+                {
+                  "against": "{color.scheme.dark.surfaceBright}",
+                  "min": 4.5
+                },
+                {
+                  "against": "{color.scheme.dark.surfaceDim}",
+                  "min": 4.5
+                }
+              ]
+            }
+          }
+        },
+        "surfaceVariant": {
+          "$value": "{color.palette.neutralVariant.30}"
+        },
+        "onSurfaceVariant": {
+          "$value": "{color.palette.neutralVariant.80}",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.dark.surface}",
+                  "min": 4.5
+                },
+                {
+                  "against": "{color.scheme.dark.surfaceContainerLowest}",
+                  "min": 4.5
+                },
+                {
+                  "against": "{color.scheme.dark.surfaceContainerLow}",
+                  "min": 4.5
+                },
+                {
+                  "against": "{color.scheme.dark.surfaceContainer}",
+                  "min": 4.5
+                },
+                {
+                  "against": "{color.scheme.dark.surfaceContainerHigh}",
+                  "min": 4.5
+                },
+                {
+                  "against": "{color.scheme.dark.surfaceContainerHighest}",
+                  "min": 4.5
+                },
+                {
+                  "against": "{color.scheme.dark.surfaceBright}",
+                  "min": 4.5
+                },
+                {
+                  "against": "{color.scheme.dark.surfaceDim}",
+                  "min": 4.5
+                },
+                {
+                  "against": "{color.scheme.dark.surfaceVariant}",
+                  "min": 4.5
+                }
+              ]
+            }
+          }
+        },
+        "surfaceTint": {
+          "$value": "{color.palette.violet.80}"
+        },
+        "inverseSurface": {
+          "$value": "{color.palette.neutral.90}"
+        },
+        "inverseOnSurface": {
+          "$value": "{color.palette.neutral.20}",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.dark.inverseSurface}",
+                  "min": 4.5
+                }
+              ]
+            }
+          }
+        },
+        "outline": {
+          "$value": "{color.palette.neutralVariant.60}",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.dark.surface}",
+                  "min": 3.0
+                },
+                {
+                  "against": "{color.scheme.dark.surfaceContainerLowest}",
+                  "min": 3.0
+                },
+                {
+                  "against": "{color.scheme.dark.surfaceContainerLow}",
+                  "min": 3.0
+                },
+                {
+                  "against": "{color.scheme.dark.surfaceContainer}",
+                  "min": 3.0
+                },
+                {
+                  "against": "{color.scheme.dark.surfaceContainerHigh}",
+                  "min": 3.0
+                },
+                {
+                  "against": "{color.scheme.dark.surfaceContainerHighest}",
+                  "min": 3.0
+                },
+                {
+                  "against": "{color.scheme.dark.surfaceBright}",
+                  "min": 3.0
+                },
+                {
+                  "against": "{color.scheme.dark.surfaceDim}",
+                  "min": 3.0
+                }
+              ]
+            }
+          }
+        },
+        "outlineVariant": {
+          "$value": "{color.palette.neutralVariant.30}"
+        },
+        "scrim": {
+          "$value": "{color.palette.neutral.0}"
+        },
+        "surfaceBright": {
+          "$value": "{color.palette.neutral.24}"
+        },
+        "surfaceDim": {
+          "$value": "{color.palette.neutral.6}"
+        },
+        "surfaceContainerLowest": {
+          "$value": "{color.palette.neutral.4}"
+        },
+        "surfaceContainerLow": {
+          "$value": "{color.palette.neutral.10}"
+        },
+        "surfaceContainer": {
+          "$value": "{color.palette.neutral.12}"
+        },
+        "surfaceContainerHigh": {
+          "$value": "{color.palette.neutral.17}"
+        },
+        "surfaceContainerHighest": {
+          "$value": "{color.palette.neutral.22}"
+        },
+        "primaryFixed": {
+          "$value": "{color.palette.violet.90}"
+        },
+        "primaryFixedDim": {
+          "$value": "{color.palette.violet.80}"
+        },
+        "onPrimaryFixed": {
+          "$value": "{color.palette.violet.10}",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.dark.primaryFixed}",
+                  "min": 4.5
+                }
+              ]
+            }
+          }
+        },
+        "onPrimaryFixedVariant": {
+          "$value": "{color.palette.violet.30}",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.dark.primaryFixed}",
+                  "min": 4.5
+                }
+              ]
+            }
+          }
+        },
+        "secondaryFixed": {
+          "$value": "{color.palette.apricot.90}"
+        },
+        "secondaryFixedDim": {
+          "$value": "{color.palette.apricot.80}"
+        },
+        "onSecondaryFixed": {
+          "$value": "{color.palette.apricot.10}",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.dark.secondaryFixed}",
+                  "min": 4.5
+                }
+              ]
+            }
+          }
+        },
+        "onSecondaryFixedVariant": {
+          "$value": "{color.palette.apricot.30}",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.dark.secondaryFixed}",
+                  "min": 4.5
+                }
+              ]
+            }
+          }
+        },
+        "tertiaryFixed": {
+          "$value": "{color.palette.lagoon.90}"
+        },
+        "tertiaryFixedDim": {
+          "$value": "{color.palette.lagoon.80}"
+        },
+        "onTertiaryFixed": {
+          "$value": "{color.palette.lagoon.10}",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.dark.tertiaryFixed}",
+                  "min": 4.5
+                }
+              ]
+            }
+          }
+        },
+        "onTertiaryFixedVariant": {
+          "$value": "{color.palette.lagoon.30}",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.dark.tertiaryFixed}",
+                  "min": 4.5
+                }
+              ]
+            }
+          }
+        },
+        "upvote": {
+          "$value": "{color.palette.ember.80}",
+          "$description": "Upvote tint for icons and the score; also the swipe fill.",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.dark.surface}",
+                  "min": 4.5
+                },
+                {
+                  "against": "{color.scheme.dark.surfaceContainerHigh}",
+                  "min": 3.0
+                }
+              ]
+            }
+          }
+        },
+        "onUpvote": {
+          "$value": "{color.palette.ember.20}",
+          "$description": "Icon on an upvote fill.",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.dark.upvote}",
+                  "min": 4.5
+                }
+              ]
+            }
+          }
+        },
+        "downvote": {
+          "$value": "{color.palette.periwinkle.80}",
+          "$description": "Downvote tint and swipe fill.",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.dark.surface}",
+                  "min": 4.5
+                },
+                {
+                  "against": "{color.scheme.dark.surfaceContainerHigh}",
+                  "min": 3.0
+                }
+              ]
+            }
+          }
+        },
+        "onDownvote": {
+          "$value": "{color.palette.periwinkle.20}",
+          "$description": "Icon on a downvote fill.",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.dark.downvote}",
+                  "min": 4.5
+                }
+              ]
+            }
+          }
+        },
+        "save": {
+          "$value": "{color.palette.clover.80}",
+          "$description": "Saved star, mark-read swipe.",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.dark.surface}",
+                  "min": 4.5
+                },
+                {
+                  "against": "{color.scheme.dark.surfaceContainerHigh}",
+                  "min": 3.0
+                }
+              ]
+            }
+          }
+        },
+        "onSave": {
+          "$value": "{color.palette.clover.20}",
+          "$description": "Icon on a save fill.",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.dark.save}",
+                  "min": 4.5
+                }
+              ]
+            }
+          }
+        },
+        "reply": {
+          "$value": "{color.palette.sky.80}",
+          "$description": "Reply swipe fill.",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.dark.surface}",
+                  "min": 4.5
+                },
+                {
+                  "against": "{color.scheme.dark.surfaceContainerHigh}",
+                  "min": 3.0
+                }
+              ]
+            }
+          }
+        },
+        "onReply": {
+          "$value": "{color.palette.sky.20}",
+          "$description": "Icon on a reply fill.",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.dark.reply}",
+                  "min": 4.5
+                }
+              ]
+            }
+          }
+        },
+        "collapse": {
+          "$value": "{color.palette.bark.80}",
+          "$description": "Collapse-thread swipe fill.",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.dark.surface}",
+                  "min": 4.5
+                },
+                {
+                  "against": "{color.scheme.dark.surfaceContainerHigh}",
+                  "min": 3.0
+                }
+              ]
+            }
+          }
+        },
+        "onCollapse": {
+          "$value": "{color.palette.bark.20}",
+          "$description": "Icon on a collapse fill.",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.dark.collapse}",
+                  "min": 4.5
+                }
+              ]
+            }
+          }
+        },
+        "rail1": {
+          "$value": "{color.palette.rail1.70}",
+          "$description": "Thread rail for comment depth 1 (wraps after 7).",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.dark.surface}",
+                  "min": 3.0
+                }
+              ]
+            }
+          }
+        },
+        "rail2": {
+          "$value": "{color.palette.rail2.70}",
+          "$description": "Thread rail for comment depth 2 (wraps after 7).",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.dark.surface}",
+                  "min": 3.0
+                }
+              ]
+            }
+          }
+        },
+        "rail3": {
+          "$value": "{color.palette.rail3.70}",
+          "$description": "Thread rail for comment depth 3 (wraps after 7).",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.dark.surface}",
+                  "min": 3.0
+                }
+              ]
+            }
+          }
+        },
+        "rail4": {
+          "$value": "{color.palette.rail4.70}",
+          "$description": "Thread rail for comment depth 4 (wraps after 7).",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.dark.surface}",
+                  "min": 3.0
+                }
+              ]
+            }
+          }
+        },
+        "rail5": {
+          "$value": "{color.palette.rail5.70}",
+          "$description": "Thread rail for comment depth 5 (wraps after 7).",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.dark.surface}",
+                  "min": 3.0
+                }
+              ]
+            }
+          }
+        },
+        "rail6": {
+          "$value": "{color.palette.rail6.70}",
+          "$description": "Thread rail for comment depth 6 (wraps after 7).",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.dark.surface}",
+                  "min": 3.0
+                }
+              ]
+            }
+          }
+        },
+        "rail7": {
+          "$value": "{color.palette.rail7.70}",
+          "$description": "Thread rail for comment depth 7 (wraps after 7).",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.dark.surface}",
+                  "min": 3.0
+                }
+              ]
+            }
+          }
+        }
+      },
+      "darkPureBlack": {
+        "$description": "Dark theme on true black for OLED screens; only surfaces differ from dark.",
+        "$extensions": {
+          "com.jassycliq.orbit": {
+            "kotlinType": "OrbitColorSchemeTokens"
+          }
+        },
+        "primary": {
+          "$value": "{color.palette.violet.80}",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.darkPureBlack.surface}",
+                  "min": 3.0
+                },
+                {
+                  "against": "{color.scheme.darkPureBlack.surfaceContainerLowest}",
+                  "min": 3.0
+                },
+                {
+                  "against": "{color.scheme.darkPureBlack.surfaceContainerLow}",
+                  "min": 3.0
+                },
+                {
+                  "against": "{color.scheme.darkPureBlack.surfaceContainer}",
+                  "min": 3.0
+                },
+                {
+                  "against": "{color.scheme.darkPureBlack.surfaceContainerHigh}",
+                  "min": 3.0
+                },
+                {
+                  "against": "{color.scheme.darkPureBlack.surfaceContainerHighest}",
+                  "min": 3.0
+                },
+                {
+                  "against": "{color.scheme.darkPureBlack.surfaceBright}",
+                  "min": 3.0
+                },
+                {
+                  "against": "{color.scheme.darkPureBlack.surfaceDim}",
+                  "min": 3.0
+                }
+              ]
+            }
+          }
+        },
+        "onPrimary": {
+          "$value": "{color.palette.violet.20}",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.darkPureBlack.primary}",
+                  "min": 4.5
+                }
+              ]
+            }
+          }
+        },
+        "primaryContainer": {
+          "$value": "{color.palette.violet.30}"
+        },
+        "onPrimaryContainer": {
+          "$value": "{color.palette.violet.90}",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.darkPureBlack.primaryContainer}",
+                  "min": 4.5
+                }
+              ]
+            }
+          }
+        },
+        "inversePrimary": {
+          "$value": "{color.palette.violet.40}",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.darkPureBlack.inverseSurface}",
+                  "min": 3.0
+                }
+              ]
+            }
+          }
+        },
+        "secondary": {
+          "$value": "{color.palette.apricot.80}"
+        },
+        "onSecondary": {
+          "$value": "{color.palette.apricot.20}",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.darkPureBlack.secondary}",
+                  "min": 4.5
+                }
+              ]
+            }
+          }
+        },
+        "secondaryContainer": {
+          "$value": "{color.palette.apricot.30}"
+        },
+        "onSecondaryContainer": {
+          "$value": "{color.palette.apricot.90}",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.darkPureBlack.secondaryContainer}",
+                  "min": 4.5
+                }
+              ]
+            }
+          }
+        },
+        "tertiary": {
+          "$value": "{color.palette.lagoon.80}"
+        },
+        "onTertiary": {
+          "$value": "{color.palette.lagoon.20}",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.darkPureBlack.tertiary}",
+                  "min": 4.5
+                }
+              ]
+            }
+          }
+        },
+        "tertiaryContainer": {
+          "$value": "{color.palette.lagoon.30}"
+        },
+        "onTertiaryContainer": {
+          "$value": "{color.palette.lagoon.90}",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.darkPureBlack.tertiaryContainer}",
+                  "min": 4.5
+                }
+              ]
+            }
+          }
+        },
+        "error": {
+          "$value": "{color.palette.error.80}"
+        },
+        "onError": {
+          "$value": "{color.palette.error.20}",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.darkPureBlack.error}",
+                  "min": 4.5
+                }
+              ]
+            }
+          }
+        },
+        "errorContainer": {
+          "$value": "{color.palette.error.30}"
+        },
+        "onErrorContainer": {
+          "$value": "{color.palette.error.90}",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.darkPureBlack.errorContainer}",
+                  "min": 4.5
+                }
+              ]
+            }
+          }
+        },
+        "background": {
+          "$value": "{color.palette.neutral.0}"
+        },
+        "onBackground": {
+          "$value": "{color.palette.neutral.90}",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.darkPureBlack.background}",
+                  "min": 4.5
+                }
+              ]
+            }
+          }
+        },
+        "surface": {
+          "$value": "{color.palette.neutral.0}"
+        },
+        "onSurface": {
+          "$value": "{color.palette.neutral.90}",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.darkPureBlack.surface}",
+                  "min": 4.5
+                },
+                {
+                  "against": "{color.scheme.darkPureBlack.surfaceContainerLowest}",
+                  "min": 4.5
+                },
+                {
+                  "against": "{color.scheme.darkPureBlack.surfaceContainerLow}",
+                  "min": 4.5
+                },
+                {
+                  "against": "{color.scheme.darkPureBlack.surfaceContainer}",
+                  "min": 4.5
+                },
+                {
+                  "against": "{color.scheme.darkPureBlack.surfaceContainerHigh}",
+                  "min": 4.5
+                },
+                {
+                  "against": "{color.scheme.darkPureBlack.surfaceContainerHighest}",
+                  "min": 4.5
+                },
+                {
+                  "against": "{color.scheme.darkPureBlack.surfaceBright}",
+                  "min": 4.5
+                },
+                {
+                  "against": "{color.scheme.darkPureBlack.surfaceDim}",
+                  "min": 4.5
+                }
+              ]
+            }
+          }
+        },
+        "surfaceVariant": {
+          "$value": "{color.palette.neutralVariant.30}"
+        },
+        "onSurfaceVariant": {
+          "$value": "{color.palette.neutralVariant.80}",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.darkPureBlack.surface}",
+                  "min": 4.5
+                },
+                {
+                  "against": "{color.scheme.darkPureBlack.surfaceContainerLowest}",
+                  "min": 4.5
+                },
+                {
+                  "against": "{color.scheme.darkPureBlack.surfaceContainerLow}",
+                  "min": 4.5
+                },
+                {
+                  "against": "{color.scheme.darkPureBlack.surfaceContainer}",
+                  "min": 4.5
+                },
+                {
+                  "against": "{color.scheme.darkPureBlack.surfaceContainerHigh}",
+                  "min": 4.5
+                },
+                {
+                  "against": "{color.scheme.darkPureBlack.surfaceContainerHighest}",
+                  "min": 4.5
+                },
+                {
+                  "against": "{color.scheme.darkPureBlack.surfaceBright}",
+                  "min": 4.5
+                },
+                {
+                  "against": "{color.scheme.darkPureBlack.surfaceDim}",
+                  "min": 4.5
+                },
+                {
+                  "against": "{color.scheme.darkPureBlack.surfaceVariant}",
+                  "min": 4.5
+                }
+              ]
+            }
+          }
+        },
+        "surfaceTint": {
+          "$value": "{color.palette.violet.80}"
+        },
+        "inverseSurface": {
+          "$value": "{color.palette.neutral.90}"
+        },
+        "inverseOnSurface": {
+          "$value": "{color.palette.neutral.20}",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.darkPureBlack.inverseSurface}",
+                  "min": 4.5
+                }
+              ]
+            }
+          }
+        },
+        "outline": {
+          "$value": "{color.palette.neutralVariant.60}",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.darkPureBlack.surface}",
+                  "min": 3.0
+                },
+                {
+                  "against": "{color.scheme.darkPureBlack.surfaceContainerLowest}",
+                  "min": 3.0
+                },
+                {
+                  "against": "{color.scheme.darkPureBlack.surfaceContainerLow}",
+                  "min": 3.0
+                },
+                {
+                  "against": "{color.scheme.darkPureBlack.surfaceContainer}",
+                  "min": 3.0
+                },
+                {
+                  "against": "{color.scheme.darkPureBlack.surfaceContainerHigh}",
+                  "min": 3.0
+                },
+                {
+                  "against": "{color.scheme.darkPureBlack.surfaceContainerHighest}",
+                  "min": 3.0
+                },
+                {
+                  "against": "{color.scheme.darkPureBlack.surfaceBright}",
+                  "min": 3.0
+                },
+                {
+                  "against": "{color.scheme.darkPureBlack.surfaceDim}",
+                  "min": 3.0
+                }
+              ]
+            }
+          }
+        },
+        "outlineVariant": {
+          "$value": "{color.palette.neutralVariant.30}"
+        },
+        "scrim": {
+          "$value": "{color.palette.neutral.0}"
+        },
+        "surfaceBright": {
+          "$value": "{color.palette.neutral.17}"
+        },
+        "surfaceDim": {
+          "$value": "{color.palette.neutral.0}"
+        },
+        "surfaceContainerLowest": {
+          "$value": "{color.palette.neutral.0}"
+        },
+        "surfaceContainerLow": {
+          "$value": "{color.palette.neutral.4}"
+        },
+        "surfaceContainer": {
+          "$value": "{color.palette.neutral.6}"
+        },
+        "surfaceContainerHigh": {
+          "$value": "{color.palette.neutral.10}"
+        },
+        "surfaceContainerHighest": {
+          "$value": "{color.palette.neutral.17}"
+        },
+        "primaryFixed": {
+          "$value": "{color.palette.violet.90}"
+        },
+        "primaryFixedDim": {
+          "$value": "{color.palette.violet.80}"
+        },
+        "onPrimaryFixed": {
+          "$value": "{color.palette.violet.10}",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.darkPureBlack.primaryFixed}",
+                  "min": 4.5
+                }
+              ]
+            }
+          }
+        },
+        "onPrimaryFixedVariant": {
+          "$value": "{color.palette.violet.30}",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.darkPureBlack.primaryFixed}",
+                  "min": 4.5
+                }
+              ]
+            }
+          }
+        },
+        "secondaryFixed": {
+          "$value": "{color.palette.apricot.90}"
+        },
+        "secondaryFixedDim": {
+          "$value": "{color.palette.apricot.80}"
+        },
+        "onSecondaryFixed": {
+          "$value": "{color.palette.apricot.10}",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.darkPureBlack.secondaryFixed}",
+                  "min": 4.5
+                }
+              ]
+            }
+          }
+        },
+        "onSecondaryFixedVariant": {
+          "$value": "{color.palette.apricot.30}",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.darkPureBlack.secondaryFixed}",
+                  "min": 4.5
+                }
+              ]
+            }
+          }
+        },
+        "tertiaryFixed": {
+          "$value": "{color.palette.lagoon.90}"
+        },
+        "tertiaryFixedDim": {
+          "$value": "{color.palette.lagoon.80}"
+        },
+        "onTertiaryFixed": {
+          "$value": "{color.palette.lagoon.10}",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.darkPureBlack.tertiaryFixed}",
+                  "min": 4.5
+                }
+              ]
+            }
+          }
+        },
+        "onTertiaryFixedVariant": {
+          "$value": "{color.palette.lagoon.30}",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.darkPureBlack.tertiaryFixed}",
+                  "min": 4.5
+                }
+              ]
+            }
+          }
+        },
+        "upvote": {
+          "$value": "{color.palette.ember.80}",
+          "$description": "Upvote tint for icons and the score; also the swipe fill.",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.darkPureBlack.surface}",
+                  "min": 4.5
+                },
+                {
+                  "against": "{color.scheme.darkPureBlack.surfaceContainerHigh}",
+                  "min": 3.0
+                }
+              ]
+            }
+          }
+        },
+        "onUpvote": {
+          "$value": "{color.palette.ember.20}",
+          "$description": "Icon on an upvote fill.",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.darkPureBlack.upvote}",
+                  "min": 4.5
+                }
+              ]
+            }
+          }
+        },
+        "downvote": {
+          "$value": "{color.palette.periwinkle.80}",
+          "$description": "Downvote tint and swipe fill.",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.darkPureBlack.surface}",
+                  "min": 4.5
+                },
+                {
+                  "against": "{color.scheme.darkPureBlack.surfaceContainerHigh}",
+                  "min": 3.0
+                }
+              ]
+            }
+          }
+        },
+        "onDownvote": {
+          "$value": "{color.palette.periwinkle.20}",
+          "$description": "Icon on a downvote fill.",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.darkPureBlack.downvote}",
+                  "min": 4.5
+                }
+              ]
+            }
+          }
+        },
+        "save": {
+          "$value": "{color.palette.clover.80}",
+          "$description": "Saved star, mark-read swipe.",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.darkPureBlack.surface}",
+                  "min": 4.5
+                },
+                {
+                  "against": "{color.scheme.darkPureBlack.surfaceContainerHigh}",
+                  "min": 3.0
+                }
+              ]
+            }
+          }
+        },
+        "onSave": {
+          "$value": "{color.palette.clover.20}",
+          "$description": "Icon on a save fill.",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.darkPureBlack.save}",
+                  "min": 4.5
+                }
+              ]
+            }
+          }
+        },
+        "reply": {
+          "$value": "{color.palette.sky.80}",
+          "$description": "Reply swipe fill.",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.darkPureBlack.surface}",
+                  "min": 4.5
+                },
+                {
+                  "against": "{color.scheme.darkPureBlack.surfaceContainerHigh}",
+                  "min": 3.0
+                }
+              ]
+            }
+          }
+        },
+        "onReply": {
+          "$value": "{color.palette.sky.20}",
+          "$description": "Icon on a reply fill.",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.darkPureBlack.reply}",
+                  "min": 4.5
+                }
+              ]
+            }
+          }
+        },
+        "collapse": {
+          "$value": "{color.palette.bark.80}",
+          "$description": "Collapse-thread swipe fill.",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.darkPureBlack.surface}",
+                  "min": 4.5
+                },
+                {
+                  "against": "{color.scheme.darkPureBlack.surfaceContainerHigh}",
+                  "min": 3.0
+                }
+              ]
+            }
+          }
+        },
+        "onCollapse": {
+          "$value": "{color.palette.bark.20}",
+          "$description": "Icon on a collapse fill.",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.darkPureBlack.collapse}",
+                  "min": 4.5
+                }
+              ]
+            }
+          }
+        },
+        "rail1": {
+          "$value": "{color.palette.rail1.70}",
+          "$description": "Thread rail for comment depth 1 (wraps after 7).",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.darkPureBlack.surface}",
+                  "min": 3.0
+                }
+              ]
+            }
+          }
+        },
+        "rail2": {
+          "$value": "{color.palette.rail2.70}",
+          "$description": "Thread rail for comment depth 2 (wraps after 7).",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.darkPureBlack.surface}",
+                  "min": 3.0
+                }
+              ]
+            }
+          }
+        },
+        "rail3": {
+          "$value": "{color.palette.rail3.70}",
+          "$description": "Thread rail for comment depth 3 (wraps after 7).",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.darkPureBlack.surface}",
+                  "min": 3.0
+                }
+              ]
+            }
+          }
+        },
+        "rail4": {
+          "$value": "{color.palette.rail4.70}",
+          "$description": "Thread rail for comment depth 4 (wraps after 7).",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.darkPureBlack.surface}",
+                  "min": 3.0
+                }
+              ]
+            }
+          }
+        },
+        "rail5": {
+          "$value": "{color.palette.rail5.70}",
+          "$description": "Thread rail for comment depth 5 (wraps after 7).",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.darkPureBlack.surface}",
+                  "min": 3.0
+                }
+              ]
+            }
+          }
+        },
+        "rail6": {
+          "$value": "{color.palette.rail6.70}",
+          "$description": "Thread rail for comment depth 6 (wraps after 7).",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.darkPureBlack.surface}",
+                  "min": 3.0
+                }
+              ]
+            }
+          }
+        },
+        "rail7": {
+          "$value": "{color.palette.rail7.70}",
+          "$description": "Thread rail for comment depth 7 (wraps after 7).",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.darkPureBlack.surface}",
+                  "min": 3.0
+                }
+              ]
+            }
+          }
+        }
+      }
+    }
+  },
+  "space": {
+    "$type": "dimension",
+    "$description": "8dp grid with a 4dp half step (2dp for hairline nudges only).",
+    "x0": {
+      "$value": {
+        "value": 0,
+        "unit": "px"
+      }
+    },
+    "x2": {
+      "$value": {
+        "value": 2,
+        "unit": "px"
+      }
+    },
+    "x4": {
+      "$value": {
+        "value": 4,
+        "unit": "px"
+      }
+    },
+    "x8": {
+      "$value": {
+        "value": 8,
+        "unit": "px"
+      }
+    },
+    "x12": {
+      "$value": {
+        "value": 12,
+        "unit": "px"
+      }
+    },
+    "x16": {
+      "$value": {
+        "value": 16,
+        "unit": "px"
+      }
+    },
+    "x24": {
+      "$value": {
+        "value": 24,
+        "unit": "px"
+      }
+    },
+    "x32": {
+      "$value": {
+        "value": 32,
+        "unit": "px"
+      }
+    },
+    "x48": {
+      "$value": {
+        "value": 48,
+        "unit": "px"
+      }
+    },
+    "page": {
+      "$value": "{space.x16}",
+      "$description": "Horizontal page gutter."
+    },
+    "threadIndent": {
+      "$value": {
+        "value": 10,
+        "unit": "px"
+      },
+      "$description": "Indent per comment depth."
+    }
+  },
+  "size": {
+    "$type": "dimension",
+    "touchTarget": {
+      "$value": {
+        "value": 48,
+        "unit": "px"
+      },
+      "$description": "Minimum touch target (M3)."
+    },
+    "icon": {
+      "$value": {
+        "value": 24,
+        "unit": "px"
+      }
+    },
+    "iconSmall": {
+      "$value": {
+        "value": 18,
+        "unit": "px"
+      }
+    },
+    "iconInline": {
+      "$value": {
+        "value": 14,
+        "unit": "px"
+      },
+      "$description": "Inline status glyphs in metadata rows (not tappable)."
+    },
+    "thumbnail": {
+      "$value": {
+        "value": 64,
+        "unit": "px"
+      },
+      "$description": "Compact-layout post thumbnail."
+    },
+    "rail": {
+      "$value": {
+        "value": 2,
+        "unit": "px"
+      },
+      "$description": "Comment thread rail width."
+    },
+    "loadingIndicator": {
+      "$value": {
+        "value": 64,
+        "unit": "px"
+      },
+      "$description": "Full-area M3E LoadingIndicator."
+    },
+    "contentMaxWidth": {
+      "$value": {
+        "value": 840,
+        "unit": "px"
+      },
+      "$description": "Readable line length for single-pane content on wide windows."
+    }
+  },
+  "elevation": {
+    "$type": "dimension",
+    "$description": "M3 tonal elevation levels. Prefer surface containers over shadows.",
+    "level0": {
+      "$value": {
+        "value": 0,
+        "unit": "px"
+      }
+    },
+    "level1": {
+      "$value": {
+        "value": 1,
+        "unit": "px"
+      }
+    },
+    "level2": {
+      "$value": {
+        "value": 3,
+        "unit": "px"
+      }
+    },
+    "level3": {
+      "$value": {
+        "value": 6,
+        "unit": "px"
+      }
+    },
+    "level4": {
+      "$value": {
+        "value": 8,
+        "unit": "px"
+      }
+    },
+    "level5": {
+      "$value": {
+        "value": 12,
+        "unit": "px"
+      }
+    }
+  },
+  "shape": {
+    "$type": "dimension",
+    "$description": "Corner radii. Rounder than M3 baseline, per M3 Expressive.",
+    "corner": {
+      "none": {
+        "$value": {
+          "value": 0,
+          "unit": "px"
+        }
+      },
+      "extraSmall": {
+        "$value": {
+          "value": 8,
+          "unit": "px"
+        }
+      },
+      "small": {
+        "$value": {
+          "value": 12,
+          "unit": "px"
+        }
+      },
+      "medium": {
+        "$value": {
+          "value": 16,
+          "unit": "px"
+        }
+      },
+      "large": {
+        "$value": {
+          "value": 24,
+          "unit": "px"
+        }
+      },
+      "extraLarge": {
+        "$value": {
+          "value": 32,
+          "unit": "px"
+        }
+      },
+      "full": {
+        "$value": {
+          "value": 9999,
+          "unit": "px"
+        },
+        "$description": "Pill. Compose uses CircleShape."
+      }
+    }
+  },
+  "typescale": {
+    "$description": "M3 type scale. Sizes are sp. Platform sans (Roboto on Android). Emphasized variants come from the M3 Expressive Typography defaults.",
+    "$extensions": {
+      "com.jassycliq.orbit": {
+        "unit": "sp"
+      }
+    },
+    "displayLarge": {
+      "$extensions": {
+        "com.jassycliq.orbit": {
+          "kotlinType": "OrbitTypeStyleTokens"
+        }
+      },
+      "size": {
+        "$type": "dimension",
+        "$value": {
+          "value": 57,
+          "unit": "px"
+        }
+      },
+      "lineHeight": {
+        "$type": "dimension",
+        "$value": {
+          "value": 64,
+          "unit": "px"
+        }
+      },
+      "tracking": {
+        "$type": "dimension",
+        "$value": {
+          "value": -0.25,
+          "unit": "px"
+        }
+      },
+      "weight": {
+        "$type": "fontWeight",
+        "$value": 400
+      }
+    },
+    "displayMedium": {
+      "$extensions": {
+        "com.jassycliq.orbit": {
+          "kotlinType": "OrbitTypeStyleTokens"
+        }
+      },
+      "size": {
+        "$type": "dimension",
+        "$value": {
+          "value": 45,
+          "unit": "px"
+        }
+      },
+      "lineHeight": {
+        "$type": "dimension",
+        "$value": {
+          "value": 52,
+          "unit": "px"
+        }
+      },
+      "tracking": {
+        "$type": "dimension",
+        "$value": {
+          "value": 0,
+          "unit": "px"
+        }
+      },
+      "weight": {
+        "$type": "fontWeight",
+        "$value": 400
+      }
+    },
+    "displaySmall": {
+      "$extensions": {
+        "com.jassycliq.orbit": {
+          "kotlinType": "OrbitTypeStyleTokens"
+        }
+      },
+      "size": {
+        "$type": "dimension",
+        "$value": {
+          "value": 36,
+          "unit": "px"
+        }
+      },
+      "lineHeight": {
+        "$type": "dimension",
+        "$value": {
+          "value": 44,
+          "unit": "px"
+        }
+      },
+      "tracking": {
+        "$type": "dimension",
+        "$value": {
+          "value": 0,
+          "unit": "px"
+        }
+      },
+      "weight": {
+        "$type": "fontWeight",
+        "$value": 400
+      }
+    },
+    "headlineLarge": {
+      "$extensions": {
+        "com.jassycliq.orbit": {
+          "kotlinType": "OrbitTypeStyleTokens"
+        }
+      },
+      "size": {
+        "$type": "dimension",
+        "$value": {
+          "value": 32,
+          "unit": "px"
+        }
+      },
+      "lineHeight": {
+        "$type": "dimension",
+        "$value": {
+          "value": 40,
+          "unit": "px"
+        }
+      },
+      "tracking": {
+        "$type": "dimension",
+        "$value": {
+          "value": 0,
+          "unit": "px"
+        }
+      },
+      "weight": {
+        "$type": "fontWeight",
+        "$value": 400
+      }
+    },
+    "headlineMedium": {
+      "$extensions": {
+        "com.jassycliq.orbit": {
+          "kotlinType": "OrbitTypeStyleTokens"
+        }
+      },
+      "size": {
+        "$type": "dimension",
+        "$value": {
+          "value": 28,
+          "unit": "px"
+        }
+      },
+      "lineHeight": {
+        "$type": "dimension",
+        "$value": {
+          "value": 36,
+          "unit": "px"
+        }
+      },
+      "tracking": {
+        "$type": "dimension",
+        "$value": {
+          "value": 0,
+          "unit": "px"
+        }
+      },
+      "weight": {
+        "$type": "fontWeight",
+        "$value": 400
+      }
+    },
+    "headlineSmall": {
+      "$extensions": {
+        "com.jassycliq.orbit": {
+          "kotlinType": "OrbitTypeStyleTokens"
+        }
+      },
+      "size": {
+        "$type": "dimension",
+        "$value": {
+          "value": 24,
+          "unit": "px"
+        }
+      },
+      "lineHeight": {
+        "$type": "dimension",
+        "$value": {
+          "value": 32,
+          "unit": "px"
+        }
+      },
+      "tracking": {
+        "$type": "dimension",
+        "$value": {
+          "value": 0,
+          "unit": "px"
+        }
+      },
+      "weight": {
+        "$type": "fontWeight",
+        "$value": 400
+      }
+    },
+    "titleLarge": {
+      "$extensions": {
+        "com.jassycliq.orbit": {
+          "kotlinType": "OrbitTypeStyleTokens"
+        }
+      },
+      "size": {
+        "$type": "dimension",
+        "$value": {
+          "value": 22,
+          "unit": "px"
+        }
+      },
+      "lineHeight": {
+        "$type": "dimension",
+        "$value": {
+          "value": 28,
+          "unit": "px"
+        }
+      },
+      "tracking": {
+        "$type": "dimension",
+        "$value": {
+          "value": 0,
+          "unit": "px"
+        }
+      },
+      "weight": {
+        "$type": "fontWeight",
+        "$value": 400
+      }
+    },
+    "titleMedium": {
+      "$extensions": {
+        "com.jassycliq.orbit": {
+          "kotlinType": "OrbitTypeStyleTokens"
+        }
+      },
+      "size": {
+        "$type": "dimension",
+        "$value": {
+          "value": 16,
+          "unit": "px"
+        }
+      },
+      "lineHeight": {
+        "$type": "dimension",
+        "$value": {
+          "value": 24,
+          "unit": "px"
+        }
+      },
+      "tracking": {
+        "$type": "dimension",
+        "$value": {
+          "value": 0.15,
+          "unit": "px"
+        }
+      },
+      "weight": {
+        "$type": "fontWeight",
+        "$value": 500
+      }
+    },
+    "titleSmall": {
+      "$extensions": {
+        "com.jassycliq.orbit": {
+          "kotlinType": "OrbitTypeStyleTokens"
+        }
+      },
+      "size": {
+        "$type": "dimension",
+        "$value": {
+          "value": 14,
+          "unit": "px"
+        }
+      },
+      "lineHeight": {
+        "$type": "dimension",
+        "$value": {
+          "value": 20,
+          "unit": "px"
+        }
+      },
+      "tracking": {
+        "$type": "dimension",
+        "$value": {
+          "value": 0.1,
+          "unit": "px"
+        }
+      },
+      "weight": {
+        "$type": "fontWeight",
+        "$value": 500
+      }
+    },
+    "bodyLarge": {
+      "$extensions": {
+        "com.jassycliq.orbit": {
+          "kotlinType": "OrbitTypeStyleTokens"
+        }
+      },
+      "size": {
+        "$type": "dimension",
+        "$value": {
+          "value": 16,
+          "unit": "px"
+        }
+      },
+      "lineHeight": {
+        "$type": "dimension",
+        "$value": {
+          "value": 24,
+          "unit": "px"
+        }
+      },
+      "tracking": {
+        "$type": "dimension",
+        "$value": {
+          "value": 0.5,
+          "unit": "px"
+        }
+      },
+      "weight": {
+        "$type": "fontWeight",
+        "$value": 400
+      }
+    },
+    "bodyMedium": {
+      "$extensions": {
+        "com.jassycliq.orbit": {
+          "kotlinType": "OrbitTypeStyleTokens"
+        }
+      },
+      "size": {
+        "$type": "dimension",
+        "$value": {
+          "value": 14,
+          "unit": "px"
+        }
+      },
+      "lineHeight": {
+        "$type": "dimension",
+        "$value": {
+          "value": 20,
+          "unit": "px"
+        }
+      },
+      "tracking": {
+        "$type": "dimension",
+        "$value": {
+          "value": 0.25,
+          "unit": "px"
+        }
+      },
+      "weight": {
+        "$type": "fontWeight",
+        "$value": 400
+      }
+    },
+    "bodySmall": {
+      "$extensions": {
+        "com.jassycliq.orbit": {
+          "kotlinType": "OrbitTypeStyleTokens"
+        }
+      },
+      "size": {
+        "$type": "dimension",
+        "$value": {
+          "value": 12,
+          "unit": "px"
+        }
+      },
+      "lineHeight": {
+        "$type": "dimension",
+        "$value": {
+          "value": 16,
+          "unit": "px"
+        }
+      },
+      "tracking": {
+        "$type": "dimension",
+        "$value": {
+          "value": 0.4,
+          "unit": "px"
+        }
+      },
+      "weight": {
+        "$type": "fontWeight",
+        "$value": 400
+      }
+    },
+    "labelLarge": {
+      "$extensions": {
+        "com.jassycliq.orbit": {
+          "kotlinType": "OrbitTypeStyleTokens"
+        }
+      },
+      "size": {
+        "$type": "dimension",
+        "$value": {
+          "value": 14,
+          "unit": "px"
+        }
+      },
+      "lineHeight": {
+        "$type": "dimension",
+        "$value": {
+          "value": 20,
+          "unit": "px"
+        }
+      },
+      "tracking": {
+        "$type": "dimension",
+        "$value": {
+          "value": 0.1,
+          "unit": "px"
+        }
+      },
+      "weight": {
+        "$type": "fontWeight",
+        "$value": 500
+      }
+    },
+    "labelMedium": {
+      "$extensions": {
+        "com.jassycliq.orbit": {
+          "kotlinType": "OrbitTypeStyleTokens"
+        }
+      },
+      "size": {
+        "$type": "dimension",
+        "$value": {
+          "value": 12,
+          "unit": "px"
+        }
+      },
+      "lineHeight": {
+        "$type": "dimension",
+        "$value": {
+          "value": 16,
+          "unit": "px"
+        }
+      },
+      "tracking": {
+        "$type": "dimension",
+        "$value": {
+          "value": 0.5,
+          "unit": "px"
+        }
+      },
+      "weight": {
+        "$type": "fontWeight",
+        "$value": 500
+      }
+    },
+    "labelSmall": {
+      "$extensions": {
+        "com.jassycliq.orbit": {
+          "kotlinType": "OrbitTypeStyleTokens"
+        }
+      },
+      "size": {
+        "$type": "dimension",
+        "$value": {
+          "value": 11,
+          "unit": "px"
+        }
+      },
+      "lineHeight": {
+        "$type": "dimension",
+        "$value": {
+          "value": 16,
+          "unit": "px"
+        }
+      },
+      "tracking": {
+        "$type": "dimension",
+        "$value": {
+          "value": 0.5,
+          "unit": "px"
+        }
+      },
+      "weight": {
+        "$type": "fontWeight",
+        "$value": 500
+      }
+    }
+  }
+}

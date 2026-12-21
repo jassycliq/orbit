@@ -20,9 +20,10 @@ consent page runs in an in-app WebView that intercepts it). Without a key, Orbit
 
 | Module | What it holds |
 | --- | --- |
-| `build-logic` | Convention plugins: `orbit.kmp.library`, `orbit.compose`, `orbit.metro`, `orbit.feature`, `orbit.screen` |
+| `build-logic` | Convention plugins: `orbit.kmp.library`, `orbit.compose`, `orbit.metro`, `orbit.feature`, `orbit.screen`, `orbit.design-tokens` (token lint + codegen) |
 | `:core:model` | Pure domain types + logic (posts, comment tree flattening, formatting). Unit tested. |
-| `:core:designsystem` | M3 Expressive theme, swipe actions, vote controls, peek-able media, window-size local |
+| `design/` | `DESIGN.md` (design spec), `orbit.tokens.json` (W3C DTCG tokens, the source of truth), `AUDIT.md` |
+| `:core:designsystem` | M3 Expressive theme generated from the design tokens, swipe actions, vote controls, state views, peek-able media, window-size local |
 | `:core:navigation` | `@CommonParcelize`, predictive-back bridge |
 | `:core:media` | Inline video/GIF player (Media3 ExoPlayer on Android, poster fallback on desktop) and playback memory |
 | `:data:platform` | DataStore + Ktor engine per platform, `SecretCipher` (tokens and API keys are AES-GCM encrypted at rest; Android Keystore key on Android) |

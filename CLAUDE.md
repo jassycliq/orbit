@@ -12,6 +12,11 @@ and fast tests. Read README.md for the module map.
 - `:core:model` stays pure (no Compose/DI) and gets unit tests for logic.
 - Material 3 Expressive everywhere (`MaterialExpressiveTheme`, flexible app bars, LoadingIndicator, button
   groups). Expressive/experimental opt-ins are set project-wide in `orbit.compose`.
+- Design system: `design/DESIGN.md` is the spec and `design/orbit.tokens.json` (W3C DTCG) the source of
+  truth; the build lints it (references, orphans, WCAG contrast) and generates `OrbitTokens`. Change a value
+  in the JSON, then run `./gradlew :core:designsystem:updateDesignMd`. In UI code use
+  `MaterialTheme.colorScheme`, `OrbitColors` (votes, swipe actions, rails) and `Dimens`; no color literals,
+  48dp minimum touch targets, and loading/empty/error states (`LoadingState`, `EmptyState`, `ErrorState`).
 - Adaptive: read `LocalWindowAdaptiveInfo` (provided in `OrbitApp`) and feed `calculatePaneScaffoldDirective`.
 - Behavior target: Apollo's UX, catalogued in the project's apollo-behaviors checklist (gestures, media viewer,
   comments). Don't copy Apollo's assets or visual design.
