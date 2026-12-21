@@ -80,3 +80,10 @@ include(":feature:settings:screen")
 include(":feature:link")
 include(":feature:link:screen")
 include(":feature:app")
+
+// One dependency rule set for every module, including ones that skip the convention plugins (ModuleGraph in
+// build-logic): only :shared may collect feature and data implementations. Applied through the settings
+// lifecycle rather than the root project's subprojects {}, which Isolated Projects forbids.
+gradle.lifecycle.beforeProject {
+    if (path != ":") pluginManager.apply("orbit.module-graph")
+}
