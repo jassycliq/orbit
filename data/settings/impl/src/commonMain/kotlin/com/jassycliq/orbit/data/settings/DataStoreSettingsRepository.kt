@@ -7,6 +7,9 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.jassycliq.orbit.core.model.ApiCredentials
+import com.jassycliq.orbit.core.model.JumpHorizontal
+import com.jassycliq.orbit.core.model.JumpMode
+import com.jassycliq.orbit.core.model.JumpVertical
 import com.jassycliq.orbit.data.platform.SecretCipher
 import com.jassycliq.orbit.data.platform.encryptLegacySecrets
 import com.jassycliq.orbit.data.platform.open
@@ -55,6 +58,39 @@ internal class DataStoreSettingsRepository(
         )
     }.distinctUntilChanged()
 
+    override val comments: Flow<CommentSettings> = dataStore.data.map { it.commentSettings() }.distinctUntilChanged()
+
+    override suspend fun updateComments(transform: (CommentSettings) -> CommentSettings) {
+        dataStore.edit { prefs ->
+            val next = transform(prefs.commentSettings())
+            prefs[SHOW_JUMP] = next.showJumpButton
+            prefs[JUMP_MODE] = next.jumpMode.name
+            prefs[JUMP_H] = next.jumpHorizontal.name
+            prefs[JUMP_V] = next.jumpVertical.name
+            prefs[HIGHLIGHT_NEW] = next.highlightNewComments
+            prefs[COLLAPSE_AUTOMOD] = next.collapseAutoModerator
+            prefs[COLLAPSE_STICKIED] = next.collapseStickied
+            prefs[AUTO_COLLAPSE_CHILDREN] = next.autoCollapseChildren
+        }
+    }
+
+    private fun Preferences.commentSettings(): CommentSettings {
+        val d = CommentSettings()
+        return CommentSettings(
+            showJumpButton = this[SHOW_JUMP] ?: d.showJumpButton,
+            jumpMode = enumOrNull<JumpMode>(this[JUMP_MODE]) ?: d.jumpMode,
+            jumpHorizontal = enumOrNull<JumpHorizontal>(this[JUMP_H]) ?: d.jumpHorizontal,
+            jumpVertical = enumOrNull<JumpVertical>(this[JUMP_V]) ?: d.jumpVertical,
+            highlightNewComments = this[HIGHLIGHT_NEW] ?: d.highlightNewComments,
+            collapseAutoModerator = this[COLLAPSE_AUTOMOD] ?: d.collapseAutoModerator,
+            collapseStickied = this[COLLAPSE_STICKIED] ?: d.collapseStickied,
+            autoCollapseChildren = this[AUTO_COLLAPSE_CHILDREN] ?: d.autoCollapseChildren,
+        )
+    }
+
+    private inline fun <reified E : Enum<E>> enumOrNull(name: String?): E? =
+        name?.let { n -> enumValues<E>().firstOrNull { it.name == n } }
+
     override suspend fun updateCredentials(credentials: ApiCredentials) {
         dataStore.edit { prefs ->
             prefs.putSecret(REDDIT_CLIENT_ID, credentials.redditClientId.trim())
@@ -93,6 +129,14 @@ internal class DataStoreSettingsRepository(
         val POST_LAYOUT = stringPreferencesKey("post_layout")
         val BLUR_NSFW = booleanPreferencesKey("blur_nsfw")
         val BLUR_SPOILERS = booleanPreferencesKey("blur_spoilers")
+        val SHOW_JUMP = booleanPreferencesKey("comments_show_jump")
+        val JUMP_MODE = stringPreferencesKey("comments_jump_mode")
+        val JUMP_H = stringPreferencesKey("comments_jump_horizontal")
+        val JUMP_V = stringPreferencesKey("comments_jump_vertical")
+        val HIGHLIGHT_NEW = booleanPreferencesKey("comments_highlight_new")
+        val COLLAPSE_AUTOMOD = booleanPreferencesKey("comments_collapse_automod")
+        val COLLAPSE_STICKIED = booleanPreferencesKey("comments_collapse_stickied")
+        val AUTO_COLLAPSE_CHILDREN = booleanPreferencesKey("comments_auto_collapse_children")
 
         /** Stored encrypted via [SecretCipher]. */
         val SECRET_KEYS = listOf(REDDIT_CLIENT_ID, IMGUR_CLIENT_ID)

@@ -49,6 +49,11 @@ class RedditJsonTest {
     }
 
     @Test
+    fun readsFirstCommentParentForContextView() {
+        assertEquals("t1_up", RedditJson.firstCommentParentId(json.parseToJsonElement(COMMENTS)))
+    }
+
+    @Test
     fun rebuildsMoreChildrenTree() {
         val nodes = RedditJson.moreChildren(json.parseToJsonElement(MORE_CHILDREN), baseDepth = 0, opAuthor = "")
         assertEquals(listOf("x1"), nodes.map { it.id })
@@ -131,7 +136,7 @@ class RedditJsonTest {
         [{"kind":"Listing","data":{"after":null,"children":[{"kind":"t3","data":{"id":"p1","title":"T","author":"op",
           "subreddit":"s","score":1,"num_comments":3,"created_utc":1,"permalink":"/p","url":"https://x","is_self":true,"selftext":"hi"}}]}},
          {"kind":"Listing","data":{"children":[
-           {"kind":"t1","data":{"id":"c1","author":"op","body":"top","score":3,"created_utc":1,"depth":0,
+           {"kind":"t1","data":{"id":"c1","parent_id":"t1_up","author":"op","body":"top","score":3,"created_utc":1,"depth":0,
              "replies":{"kind":"Listing","data":{"children":[
                {"kind":"t1","data":{"id":"c2","author":"r","body":"reply","score":1,"created_utc":2,"depth":1,"replies":""}}]}}}},
            {"kind":"more","data":{"id":"m1","parent_id":"t3_p1","count":2,"depth":0,"children":["x1","x2"]}}

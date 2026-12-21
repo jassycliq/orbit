@@ -3,6 +3,7 @@ package com.jassycliq.orbit.feature.post
 import com.jassycliq.orbit.core.model.CommentRow
 import com.jassycliq.orbit.core.model.CommentSort
 import com.jassycliq.orbit.core.model.Post
+import com.jassycliq.orbit.data.settings.CommentSettings
 import com.slack.circuit.runtime.CircuitUiState
 
 data class PostState(
@@ -18,6 +19,18 @@ data class PostState(
     val username: String?,
     /** A non-Reddit link the UI should hand to the browser. */
     val externalUrl: String?,
+    /** Showing one comment's isolated thread (permalink or inbox reply) rather than every comment. */
+    val isContextView: Boolean,
+    /** The context view starts below the top level, so "Load parent comments" has more to show. */
+    val hasMoreParents: Boolean,
+    val isLoadingParents: Boolean,
+    /** Row of the linked comment in the context view, to land on it. */
+    val focusedIndex: Int?,
+    /** Every top-level thread with replies is collapsed ("Expand Child Comments" in the menu). */
+    val allCollapsed: Boolean,
+    /** Comments posted since your last visit (not counting yours). */
+    val newCount: Int,
+    val commentSettings: CommentSettings,
     val eventSink: (PostEvent) -> Unit,
 ) : CircuitUiState {
     fun isMine(author: String): Boolean = username != null && author.equals(username, ignoreCase = true)
