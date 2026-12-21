@@ -1,5 +1,6 @@
 package com.jassycliq.orbit.feature.feed
 
+import com.jassycliq.orbit.core.keyboard.keyboardPane
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -21,6 +22,8 @@ import com.jassycliq.orbit.core.designsystem.components.LocalWindowAdaptiveInfo
 import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
 import com.jassycliq.orbit.core.designsystem.resources.pick_a_post
 import com.jassycliq.orbit.core.designsystem.theme.Dimens
+import com.jassycliq.orbit.core.keyboard.ListCommands
+import com.jassycliq.orbit.core.keyboard.NestedKeyCommands
 import com.jassycliq.orbit.feature.feed.screen.FeedScreen
 import com.slack.circuit.codegen.annotations.CircuitInject
 import com.slack.circuit.foundation.CircuitContent
@@ -56,17 +59,21 @@ fun FeedUi(state: FeedState, modifier: Modifier = Modifier) {
             directive = directive,
             scaffoldState = paneNavigator.scaffoldState,
             listPane = {
-                AnimatedPane(content = { FeedListPane(state = state, listState = listState, twoPane = twoPane) })
+                AnimatedPane(modifier = Modifier.keyboardPane(), content = { FeedListPane(state = state, listState = listState, twoPane = twoPane) })
             },
             detailPane = {
-                AnimatedPane {
+                AnimatedPane(modifier = Modifier.keyboardPane()) {
                     // Each newly picked post crossfades in, and its media flies in from its row (M35-M37).
                     DetailPaneContent(state.selectedPost, contentKey = { it?.postId }) { selected ->
                         if (selected != null) {
-                            CircuitContent(
-                                screen = selected,
-                                onNavEvent = { state.eventSink(FeedEvent.PaneNavigation(it)) },
-                            )
+                            // The post's keys (paging, Find in Comments) go to the pane; ↓/↑ and Return stay with
+                            // the list beside it, as on Apollo's iPad split view.
+                            NestedKeyCommands(leaveToParents = ListCommands) {
+                                CircuitContent(
+                                    screen = selected,
+                                    onNavEvent = { state.eventSink(FeedEvent.PaneNavigation(it)) },
+                                )
+                            }
                         } else {
                             Box(
                                 Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainerLow),

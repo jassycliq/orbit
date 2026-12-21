@@ -3,7 +3,16 @@ package com.jassycliq.orbit.feature.app
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import com.jassycliq.orbit.core.keyboard.KeyCommand
+import com.jassycliq.orbit.core.keyboard.KeyCommandDispatcher
+import com.jassycliq.orbit.core.keyboard.KeyCommandHandler
+import com.jassycliq.orbit.core.keyboard.KeyboardShortcutsHost
+import com.jassycliq.orbit.core.keyboard.NestedKeyCommands
+import com.jassycliq.orbit.core.keyboard.rememberKeyboardBack
 import androidx.compose.ui.Modifier
 import androidx.compose.runtime.CompositionLocalProvider
 import com.jassycliq.orbit.core.designsystem.components.LocalSharedElementSources
@@ -20,6 +29,7 @@ import com.slack.circuit.foundation.navstack.rememberSaveableNavStack
 import com.slack.circuit.foundation.rememberCircuitNavigator
 import com.slack.circuit.runtime.Navigator
 import com.slack.circuit.runtime.navigation.NavStack
+import com.slack.circuit.runtime.navigation.isAtRoot
 import com.slack.circuit.sharedelements.SharedElementTransitionLayout
 import com.slack.circuit.runtime.screen.Screen
 import com.slack.circuitx.gesturenavigation.GestureNavigationDecorationFactory
@@ -58,15 +68,33 @@ class OrbitNavHost(private val circuit: Circuit) {
             val circuitNavigator = rememberCircuitNavigator(navStack = navStack, onRootPop = { onRootPop() }, enableBackHandler = false)
             val tabRouter = remember { TabRouter() }
             val sharedSources = remember { SharedElementSources() }
+            val keyCommands = remember { KeyCommandDispatcher() }
+            var showShortcuts by remember { mutableStateOf(false) }
             val navigator = remember(circuitNavigator, tabRouter) { TabAwareNavigator(circuitNavigator, navStack, tabRouter) }
             ProvideNavigationBackDispatcher {
                 CompositionLocalProvider(LocalTabRouter provides tabRouter, LocalSharedElementSources provides sharedSources) {
                     // One shared transition layout for the whole app: screen pushes (Navigation scope, from
                     // the animated decorator) and list-detail panes (DetailPaneScope) match keys inside it.
-                    SharedElementTransitionLayout(
-                        modifier.fillMaxSize(),
-                        content = { NavigableCircuitContent(navigator = navigator, navStack = navStack, modifier = Modifier.fillMaxSize()) },
-                    )
+                    // Hardware keyboard: screens take the shortcuts they handle, deepest first; what none of them
+                    // takes ends here (back through the system back dispatcher, the shortcuts sheet).
+                    KeyboardShortcutsHost(keyCommands, modifier.fillMaxSize()) {
+                        val keyboardBack = rememberKeyboardBack()
+                        KeyCommandHandler { command ->
+                            when (command) {
+                                // Nothing takes back (desktop's app stack has no back handler): pop it directly.
+                                KeyCommand.Back -> keyboardBack() || (!navStack.isAtRoot && navigator.pop() != null)
+                                KeyCommand.ShowShortcuts -> true.also { showShortcuts = true }
+                                else -> false
+                            }
+                        }
+                        NestedKeyCommands {
+                            SharedElementTransitionLayout(
+                                Modifier.fillMaxSize(),
+                                content = { NavigableCircuitContent(navigator = navigator, navStack = navStack, modifier = Modifier.fillMaxSize()) },
+                            )
+                        }
+                    }
+                    if (showShortcuts) ShortcutsSheet(onDismiss = { showShortcuts = false })
                 }
             }
         }

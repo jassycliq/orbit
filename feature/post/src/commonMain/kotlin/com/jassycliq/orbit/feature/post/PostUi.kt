@@ -7,6 +7,10 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.unit.dp
 import com.jassycliq.orbit.core.model.CommentSort
+import com.jassycliq.orbit.core.model.Media
+import com.jassycliq.orbit.core.keyboard.KeyCommand
+import com.jassycliq.orbit.core.designsystem.components.keyboardCursor
+import com.jassycliq.orbit.core.designsystem.components.rememberKeyboardList
 import com.jassycliq.orbit.core.navigation.OrbitBackHandler
 import com.jassycliq.orbit.core.designsystem.components.ScrollToTopEffect
 import com.jassycliq.orbit.core.designsystem.components.ReportDialog
@@ -23,7 +27,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarDuration
@@ -142,6 +146,33 @@ fun PostUi(state: PostState, modifier: Modifier = Modifier) {
         landedFor = topId
     }
 
+    // Hardware keyboard: ↓/↑ walk the comments, Return collapses or expands one (or loads a "more" row), M opens
+    // the post's media, Ctrl+F / slash opens Find in Comments.
+    val keyboard = rememberKeyboardList(
+        listState = listState,
+        rows = headerItems until headerItems + state.rows.size,
+        onOpen = { row ->
+            when (val node = state.rows.getOrNull(row - headerItems)?.node) {
+                is CommentNode.Comment -> state.eventSink(PostEvent.ToggleCollapse(node.id))
+                is CommentNode.More -> state.eventSink(PostEvent.LoadMore(node))
+                null -> Unit
+            }
+        },
+        onCommand = { command ->
+            when (command) {
+                KeyCommand.OpenMedia -> when (val media = state.post?.media) {
+                    null, Media.None -> false
+                    is Media.Link -> true.also { state.eventSink(PostEvent.OpenLink(media.url)) }
+                    else -> true.also { state.eventSink(PostEvent.OpenMedia()) }
+                }
+                KeyCommand.FindInComments -> state.post != null && true.also { state.eventSink(PostEvent.OpenFind) }
+                KeyCommand.Refresh -> true.also { state.eventSink(PostEvent.Refresh) }
+                KeyCommand.Back -> state.find != null && true.also { state.eventSink(PostEvent.CloseFind) }
+                else -> false
+            }
+        },
+    )
+
     // Back closes Find in Comments before it leaves the post.
     OrbitBackHandler(enabled = state.find != null) { state.eventSink(PostEvent.CloseFind) }
     // Find in Comments: bring the selected match into view.
@@ -227,7 +258,7 @@ fun PostUi(state: PostState, modifier: Modifier = Modifier) {
                                     LoadParentsRow(loading = state.isLoadingParents) { state.eventSink(PostEvent.LoadParents) }
                                 }
                             }
-                            items(state.rows, key = { it.node.id }) { row ->
+                            itemsIndexed(state.rows, key = { _, row -> row.node.id }) { rowIndex, row ->
                                 when (val node = row.node) {
                                     is CommentNode.Comment -> CommentItem(
                                         row = row,
@@ -235,7 +266,7 @@ fun PostUi(state: PostState, modifier: Modifier = Modifier) {
                                         capabilities = state.capabilities,
                                         onEvent = state.eventSink,
                                         onLongPress = { actionsFor = row },
-                                        modifier = animateListItem(insertOrder[node.id]),
+                                        modifier = animateListItem(insertOrder[node.id]).keyboardCursor(keyboard.isAt(headerItems + rowIndex)),
                                         tapTarget = state.commentSettings.collapseTapTarget,
                                         findMark = when {
                                             node.id == state.find?.currentId -> FindMark.Current
@@ -243,7 +274,11 @@ fun PostUi(state: PostState, modifier: Modifier = Modifier) {
                                             else -> FindMark.None
                                         },
                                     )
-                                    is CommentNode.More -> MoreItem(node, loading = node.id in state.loadingMoreIds, animateListItem(insertOrder[node.id])) {
+                                    is CommentNode.More -> MoreItem(
+                                        node,
+                                        loading = node.id in state.loadingMoreIds,
+                                        animateListItem(insertOrder[node.id]).keyboardCursor(keyboard.isAt(headerItems + rowIndex)),
+                                    ) {
                                         state.eventSink(PostEvent.LoadMore(node))
                                     }
                                 }

@@ -33,6 +33,7 @@ source, and each instance, keeps its own accounts.
 | `design/` | `DESIGN.md` (design spec), `orbit.tokens.json` (W3C DTCG tokens, the source of truth), `AUDIT.md` |
 | `:core:designsystem` | M3 Expressive theme generated from the design tokens, swipe actions, vote controls, state views, peek-able media, window-size local |
 | `:core:navigation` | `@CommonParcelize`, predictive-back bridge, `DeepLinkResolver` |
+| `:core:keyboard` | Hardware-keyboard shortcuts: `KeyCommand`s and their keys, the `KeyCommandDispatcher` that hands them to the screen on show (deepest first), the root `KeyboardShortcutsHost` and keyboard back |
 | `:core:coroutines` | Coroutine plumbing from DI: `OrbitDispatchers`, the `@AppCoroutineScope` app scope, `PresenterScopes` (presenter scopes whose failures go to the screen's `onError` instead of crashing) and the shared `CoroutineErrors` handler |
 | `:core:media` | Inline video/GIF player (Media3 ExoPlayer on Android, poster fallback on desktop) and playback memory |
 | `:data:platform` | DataStore + Ktor engine per platform, app-wide singletons contributed to `AppScope` (`InfraBindings`), `SecretCipher` (tokens and API keys are AES-GCM encrypted at rest; Android Keystore key on Android) |

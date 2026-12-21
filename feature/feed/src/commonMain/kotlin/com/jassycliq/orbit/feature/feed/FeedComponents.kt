@@ -1,5 +1,8 @@
 package com.jassycliq.orbit.feature.feed
 
+import com.jassycliq.orbit.core.designsystem.components.keyboardCursor
+import com.jassycliq.orbit.core.designsystem.components.rememberKeyboardList
+import com.jassycliq.orbit.core.keyboard.KeyCommand
 import com.jassycliq.orbit.core.designsystem.components.swipeActionOf
 import com.jassycliq.orbit.core.model.SwipeCommand
 import com.jassycliq.orbit.core.model.SwipeList
@@ -315,6 +318,31 @@ fun FeedListPane(state: FeedState, listState: LazyListState, twoPane: Boolean, m
     LaunchedEffect(activeVideoId) { if (activeVideoId != unmutedVideoId) unmutedVideoId = null }
     val onToggleMute = remember { { id: String -> unmutedVideoId = if (unmutedVideoId == id) null else id } }
     val playback = FeedPlayback(activeVideoId, unmutedVideoId, state.appearance.showMediaProgress, onToggleMute)
+    // Hardware keyboard: ↓/↑ walk the posts, Return opens one (in the detail pane on wide windows), M its media.
+    val postRows = if (state.community != null) 1 else 0
+    val keyboard = rememberKeyboardList(
+        listState = listState,
+        rows = postRows until postRows + state.posts.size,
+        onOpen = { row -> state.posts.getOrNull(row - postRows)?.let { state.eventSink(FeedEvent.OpenPost(it, inline = twoPane)) } },
+        onOpenMedia = { row ->
+            val post = state.posts.getOrNull(row - postRows)
+            val opens = post != null && post.media !is Media.Link && post.media != Media.None
+            if (opens) state.eventSink(FeedEvent.OpenMedia(post))
+            opens
+        },
+        onCommand = { command ->
+            when (command) {
+                KeyCommand.Refresh -> true.also { state.eventSink(FeedEvent.Refresh) }
+                // Back closes what's open on this screen before it leaves: the search, then the detail pane.
+                KeyCommand.Back -> when {
+                    state.search != null -> true.also { state.eventSink(FeedEvent.CloseSearch) }
+                    twoPane && state.selectedPost != null -> true.also { state.eventSink(FeedEvent.ClosePostPane) }
+                    else -> false
+                }
+                else -> false
+            }
+        },
+    )
 
     OrbitScaffold(
         modifier = modifier.fillMaxSize().nestedScroll(barsConnection),
@@ -455,9 +483,9 @@ fun FeedListPane(state: FeedState, listState: LazyListState, twoPane: Boolean, m
                                     )
                                 }
                             }
-                            itemsIndexed(state.posts, key = { _, post -> post.id }) { _, post ->
+                            itemsIndexed(state.posts, key = { _, post -> post.id }) { index, post ->
                                 // Hiding, filtering or swiping a post away slides the rows below up into its place.
-                                Column(animateListItem()) {
+                                Column(animateListItem().keyboardCursor(keyboard.isAt(postRows + index))) {
                                     PostRow(
                                         post = post,
                                         appearance = state.appearance,

@@ -13,8 +13,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import com.jassycliq.orbit.core.designsystem.components.keyboardCursor
+import com.jassycliq.orbit.core.designsystem.components.rememberKeyboardList
+import com.jassycliq.orbit.core.keyboard.KeyCommand
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
@@ -169,6 +172,33 @@ import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun ProfileListPane(state: ProfileState, listState: LazyListState, twoPane: Boolean, modifier: Modifier = Modifier) {
+    // Hardware keyboard: ↓/↑ walk the posts and comments (or friends), Return opens one, M opens a post's media.
+    // Rows start after the header, the section tabs and (on Saved) the category filter.
+    val firstRow = 2 + if (state.section == ProfileSection.Saved && state.categories.isNotEmpty()) 1 else 0
+    val showsFriends = state.section == ProfileSection.Friends && state.friends.isNotEmpty()
+    val rowCount = if (showsFriends) state.friends.size else state.items.size
+    val keyboard = rememberKeyboardList(
+        listState = listState,
+        rows = if (state.isLoading) IntRange.EMPTY else firstRow until firstRow + rowCount,
+        onOpen = { row ->
+            if (showsFriends) {
+                state.friends.getOrNull(row - firstRow)?.let { state.eventSink(ProfileEvent.OpenUser(it.name)) }
+            } else {
+                when (val item = state.items.getOrNull(row - firstRow)) {
+                    is ProfileItem.PostItem -> state.eventSink(ProfileEvent.OpenPost(item.post, inline = twoPane))
+                    is ProfileItem.CommentItem -> state.eventSink(ProfileEvent.OpenComment(item.comment, inline = twoPane))
+                    null -> Unit
+                }
+            }
+        },
+        onOpenMedia = { row ->
+            val post = (state.items.getOrNull(row - firstRow) as? ProfileItem.PostItem)?.post
+            val opens = !showsFriends && post != null && post.media !is Media.Link && post.media != Media.None
+            if (opens) state.eventSink(ProfileEvent.OpenMedia(post))
+            opens
+        },
+        onCommand = { command -> command == KeyCommand.Refresh && true.also { state.eventSink(ProfileEvent.Refresh) } },
+    )
     val scrollBehavior = rememberOrbitTopBarScroll()
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(state.message) {
@@ -253,20 +283,20 @@ fun ProfileListPane(state: ProfileState, listState: LazyListState, twoPane: Bool
                         content = { ErrorState(state.error, onRetry = { state.eventSink(ProfileEvent.Refresh) }) },
                     )
                     state.section == ProfileSection.Friends && state.friends.isNotEmpty() ->
-                        items(state.friends, key = { "friend_${it.name}" }) { friend ->
-                            Column(animateListItem()) {
+                        itemsIndexed(state.friends, key = { _, friend -> "friend_${friend.name}" }) { index, friend ->
+                            Column(animateListItem().keyboardCursor(keyboard.isAt(firstRow + index))) {
                                 FriendRow(friend, state.eventSink)
                                 OrbitDivider(style = OrbitDividerStyle.ListRow)
                             }
                         }
                     state.items.isEmpty() -> item(key = "empty", content = { EmptyState(title = emptyLabel(state)) })
-                    else -> items(state.items, key = { it.ref.key }) { item ->
+                    else -> itemsIndexed(state.items, key = { _, item -> item.ref.key }) { index, item ->
                         val selected = twoPane && when (item) {
                             is ProfileItem.PostItem -> state.selectedPost?.postId == item.post.id
                             is ProfileItem.CommentItem -> state.selectedPost?.postId == item.comment.postId
                         }
                         // Unsaving, hiding or deleting slides the rows below up instead of jumping.
-                        Column(animateListItem()) {
+                        Column(animateListItem().keyboardCursor(keyboard.isAt(firstRow + index))) {
                             when (item) {
                                 is ProfileItem.PostItem ->
                                     ProfilePostRow(item, state.appearance, selected, twoPane, state.categoryOf[item.ref.key], state.capabilities, state.eventSink)
