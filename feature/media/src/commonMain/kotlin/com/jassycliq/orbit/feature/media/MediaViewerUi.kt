@@ -44,6 +44,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import com.jassycliq.orbit.core.designsystem.components.InputBlocker
 import com.jassycliq.orbit.core.designsystem.components.OrbitSnackbarHost
 import com.jassycliq.orbit.core.designsystem.components.isScreenTransitionRunning
 import com.jassycliq.orbit.core.designsystem.components.rememberShareText
@@ -118,7 +119,16 @@ fun MediaViewerUi(state: MediaViewerState, modifier: Modifier = Modifier) {
     // Hardware keyboard: ←/→ (and ↓/↑) page through an album; back on the first page closes, as does Escape.
     // Return opens the comments.
     val pageSpec = OrbitMotion.defaultSpatial<Float>()
-    KeyCommandHandler { command ->
+    // Once a dismiss starts the viewer takes no more input, or a quick swipe up right after a dismiss opens the
+    // comments. The nav decorations guard every screen once it pops (LeavingScreenGuard); this covers the
+    // stretch before that, while the media flies off on its own, and a double send of Dismiss.
+    var dismissing by remember { mutableStateOf(false) }
+    fun dismiss() {
+        if (dismissing) return
+        dismissing = true
+        state.eventSink(MediaViewerEvent.Dismiss)
+    }
+    KeyCommandHandler(enabled = !dismissing) { command ->
         val target = when (command) {
             KeyCommand.Forward, KeyCommand.NextItem -> pager.currentPage + 1
             KeyCommand.Back, KeyCommand.PreviousItem -> pager.currentPage - 1
@@ -142,7 +152,7 @@ fun MediaViewerUi(state: MediaViewerState, modifier: Modifier = Modifier) {
     fun dismissWithFling(velocity: Float) {
         // From a thumbnail, the media flies back into it from wherever the drag left it.
         if (sharedKey != null) {
-            state.eventSink(MediaViewerEvent.Dismiss)
+            dismiss()
             return
         }
         val direction = when {
@@ -151,6 +161,7 @@ fun MediaViewerUi(state: MediaViewerState, modifier: Modifier = Modifier) {
             else -> 1f
         }
         exitFrom = dismissOffset.value
+        dismissing = true
         scope.launch {
             // Bounded at the screen edge, so the spring ends the moment the media has left the screen.
             dismissOffset.updateBounds(-heightPx, heightPx)
@@ -173,9 +184,10 @@ fun MediaViewerUi(state: MediaViewerState, modifier: Modifier = Modifier) {
             .drawBehind { drawRect(Color.Black, alpha = (1f - progress * 0.85f) * (1f - exitFade)) }
             .draggable(
                 orientation = Orientation.Vertical,
-                enabled = !zoomed && exitFrom == null,
+                enabled = !zoomed && !dismissing,
                 state = rememberDraggableState { delta -> scope.launch { dismissOffset.snapTo(dismissOffset.value + delta) } },
                 onDragStopped = { velocity ->
+                    if (dismissing) return@draggable
                     val flicked = abs(dismissOffset.value) > heightPx * DISMISS_FRACTION || abs(velocity) > DISMISS_VELOCITY
                     val upward = velocity < 0f || (velocity == 0f && dismissOffset.value < 0f)
                     if (flicked && upward && state.commentsPostId != null) {
@@ -253,7 +265,7 @@ fun MediaViewerUi(state: MediaViewerState, modifier: Modifier = Modifier) {
                     capabilities = state.capabilities,
                     onLinkedPostEvent = state.eventSink,
                     isSaving = state.isSaving,
-                    onClose = { state.eventSink(MediaViewerEvent.Dismiss) },
+                    onClose = ::dismiss,
                     onComments = { state.eventSink(MediaViewerEvent.OpenComments) },
                     onSave = { state.items.getOrNull(pager.currentPage)?.let { state.eventSink(MediaViewerEvent.Save(listOf(it))) } },
                     onSaveAll = { state.eventSink(MediaViewerEvent.Save(state.items)) },
@@ -261,6 +273,8 @@ fun MediaViewerUi(state: MediaViewerState, modifier: Modifier = Modifier) {
                 )
             }
         }
+        // The pages (zoom, hold for 2×, hold menu, taps) and the chrome can't act on it mid-exit either.
+        if (dismissing) InputBlocker(Modifier.fillMaxSize())
         if (commentsOpen) {
             state.commentsPostId?.let { postId ->
                 CommentsSheet(
