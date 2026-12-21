@@ -49,10 +49,13 @@ class BaselineProfileGenerator {
     }
 
     private fun UiAutomatorTestScope.waitForTab(label: String) {
-        onElement(timeoutMs = LAUNCH_TIMEOUT_MS) { textAsString() == label }
-        waitForStableInActiveWindow()
-        // Release builds offer a newer published APK in a dialog that covers the tabs; "Later" hides it for good.
-        onElementOrNull(timeoutMs = SHORT_TIMEOUT_MS) { textAsString() == "Later" }?.click()
+        // Release builds can open with a dialog offering a newer published APK. It's its own window, so the tabs
+        // under it can't be found until "Later" closes it (which hides it for good).
+        val first = onElement(timeoutMs = LAUNCH_TIMEOUT_MS) { textAsString() == label || textAsString() == LATER }
+        if (first.text == LATER) {
+            first.click()
+            onElement(timeoutMs = SHORT_TIMEOUT_MS) { textAsString() == label }
+        }
         waitForStableInActiveWindow()
     }
 
@@ -97,6 +100,7 @@ class BaselineProfileGenerator {
         const val SEARCH = "Search"
         const val PROFILE = "Profile"
         const val SETTINGS = "Settings"
+        const val LATER = "Later"
         const val LAUNCH_TIMEOUT_MS = 60_000L
         const val NETWORK_TIMEOUT_MS = 20_000L
         const val SHORT_TIMEOUT_MS = 5_000L
