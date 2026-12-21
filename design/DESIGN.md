@@ -468,6 +468,11 @@ The front matter's `components` block lists the token pairings. Shared component
   The selected segment fills with `primary` up to squiggly edges. On a tap the fill stretches to the new
   segment (leading edge on the fast spatial spec, trailing edge on the default one) while the squiggles swell
   and ripple, then settle on the fast spatial spec.
+- **Tabs** (`OrbitTabRow`, profile sections, inbox boxes): a scrolling row with a plain `primary` underline
+  (`{size.tabIndicatorHeight}`, top corners rounded) under the selected label, and a section divider below.
+  On a tap the underline stretches to the new label, both edges on the fast spatial spring with the trailing
+  one a little softer, so they move nearly together. Labels go from `onSurfaceVariant` to `primary` as the
+  underline covers them. No wiggle or squiggle: tabs are switched often.
 - **App bars**: `LargeFlexibleTopAppBar` that collapses on scroll, or a single-row `TopAppBar` that
   slides away when Hide Bars on Scroll is on. A feed's title is also its Jump Bar trigger. Keep to two
   actions; everything else goes in the screen's ••• sheet.

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="update_available_title">Orbit %1$s is available</string>
+    <string name="update_available_message">Download and install it now? Your accounts and settings stay as they are.</string>
+    <string name="update_install">Update</string>
+    <string name="update_later">Later</string>
+    <string name="update_failed_title">Update failed</string>
+    <string name="update_failed_message">Orbit couldn't download or install the update. Check your connection and try again.</string>
+    <string name="update_retry">Try again</string>
+</resources>

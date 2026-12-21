@@ -28,20 +28,34 @@ android {
         applicationId = "com.jassycliq.orbit"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
-        versionCode = 1
-        versionName = "0.1.0"
+        // The release workflow passes a rising build number; the in-app updater compares it with latest.json.
+        versionCode = providers.gradleProperty("orbit.versionCode").orNull?.toInt() ?: 1
+        versionName = providers.gradleProperty("orbit.versionName").orNull ?: "0.1.0-dev"
     }
     packaging {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }
     }
+    // CI signs releases with the key in the ORBIT_KEYSTORE_* secrets (decoded to a file by release.yml), so every
+    // published APK installs over the last one. Without it (local builds) release falls back to the debug key.
+    val releaseKeystore = providers.environmentVariable("ORBIT_KEYSTORE_FILE").orNull
+    val releaseKeyPassword = providers.environmentVariable("ORBIT_KEYSTORE_PASSWORD").orNull
+    signingConfigs {
+        if (releaseKeystore != null && releaseKeyPassword != null) {
+            create("release") {
+                storeFile = file(releaseKeystore)
+                storePassword = releaseKeyPassword
+                keyAlias = "orbit"
+                keyPassword = releaseKeyPassword
+            }
+        }
+    }
     buildTypes {
         getByName("release") {
             isMinifyEnabled = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            // Personal build: sign release with the debug key so it installs without a keystore.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
         }
     }
     compileOptions {
