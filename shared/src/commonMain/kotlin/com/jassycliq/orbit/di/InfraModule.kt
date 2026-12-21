@@ -3,7 +3,9 @@ package com.jassycliq.orbit.di
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import com.jassycliq.orbit.data.platform.PlatformContext
+import com.jassycliq.orbit.data.platform.SecretCipher
 import com.jassycliq.orbit.data.platform.createDataStore
+import com.jassycliq.orbit.data.platform.createSecretCipher
 import com.jassycliq.orbit.data.platform.httpEngine
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.BindingContainer
@@ -33,6 +35,11 @@ internal object InfraModule {
     @Provides
     @SingleIn(AppScope::class)
     fun dataStore(context: PlatformContext): DataStore<Preferences> = createDataStore(context)
+
+    /** Encrypts tokens and API keys before they reach [dataStore]. */
+    @Provides
+    @SingleIn(AppScope::class)
+    fun secretCipher(context: PlatformContext): SecretCipher = createSecretCipher(context)
 
     @Provides
     @SingleIn(AppScope::class)

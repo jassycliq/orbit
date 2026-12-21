@@ -24,7 +24,7 @@ consent page runs in an in-app WebView that intercepts it). Without a key, Orbit
 | `:core:model` | Pure domain types + logic (posts, comment tree flattening, formatting). Unit tested. |
 | `:core:designsystem` | M3 Expressive theme, swipe actions, vote controls, peek-able media, window-size local |
 | `:core:navigation` | `@CommonParcelize`, predictive-back bridge |
-| `:data:platform` | DataStore + Ktor engine per platform |
+| `:data:platform` | DataStore + Ktor engine per platform, `SecretCipher` (tokens and API keys are AES-GCM encrypted at rest; Android Keystore key on Android) |
 | `:data:{settings,auth,reddit}:{api,impl}` | Repositories. Features only see `api`. |
 | `:feature:<name>` + `:feature:<name>:screen` | One feature each; other features navigate via the `:screen` module only |
 | `:shared` | Composition root (Metro `AppGraph`), `OrbitApp`, nav host |
