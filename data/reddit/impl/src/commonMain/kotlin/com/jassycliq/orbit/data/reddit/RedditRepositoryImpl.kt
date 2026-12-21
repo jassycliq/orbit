@@ -268,6 +268,6 @@ internal class RedditRepositoryImpl(
     }
 }
 
-/** Reddit browses keyless without a client id; signing in needs one. */
+/** Reddit blocks keyless reads, so nothing loads (signed in or not) until a client id is entered. */
 internal fun redditSetup(credentials: ApiCredentials): SourceSetup =
-    if (credentials.hasRedditClient) SourceSetup.Ready else SourceSetup.ReadOnly(listOf(SourceRequirement.ClientId))
+    if (credentials.hasRedditClient) SourceSetup.Ready else SourceSetup.NotConfigured(listOf(SourceRequirement.ClientId))
