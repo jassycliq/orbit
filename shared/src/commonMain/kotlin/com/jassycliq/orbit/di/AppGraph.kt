@@ -1,34 +1,24 @@
 package com.jassycliq.orbit.di
 
-import com.jassycliq.orbit.OrbitNavHost
-import com.jassycliq.orbit.core.coroutines.OrbitDispatchers
+import com.jassycliq.orbit.core.navigation.DeepLinkResolver
 import com.jassycliq.orbit.data.auth.OAuthLauncher
 import com.jassycliq.orbit.data.platform.PlatformContext
-import com.jassycliq.orbit.data.settings.SettingsRepository
-import com.slack.circuit.foundation.Circuit
-import com.slack.circuit.runtime.presenter.Presenter
-import com.slack.circuit.runtime.ui.Ui
+import com.jassycliq.orbit.feature.app.OrbitApp
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.DependencyGraph
 import dev.zacsweers.metro.Provides
-import dev.zacsweers.metro.SingleIn
 import dev.zacsweers.metro.createGraphFactory
 
-/** App-lifetime graph. Platform entry points supply the context and the OAuth launcher. */
-@DependencyGraph(AppScope::class, bindingContainers = [InfraModule::class])
+/**
+ * App-lifetime graph, and the only thing in the composition root. Every binding is contributed to
+ * [AppScope] by the module that owns it (`@ContributesBinding`, `@ContributesTo` binding containers,
+ * `@CircuitInject` factories); the `orbit.app-root` plugin puts those modules on this module's classpath.
+ * Platform entry points supply the context and the OAuth launcher, and read [app] and [deepLinks].
+ */
+@DependencyGraph(AppScope::class)
 interface AppGraph {
-    val settings: SettingsRepository
-    val navHost: OrbitNavHost
-    val dispatchers: OrbitDispatchers
-
-    /** One Circuit built from every feature's @CircuitInject presenter/UI factories. */
-    @Provides
-    @SingleIn(AppScope::class)
-    fun provideCircuit(presenterFactories: Set<Presenter.Factory>, uiFactories: Set<Ui.Factory>): Circuit =
-        Circuit.Builder()
-            .addPresenterFactories(presenterFactories)
-            .addUiFactories(uiFactories)
-            .build()
+    val app: OrbitApp
+    val deepLinks: DeepLinkResolver
 
     @DependencyGraph.Factory
     fun interface Factory {
