@@ -1,5 +1,6 @@
 package com.jassycliq.orbit.feature.app
 
+import com.jassycliq.orbit.core.designsystem.components.LocalSwipeLayouts
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
@@ -34,7 +35,9 @@ import com.jassycliq.orbit.core.media.PlaybackMemory
 import com.jassycliq.orbit.core.media.RotationRequests
 import com.jassycliq.orbit.core.media.SmartRotationLock
 import com.jassycliq.orbit.core.media.rememberLinkHandoff
+import com.jassycliq.orbit.data.applock.AppLock
 import com.jassycliq.orbit.data.settings.AppearanceSettings
+import com.jassycliq.orbit.data.settings.LinkOpener
 import com.jassycliq.orbit.data.settings.SettingsRepository
 import com.jassycliq.orbit.data.settings.ThemeMode
 import com.jassycliq.orbit.data.diagnostics.CrashReports
@@ -60,6 +63,7 @@ class OrbitApp(
     private val rotationRequests: RotationRequests,
     private val updater: AppUpdater,
     private val crashes: CrashReports,
+    private val appLock: AppLock,
 ) {
     @Composable
     operator fun invoke(root: Screen = HomeScreen, onRootPop: () -> Unit = {}) {
@@ -86,19 +90,27 @@ class OrbitApp(
                     BoxWithConstraints(Modifier.fillMaxSize()) {
                         val info = WindowAdaptiveInfo(windowSizeClassFor(maxWidth, maxHeight), currentWindowAdaptiveInfoV2().windowPosture)
                         // YouTube links honor "Open videos in YouTube app" wherever a screen opens a link.
-                        val links = rememberLinkHandoff(appearance.openYouTubeInApp, LocalUriHandler.current)
+                        // Other web links honor "Open links in"; an in-app tab is a short trip for the app lock.
+                        val links = rememberLinkHandoff(
+                            openYouTubeInApp = appearance.openYouTubeInApp,
+                            inAppBrowser = appearance.openLinksIn == LinkOpener.InApp,
+                            fallback = LocalUriHandler.current,
+                            onInAppBrowser = appLock::expectShortTrip,
+                        )
                         // Haptic Feedback off: every vote, swipe tick and long-press buzz goes through this local.
                         val haptics = if (appearance.hapticFeedback) LocalHapticFeedback.current else NoHaptics
                         CompositionLocalProvider(
                             LocalHapticFeedback provides haptics,
                             LocalWindowAdaptiveInfo provides info,
                             LocalLongSwipeTrigger provides appearance.longSwipeTrigger,
+                            // Gestures › Posts, Comments, Inbox and Profile: each list's swipe slots.
+                            LocalSwipeLayouts provides appearance.swipes,
                             // Gestures › Disable Left/Right Swipes and Disable Navigation Gestures.
                             LocalSwipeSides provides SwipeSides(leading = !appearance.disableLeftSwipes, trailing = !appearance.disableRightSwipes),
                             LocalNavigationGestures provides !appearance.disableNavigationGestures,
                             LocalUriHandler provides links,
                             LocalOrbitDispatchers provides dispatchers,
-                            content = { navHost(root = root, onRootPop = onRootPop) },
+                            content = { AppLockGate(appLock, content = { navHost(root = root, onRootPop = onRootPop) }) },
                         )
                         // A newer CI build, offered over whatever screen is up (release builds on Android only).
                         UpdatePrompt(updater)

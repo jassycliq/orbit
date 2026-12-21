@@ -97,6 +97,14 @@ class CommentNavigationTest {
     }
 
     @Test
+    fun autoCollapsesBlockedUsersWhenAsked() {
+        val blocked = c("b", 0).copy(authorBlocked = true)
+        val roots = listOf(c("x", 0, replies = listOf(blocked.copy(id = "nested", depth = 1))), blocked)
+        assertEquals(setOf("nested", "b"), CommentTree.autoCollapsedIds(roots, autoModerator = false, stickied = false, blocked = true))
+        assertTrue(CommentTree.autoCollapsedIds(roots, autoModerator = false, stickied = false, blocked = false).isEmpty())
+    }
+
+    @Test
     fun normalizesContextDepths() {
         val roots = listOf(c("p", 3, replies = listOf(c("q", 4))))
         val rows = CommentTree.flatten(CommentTree.normalizeDepth(roots), emptySet())

@@ -18,4 +18,7 @@ sealed interface SettingsEvent : CircuitUiEvent {
 
     /** Check for updates, tapped in the search results. */
     data object CheckForUpdates : SettingsEvent
+
+    /** Blocked users, tapped in the search results. */
+    data object OpenBlockedUsers : SettingsEvent
 }

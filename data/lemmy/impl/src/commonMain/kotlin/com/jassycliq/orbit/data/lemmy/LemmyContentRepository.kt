@@ -1,5 +1,6 @@
 package com.jassycliq.orbit.data.lemmy
 
+import com.jassycliq.orbit.core.model.BlockedUser
 import com.jassycliq.orbit.core.coroutines.runSuspendCatching
 import com.jassycliq.orbit.core.model.CommentNode
 import com.jassycliq.orbit.core.model.CommentSort
@@ -264,6 +265,11 @@ internal class LemmyContentRepository(
 
     override suspend fun setBlocked(username: String, blocked: Boolean) {
         api.write("/user/block", buildJsonObject { put("person_id", personId(username)); put("block", blocked) })
+    }
+
+    override suspend fun blockedUsers(): List<BlockedUser> {
+        if (!api.isSignedIn()) throw NotSignedInException()
+        return api.mapper().blockedUsers(api.get("/site"))
     }
 
     override suspend fun friends(): List<Friend> = throw UnsupportedBySourceException("Friends")

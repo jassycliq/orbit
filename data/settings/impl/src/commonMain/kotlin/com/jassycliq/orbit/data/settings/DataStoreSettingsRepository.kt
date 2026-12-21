@@ -21,6 +21,8 @@ import com.jassycliq.orbit.core.model.CommentSort
 import com.jassycliq.orbit.core.model.CommentSortMemory
 import com.jassycliq.orbit.core.model.CommentsTheme
 import com.jassycliq.orbit.core.model.LongSwipeTrigger
+import com.jassycliq.orbit.core.model.SwipeLayouts
+import com.jassycliq.orbit.core.model.SwipeList
 import com.jassycliq.orbit.core.model.SourceKind
 import com.jassycliq.orbit.data.platform.SecretCipher
 import com.jassycliq.orbit.data.platform.encryptLegacySecrets
@@ -92,6 +94,8 @@ internal class DataStoreSettingsRepository(
             openYouTubeInApp = this[OPEN_YOUTUBE_IN_APP] ?: d.openYouTubeInApp,
             smartRotationLock = this[SMART_ROTATION_LOCK] ?: d.smartRotationLock,
             hapticFeedback = this[HAPTIC_FEEDBACK] ?: d.hapticFeedback,
+            swipes = SwipeLayouts.decode(SwipeList.entries.associateWith { this[swipesKey(it)] }),
+            openLinksIn = enumOrNull<LinkOpener>(this[OPEN_LINKS_IN]) ?: d.openLinksIn,
         )
     }
 
@@ -107,6 +111,7 @@ internal class DataStoreSettingsRepository(
             prefs[HIGHLIGHT_NEW] = next.highlightNewComments
             prefs[COLLAPSE_AUTOMOD] = next.collapseAutoModerator
             prefs[COLLAPSE_STICKIED] = next.collapseStickied
+            prefs[COLLAPSE_BLOCKED] = next.collapseBlockedUsers
             prefs[AUTO_COLLAPSE_CHILDREN] = next.autoCollapseChildren
             prefs[DEFAULT_COMMENT_SORT] = next.defaultSort.name
             prefs[IGNORE_SUGGESTED_SORT] = next.ignoreSuggestedSort
@@ -168,6 +173,7 @@ internal class DataStoreSettingsRepository(
             highlightNewComments = this[HIGHLIGHT_NEW] ?: d.highlightNewComments,
             collapseAutoModerator = this[COLLAPSE_AUTOMOD] ?: d.collapseAutoModerator,
             collapseStickied = this[COLLAPSE_STICKIED] ?: d.collapseStickied,
+            collapseBlockedUsers = this[COLLAPSE_BLOCKED] ?: d.collapseBlockedUsers,
             autoCollapseChildren = this[AUTO_COLLAPSE_CHILDREN] ?: d.autoCollapseChildren,
             defaultSort = enumOrNull<CommentSort>(this[DEFAULT_COMMENT_SORT])?.takeUnless { it == CommentSort.Live } ?: d.defaultSort,
             ignoreSuggestedSort = this[IGNORE_SUGGESTED_SORT] ?: d.ignoreSuggestedSort,
@@ -218,6 +224,9 @@ internal class DataStoreSettingsRepository(
             prefs[OPEN_YOUTUBE_IN_APP] = next.openYouTubeInApp
             prefs[SMART_ROTATION_LOCK] = next.smartRotationLock
             prefs[HAPTIC_FEEDBACK] = next.hapticFeedback
+            val swipes = next.swipes.encode()
+            SwipeList.entries.forEach { list -> swipes[list]?.let { prefs[swipesKey(list)] = it } ?: prefs.remove(swipesKey(list)) }
+            prefs[OPEN_LINKS_IN] = next.openLinksIn.name
         }
     }
 
@@ -257,6 +266,10 @@ internal class DataStoreSettingsRepository(
         val OPEN_YOUTUBE_IN_APP = booleanPreferencesKey("open_youtube_in_app")
         val SMART_ROTATION_LOCK = booleanPreferencesKey("smart_rotation_lock")
         val HAPTIC_FEEDBACK = booleanPreferencesKey("haptic_feedback")
+        val OPEN_LINKS_IN = stringPreferencesKey("open_links_in")
+
+        /** One key per list, holding only lists the user changed. */
+        fun swipesKey(list: SwipeList) = stringPreferencesKey("swipes_${list.name}") // not-ui-text: preference key
         val SHOW_JUMP = booleanPreferencesKey("comments_show_jump")
         val JUMP_MODE = stringPreferencesKey("comments_jump_mode")
         val JUMP_H = stringPreferencesKey("comments_jump_horizontal")
@@ -264,6 +277,7 @@ internal class DataStoreSettingsRepository(
         val HIGHLIGHT_NEW = booleanPreferencesKey("comments_highlight_new")
         val COLLAPSE_AUTOMOD = booleanPreferencesKey("comments_collapse_automod")
         val COLLAPSE_STICKIED = booleanPreferencesKey("comments_collapse_stickied")
+        val COLLAPSE_BLOCKED = booleanPreferencesKey("comments_collapse_blocked")
         val AUTO_COLLAPSE_CHILDREN = booleanPreferencesKey("comments_auto_collapse_children")
         val DEFAULT_COMMENT_SORT = stringPreferencesKey("comments_default_sort")
         val IGNORE_SUGGESTED_SORT = booleanPreferencesKey("comments_ignore_suggested_sort")

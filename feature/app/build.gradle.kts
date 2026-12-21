@@ -3,6 +3,7 @@
 // the app graph in :shared; nothing else depends on it.
 plugins {
     id("orbit.feature")
+    id("orbit.screenshots")
 }
 
 kotlin {
@@ -11,6 +12,7 @@ kotlin {
         implementation(project(":data:settings:api"))
         implementation(project(":data:diagnostics:api"))
         implementation(project(":data:update:api"))
+        implementation(project(":data:applock:api"))
         implementation(project(":feature:home:screen"))
         implementation(project(":feature:media:screen"))
         implementation(libs.circuitx.gestureNavigation)

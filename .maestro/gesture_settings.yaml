@@ -1,0 +1,23 @@
+# Settings › Gestures: each list's four swipe slots can be reassigned, and Restore puts Apollo's back.
+appId: com.jassycliq.orbit
+name: Gesture settings
+tags:
+  - smoke
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "Settings"
+    timeout: 60000
+- tapOn: "Settings"
+- tapOn: "Gestures"
+- assertVisible: "Post swipes"
+# Posts' right short swipe is Reply by default; make it Hide.
+- tapOn: "Right short swipe"
+- tapOn: "Hide"
+- assertVisible: "Hide"
+- scrollUntilVisible:
+    element: "Restore default swipe actions"
+    direction: DOWN
+- tapOn: "Restore default swipe actions"
+- assertVisible: "Every list has its original swipes"

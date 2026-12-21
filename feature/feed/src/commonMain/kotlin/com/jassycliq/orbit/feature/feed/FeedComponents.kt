@@ -1,5 +1,8 @@
 package com.jassycliq.orbit.feature.feed
 
+import com.jassycliq.orbit.core.designsystem.components.swipeActionOf
+import com.jassycliq.orbit.core.model.SwipeCommand
+import com.jassycliq.orbit.core.model.SwipeList
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -475,7 +478,8 @@ fun FeedListPane(state: FeedState, listState: LazyListState, twoPane: Boolean, m
 }
 
 /**
- * A feed row with Apollo's default post swipes: drag right = upvote (long: downvote), left = reply (long: save).
+ * A feed row with the Posts swipes from Settings › Gestures (Apollo's default: drag right = upvote, long:
+ * downvote; left = reply, long: save).
  * Swipes, buttons and menu rows the source can't do ([capabilities]) aren't offered.
  */
 @Composable
@@ -493,16 +497,18 @@ fun PostRow(
     onEvent: (FeedEvent) -> Unit,
 ) {
     SwipeActions(
+        list = SwipeList.Posts,
         modifier = modifier,
-        leadingShort = if (!capabilities.canVote) null else SwipeAction(Icons.Filled.KeyboardArrowUp, stringResource(DsRes.string.action_upvote), OrbitColors.Upvote) {
-            onEvent(FeedEvent.Vote(post, post.vote.toggled(VoteDirection.Up)))
-        },
-        leadingLong = if (!capabilities.canDownvote) null else SwipeAction(Icons.Filled.KeyboardArrowDown, stringResource(DsRes.string.action_downvote), OrbitColors.Downvote) {
-            onEvent(FeedEvent.Vote(post, post.vote.toggled(VoteDirection.Down)))
-        },
-        trailingShort = if (!capabilities.canComment) null else SwipeAction(Icons.Filled.Edit, stringResource(DsRes.string.action_reply), OrbitColors.Reply) { onEvent(FeedEvent.Reply(post)) },
-        trailingLong = if (!capabilities.canSave) null else SwipeAction(Icons.Filled.Star, stringResource(if (post.isSaved) DsRes.string.action_unsave else DsRes.string.action_save), OrbitColors.Save) {
-            onEvent(FeedEvent.ToggleSave(post))
+        actionFor = { command ->
+            when (command) {
+                SwipeCommand.Upvote -> swipeActionOf(command, onTrigger = { onEvent(FeedEvent.Vote(post, post.vote.toggled(VoteDirection.Up))) }).takeIf { capabilities.canVote }
+                SwipeCommand.Downvote -> swipeActionOf(command, onTrigger = { onEvent(FeedEvent.Vote(post, post.vote.toggled(VoteDirection.Down))) }).takeIf { capabilities.canDownvote }
+                SwipeCommand.Reply -> swipeActionOf(command, onTrigger = { onEvent(FeedEvent.Reply(post)) }).takeIf { capabilities.canComment }
+                SwipeCommand.Save -> swipeActionOf(command, on = post.isSaved, onTrigger = { onEvent(FeedEvent.ToggleSave(post)) }).takeIf { capabilities.canSave }
+                // Hiding works without the source too: the post leaves this feed either way.
+                SwipeCommand.Hide -> swipeActionOf(command, onTrigger = { onEvent(FeedEvent.Hide(post)) })
+                else -> null
+            }
         },
     ) {
         val menu = PostMenuOptions(canFilterSubreddit, capabilities)

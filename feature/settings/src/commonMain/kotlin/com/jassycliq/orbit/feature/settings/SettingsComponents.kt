@@ -1,5 +1,8 @@
 package com.jassycliq.orbit.feature.settings
 
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -132,6 +135,7 @@ private val SettingsCategory.icon: ImageVector
         SettingsCategory.Media -> Icons.Filled.PlayArrow
         SettingsCategory.Gestures -> Icons.Filled.ThumbUp
         SettingsCategory.Filters -> Icons.Filled.Warning
+        SettingsCategory.AppLock -> Icons.Filled.Lock
     }
 
 /** Search across every setting, at the top of the category list. */
@@ -179,6 +183,22 @@ fun NavigationRow(title: String, subtitle: String?, modifier: Modifier = Modifie
         onClick = onClick,
     )
 }
+
+/**
+ * A row that does something when tapped (no chevron: it doesn't open a page). Off, it's dimmed and reads as
+ * disabled, with [subtitle] saying why.
+ */
+@Composable
+fun ActionRow(title: String, subtitle: String?, enabled: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    OrbitListItem(
+        headline = title,
+        supporting = subtitle,
+        modifier = if (enabled) modifier else modifier.alpha(DISABLED_ALPHA).semantics { disabled() },
+        onClick = onClick.takeIf { enabled },
+    )
+}
+
+private const val DISABLED_ALPHA = 0.38f
 
 /** A row that runs a check when tapped, with the loading indicator in place of a chevron while it runs. */
 @Composable

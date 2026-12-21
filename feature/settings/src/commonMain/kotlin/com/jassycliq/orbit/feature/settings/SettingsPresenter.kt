@@ -8,7 +8,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import com.jassycliq.orbit.core.coroutines.PresenterScopes
 import com.jassycliq.orbit.core.model.ApiCredentials
+import com.jassycliq.orbit.data.applock.AppLock
 import com.jassycliq.orbit.data.settings.CommunityPrefsRepository
+import com.jassycliq.orbit.data.source.ContentRepository
+import com.jassycliq.orbit.feature.settings.screen.BlockedUsersScreen
 import com.jassycliq.orbit.data.settings.SettingsRepository
 import com.jassycliq.orbit.data.update.AppUpdater
 import com.jassycliq.orbit.feature.settings.screen.ApiKeysScreen
@@ -30,6 +33,8 @@ class SettingsPresenter(
     private val settings: SettingsRepository,
     private val communityPrefs: CommunityPrefsRepository,
     private val updater: AppUpdater,
+    private val appLock: AppLock,
+    private val content: ContentRepository,
     private val scopes: PresenterScopes,
 ) : Presenter<SettingsState> {
     @Composable
@@ -42,7 +47,9 @@ class SettingsPresenter(
         fun open(page: Screen, pane: Screen, inline: Boolean) {
             if (inline) selected = pane else navigator.goTo(page)
         }
-        return SettingsState(credentials.hasRedditClient, selected, query, collectSettingsValues(settings, communityPrefs, updates.status)) { event ->
+        val stores = SettingsStores(settings, communityPrefs, appLock)
+        val values = collectSettingsValues(settings, communityPrefs, updates.status, appLock, content)
+        return SettingsState(credentials.hasRedditClient, selected, query, values) { event ->
             when (event) {
                 is SettingsEvent.OpenApiKeys -> open(ApiKeysScreen(), ApiKeysScreen(inPane = true), event.inline)
                 is SettingsEvent.OpenCategory ->
@@ -50,7 +57,8 @@ class SettingsPresenter(
                 is SettingsEvent.PaneNavigation ->
                     if (event.event is NavEvent.Pop) selected = null else navigator.onNavEvent(event.event)
                 is SettingsEvent.Search -> query = event.query
-                is SettingsEvent.Change -> scope.launch { applySettingsChange(event.change, settings, communityPrefs) }
+                is SettingsEvent.Change -> scope.launch { applySettingsChange(event.change, stores) }
+                SettingsEvent.OpenBlockedUsers -> navigator.goTo(BlockedUsersScreen)
                 SettingsEvent.CheckForUpdates -> updates.check()
             }
         }

@@ -47,6 +47,7 @@ fun SettingsCategoryUi(state: SettingsCategoryState, modifier: Modifier = Modifi
                 values = state.values,
                 linkHandling = linkHandling,
                 onCheckForUpdates = { state.eventSink(SettingsCategoryEvent.CheckForUpdates) },
+                onOpenBlockedUsers = { state.eventSink(SettingsCategoryEvent.OpenBlockedUsers) },
                 onChange = { state.eventSink(SettingsCategoryEvent.Change(it)) },
             )
             LazyColumn(Modifier.widthIn(max = Dimens.contentMaxWidth).fillMaxWidth(), contentPadding = padding) {

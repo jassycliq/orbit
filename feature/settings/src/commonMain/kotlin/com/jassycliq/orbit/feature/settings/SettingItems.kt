@@ -1,5 +1,25 @@
 package com.jassycliq.orbit.feature.settings
 
+import com.jassycliq.orbit.core.model.SwipeList
+import com.jassycliq.orbit.core.model.SwipeSlot
+import com.jassycliq.orbit.core.model.SwipeCommand
+import com.jassycliq.orbit.core.model.SwipeLayouts
+import com.jassycliq.orbit.data.applock.LockDelay
+import com.jassycliq.orbit.data.applock.LockAvailability
+import com.jassycliq.orbit.data.settings.LinkOpener
+import com.jassycliq.orbit.feature.settings.resources.app_lock_unsupported
+import com.jassycliq.orbit.feature.settings.resources.app_lock_not_set_up
+import com.jassycliq.orbit.feature.settings.resources.app_lock_switch_summary
+import com.jassycliq.orbit.feature.settings.resources.app_lock_switch
+import com.jassycliq.orbit.feature.settings.resources.app_lock_require
+import com.jassycliq.orbit.feature.settings.resources.blocked_users_row_summary
+import com.jassycliq.orbit.feature.settings.resources.blocked_users_row
+import com.jassycliq.orbit.feature.settings.resources.settings_restore_swipes_done
+import com.jassycliq.orbit.feature.settings.resources.settings_restore_swipes_summary
+import com.jassycliq.orbit.feature.settings.resources.settings_restore_swipes
+import com.jassycliq.orbit.feature.settings.resources.swipes_other
+import com.jassycliq.orbit.feature.settings.resources.settings_collapse_blocked
+import com.jassycliq.orbit.feature.settings.resources.settings_open_links_in
 import com.jassycliq.orbit.core.designsystem.components.labelRes
 import com.jassycliq.orbit.core.model.FeedSort
 import com.jassycliq.orbit.core.model.FeedSortChoice
@@ -118,6 +138,7 @@ fun settingItems(
     values: SettingsValues,
     linkHandling: LinkHandling?,
     onCheckForUpdates: () -> Unit,
+    onOpenBlockedUsers: () -> Unit,
     onChange: (SettingsChange) -> Unit,
 ): List<SettingItem> {
     val appearance = values.appearance
@@ -134,6 +155,12 @@ fun settingItems(
         SettingsCategory.General -> listOfNotNull(
             linkHandling?.let { links ->
                 SettingItem(key = "links", terms = listOf(stringResource(Res.string.settings_links_title)), content = { LinkHandlingRow(links) })
+            },
+            // Apollo's "Open Links in": an in-app browser tab or the browser app.
+            if (values.inAppBrowserAvailable) {
+                choiceItem(Res.string.settings_open_links_in, LinkOpener.entries, appearance.openLinksIn, { it.label() }) { opener -> editAppearance { it.copy(openLinksIn = opener) } }
+            } else {
+                null
             },
             switchItem(Res.string.settings_hide_bars_on_scroll, feed.hideBarsOnScroll) { on -> editFeed { it.copy(hideBarsOnScroll = on) } },
             switchItem(Res.string.settings_haptic_feedback, appearance.hapticFeedback) { on -> editAppearance { it.copy(hapticFeedback = on) } },
@@ -222,6 +249,7 @@ fun settingItems(
             add(switchItem(Res.string.settings_collapse_children, comments.autoCollapseChildren) { on -> editComments { it.copy(autoCollapseChildren = on) } })
             add(switchItem(Res.string.settings_collapse_automod, comments.collapseAutoModerator) { on -> editComments { it.copy(collapseAutoModerator = on) } })
             add(switchItem(Res.string.settings_collapse_pinned, comments.collapseStickied) { on -> editComments { it.copy(collapseStickied = on) } })
+            add(switchItem(Res.string.settings_collapse_blocked, comments.collapseBlockedUsers) { on -> editComments { it.copy(collapseBlockedUsers = on) } })
             // Apollo's comment sort settings: default, suggested sorts, and what to remember when you pick one.
             add(sheetChoiceItem(Res.string.settings_default_comment_sort, CommentSort.entries - CommentSort.Live, comments.defaultSort, { it.label() }) { sort -> editComments { it.copy(defaultSort = sort) } })
             add(switchItem(Res.string.settings_ignore_suggested_sort, comments.ignoreSuggestedSort, subtitle = Res.string.settings_ignore_suggested_sort_summary) { on -> editComments { it.copy(ignoreSuggestedSort = on) } })
@@ -237,25 +265,41 @@ fun settingItems(
                 editAppearance { it.copy(smartRotationLock = on) }
             },
         )
-        // Apollo's Gestures › Other.
-        SettingsCategory.Gestures -> listOf(
-            choiceItem(Res.string.long_swipe_trigger, LongSwipeTrigger.entries, appearance.longSwipeTrigger, { stringResource(it.labelRes) }) { trigger ->
-                editAppearance { it.copy(longSwipeTrigger = trigger) }
-            },
-            switchItem(Res.string.settings_disable_left_swipes, appearance.disableLeftSwipes, Res.string.settings_disable_left_swipes_summary) { on ->
-                editAppearance { it.copy(disableLeftSwipes = on) }
-            },
-            switchItem(Res.string.settings_disable_right_swipes, appearance.disableRightSwipes, Res.string.settings_disable_right_swipes_summary) { on ->
-                editAppearance { it.copy(disableRightSwipes = on) }
-            },
-            switchItem(Res.string.settings_disable_nav_gestures, appearance.disableNavigationGestures, Res.string.settings_disable_nav_gestures_summary) { on ->
-                editAppearance { it.copy(disableNavigationGestures = on) }
-            },
-        )
+        // Apollo's Gestures: each list's four swipe slots, then Other.
+        SettingsCategory.Gestures -> buildList {
+            SwipeList.entries.forEach { list ->
+                add(headerItem("swipes_${list.name}", list.title()))
+                SwipeSlot.entries.forEach { slot ->
+                    add(swipeSlotItem(list, slot, appearance.swipes[list][slot]) { command -> editAppearance { it.copy(swipes = it.swipes.with(list, slot, command)) } })
+                }
+            }
+            add(headerItem("swipes_other", stringResource(Res.string.swipes_other)))
+            add(restoreSwipesItem(isDefault = appearance.swipes.isDefault) { editAppearance { it.copy(swipes = SwipeLayouts.Default) } })
+            add(
+                choiceItem(Res.string.long_swipe_trigger, LongSwipeTrigger.entries, appearance.longSwipeTrigger, { stringResource(it.labelRes) }) { trigger ->
+                    editAppearance { it.copy(longSwipeTrigger = trigger) }
+                },
+            )
+            add(
+                switchItem(Res.string.settings_disable_left_swipes, appearance.disableLeftSwipes, Res.string.settings_disable_left_swipes_summary) { on ->
+                    editAppearance { it.copy(disableLeftSwipes = on) }
+                },
+            )
+            add(
+                switchItem(Res.string.settings_disable_right_swipes, appearance.disableRightSwipes, Res.string.settings_disable_right_swipes_summary) { on ->
+                    editAppearance { it.copy(disableRightSwipes = on) }
+                },
+            )
+            add(
+                switchItem(Res.string.settings_disable_nav_gestures, appearance.disableNavigationGestures, Res.string.settings_disable_nav_gestures_summary) { on ->
+                    editAppearance { it.copy(disableNavigationGestures = on) }
+                },
+            )
+        }
         // Apollo's Filters & Blocks: keywords hide matching posts everywhere; subreddits drop out of All and Popular.
         SettingsCategory.Filters -> {
             fun filters(transform: (FeedFilters) -> FeedFilters) = editFeed { it.copy(filters = transform(it.filters)) }
-            listOf(
+            listOfNotNull(
                 switchItem(Res.string.settings_blur_nsfw, appearance.blurNsfw) { on -> editAppearance { it.copy(blurNsfw = on) } },
                 switchItem(Res.string.settings_nsfw_follow_account, appearance.nsfwBlurFollowsAccount, Res.string.settings_nsfw_follow_account_summary) { on ->
                     editAppearance { it.copy(nsfwBlurFollowsAccount = on) }
@@ -282,9 +326,78 @@ fun settingItems(
                         onRemove = { name -> filters { it.withoutSubreddit(name) } },
                     )
                 },
+                // Apollo's Blocked Users: the source's own block list, so it follows the account everywhere.
+                if (values.hasBlockedUsersList) navigationItem(Res.string.blocked_users_row, Res.string.blocked_users_row_summary, onOpenBlockedUsers) else null,
             )
         }
+        // Apollo's Passcode, with the phone's own unlock instead of a passcode.
+        SettingsCategory.AppLock -> listOfNotNull(
+            appLockItem(values) { on -> onChange(SettingsChange.AppLockEnabled(on)) },
+            if (values.appLock.enabled) {
+                sheetChoiceItem(Res.string.app_lock_require, LockDelay.entries, values.appLock.requireAfter, { it.label() }) { delay -> onChange(SettingsChange.AppLockDelay(delay)) }
+            } else {
+                null
+            },
+        )
     }
+}
+
+/** A heading inside a page. Search never matches it on its own. */
+private fun headerItem(key: String, title: String): SettingItem = SettingItem(key = key, terms = emptyList(), content = { SectionHeader(title) })
+
+/** One swipe slot of [list]: which command it runs, picked from the ones that list offers. */
+@Composable
+private fun swipeSlotItem(list: SwipeList, slot: SwipeSlot, selected: SwipeCommand, onSelect: (SwipeCommand) -> Unit): SettingItem {
+    val title = slot.label()
+    val labels = list.options.associateWith { it.label() }
+    return SettingItem(
+        key = "swipe_${list.name}_${slot.name}",
+        terms = listOf(list.title(), title) + labels.values,
+        content = { SheetChoiceRow(title, list.options, selected, { labels.getValue(it) }, onSelect = onSelect) },
+    )
+}
+
+@Composable
+private fun restoreSwipesItem(isDefault: Boolean, onRestore: () -> Unit): SettingItem {
+    val title = stringResource(Res.string.settings_restore_swipes)
+    val subtitle = stringResource(if (isDefault) Res.string.settings_restore_swipes_done else Res.string.settings_restore_swipes_summary)
+    return SettingItem(
+        key = "restore_swipes",
+        terms = listOf(title),
+        content = { ActionRow(title = title, subtitle = subtitle, enabled = !isDefault, onClick = onRestore) },
+    )
+}
+
+@Composable
+private fun navigationItem(title: StringResource, subtitle: StringResource, onClick: () -> Unit): SettingItem {
+    val titleText = stringResource(title)
+    val subtitleText = stringResource(subtitle)
+    return SettingItem(key = title.key, terms = listOf(titleText, subtitleText), content = { NavigationRow(titleText, subtitleText, onClick = onClick) })
+}
+
+/** The lock switch, or why it can't be turned on here. A lock that's on can always be turned off. */
+@Composable
+private fun appLockItem(values: SettingsValues, onChange: (Boolean) -> Unit): SettingItem {
+    val title = stringResource(Res.string.app_lock_switch)
+    val usable = values.appLock.enabled || values.appLockAvailability == LockAvailability.Available
+    val subtitle = stringResource(
+        when {
+            usable -> Res.string.app_lock_switch_summary
+            values.appLockAvailability == LockAvailability.NotSetUp -> Res.string.app_lock_not_set_up
+            else -> Res.string.app_lock_unsupported
+        },
+    )
+    return SettingItem(
+        key = Res.string.app_lock_switch.key,
+        terms = listOf(title, subtitle),
+        content = {
+            if (usable) {
+                SwitchRow(title, values.appLock.enabled, subtitle = subtitle, onChange = onChange)
+            } else {
+                ActionRow(title = title, subtitle = subtitle, enabled = false, onClick = {})
+            }
+        },
+    )
 }
 
 /** Check for updates: the subtitle shows this build's version, then what the last tap found. */

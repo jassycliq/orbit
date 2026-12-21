@@ -1,5 +1,6 @@
 package com.jassycliq.orbit.data.source
 
+import com.jassycliq.orbit.core.model.BlockedUser
 import com.jassycliq.orbit.core.model.CommentNode
 import com.jassycliq.orbit.core.model.CommentSort
 import com.jassycliq.orbit.core.model.CommunityInfo
@@ -123,6 +124,12 @@ interface ContentRepository {
 
     /** Blocks or unblocks [username]. */
     suspend fun setBlocked(username: String, blocked: Boolean)
+
+    /**
+     * The users you blocked, A-Z. Needs [com.jassycliq.orbit.core.model.SourceCapabilities.hasBlockedUsersList];
+     * unblock with [setBlocked].
+     */
+    suspend fun blockedUsers(): List<BlockedUser> = throw UnsupportedBySourceException("Blocked users list")
 
     /** Your friends list, A-Z. */
     suspend fun friends(): List<Friend>

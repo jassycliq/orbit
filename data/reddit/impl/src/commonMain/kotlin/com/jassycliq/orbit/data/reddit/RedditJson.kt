@@ -1,5 +1,6 @@
 package com.jassycliq.orbit.data.reddit
 
+import com.jassycliq.orbit.core.model.BlockedUser
 import com.jassycliq.orbit.core.model.CommentNode
 import com.jassycliq.orbit.core.model.CommentSort
 import com.jassycliq.orbit.core.model.Friend
@@ -109,6 +110,9 @@ internal object RedditJson {
      * `/api/v1/me/friends`: a `UserList` thing (`{"data": {"children": [{"name", "date"}]}}`). Older responses
      * wrap it in an array, so take the first element then.
      */
+    /** `/prefs/blocked`: a `UserList` like [friends]. */
+    fun blockedUsers(root: JsonElement): List<BlockedUser> = friends(root).map { BlockedUser(it.name, it.sinceUtcSeconds) }
+
     fun friends(root: JsonElement): List<Friend> {
         val list = (root as? JsonArray)?.firstOrNull() ?: root
         val children = list.obj("data")?.arr("children") ?: (list as? JsonObject)?.arr("children")
@@ -243,6 +247,7 @@ internal object RedditJson {
             flair = data.str("author_flair_text")?.takeIf { it.isNotBlank() },
             replies = replies,
             permalink = data.str("permalink").orEmpty(),
+            authorBlocked = data.bool("author_is_blocked") ?: false,
         )
 
     private fun more(data: JsonObject, depth: Int) = CommentNode.More(

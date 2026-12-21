@@ -1,5 +1,6 @@
 package com.jassycliq.orbit.data.lemmy
 
+import com.jassycliq.orbit.core.model.BlockedUser
 import com.jassycliq.orbit.core.model.CommentLink
 import com.jassycliq.orbit.core.model.CommentNode
 import com.jassycliq.orbit.core.model.CommunityInfo
@@ -88,6 +89,7 @@ internal class LemmyJson(private val baseUrl: String) {
             flair = null,
             replies = replies,
             permalink = "$baseUrl/comment/${comment.long("id") ?: 0}",
+            authorBlocked = view.bool("creator_blocked") == true,
         )
     }
 
@@ -254,6 +256,14 @@ internal class LemmyJson(private val baseUrl: String) {
     fun isSentBy(view: JsonObject, personId: Long?): Boolean = personId != null && view.obj("creator")?.long("id") == personId
 
     /** `name` for people and communities on this instance, `name@host` for the rest. */
+    /** `/site`'s `my_user.person_blocks` (`{person, target}`, the target being who you blocked). */
+    fun blockedUsers(site: JsonObject): List<BlockedUser> =
+        site.obj("my_user")?.arr("person_blocks").orEmpty()
+            .mapNotNull { (it as? JsonObject)?.obj("target") }
+            .map { BlockedUser(qualifiedName(it)) }
+            .filter { it.name.isNotBlank() }
+            .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name })
+
     fun qualifiedName(actor: JsonObject?): String {
         val name = actor?.let(::actorName).orEmpty()
         val host = actor?.str("actor_id")?.let(::hostOf)

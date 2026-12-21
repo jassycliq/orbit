@@ -1,5 +1,37 @@
 package com.jassycliq.orbit.feature.settings
 
+import com.jassycliq.orbit.feature.settings.resources.swipe_none
+import com.jassycliq.orbit.feature.settings.resources.swipe_trailing_long
+import com.jassycliq.orbit.feature.settings.resources.swipe_trailing_short
+import com.jassycliq.orbit.feature.settings.resources.swipe_leading_long
+import com.jassycliq.orbit.feature.settings.resources.swipe_leading_short
+import com.jassycliq.orbit.feature.settings.resources.swipes_profile_comments
+import com.jassycliq.orbit.feature.settings.resources.swipes_profile_posts
+import com.jassycliq.orbit.feature.settings.resources.swipes_inbox
+import com.jassycliq.orbit.feature.settings.resources.swipes_comments
+import com.jassycliq.orbit.feature.settings.resources.swipes_posts
+import com.jassycliq.orbit.feature.settings.resources.link_opener_browser
+import com.jassycliq.orbit.feature.settings.resources.link_opener_in_app
+import com.jassycliq.orbit.feature.settings.resources.lock_delay_one_hour
+import com.jassycliq.orbit.feature.settings.resources.lock_delay_fifteen_minutes
+import com.jassycliq.orbit.feature.settings.resources.lock_delay_five_minutes
+import com.jassycliq.orbit.feature.settings.resources.lock_delay_one_minute
+import com.jassycliq.orbit.feature.settings.resources.lock_delay_immediately
+import com.jassycliq.orbit.feature.settings.resources.settings_app_lock_summary
+import com.jassycliq.orbit.feature.settings.resources.section_app_lock
+import com.jassycliq.orbit.data.applock.LockDelay
+import com.jassycliq.orbit.data.settings.LinkOpener
+import com.jassycliq.orbit.core.model.SwipeList
+import com.jassycliq.orbit.core.model.SwipeSlot
+import com.jassycliq.orbit.core.model.SwipeCommand
+import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
+import com.jassycliq.orbit.core.designsystem.resources.action_upvote
+import com.jassycliq.orbit.core.designsystem.resources.action_downvote
+import com.jassycliq.orbit.core.designsystem.resources.action_save
+import com.jassycliq.orbit.core.designsystem.resources.action_reply
+import com.jassycliq.orbit.core.designsystem.resources.action_hide
+import com.jassycliq.orbit.core.designsystem.resources.action_collapse_thread
+import com.jassycliq.orbit.core.designsystem.resources.action_mark_read
 import com.jassycliq.orbit.core.model.CollapseTapTarget
 import com.jassycliq.orbit.core.model.CommentSortMemory
 import com.jassycliq.orbit.feature.settings.resources.sort_memory_off
@@ -167,6 +199,7 @@ fun SettingsCategory.title(): String = stringResource(
         SettingsCategory.Media -> Res.string.section_media
         SettingsCategory.Gestures -> Res.string.section_gestures
         SettingsCategory.Filters -> Res.string.section_filters
+        SettingsCategory.AppLock -> Res.string.section_app_lock
     },
 )
 
@@ -181,5 +214,62 @@ fun SettingsCategory.summary(): String = stringResource(
         SettingsCategory.Media -> Res.string.settings_media_summary
         SettingsCategory.Gestures -> Res.string.settings_gestures_summary
         SettingsCategory.Filters -> Res.string.settings_filters_summary
+        SettingsCategory.AppLock -> Res.string.settings_app_lock_summary
+    },
+)
+
+@Composable
+fun LockDelay.label(): String = stringResource(
+    when (this) {
+        LockDelay.Immediately -> Res.string.lock_delay_immediately
+        LockDelay.OneMinute -> Res.string.lock_delay_one_minute
+        LockDelay.FiveMinutes -> Res.string.lock_delay_five_minutes
+        LockDelay.FifteenMinutes -> Res.string.lock_delay_fifteen_minutes
+        LockDelay.OneHour -> Res.string.lock_delay_one_hour
+    },
+)
+
+@Composable
+fun LinkOpener.label(): String = stringResource(
+    when (this) {
+        LinkOpener.InApp -> Res.string.link_opener_in_app
+        LinkOpener.Browser -> Res.string.link_opener_browser
+    },
+)
+
+/** The heading over a list's four swipe slots on the Gestures page. */
+@Composable
+fun SwipeList.title(): String = stringResource(
+    when (this) {
+        SwipeList.Posts -> Res.string.swipes_posts
+        SwipeList.Comments -> Res.string.swipes_comments
+        SwipeList.Inbox -> Res.string.swipes_inbox
+        SwipeList.ProfilePosts -> Res.string.swipes_profile_posts
+        SwipeList.ProfileComments -> Res.string.swipes_profile_comments
+    },
+)
+
+@Composable
+fun SwipeSlot.label(): String = stringResource(
+    when (this) {
+        SwipeSlot.LeadingShort -> Res.string.swipe_leading_short
+        SwipeSlot.LeadingLong -> Res.string.swipe_leading_long
+        SwipeSlot.TrailingShort -> Res.string.swipe_trailing_short
+        SwipeSlot.TrailingLong -> Res.string.swipe_trailing_long
+    },
+)
+
+/** A swipe command's name, as the action labels elsewhere in the app say it. */
+@Composable
+fun SwipeCommand.label(): String = stringResource(
+    when (this) {
+        SwipeCommand.None -> Res.string.swipe_none
+        SwipeCommand.Upvote -> DsRes.string.action_upvote
+        SwipeCommand.Downvote -> DsRes.string.action_downvote
+        SwipeCommand.Save -> DsRes.string.action_save
+        SwipeCommand.Reply -> DsRes.string.action_reply
+        SwipeCommand.Hide -> DsRes.string.action_hide
+        SwipeCommand.Collapse -> DsRes.string.action_collapse_thread
+        SwipeCommand.MarkRead -> DsRes.string.action_mark_read
     },
 )

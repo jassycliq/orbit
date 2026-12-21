@@ -231,7 +231,7 @@ class PostPresenter(
             val cs = commentSettings ?: return@LaunchedEffect
             if (autoCollapsed || loadedKey == null || isContextView) return@LaunchedEffect
             collapsed = collapsed +
-                CommentTree.autoCollapsedIds(tree, cs.collapseAutoModerator, cs.collapseStickied) +
+                CommentTree.autoCollapsedIds(tree, cs.collapseAutoModerator, cs.collapseStickied, cs.collapseBlockedUsers) +
                 (if (cs.autoCollapseChildren) CommentTree.topLevelParentIds(tree) else emptySet())
             autoCollapsed = true
         }

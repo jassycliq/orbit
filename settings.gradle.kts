@@ -66,6 +66,8 @@ include(":data:diagnostics:api")
 include(":data:diagnostics:impl")
 include(":data:update:api")
 include(":data:update:impl")
+include(":data:applock:api")
+include(":data:applock:impl")
 
 include(":feature:home")
 include(":feature:home:screen")
