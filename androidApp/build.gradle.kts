@@ -14,7 +14,12 @@ kotlin {
 
 android {
     namespace = "com.jassycliq.orbit"
-    compileSdk = libs.versions.android.compileSdk.get().toInt()
+    // Compose 1.13 and Coil 3.7 AARs require compileSdk 37.1+.
+    compileSdk {
+        version = release(libs.versions.android.compileSdk.get().toInt()) {
+            minorApiLevel = libs.versions.android.compileSdkMinor.get().toInt()
+        }
+    }
 
     defaultConfig {
         applicationId = "com.jassycliq.orbit"
