@@ -82,21 +82,19 @@ internal fun UiAutomatorTestScope.openLocalFeed() {
         whileStale { onElement { isEditable }.setText(LocalLemmy.URL) }
         tap("Save")
         onElement { textAsString()?.startsWith("Saved") == true }
-        device.pressBack()
-        waitForStableInActiveWindow()
-        // The first back may only have closed the keyboard.
-        if (!hasPosts() && onElementOrNull(timeoutMs = POLL_MS) { textAsString() == "Lemmy instance" } != null) device.pressBack()
     }
     val deadline = System.currentTimeMillis() + LAUNCH_TIMEOUT_MS
     while (!hasPosts()) {
         check(System.currentTimeMillis() < deadline) { "The local feed never showed" }
         closeUpdateDialog()
+        // Still on the keys screen: a back may only have closed the keyboard.
+        if (onElementOrNull(timeoutMs = POLL_MS) { isLabelled("API keys") } != null) device.pressBack()
     }
-    waitForStableInActiveWindow()
+    // No wait for a stable screen: videos play in this feed, so it never is.
 }
 
 private fun UiAutomatorTestScope.hasPosts(): Boolean =
-    onElementOrNull(timeoutMs = SHORT_TIMEOUT_MS) { isPostTitle() } != null
+    onElementOrNull(timeoutMs = POLL_MS) { isPostTitle() } != null
 
 internal fun AccessibilityNodeInfo.isPostTitle(): Boolean = textAsString()?.startsWith(LocalLemmy.TITLE) == true
 
