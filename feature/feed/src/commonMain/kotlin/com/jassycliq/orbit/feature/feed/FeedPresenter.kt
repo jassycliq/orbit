@@ -12,9 +12,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
 import com.jassycliq.orbit.core.designsystem.resources.error_generic
 import com.jassycliq.orbit.core.designsystem.resources.toast_reply_posted
+import com.jassycliq.orbit.core.model.ContentRef
 import com.jassycliq.orbit.core.model.FeedFilters
 import com.jassycliq.orbit.core.model.FeedSort
 import com.jassycliq.orbit.core.model.Post
@@ -22,12 +22,12 @@ import com.jassycliq.orbit.core.model.ReadMarking
 import com.jassycliq.orbit.core.model.TimeRange
 import com.jassycliq.orbit.core.model.missingApiKeyService
 import com.jassycliq.orbit.data.auth.AuthRepository
-import com.jassycliq.orbit.data.reddit.RedditRepository
 import com.jassycliq.orbit.data.settings.AppearanceSettings
 import com.jassycliq.orbit.data.settings.FeedSettings
 import com.jassycliq.orbit.data.settings.ReadHistoryRepository
 import com.jassycliq.orbit.data.settings.SavedCategoryRepository
 import com.jassycliq.orbit.data.settings.SettingsRepository
+import com.jassycliq.orbit.data.source.ContentRepository
 import com.jassycliq.orbit.feature.composer.screen.ComposerScreen
 import com.jassycliq.orbit.feature.feed.resources.Res
 import com.jassycliq.orbit.feature.feed.resources.feed_hide_not_synced
@@ -60,12 +60,13 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getPluralString
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
+import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
 
 @AssistedInject
 class FeedPresenter(
     @Assisted private val screen: FeedScreen,
     @Assisted private val navigator: Navigator,
-    private val reddit: RedditRepository,
+    private val source: ContentRepository,
     private val settings: SettingsRepository,
     private val auth: AuthRepository,
     private val readHistory: ReadHistoryRepository,
@@ -80,6 +81,7 @@ class FeedPresenter(
 
     @Composable
     override fun present(): FeedState {
+        val capabilities by source.capabilities.collectAsState()
         val scope = rememberCoroutineScope()
         val appearance by settings.appearance.collectAsState(AppearanceSettings())
         val feedSettings by settings.feed.collectAsState(FeedSettings())
@@ -128,7 +130,7 @@ class FeedPresenter(
             if (signedIn) {
                 scope.launch {
                     try {
-                        reddit.hideAll(toHide.map { it.fullname })
+                        source.hideAll(toHide.map { it.ref })
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
@@ -148,7 +150,7 @@ class FeedPresenter(
             error = null
             missingKeyFor = null
             try {
-                val page = reddit.feed(screen.subreddit, sort, timeRange, after = null)
+                val page = source.feed(screen.subreddit, sort, timeRange, after = null)
                 posts = page.items
                 autoHide(page.items)
                 after = page.after
@@ -171,7 +173,7 @@ class FeedPresenter(
             appending = true
             scope.launch {
                 try {
-                    val page = reddit.feed(screen.subreddit, sort, timeRange, after = cursor)
+                    val page = source.feed(screen.subreddit, sort, timeRange, after = cursor)
                     val known = posts.mapTo(HashSet()) { it.id }
                     val fresh = page.items.filter { it.id !in known }
                     posts = posts + fresh
@@ -209,8 +211,8 @@ class FeedPresenter(
         val composer = rememberAnsweringNavigator<ComposerScreen.Result>(navigator) { result ->
             when (result) {
                 is ComposerScreen.Replied -> {
-                    val id = result.parentFullname.removePrefix("t3_")
-                    posts.firstOrNull { it.id == id }?.let { p ->
+                    val parent = ContentRef.parse(result.parentKey)
+                    posts.firstOrNull { it.ref == parent }?.let { p ->
                         val now = current(p)
                         overrides[p.id] = now.copy(commentCount = now.commentCount + 1)
                     }
@@ -229,6 +231,7 @@ class FeedPresenter(
         val selectedPost = selected?.let { id -> visible.firstOrNull { it.id == id } }?.let { PostScreen(it.id, it.subreddit) }
 
         return FeedState(
+            capabilities = capabilities,
             title = when (val sub = screen.subreddit) {
                 null -> stringResource(Res.string.feed_title_home)
                 "all" -> stringResource(Res.string.feed_title_all)
@@ -282,14 +285,14 @@ class FeedPresenter(
                 is FeedEvent.Vote -> mutate(
                     event.post,
                     change = { it.copy(vote = event.direction, score = it.score + it.vote.scoreDeltaTo(event.direction)) },
-                    call = { reddit.vote(it.fullname, event.direction) },
+                    call = { source.vote(it.ref, event.direction) },
                 )
                 is FeedEvent.ToggleSave -> mutate(
                     event.post,
                     change = { it.copy(isSaved = !it.isSaved) },
                     call = {
-                        reddit.setSaved(it.fullname, it.isSaved)
-                        if (it.isSaved) savedPrompt = it.fullname else savedCategories.assign(it.fullname, null)
+                        source.setSaved(it.ref, it.isSaved)
+                        if (it.isSaved) savedPrompt = it.ref.key else savedCategories.assign(it.ref.key, null)
                     },
                 )
                 is FeedEvent.ScrolledPast -> if (feedSettings.markReadOnScroll) {
@@ -312,10 +315,10 @@ class FeedPresenter(
                         message = getString(if (event.filtered) Res.string.feed_subreddit_filtered else Res.string.feed_subreddit_unfiltered, event.subreddit)
                     }
                 }
-                is FeedEvent.PickCategory -> categoryPicker = event.fullname
+                is FeedEvent.PickCategory -> categoryPicker = event.key
                 is FeedEvent.AssignCategory -> {
                     categoryPicker = null
-                    scope.launch { savedCategories.assign(event.fullname, event.category) }
+                    scope.launch { savedCategories.assign(event.key, event.category) }
                 }
                 is FeedEvent.DeleteCategory -> scope.launch { savedCategories.delete(event.category) }
                 FeedEvent.DismissCategoryPicker -> categoryPicker = null
@@ -323,11 +326,11 @@ class FeedPresenter(
                 is FeedEvent.Reply -> {
                     val p = event.post
                     val context = listOf(p.title, p.selfText).filter { it.isNotBlank() }.joinToString("\n\n")
-                    composer.goTo(ComposerScreen(ComposerScreen.Reply(p.fullname, p.author, context)))
+                    composer.goTo(ComposerScreen(ComposerScreen.Reply(p.ref.key, p.author, context)))
                 }
                 is FeedEvent.Crosspost -> {
                     val p = event.post
-                    composer.goTo(ComposerScreen(ComposerScreen.Crosspost(p.fullname, p.title, p.subreddit, p.author, p.isNsfw)))
+                    composer.goTo(ComposerScreen(ComposerScreen.Crosspost(p.id, p.title, p.subreddit, p.author, p.isNsfw)))
                 }
                 FeedEvent.NewPost -> {
                     val sub = screen.subreddit?.takeIf { it.isNotBlank() && '+' !in it && it !in setOf("all", "popular") }

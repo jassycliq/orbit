@@ -1,8 +1,10 @@
 package com.jassycliq.orbit.data.reddit
 
+import com.jassycliq.orbit.core.model.ApiKeyMissingException
 import com.jassycliq.orbit.data.auth.AccessToken
 import com.jassycliq.orbit.data.auth.AccessTokenProvider
 import com.jassycliq.orbit.data.settings.SettingsRepository
+import com.jassycliq.orbit.data.source.NotSignedInException
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
@@ -20,11 +22,11 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.URLBuilder
-import io.ktor.http.takeFrom
+import io.ktor.http.content.TextContent
 import io.ktor.http.encodeURLParameter
 import io.ktor.http.isSuccess
-import io.ktor.http.content.TextContent
 import io.ktor.http.parameters
+import io.ktor.http.takeFrom
 import kotlinx.coroutines.flow.first
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
@@ -138,3 +140,14 @@ internal class RedditApiClient(
         }
     }
 }
+
+/** Reddit answered with an error; [message] is Reddit's own wording where it gave one. */
+internal class RedditApiException(val status: Int, message: String) : IllegalStateException(message)
+
+/**
+ * No Reddit client id is configured. Reddit closed its keyless `.json` endpoints (May 2026) and RSS
+ * (November 2026), so nothing on Reddit works without one; screens show a pointer to Settings › API keys.
+ * Matches [RedditRepositoryImpl.status] reporting `NotConfigured([ClientId])`.
+ */
+internal class RedditClientIdMissingException :
+    ApiKeyMissingException("Reddit", "Add a Reddit client ID in Settings › API keys to use Reddit.")

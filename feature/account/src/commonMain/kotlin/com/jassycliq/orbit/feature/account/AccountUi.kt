@@ -76,7 +76,7 @@ fun AccountUi(state: AccountState, modifier: Modifier = Modifier) {
                 when (val auth = state.auth) {
                     is AuthState.SignedIn -> {
                         SignedInCard(auth.username, state.accounts.usernames.size) { state.eventSink(AccountEvent.OpenSwitcher) }
-                        ProfileSectionsCard { state.eventSink(AccountEvent.OpenSection(it)) }
+                        ProfileSectionsCard(state.sections) { state.eventSink(AccountEvent.OpenSection(it)) }
                         if (state.isWorking) LoadingIndicator()
                     }
                     AuthState.SignedOut -> SignedOutCard(

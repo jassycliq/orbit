@@ -7,6 +7,6 @@ sealed interface ProfileDialog {
 
     data object ConfirmBlock : ProfileDialog
 
-    /** Pick (or create) the saved category for [fullname]. */
-    data class CategoryPicker(val fullname: String) : ProfileDialog
+    /** Pick (or create) the saved category for [key] (a `ContentRef.key`). */
+    data class CategoryPicker(val key: String) : ProfileDialog
 }

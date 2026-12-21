@@ -30,7 +30,9 @@ that opens Settings › API keys.
 | `:core:navigation` | `@CommonParcelize`, predictive-back bridge |
 | `:core:media` | Inline video/GIF player (Media3 ExoPlayer on Android, poster fallback on desktop) and playback memory |
 | `:data:platform` | DataStore + Ktor engine per platform, `SecretCipher` (tokens and API keys are AES-GCM encrypted at rest; Android Keystore key on Android) |
-| `:data:{settings,auth,reddit}:{api,impl}` | Repositories. Features only see `api`. |
+| `:data:source:api` | The source-neutral content API features use: `ContentRepository`, `InboxRepository`, `SubmitRepository`, plus `SourceCapabilities` (what the source can do) and `SourceStatus` (which source, and what it still needs set up). Items are addressed by `ContentRef`, never by a source's own ids. |
+| `:data:reddit:impl` | Reddit's implementation of `:data:source:api` (fullnames, sort paths and JSON mapping stay in here). A Lemmy source would be a sibling `:data:lemmy:impl`. |
+| `:data:{settings,auth}:{api,impl}` | Repositories. Features only see `api`. |
 | `:data:imgur:{api,impl}` | Image uploads for posts and comments, with the user's own Imgur client id |
 | `:feature:<name>` + `:feature:<name>:screen` | One feature each; other features navigate via the `:screen` module only |
 | `:shared` | Composition root (Metro `AppGraph`), `OrbitApp`, nav host |

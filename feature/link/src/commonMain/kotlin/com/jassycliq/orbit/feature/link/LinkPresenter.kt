@@ -9,7 +9,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import com.jassycliq.orbit.core.model.LinkRouter
 import com.jassycliq.orbit.core.model.LinkTarget
-import com.jassycliq.orbit.data.reddit.RedditRepository
+import com.jassycliq.orbit.data.source.ContentRepository
 import com.jassycliq.orbit.feature.link.screen.LinkScreen
 import com.slack.circuit.codegen.annotations.CircuitInject
 import com.slack.circuit.runtime.Navigator
@@ -29,7 +29,7 @@ import kotlinx.coroutines.CancellationException
 class LinkPresenter(
     @Assisted private val screen: LinkScreen,
     @Assisted private val navigator: Navigator,
-    private val reddit: RedditRepository,
+    private val source: ContentRepository,
 ) : Presenter<LinkState> {
 
     @CircuitInject(LinkScreen::class, AppScope::class)
@@ -48,7 +48,7 @@ class LinkPresenter(
         LaunchedEffect(attempt) {
             failed = false
             val resolved = try {
-                reddit.resolveShareLink(screen.url)
+                source.resolveShareLink(screen.url)
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {

@@ -4,11 +4,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import com.jassycliq.orbit.core.model.Subreddit
-import com.jassycliq.orbit.data.reddit.RedditRepository
+import com.jassycliq.orbit.data.source.ContentRepository
 import com.jassycliq.orbit.feature.feed.screen.FeedScreen
 import com.jassycliq.orbit.feature.search.screen.SearchScreen
 import com.slack.circuit.codegen.annotations.CircuitInject
@@ -24,7 +24,7 @@ import kotlinx.coroutines.delay
 @AssistedInject
 class SearchPresenter(
     @Assisted private val navigator: Navigator,
-    private val reddit: RedditRepository,
+    private val source: ContentRepository,
 ) : Presenter<SearchState> {
 
     @CircuitInject(SearchScreen::class, AppScope::class)
@@ -42,7 +42,7 @@ class SearchPresenter(
         var error by remember { mutableStateOf<String?>(null) }
 
         LaunchedEffect(Unit) {
-            subscriptions = runCatching { reddit.subscriptions() }.getOrDefault(emptyList())
+            subscriptions = runCatching { source.subscriptions() }.getOrDefault(emptyList())
         }
         LaunchedEffect(query) {
             if (query.isBlank()) {
@@ -52,7 +52,7 @@ class SearchPresenter(
             delay(300) // debounce typing
             loading = true
             try {
-                results = reddit.searchSubreddits(query)
+                results = source.searchCommunities(query)
                 error = null
             } catch (e: CancellationException) {
                 throw e

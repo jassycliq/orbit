@@ -9,14 +9,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
 import com.jassycliq.orbit.core.designsystem.resources.error_generic
 import com.jassycliq.orbit.core.model.AuthState
 import com.jassycliq.orbit.core.model.InboxItem
 import com.jassycliq.orbit.core.model.MessageThread
 import com.jassycliq.orbit.core.model.withRead
 import com.jassycliq.orbit.data.auth.AuthRepository
-import com.jassycliq.orbit.data.reddit.InboxRepository
+import com.jassycliq.orbit.data.source.InboxRepository
 import com.jassycliq.orbit.feature.inbox.resources.Res
 import com.jassycliq.orbit.feature.inbox.resources.inbox_load_conversation_failed
 import com.jassycliq.orbit.feature.inbox.resources.inbox_marked_unread
@@ -32,6 +31,7 @@ import dev.zacsweers.metro.AssistedInject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
+import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
 
 @AssistedInject
 class MessageThreadPresenter(
@@ -95,7 +95,7 @@ class MessageThreadPresenter(
                         sending = true
                         scope.launch {
                             try {
-                                val posted = inbox.reply(latest.fullname, event.text.trim())
+                                val posted = inbox.reply(latest.ref, event.text.trim())
                                 event.onSent()
                                 val now = thread
                                 if (posted != null && now != null) {
@@ -115,12 +115,12 @@ class MessageThreadPresenter(
                 }
                 is MessageThreadEvent.MarkUnread -> {
                     val now = thread
-                    val (updated, delta) = now?.messages.orEmpty().withRead(setOf(event.message.fullname), read = false)
+                    val (updated, delta) = now?.messages.orEmpty().withRead(setOf(event.message.ref), read = false)
                     if (now != null && delta != 0) {
                         thread = now.copy(messages = updated)
                         scope.launch {
                             try {
-                                inbox.setRead(listOf(event.message.fullname), read = false, unreadDelta = delta)
+                                inbox.setRead(listOf(event.message.ref), read = false, unreadDelta = delta)
                                 message = getString(Res.string.inbox_marked_unread)
                             } catch (e: CancellationException) {
                                 throw e

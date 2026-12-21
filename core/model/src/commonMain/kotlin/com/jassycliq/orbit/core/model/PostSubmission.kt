@@ -2,7 +2,7 @@ package com.jassycliq.orbit.core.model
 
 /**
  * A new post to submit. Text posts use [body] (may be empty), link posts [url], image posts the
- * already-uploaded [imageUrl], and crossposts [crosspostFullname] (the `t3_` post being shared).
+ * already-uploaded [imageUrl], and crossposts [crosspostOf] (the post being shared).
  */
 data class PostSubmission(
     val subreddit: String,
@@ -11,7 +11,7 @@ data class PostSubmission(
     val body: String = "",
     val url: String = "",
     val imageUrl: String = "",
-    val crosspostFullname: String = "",
+    val crosspostOf: ContentRef.Post? = null,
     val isNsfw: Boolean = false,
     val isSpoiler: Boolean = false,
     val flair: PostFlair? = null,
@@ -26,7 +26,7 @@ data class PostSubmission(
             title.length > MAX_TITLE -> SubmissionProblem.TitleTooLong
             kind == PostKind.Link && !url.isHttpUrl() -> SubmissionProblem.BadLink
             kind == PostKind.Image && !imageUrl.isHttpUrl() -> SubmissionProblem.NoImage
-            kind == PostKind.Crosspost && !crosspostFullname.startsWith("t3_") -> SubmissionProblem.NoCrosspost
+            kind == PostKind.Crosspost && crosspostOf == null -> SubmissionProblem.NoCrosspost
             isFlairRequired && flair == null -> SubmissionProblem.FlairRequired
             else -> null
         }

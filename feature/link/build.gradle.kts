@@ -10,6 +10,6 @@ kotlin {
         implementation(project(":feature:feed:screen"))
         implementation(project(":feature:profile:screen"))
         implementation(project(":feature:media:screen"))
-        implementation(project(":data:reddit:api"))
+        implementation(project(":data:source:api"))
     }
 }

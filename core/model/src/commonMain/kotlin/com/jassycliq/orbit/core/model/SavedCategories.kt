@@ -13,6 +13,6 @@ object SavedCategories {
         names.distinctBy { it.lowercase() }.sortedWith(String.CASE_INSENSITIVE_ORDER)
 
     /** The items in [category], or all of them when [category] is null ("All"). */
-    fun <T> filter(items: List<T>, assignments: Map<String, String>, category: String?, fullname: (T) -> String): List<T> =
-        if (category == null) items else items.filter { assignments[fullname(it)].equals(category, ignoreCase = true) }
+    fun <T> filter(items: List<T>, assignments: Map<String, String>, category: String?, key: (T) -> String): List<T> =
+        if (category == null) items else items.filter { assignments[key(it)].equals(category, ignoreCase = true) }
 }

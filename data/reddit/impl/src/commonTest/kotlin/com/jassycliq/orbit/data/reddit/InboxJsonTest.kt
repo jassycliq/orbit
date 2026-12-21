@@ -21,7 +21,7 @@ class InboxJsonTest {
 
         val reply = page.items[0]
         assertEquals(InboxItem.Kind.CommentReply, reply.kind)
-        assertEquals("t1_c1", reply.fullname)
+        assertEquals("t1_c1", reply.ref.fullname)
         assertTrue(reply.isUnread)
         assertEquals(VoteDirection.Up, reply.vote)
         assertEquals("A post", reply.postTitle)
@@ -32,7 +32,7 @@ class InboxJsonTest {
 
         val message = page.items[2]
         assertEquals(InboxItem.Kind.Message, message.kind)
-        assertEquals("t4_m2", message.fullname)
+        assertEquals("t4_m2", message.ref.fullname)
         assertEquals("m1", message.threadId)
         assertEquals("me", message.recipient)
     }
@@ -43,7 +43,7 @@ class InboxJsonTest {
         assertEquals("Hello", thread.subject)
         assertEquals(listOf("m1", "m2", "m3"), thread.messages.map { it.id })
         assertEquals("friend", thread.partner("me"))
-        assertEquals(listOf("t4_m3"), thread.unreadIds)
+        assertEquals(listOf("t4_m3"), thread.unreadIds.map { it.fullname })
     }
 
     @Test

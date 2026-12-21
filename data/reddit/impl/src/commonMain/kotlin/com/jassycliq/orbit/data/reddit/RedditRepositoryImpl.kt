@@ -1,8 +1,10 @@
 package com.jassycliq.orbit.data.reddit
 
+import com.jassycliq.orbit.core.model.ApiCredentials
 import com.jassycliq.orbit.core.model.CommentNode
 import com.jassycliq.orbit.core.model.CommentSort
 import com.jassycliq.orbit.core.model.CommentTree
+import com.jassycliq.orbit.core.model.ContentRef
 import com.jassycliq.orbit.core.model.FeedSort
 import com.jassycliq.orbit.core.model.Friend
 import com.jassycliq.orbit.core.model.Page
@@ -13,25 +15,49 @@ import com.jassycliq.orbit.core.model.PostWithComments
 import com.jassycliq.orbit.core.model.ProfileItem
 import com.jassycliq.orbit.core.model.ProfileSection
 import com.jassycliq.orbit.core.model.ProfileSort
+import com.jassycliq.orbit.core.model.SourceCapabilities
+import com.jassycliq.orbit.core.model.SourceKind
+import com.jassycliq.orbit.core.model.SourceRequirement
+import com.jassycliq.orbit.core.model.SourceSetup
+import com.jassycliq.orbit.core.model.SourceStatus
 import com.jassycliq.orbit.core.model.Subreddit
 import com.jassycliq.orbit.core.model.TimeRange
 import com.jassycliq.orbit.core.model.UserProfile
 import com.jassycliq.orbit.core.model.VoteDirection
+import com.jassycliq.orbit.data.settings.SettingsRepository
+import com.jassycliq.orbit.data.source.ContentRepository
+import com.jassycliq.orbit.data.source.NotSignedInException
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import io.ktor.http.HttpMethod
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
 @Inject
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)
-internal class RedditRepositoryImpl(private val api: RedditApiClient) : RedditRepository {
+internal class RedditRepositoryImpl(
+    private val api: RedditApiClient,
+    settings: SettingsRepository,
+    appScope: CoroutineScope,
+) : ContentRepository {
 
-    override suspend fun feed(subreddit: String?, sort: FeedSort, time: TimeRange?, after: String?): Page<Post> {
-        val path = if (subreddit.isNullOrBlank()) "/${sort.path}" else "/r/$subreddit/${sort.path}"
+    override val status: StateFlow<SourceStatus> = settings.credentials
+        .map { SourceStatus(SourceKind.Reddit, redditSetup(it)) }
+        .stateIn(appScope, SharingStarted.Eagerly, SourceStatus(SourceKind.Reddit, SourceSetup.Ready))
+
+    override val capabilities: StateFlow<SourceCapabilities> = MutableStateFlow(SourceCapabilities.All)
+
+    override suspend fun feed(community: String?, sort: FeedSort, time: TimeRange?, after: String?): Page<Post> {
+        val path = if (community.isNullOrBlank()) "/${sort.path}" else "/r/$community/${sort.path}"
         val root = api.get(
             path,
             mapOf(
@@ -79,16 +105,23 @@ internal class RedditRepositoryImpl(private val api: RedditApiClient) : RedditRe
         return RedditJson.moreChildren(root, baseDepth = more.depth, opAuthor = "")
     }
 
-    override suspend fun vote(fullname: String, direction: VoteDirection) {
-        api.post("/api/vote", mapOf("id" to fullname, "dir" to direction.apiValue.toString()))
+    override suspend fun vote(target: ContentRef, direction: VoteDirection) {
+        api.post("/api/vote", mapOf("id" to target.fullname, "dir" to direction.apiValue.toString()))
     }
 
-    override suspend fun setSaved(fullname: String, saved: Boolean) {
-        api.post(if (saved) "/api/save" else "/api/unsave", mapOf("id" to fullname))
+    override suspend fun setSaved(target: ContentRef, saved: Boolean) {
+        api.post(if (saved) "/api/save" else "/api/unsave", mapOf("id" to target.fullname))
     }
 
-    override suspend fun setHidden(fullname: String, hidden: Boolean) {
-        api.post(if (hidden) "/api/hide" else "/api/unhide", mapOf("id" to fullname))
+    override suspend fun setHidden(target: ContentRef.Post, hidden: Boolean) {
+        api.post(if (hidden) "/api/hide" else "/api/unhide", mapOf("id" to target.fullname))
+    }
+
+    // /api/hide takes a comma-separated list of fullnames.
+    override suspend fun hideAll(targets: List<ContentRef.Post>) {
+        targets.chunked(HIDE_BATCH).forEach { batch ->
+            api.post("/api/hide", mapOf("id" to batch.joinToString(",") { it.fullname }))
+        }
     }
 
     override suspend fun resolveShareLink(url: String): String = api.resolveRedirects(url)
@@ -117,7 +150,7 @@ internal class RedditRepositoryImpl(private val api: RedditApiClient) : RedditRe
         return RedditJson.profileListing(root, hidden = section == ProfileSection.Hidden)
     }
 
-    override suspend fun searchSubreddits(query: String): List<Subreddit> {
+    override suspend fun searchCommunities(query: String): List<Subreddit> {
         if (query.isBlank()) return emptyList()
         val root = api.get("/subreddits/search", mapOf("q" to query, "limit" to "25", "include_over_18" to "on"))
         return RedditJson.subredditListing(root).items
@@ -135,13 +168,13 @@ internal class RedditRepositoryImpl(private val api: RedditApiClient) : RedditRe
         return all.sortedBy { it.name.lowercase() }
     }
 
-    override suspend fun reply(parentFullname: String, markdown: String): CommentNode.Comment {
-        val root = api.post("/api/comment", mapOf("api_type" to "json", "thing_id" to parentFullname, "text" to markdown))
+    override suspend fun reply(parent: ContentRef, markdown: String): CommentNode.Comment {
+        val root = api.post("/api/comment", mapOf("api_type" to "json", "thing_id" to parent.fullname, "text" to markdown))
         return RedditJson.postedComment(root)
     }
 
-    override suspend fun editText(fullname: String, markdown: String): String {
-        val root = api.post("/api/editusertext", mapOf("api_type" to "json", "thing_id" to fullname, "text" to markdown))
+    override suspend fun editText(target: ContentRef, markdown: String): String {
+        val root = api.post("/api/editusertext", mapOf("api_type" to "json", "thing_id" to target.fullname, "text" to markdown))
         return RedditJson.editedText(root) ?: markdown
     }
 
@@ -180,8 +213,8 @@ internal class RedditRepositoryImpl(private val api: RedditApiClient) : RedditRe
         return RedditJson.friends(api.get("/api/v1/me/friends"))
     }
 
-    override suspend fun delete(fullname: String) {
-        api.post("/api/del", mapOf("id" to fullname))
+    override suspend fun delete(target: ContentRef) {
+        api.post("/api/del", mapOf("id" to target.fullname))
     }
 
     override suspend fun submitPost(submission: PostSubmission): String {
@@ -210,7 +243,7 @@ internal class RedditRepositoryImpl(private val api: RedditApiClient) : RedditRe
                 }
                 PostKind.Crosspost -> {
                     put("kind", "crosspost")
-                    put("crosspost_fullname", submission.crosspostFullname)
+                    put("crosspost_fullname", requireNotNull(submission.crosspostOf).fullname)
                 }
             }
             submission.flair?.let {
@@ -231,5 +264,10 @@ internal class RedditRepositoryImpl(private val api: RedditApiClient) : RedditRe
         const val MAX_CONTEXT = 8
         const val MAX_SUBSCRIPTIONS = 1_000
         const val INFO_BATCH = 100
+        const val HIDE_BATCH = 50
     }
 }
+
+/** Reddit blocks keyless reads, so nothing loads (signed in or not) until a client id is entered. */
+internal fun redditSetup(credentials: ApiCredentials): SourceSetup =
+    if (credentials.hasRedditClient) SourceSetup.Ready else SourceSetup.NotConfigured(listOf(SourceRequirement.ClientId))

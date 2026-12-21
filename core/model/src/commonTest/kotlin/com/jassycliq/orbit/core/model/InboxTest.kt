@@ -8,7 +8,7 @@ class InboxTest {
     private fun item(id: String, kind: InboxItem.Kind, unread: Boolean, author: String = "a", recipient: String? = null) = InboxItem(
         id = id, kind = kind, author = author, recipient = recipient, subject = "s", body = "b", subreddit = null,
         postTitle = null, createdUtcSeconds = 0, isUnread = unread, score = 1, vote = VoteDirection.None,
-        context = null, threadId = null,
+        target = null, threadId = null,
     )
 
     @Test
@@ -30,9 +30,9 @@ class InboxTest {
     }
 
     @Test
-    fun fullnamesUseKindPrefix() {
-        assertEquals("t4_x", item("x", InboxItem.Kind.Message, false).fullname)
-        assertEquals("t1_x", item("x", InboxItem.Kind.Mention, false).fullname)
+    fun refsFollowTheKind() {
+        assertEquals(ContentRef.Message("x"), item("x", InboxItem.Kind.Message, false).ref)
+        assertEquals(ContentRef.Comment("x"), item("x", InboxItem.Kind.Mention, false).ref)
     }
 
     @Test
@@ -42,11 +42,11 @@ class InboxTest {
             item("b", InboxItem.Kind.CommentReply, unread = false),
             item("c", InboxItem.Kind.CommentReply, unread = true),
         )
-        val (read, delta) = items.withRead(setOf("t4_a", "t1_b"), read = true)
+        val (read, delta) = items.withRead(setOf(ContentRef.Message("a"), ContentRef.Comment("b")), read = true)
         assertEquals(-1, delta)
         assertEquals(listOf(false, false, true), read.map { it.isUnread })
 
-        val (unread, back) = read.withRead(setOf("t4_a"), read = false)
+        val (unread, back) = read.withRead(setOf(ContentRef.Message("a")), read = false)
         assertEquals(1, back)
         assertEquals(true, unread.first().isUnread)
     }
@@ -61,6 +61,6 @@ class InboxTest {
             ),
         )
         assertEquals("friend", thread.partner("me"))
-        assertEquals(listOf("t4_b"), thread.unreadIds)
+        assertEquals(listOf(ContentRef.Message("b")), thread.unreadIds)
     }
 }

@@ -1,5 +1,6 @@
 package com.jassycliq.orbit.screenshots
 
+import com.jassycliq.orbit.core.model.CommentLink
 import com.jassycliq.orbit.core.model.CommentNode
 import com.jassycliq.orbit.core.model.InboxItem
 import com.jassycliq.orbit.core.model.Media
@@ -156,20 +157,20 @@ object Fixtures {
             subject = "comment reply", body = "Thanks, that fixed my Gradle sync!", subreddit = "androiddev",
             postTitle = "Robolectric screenshots in CI without an emulator", createdUtcSeconds = hoursAgo(1),
             isUnread = true, score = 3, vote = VoteDirection.None,
-            context = "/r/androiddev/comments/a4/robolectric/c9/?context=3", threadId = null,
+            target = CommentLink("androiddev", "a4", "c9"), threadId = null,
         ),
         InboxItem(
             id = "i2", kind = InboxItem.Kind.Message, author = "pixel_pusher", recipient = null,
             subject = "Media viewer source?", body = "Hey, is the swipe-to-dismiss code on GitHub anywhere?",
             subreddit = null, postTitle = null, createdUtcSeconds = hoursAgo(4), isUnread = true, score = 0,
-            vote = VoteDirection.None, context = null, threadId = "i2",
+            vote = VoteDirection.None, target = null, threadId = "i2",
         ),
         InboxItem(
             id = "i3", kind = InboxItem.Kind.Mention, author = "material_nerd", recipient = null,
             subject = "username mention", body = "u/compose_fan wrote a great post about this last week.",
             subreddit = "Kotlin", postTitle = "Best resources for learning Compose?", createdUtcSeconds = hoursAgo(26),
             isUnread = false, score = 11, vote = VoteDirection.Up,
-            context = "/r/Kotlin/comments/b1/best_resources/c7/?context=3", threadId = null,
+            target = CommentLink("Kotlin", "b1", "c7"), threadId = null,
         ),
     )
 
