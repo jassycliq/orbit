@@ -141,5 +141,6 @@ uses the unofficial [maestro-runner-droidsim](https://github.com/tajchert/maestr
 commit pinned in `ci.yml` (`go build`, Go 1.26). Flows tagged `network` (reddit.com) are skipped there. Results
 land in `maestro-results`. Flows run with the device's animations off (`.maestro/config.yaml`, plus
 `--disable-animations` for maestro-runner): the runner taps where it last saw an element, so a tap while a sheet or
-page was still sliding used to hit the wrong row. Don't add `waitForAnimationToEnd` to flows; if a step still races,
-fix it in that shared setting or in the app.
+page was still sliding used to hit the wrong row. Flings still run, so flows scroll with the shared
+`common/scroll_to.yaml` subflow (scroll, then wait for the list to stop) rather than a bare `scrollUntilVisible`.
+Don't add `waitForAnimationToEnd` to single flows; if a step still races, fix it in the shared setup or in the app.
