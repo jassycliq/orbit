@@ -49,7 +49,12 @@ class CompileChecksGradlePlugin : KotlinCompilerPluginSupportPlugin {
 
     override fun applyToCompilation(kotlinCompilation: KotlinCompilation<*>): Provider<List<SubpluginOption>> {
         val extension = kotlinCompilation.project.extensions.getByType(CompileChecksExtension::class.java)
-        return extension.disabled.map { rules -> rules.sorted().map { SubpluginOption("disable", it) } }
+        // Rules about shipped code (UI text, coroutine scopes, design-system imports) sit out test compilations
+        // (jvm "test", Android "hostTest"/"unitTest"/"androidTest", ...).
+        val tests = kotlinCompilation.name.contains("test", ignoreCase = true)
+        return extension.disabled.map { rules ->
+            rules.sorted().map { SubpluginOption("disable", it) } + listOfNotNull(SubpluginOption("tests", "true").takeIf { tests })
+        }
     }
 
     private companion object {

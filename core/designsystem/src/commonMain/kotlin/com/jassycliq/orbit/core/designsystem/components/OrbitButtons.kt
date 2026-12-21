@@ -40,7 +40,7 @@ import org.jetbrains.compose.resources.stringResource
  *   and TalkBack reads "Loading". Use it for actions that wait on the network (send, submit, sign in, retry);
  *   skip it for instant ones (navigation, toggles, dialogs that just close).
  *
- * Features use these instead of the material3 buttons; `checkDesignSystemImports` (runs with jvmTest) fails
+ * Features use these instead of the material3 buttons; the `design-system-imports` compile check fails
  * the build on a raw one.
  */
 

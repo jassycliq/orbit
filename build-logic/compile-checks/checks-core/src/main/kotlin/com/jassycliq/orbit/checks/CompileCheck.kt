@@ -23,6 +23,12 @@ interface CompileCheck {
     /** The diagnostics this rule reports (each needs a message in the container's renderer map). */
     val diagnostics: KtDiagnosticsContainer
 
+    /**
+     * False for rules about shipped code only (UI text, ...): test compilations then skip the rule. The Gradle
+     * plugin tells the compiler which compilations are tests.
+     */
+    val checksTests: Boolean get() = true
+
     val expressionCheckers: ExpressionCheckers? get() = null
     val declarationCheckers: DeclarationCheckers? get() = null
     val typeCheckers: TypeCheckers? get() = null

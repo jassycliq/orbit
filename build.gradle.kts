@@ -17,5 +17,7 @@ plugins {
 tasks.register("jvmTest") {
     group = "verification"
     description = "Runs the tests of the compile-checks compiler plugin (build-logic/compile-checks)."
-    dependsOn(gradle.includedBuild("compile-checks").task(":checks-compose:test"))
+    val checks = gradle.includedBuild("compile-checks")
+    // Every rule-set module of build-logic/compile-checks has tests; add new ones here.
+    listOf("compose", "strings", "designsystem", "coroutines").forEach { dependsOn(checks.task(":checks-$it:test")) }
 }
