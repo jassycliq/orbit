@@ -16,6 +16,9 @@ interface AuthRepository {
     /** Every signed-in account, in the user's order, and which one is active. */
     val accounts: StateFlow<Accounts>
 
+    /** [accounts] once they've been read from storage; before that the flow is empty. */
+    suspend fun awaitAccounts(): Accounts = accounts.value
+
     /** Builds the authorize URL. Throws [MissingApiKeyException] when no Reddit client id is set. */
     suspend fun beginAuthorization(): AuthorizationRequest
 

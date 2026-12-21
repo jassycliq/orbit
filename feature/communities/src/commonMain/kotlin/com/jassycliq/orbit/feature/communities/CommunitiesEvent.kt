@@ -1,5 +1,6 @@
 package com.jassycliq.orbit.feature.communities
 
+import com.jassycliq.orbit.core.model.AccountChange
 import com.jassycliq.orbit.core.model.Multireddit
 import com.jassycliq.orbit.core.model.Subreddit
 import com.jassycliq.orbit.data.settings.DefaultFeed
@@ -19,6 +20,8 @@ sealed interface CommunitiesEvent : CircuitUiEvent {
     data class Unsubscribe(val community: Subreddit) : CommunitiesEvent
     data class DeleteMultireddit(val multireddit: Multireddit) : CommunitiesEvent
     data class SetDefault(val feed: DefaultFeed, val label: String) : CommunitiesEvent
+    data class ChangeAccount(val change: AccountChange) : CommunitiesEvent
+    data object AddAccount : CommunitiesEvent
     data object ToggleEditing : CommunitiesEvent
     data object Refresh : CommunitiesEvent
     data object MessageShown : CommunitiesEvent

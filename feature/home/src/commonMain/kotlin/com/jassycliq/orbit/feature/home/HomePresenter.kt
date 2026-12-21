@@ -8,6 +8,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import com.jassycliq.orbit.core.coroutines.PresenterScopes
 import com.jassycliq.orbit.core.coroutines.runSuspendCatching
+import com.jassycliq.orbit.core.model.AccountChange
+import com.jassycliq.orbit.data.auth.AccountDirectory
 import com.jassycliq.orbit.data.auth.AuthRepository
 import com.jassycliq.orbit.data.source.InboxRepository
 import com.jassycliq.orbit.feature.home.screen.HomeScreen
@@ -27,12 +29,14 @@ class HomePresenter(
     private val navigator: Navigator,
     private val inbox: InboxRepository,
     private val auth: AuthRepository,
+    private val directory: AccountDirectory,
     private val scopes: PresenterScopes,
 ) : Presenter<HomeState> {
     @Composable
     override fun present(): HomeState {
         val scope = scopes.rememberScope()
         val accounts by auth.accounts.collectAsState()
+        val allAccounts by directory.accounts.collectAsState()
         var tab by rememberSaveable { mutableStateOf(HomeTab.Posts) }
         var showSwitcher by rememberRetained { mutableStateOf(false) }
         var showFeedSwitcher by rememberRetained { mutableStateOf(false) }
@@ -48,14 +52,14 @@ class HomePresenter(
             }
         }
 
-        return HomeState(tab, accounts.active, accounts, showSwitcher, showFeedSwitcher, unread) { event ->
+        return HomeState(tab, accounts.active, allAccounts, showSwitcher, showFeedSwitcher, unread) { event ->
             when (event) {
                 is HomeEvent.SelectTab -> tab = event.tab
                 is HomeEvent.ChildNavigation -> navigator.onNavEvent(event.event)
                 HomeEvent.TabRootBack -> if (tab != HomeTab.Posts) tab = HomeTab.Posts else navigator.pop()
                 HomeEvent.OpenAccountSwitcher -> {
                     // Signed out there's nothing to switch: the tab's own sign-in splash is the way in.
-                    if (accounts.isEmpty) tab = HomeTab.Account else showSwitcher = true
+                    if (allAccounts.accounts.isEmpty()) tab = HomeTab.Account else showSwitcher = true
                 }
                 HomeEvent.DismissAccountSwitcher -> showSwitcher = false
                 HomeEvent.OpenFeedSwitcher -> showFeedSwitcher = true
@@ -63,16 +67,10 @@ class HomePresenter(
                     showFeedSwitcher = false
                     if (event.opened) tab = HomeTab.Posts
                 }
-                is HomeEvent.SwitchAccount -> {
-                    showSwitcher = false
-                    scope.launch { auth.switchAccount(event.username) }
+                is HomeEvent.ChangeAccount -> {
+                    if (event.change is AccountChange.SwitchTo) showSwitcher = false
+                    scope.launch { directory.apply(event.change) }
                 }
-                HomeEvent.AddAccount -> {
-                    showSwitcher = false
-                    tab = HomeTab.Account
-                }
-                is HomeEvent.MoveAccount -> scope.launch { auth.moveAccount(event.from, event.to) }
-                is HomeEvent.RemoveAccount -> scope.launch { auth.removeAccount(event.username) }
             }
         }
     }

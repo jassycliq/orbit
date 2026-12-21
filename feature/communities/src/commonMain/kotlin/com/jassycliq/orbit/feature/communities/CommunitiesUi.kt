@@ -31,6 +31,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import com.jassycliq.orbit.core.designsystem.components.ScrollToTopEffect
 import com.jassycliq.orbit.core.designsystem.components.rememberKeyboardList
+import com.jassycliq.orbit.core.designsystem.components.AccountSwitcherSection
 import com.jassycliq.orbit.core.designsystem.components.ActionSheet
 import com.jassycliq.orbit.core.designsystem.components.EmptyState
 import com.jassycliq.orbit.core.designsystem.components.ErrorState
@@ -132,6 +133,17 @@ fun CommunitiesUi(state: CommunitiesState, modifier: Modifier = Modifier) {
             // The index sits beside the list (not over it), so it never covers a row's star.
             Row(Modifier.widthIn(max = Dimens.contentMaxWidth).fillMaxSize()) {
                 LazyColumn(state = listState, modifier = Modifier.weight(1f).fillMaxHeight()) {
+                    // Accounts for every service live here. Out of the way while searching the list.
+                    if (state.query.isBlank()) {
+                        item(key = "accounts") {
+                            AccountSwitcherSection(
+                                accounts = state.accounts,
+                                onChange = { state.eventSink(CommunitiesEvent.ChangeAccount(it)) },
+                                onAdd = { state.eventSink(CommunitiesEvent.AddAccount) },
+                                modifier = Modifier.padding(horizontal = Dimens.pagePadding, vertical = Dimens.space8),
+                            )
+                        }
+                    }
                     item(key = "search") {
                         CommunitySearchField(
                             query = state.query,
@@ -160,7 +172,7 @@ fun CommunitiesUi(state: CommunitiesState, modifier: Modifier = Modifier) {
                     multireddits(state) { menu = it }
                     moderated(state) { menu = it }
                     headerIndex.clear()
-                    var index = 2 + (if (state.favorites.isNotEmpty()) 1 + state.favorites.size else 0) +
+                    var index = 2 + (if (state.query.isBlank()) 1 else 0) + (if (state.favorites.isNotEmpty()) 1 + state.favorites.size else 0) +
                         (if (state.multireddits.isNotEmpty()) 1 + state.multireddits.size else 0) +
                         (if (state.moderated.isNotEmpty()) 1 + state.moderated.size else 0)
                     state.sections.forEach { (letter, communities) ->

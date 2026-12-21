@@ -155,6 +155,10 @@
     <string name="account_sign_out_title">Sign out u/%1$s?</string>
     <string name="account_sign_out_message">Orbit forgets this account's sign-in. You can add it again later.</string>
     <string name="account_active">Active</string>
+    <string name="account_signed_out">Not signed in</string>
+    <string name="account_service">%1$s · %2$s</string>
+    <string name="accounts_show">Show accounts</string>
+    <string name="accounts_hide">Hide accounts</string>
     <string name="saved_category">Saved category</string>
     <string name="saved_category_none">None</string>
     <string name="saved_category_new">New category</string>
