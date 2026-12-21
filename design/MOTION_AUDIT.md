@@ -1,0 +1,91 @@
+# Orbit motion audit
+
+An audit of where animation would make Orbit feel better, and where it would make it worse. It applies
+Emil Kowalski's design-engineering rules (the `emil-design-eng` skill) to this Compose app, against the
+Motion section of [`DESIGN.md`](DESIGN.md). It was done on 2026-12-21 by reading the code on `main` after
+PR 14, not on a device, so every timing below is a starting point to tune by hand.
+
+## How the rules translate to Compose
+
+The skill is written for the web. In Orbit the same ideas map like this:
+
+| Skill rule | In Orbit |
+| --- | --- |
+| Ask how often the user sees it first: 100+ a day gets no animation, tens a day gets a tiny one | Votes, swipes, tab switches and comment collapses are tens or hundreds a day. They get fast feedback or nothing, never a show. |
+| Custom ease-out curves, under 300 ms; sheets and drawers up to 500 ms | Use `MaterialTheme.motionScheme` (expressive): `fastSpatialSpec` / `fastEffectsSpec` for feedback, `defaultSpatialSpec` / `defaultEffectsSpec` for component changes, `slow*` only for screen-level moves. Don't write `tween(...)`. |
+| Springs for anything a gesture can interrupt | Swipe snap-back, viewer dismiss, zoom and drags already use `Animatable`; keep them springs and carry the fling velocity into them. |
+| Only animate transform and opacity | Use `graphicsLayer { scaleX / alpha / translationY }` and `Modifier.offset { }`, not size or padding, except where a list must reflow (`animateItem`, `animateContentSize`). |
+| Never from scale(0); start at 0.9 to 0.95 with opacity | Applies to the Hide Read button, viewer chrome and badges. |
+| Press feedback: scale 0.95 to 0.98 | M3 Expressive buttons already morph their shape on press. Custom `Surface` + `clickable` buttons (the jump button) don't. |
+| Exit faster than enter | Enter on the default spec, exit on the fast spec. |
+| Friction at boundaries instead of hard stops | Swipe rows with no action on one side and zoom limits currently stop dead. |
+| Reduced motion means fewer moves, not zero | With "Remove animations" on, keep fades and color, drop slides and scale. |
+
+## Findings
+
+Priority: **P1** is wrong today or contradicts `DESIGN.md`; **P2** is a clear improvement; **P3** is polish.
+
+### Votes, save and swipe actions (seen tens of times a day)
+
+| # | P | Where | Before | After | Why |
+| --- | --- | --- | --- | --- | --- |
+| M1 | P1 | `VoteControls` | Arrow only changes tint; no haptic. `DESIGN.md` promises a spring with slight overshoot and a haptic tick | On toggle, scale the arrow 1 → 1.2 → 1 on `fastSpatialSpec` and fire `HapticFeedbackType.ToggleOn`/`ToggleOff`; adopt `IconButtonDefaults.toggleableShapes()` (audit item S6) | Feedback that the tap registered; the spec already says so. Keep it under ~150 ms because votes are constant. |
+| M2 | P2 | `VoteControls` score | `AnimatedContent(score)` with its default fade and size change | Direction-aware roll: new number slides in from below on an upvote, from above on a downvote (`slideInVertically` + fade, `fastSpatialSpec`), `SizeTransform(clip = true)` | The direction of the roll tells you which way the vote went; the default fade just blinks. |
+| M3 | P2 | `SwipeActions` icon | Icon scale jumps between 0.85 and 1.15 when a threshold is crossed | Animate the scale with `animateFloatAsState(fastSpatialSpec)`, and start from 0.9 with alpha, not 0.85 | A jump looks like a glitch; a spring reads as "armed". Pairs with the existing haptic tick. |
+| M4 | P2 | `SwipeActions` fill | `animateColorAsState` with the default spec | `fastEffectsSpec` | One motion system; the default spring is slower than the haptic it pairs with. |
+| M5 | P2 | `SwipeActions` drag toward a side with no action | `snapTo(0f)`: the row hits a wall | Rubber-band: let it move with resistance (e.g. `delta * 0.2`, capped at ~24dp) and spring back | Friction feels physical; a dead stop feels broken. |
+| M6 | P2 | `SwipeActions` release | `animateTo(0f)` with the default spring and no velocity | `animateTo(0f, defaultSpatialSpec, initialVelocity = velocity)` | The row should keep the finger's momentum as it settles. |
+| M7 | — | `SwipeActions` thresholds | Distance only | Keep distance only | Velocity-based firing (as the skill suggests for dismissals) would fire votes and hides by accident. Deliberate actions stay deliberate. |
+
+### Feed
+
+| # | P | Where | Before | After | Why |
+| --- | --- | --- | --- | --- | --- |
+| M8 | P1 | Feed `LazyColumn` items | No `animateItem()`. Hide read, Hide post, Hide posts above, filters and swipe-to-hide make rows vanish and the list jumps | `Modifier.animateItem(fadeInSpec = defaultEffectsSpec, placementSpec = defaultSpatialSpec, fadeOutSpec = fastEffectsSpec)` on each post row (with its divider inside the item) | Removal without motion looks broken and loses your place. The comments list already does this. Same for Profile and Inbox lists. |
+| M9 | P2 | Hide Read FAB | Appears and disappears with an `if` | `AnimatedVisibility` with `scaleIn(0.9f) + fadeIn` / `scaleOut(0.9f) + fadeOut` (exit on the fast spec), origin bottom-end; also collapse it (`expanded = false`) while the bars are hidden on scroll | It pops in when you first read a post; an anchored scale makes it look like it came from its corner. |
+| M10 | P3 | Loading → feed / error / empty | `when` swaps the whole body | `AnimatedContent` keyed on the state kind, fade only (`defaultEffectsSpec`), no slide | Prevents a hard cut; once per load, so a fade is enough. Applies to every screen using `LoadingState`. |
+| M11 | — | Read-title dimming, tab switches | Instant | Keep instant | Seen hundreds of times; any animation here would make the app feel slower. |
+
+### Comments
+
+| # | P | Where | Before | After | Why |
+| --- | --- | --- | --- | --- | --- |
+| M12 | P2 | Jump button scroll | `animateScrollToItem(target)`, which crawls through every row on long jumps | If the target is more than ~5 rows away, `scrollToItem(target - 2)` first, then animate the last stretch | The jump is used constantly; it should land in under ~300 ms whatever the distance. |
+| M13 | P2 | Jump button | `Surface` + `combinedClickable` with no press state | Press scale to 0.95 (`graphicsLayer`, `fastSpatialSpec`), or swap to an M3E `SmallFloatingActionButton` so it morphs | Confirms the tap before the list moves. |
+| M14 | P3 | Collapsed comment "+N" badge | Pops in | `AnimatedVisibility(fadeIn + scaleIn(0.9f))` on the fast spec | Ties the badge to the collapse that caused it. Keep it short; collapses are frequent. |
+| M15 | P3 | Newly loaded "more comments" rows | `animateItem()` default specs | Pass the motion-scheme specs, and stagger the first few inserted rows by 30 to 50 ms | Shows where the new replies came from, without slowing reading. |
+
+### Media viewer
+
+Coordinate with the media viewer extras thread, which owns the zoom-from-thumbnail opening animation.
+
+| # | P | Where | Before | After | Why |
+| --- | --- | --- | --- | --- | --- |
+| M16 | P1 | Flick to dismiss | Past the threshold the screen pops at once, wherever the image is | Keep the image moving: `animateTo(±height, initialVelocity = velocity)` with the scrim fading to 0, then pop | `DESIGN.md` says release springs out. A flick that stops dead and disappears breaks the physical illusion. |
+| M17 | P1 | Double-tap zoom | `setScale(2.5f)` snaps | Animate scale and offset together on `defaultSpatialSpec`, centered on the tap point | Snapping loses where you tapped; animated zoom keeps your spot. |
+| M18 | P2 | Pinch past the limits | `coerceIn(1f, 5f)`: stops dead | Allow ~0.8x to ~5.5x with resistance during the pinch, spring back to the limit on release | Boundary friction, as in the skill and in Apollo. |
+| M19 | P2 | Viewer chrome (top bar, counter) | `if (chromeVisible …)` cuts in and out, while the video controls fade | Same `AnimatedVisibility` as the controls: fade on `fastEffectsSpec`, top bar also slides 8dp | One consistent tap-to-toggle; the two parts currently disagree. |
+| M20 | P3 | Scrubbing time label | Pops | Fast fade in, faster fade out | Small polish. |
+
+### Other screens
+
+| # | P | Where | Before | After | Why |
+| --- | --- | --- | --- | --- | --- |
+| M21 | P2 | Message thread | `animateScrollToItem(lastIndex)` on every size change, including the first load | `scrollToItem` on first load; animate only when a message is added | Opening a thread shouldn't replay the whole conversation scrolling past. |
+| M22 | P3 | Composer Post button | Swaps to a `LoadingIndicator` with an `if` | `AnimatedContent` crossfade on `fastEffectsSpec` | The button turning into progress reads as one object changing state. |
+| M23 | P3 | Inbox mark read, account switch | Instant swaps | `animateItem()` on inbox rows; a short crossfade of the tab label when the account changes | Small continuity wins; low frequency. |
+
+## System-wide
+
+| # | P | Before | After | Why |
+| --- | --- | --- | --- | --- |
+| M24 | P1 | No code reads `MaterialTheme.motionScheme`. Every animation uses library defaults (`fadeIn()`, `animateColorAsState`, `Animatable.animateTo`) | Pass motion-scheme specs everywhere; add a small `OrbitMotion` helper in `:core:designsystem` if the calls get long | `DESIGN.md` makes the expressive scheme the source of timing; today it isn't used. |
+| M25 | P2 | Reduced motion is unverified | Check with Developer options › Animator duration scale off: springs should settle at once, and hand-driven motion (drags) still follows the finger. Add a Roborazzi run with `MotionDurationScale` 0 for the viewer and feed | The skill's rule: fewer moves, not zero. Fades can stay. |
+| M26 | P3 | Screen pushes use Circuit's gesture decoration | Keep. Feed → post could later use a shared element for the post card, but only after M16 and M17 | Predictive back already works; a shared element is a large change with a small gain. |
+
+## Suggested order
+
+1. M24, then M1, M8, M16, M17 (the P1s), which need one pass over `:core:designsystem`, `:feature:feed`
+   and `:feature:media`.
+2. The swipe and comment P2s (M3 to M6, M12, M13).
+3. The rest as polish, each with an updated Roborazzi screenshot where the resting state changes.
