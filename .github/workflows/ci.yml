@@ -1,0 +1,59 @@
+# Unit tests (JVM) + Android debug APK + desktop compile on every push and PR.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: "ci-${{ github.ref }}"
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      # ubuntu-latest ships an Android SDK (ANDROID_HOME); AGP downloads missing platforms.
+      - name: Accept Android SDK licenses
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v5
+
+      - name: Unit tests
+        run: ./gradlew jvmTest --continue
+
+      - name: Android debug APK
+        run: ./gradlew :androidApp:assembleDebug
+
+      - name: Desktop compile
+        run: ./gradlew :desktopApp:compileKotlin
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: orbit-debug-apk
+          path: androidApp/build/outputs/apk/debug/*.apk
+          retention-days: 14
+
+      - name: Upload test reports on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-reports
+          path: '**/build/reports/tests/'
+          retention-days: 7

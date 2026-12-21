@@ -1,0 +1,76 @@
+package com.jassycliq.orbit.data.settings
+
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
+import com.jassycliq.orbit.core.model.ApiCredentials
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+
+@Inject
+@ContributesBinding(AppScope::class)
+@SingleIn(AppScope::class)
+internal class DataStoreSettingsRepository(private val dataStore: DataStore<Preferences>) : SettingsRepository {
+
+    override val credentials: Flow<ApiCredentials> = dataStore.data.map { prefs ->
+        ApiCredentials(
+            redditClientId = prefs[REDDIT_CLIENT_ID].orEmpty(),
+            redditRedirectUri = prefs[REDDIT_REDIRECT_URI] ?: ApiCredentials.DEFAULT_REDIRECT_URI,
+            redditUserAgent = prefs[REDDIT_USER_AGENT].orEmpty(),
+            imgurClientId = prefs[IMGUR_CLIENT_ID].orEmpty(),
+        )
+    }.distinctUntilChanged()
+
+    override val appearance: Flow<AppearanceSettings> = dataStore.data.map { prefs ->
+        val defaults = AppearanceSettings()
+        AppearanceSettings(
+            themeMode = prefs[THEME_MODE]?.let { runCatching { ThemeMode.valueOf(it) }.getOrNull() } ?: defaults.themeMode,
+            postLayout = prefs[POST_LAYOUT]?.let { runCatching { PostLayout.valueOf(it) }.getOrNull() } ?: defaults.postLayout,
+            blurNsfw = prefs[BLUR_NSFW] ?: defaults.blurNsfw,
+            blurSpoilers = prefs[BLUR_SPOILERS] ?: defaults.blurSpoilers,
+        )
+    }.distinctUntilChanged()
+
+    override suspend fun updateCredentials(credentials: ApiCredentials) {
+        dataStore.edit { prefs ->
+            prefs[REDDIT_CLIENT_ID] = credentials.redditClientId.trim()
+            prefs[REDDIT_REDIRECT_URI] = credentials.redditRedirectUri.trim().ifBlank { ApiCredentials.DEFAULT_REDIRECT_URI }
+            prefs[REDDIT_USER_AGENT] = credentials.redditUserAgent.trim()
+            prefs[IMGUR_CLIENT_ID] = credentials.imgurClientId.trim()
+        }
+    }
+
+    override suspend fun updateAppearance(transform: (AppearanceSettings) -> AppearanceSettings) {
+        dataStore.edit { prefs ->
+            val current = AppearanceSettings(
+                themeMode = prefs[THEME_MODE]?.let { runCatching { ThemeMode.valueOf(it) }.getOrNull() } ?: ThemeMode.Dark,
+                postLayout = prefs[POST_LAYOUT]?.let { runCatching { PostLayout.valueOf(it) }.getOrNull() } ?: PostLayout.Large,
+                blurNsfw = prefs[BLUR_NSFW] ?: true,
+                blurSpoilers = prefs[BLUR_SPOILERS] ?: true,
+            )
+            val next = transform(current)
+            prefs[THEME_MODE] = next.themeMode.name
+            prefs[POST_LAYOUT] = next.postLayout.name
+            prefs[BLUR_NSFW] = next.blurNsfw
+            prefs[BLUR_SPOILERS] = next.blurSpoilers
+        }
+    }
+
+    private companion object {
+        val REDDIT_CLIENT_ID = stringPreferencesKey("reddit_client_id")
+        val REDDIT_REDIRECT_URI = stringPreferencesKey("reddit_redirect_uri")
+        val REDDIT_USER_AGENT = stringPreferencesKey("reddit_user_agent")
+        val IMGUR_CLIENT_ID = stringPreferencesKey("imgur_client_id")
+        val THEME_MODE = stringPreferencesKey("theme_mode")
+        val POST_LAYOUT = stringPreferencesKey("post_layout")
+        val BLUR_NSFW = booleanPreferencesKey("blur_nsfw")
+        val BLUR_SPOILERS = booleanPreferencesKey("blur_spoilers")
+    }
+}

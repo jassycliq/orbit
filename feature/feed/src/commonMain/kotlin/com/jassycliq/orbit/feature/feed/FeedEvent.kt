@@ -1,0 +1,28 @@
+package com.jassycliq.orbit.feature.feed
+
+import com.jassycliq.orbit.core.model.FeedSort
+import com.jassycliq.orbit.core.model.Post
+import com.jassycliq.orbit.core.model.TimeRange
+import com.jassycliq.orbit.core.model.VoteDirection
+import com.slack.circuit.foundation.NavEvent
+import com.slack.circuit.runtime.CircuitUiEvent
+
+sealed interface FeedEvent : CircuitUiEvent {
+    data object Refresh : FeedEvent
+    data object LoadMore : FeedEvent
+    data class ChangeSort(val sort: FeedSort, val timeRange: TimeRange?) : FeedEvent
+
+    /** [inline] = the window has room for a detail pane, so show the post beside the feed. */
+    data class OpenPost(val post: Post, val inline: Boolean) : FeedEvent
+    data object ClosePostPane : FeedEvent
+    data class OpenMedia(val post: Post, val index: Int = 0) : FeedEvent
+    data class OpenSubreddit(val name: String) : FeedEvent
+    data class Vote(val post: Post, val direction: VoteDirection) : FeedEvent
+    data class ToggleSave(val post: Post) : FeedEvent
+    data class Reply(val post: Post) : FeedEvent
+
+    /** Navigation emitted by the embedded post pane, forwarded to the app navigator. */
+    data class PaneNavigation(val event: NavEvent) : FeedEvent
+    data object MessageShown : FeedEvent
+    data object Back : FeedEvent
+}

@@ -1,0 +1,227 @@
+package com.jassycliq.orbit.feature.post
+
+import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LoadingIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.jassycliq.orbit.core.designsystem.components.PeekableMedia
+import com.jassycliq.orbit.core.designsystem.components.RemoteImage
+import com.jassycliq.orbit.core.designsystem.components.SwipeAction
+import com.jassycliq.orbit.core.designsystem.components.SwipeActions
+import com.jassycliq.orbit.core.designsystem.components.VoteControls
+import com.jassycliq.orbit.core.designsystem.components.tint
+import com.jassycliq.orbit.core.designsystem.theme.Dimens
+import com.jassycliq.orbit.core.designsystem.theme.OrbitColors
+import com.jassycliq.orbit.core.model.CommentNode
+import com.jassycliq.orbit.core.model.CommentRow
+import com.jassycliq.orbit.core.model.CommentSort
+import com.jassycliq.orbit.core.model.Media
+import com.jassycliq.orbit.core.model.Post
+import com.jassycliq.orbit.core.model.VoteDirection
+import com.jassycliq.orbit.core.model.compactCount
+import com.jassycliq.orbit.core.model.relativeAge
+import kotlin.time.Clock
+import kotlin.time.ExperimentalTime
+
+@OptIn(ExperimentalTime::class)
+@Composable
+fun PostHeader(post: Post, onEvent: (PostEvent) -> Unit, modifier: Modifier = Modifier) {
+    val uriHandler = LocalUriHandler.current
+    val now = Clock.System.now().epochSeconds
+    Column(modifier.padding(Dimens.pagePadding), verticalArrangement = Arrangement.spacedBy(Dimens.space12)) {
+        Text(post.title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+        Row(horizontalArrangement = Arrangement.spacedBy(Dimens.space4)) {
+            Text(
+                "r/${post.subreddit}",
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.clickable { onEvent(PostEvent.OpenSubreddit(post.subreddit)) },
+            )
+            Text(
+                "· u/${post.author} · ${relativeAge(post.createdUtcSeconds, now)}",
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        when (val media = post.media) {
+            Media.None -> Unit
+            is Media.Link -> Surface(
+                shape = MaterialTheme.shapes.large,
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                modifier = Modifier.fillMaxWidth().clickable { uriHandler.openUri(media.url) },
+            ) {
+                Column(Modifier.padding(Dimens.space12)) {
+                    Text(post.domain, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                    Text(media.url, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
+            }
+            else -> {
+                val preview = when (media) {
+                    is Media.Image -> media.previewUrl ?: media.url
+                    is Media.Gallery -> media.images.first().let { it.previewUrl ?: it.url }
+                    is Media.Video -> media.posterUrl
+                    else -> null
+                }
+                PeekableMedia(peekUrl = preview, onOpen = { onEvent(PostEvent.OpenMedia()) }) {
+                    RemoteImage(
+                        url = preview,
+                        contentDescription = post.title,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxWidth().heightIn(max = 480.dp).aspectRatio(16f / 10f).clip(MaterialTheme.shapes.large),
+                    )
+                }
+            }
+        }
+        if (post.selfText.isNotBlank()) Text(post.selfText, style = MaterialTheme.typography.bodyLarge)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            VoteControls(post.score, post.vote, onVote = { onEvent(PostEvent.VotePost(it)) })
+            Spacer(Modifier.weight(1f))
+            IconButton(onClick = { onEvent(PostEvent.ToggleSavePost) }) {
+                Icon(Icons.Filled.Star, if (post.isSaved) "Unsave" else "Save", tint = if (post.isSaved) OrbitColors.Save else MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            IconButton(onClick = { onEvent(PostEvent.Reply(null)) }) { Icon(Icons.Filled.Edit, "Reply") }
+        }
+    }
+}
+
+/**
+ * A comment with colored thread rails per depth. Tap collapses the subtree (the row stays as a summary);
+ * swipes follow Apollo's comment defaults: right = upvote (long: downvote), left = collapse thread (long: reply).
+ */
+@OptIn(ExperimentalTime::class)
+@Composable
+fun CommentItem(row: CommentRow, comment: CommentNode.Comment, onEvent: (PostEvent) -> Unit, modifier: Modifier = Modifier) {
+    val now = Clock.System.now().epochSeconds
+    SwipeActions(
+        modifier = modifier,
+        leadingShort = SwipeAction(Icons.Filled.KeyboardArrowUp, "Upvote", OrbitColors.Upvote) {
+            onEvent(PostEvent.VoteComment(comment, comment.vote.toggled(VoteDirection.Up)))
+        },
+        leadingLong = SwipeAction(Icons.Filled.KeyboardArrowDown, "Downvote", OrbitColors.Downvote) {
+            onEvent(PostEvent.VoteComment(comment, comment.vote.toggled(VoteDirection.Down)))
+        },
+        trailingShort = SwipeAction(Icons.Filled.KeyboardArrowUp, "Collapse thread", OrbitColors.Collapse) {
+            onEvent(PostEvent.CollapseToTop(row.topLevelId))
+        },
+        trailingLong = SwipeAction(Icons.Filled.Edit, "Reply", OrbitColors.Reply) { onEvent(PostEvent.Reply(comment)) },
+    ) {
+        Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).clickable { onEvent(PostEvent.ToggleCollapse(comment.id)) }) {
+            Row(Modifier.height(IntrinsicSize.Min).padding(start = Dimens.space8)) {
+                ThreadRails(comment.depth)
+                Column(
+                    Modifier.weight(1f).padding(horizontal = Dimens.space8, vertical = Dimens.space8).animateContentSize(),
+                    verticalArrangement = Arrangement.spacedBy(Dimens.space4),
+                ) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(Dimens.space4), verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            comment.author,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = if (comment.isSubmitter) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Text(
+                            "· ${compactCount(comment.score)} · ${relativeAge(comment.createdUtcSeconds, now)}",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = comment.vote.tint(MaterialTheme.colorScheme.onSurfaceVariant),
+                        )
+                        if (comment.isSaved) Icon(Icons.Filled.Star, "Saved", Modifier.size(14.dp), tint = OrbitColors.Save)
+                        if (row.isCollapsed && row.hiddenCount > 0) {
+                            Spacer(Modifier.weight(1f))
+                            Surface(shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.secondaryContainer) {
+                                Text("+${row.hiddenCount}", Modifier.padding(horizontal = Dimens.space8), style = MaterialTheme.typography.labelMedium)
+                            }
+                        }
+                    }
+                    if (!row.isCollapsed) Text(comment.body, style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+            HorizontalDivider(color = MaterialTheme.colorScheme.surfaceContainerHigh)
+        }
+    }
+}
+
+@Composable
+fun MoreItem(more: CommentNode.More, loading: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Row(modifier.fillMaxWidth().height(IntrinsicSize.Min).padding(start = Dimens.space8).clickable(enabled = !loading, onClick = onClick)) {
+        ThreadRails(more.depth)
+        Box(Modifier.padding(Dimens.space8)) {
+            if (loading) {
+                LoadingIndicator(Modifier.size(32.dp))
+            } else {
+                TextButton(onClick = onClick) {
+                    Text(if (more.count > 0) "Load ${more.count} more" else "Continue this thread")
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ThreadRails(depth: Int) {
+    repeat(depth) { level ->
+        Box(
+            Modifier
+                .padding(start = if (level == 0) 0.dp else Dimens.threadIndent - 2.dp)
+                .width(2.dp)
+                .fillMaxHeight()
+                .background(OrbitColors.rail(level + 1)),
+        )
+    }
+}
+
+@Composable
+fun CommentSortMenu(current: CommentSort, onSelect: (CommentSort) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        TextButton(onClick = { open = true }) { Text(current.label) }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            CommentSort.entries.forEach { sort ->
+                DropdownMenuItem(
+                    text = { Text(sort.label, fontWeight = if (sort == current) FontWeight.Bold else null) },
+                    onClick = { open = false; onSelect(sort) },
+                )
+            }
+        }
+    }
+}

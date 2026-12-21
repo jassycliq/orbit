@@ -1,0 +1,48 @@
+package com.jassycliq.orbit.feature.settings
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
+import com.jassycliq.orbit.core.model.ApiCredentials
+import com.jassycliq.orbit.data.settings.AppearanceSettings
+import com.jassycliq.orbit.data.settings.SettingsRepository
+import com.jassycliq.orbit.feature.settings.screen.ApiKeysScreen
+import com.jassycliq.orbit.feature.settings.screen.SettingsScreen
+import com.slack.circuit.codegen.annotations.CircuitInject
+import com.slack.circuit.runtime.Navigator
+import com.slack.circuit.runtime.presenter.Presenter
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Assisted
+import dev.zacsweers.metro.AssistedFactory
+import dev.zacsweers.metro.AssistedInject
+import kotlinx.coroutines.launch
+
+@AssistedInject
+class SettingsPresenter(
+    @Assisted private val navigator: Navigator,
+    private val settings: SettingsRepository,
+) : Presenter<SettingsState> {
+
+    @CircuitInject(SettingsScreen::class, AppScope::class)
+    @AssistedFactory
+    fun interface Factory {
+        fun create(navigator: Navigator): SettingsPresenter
+    }
+
+    @Composable
+    override fun present(): SettingsState {
+        val scope = rememberCoroutineScope()
+        val appearance by settings.appearance.collectAsState(AppearanceSettings())
+        val credentials by settings.credentials.collectAsState(ApiCredentials())
+        return SettingsState(appearance, credentials.hasRedditClient) { event ->
+            when (event) {
+                SettingsEvent.OpenApiKeys -> navigator.goTo(ApiKeysScreen)
+                is SettingsEvent.SetTheme -> scope.launch { settings.updateAppearance { it.copy(themeMode = event.mode) } }
+                is SettingsEvent.SetPostLayout -> scope.launch { settings.updateAppearance { it.copy(postLayout = event.layout) } }
+                is SettingsEvent.SetBlurNsfw -> scope.launch { settings.updateAppearance { it.copy(blurNsfw = event.enabled) } }
+                is SettingsEvent.SetBlurSpoilers -> scope.launch { settings.updateAppearance { it.copy(blurSpoilers = event.enabled) } }
+            }
+        }
+    }
+}

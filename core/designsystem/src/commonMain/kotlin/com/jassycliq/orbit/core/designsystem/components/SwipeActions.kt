@@ -1,0 +1,129 @@
+package com.jassycliq.orbit.core.designsystem.components
+
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import kotlin.math.abs
+import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
+
+/** One slot of Apollo-style swipe actions. */
+data class SwipeAction(val icon: ImageVector, val label: String, val color: Color, val onTrigger: () -> Unit)
+
+/**
+ * Apollo's four-slot swipe gesture: dragging the row reveals a colored background + icon. Releasing past
+ * the short threshold fires the short action; past the long threshold, the long action. Haptics tick
+ * when crossing each threshold. [leading] slots trigger on a rightward drag (from the left edge).
+ */
+@Composable
+fun SwipeActions(
+    modifier: Modifier = Modifier,
+    leadingShort: SwipeAction? = null,
+    leadingLong: SwipeAction? = null,
+    trailingShort: SwipeAction? = null,
+    trailingLong: SwipeAction? = null,
+    enabled: Boolean = true,
+    content: @Composable () -> Unit,
+) {
+    val offset = remember { Animatable(0f) }
+    val scope = rememberCoroutineScope()
+    val haptics = LocalHapticFeedback.current
+    val density = LocalDensity.current
+    val shortPx = with(density) { 72.dp.toPx() }
+    val widthPx = remember { floatArrayOf(1f) }
+    val longPx = maxOf(shortPx * 2, widthPx[0] * 0.5f)
+    val lastStage = remember { intArrayOf(0) }
+
+    val x = offset.value
+    val stage = when {
+        abs(x) >= longPx -> 2
+        abs(x) >= shortPx -> 1
+        else -> 0
+    }
+    val action = when {
+        x > 0 && stage == 2 -> leadingLong ?: leadingShort
+        x > 0 && stage == 1 -> leadingShort
+        x < 0 && stage == 2 -> trailingLong ?: trailingShort
+        x < 0 && stage == 1 -> trailingShort
+        else -> null
+    }
+    val background by animateColorAsState(action?.color ?: MaterialTheme.colorScheme.surfaceContainerHighest)
+
+    Box(modifier.clipToBounds().onSizeChanged { widthPx[0] = it.width.toFloat() }) {
+        Box(Modifier.matchParentSize().background(background)) {
+            val icon = action ?: if (x > 0) leadingShort else trailingShort
+            if (icon != null && x != 0f) {
+                Icon(
+                    imageVector = icon.icon,
+                    contentDescription = icon.label,
+                    tint = if (action != null) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier
+                        .align(if (x > 0) Alignment.CenterStart else Alignment.CenterEnd)
+                        .padding(horizontal = 24.dp)
+                        .graphicsLayer {
+                            val s = if (stage > 0) 1.15f else 0.85f
+                            scaleX = s
+                            scaleY = s
+                        },
+                )
+            }
+        }
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .offset { IntOffset(offset.value.roundToInt(), 0) }
+                .background(MaterialTheme.colorScheme.surface)
+                .draggable(
+                    enabled = enabled,
+                    orientation = Orientation.Horizontal,
+                    state = rememberDraggableState { delta ->
+                        val next = offset.value + delta
+                        val allowed = (next > 0 && leadingShort != null) || (next < 0 && trailingShort != null)
+                        scope.launch { offset.snapTo(if (allowed) next else 0f) }
+                        val newStage = when {
+                            abs(next) >= longPx -> 2
+                            abs(next) >= shortPx -> 1
+                            else -> 0
+                        }
+                        if (newStage != lastStage[0]) {
+                            if (newStage > 0) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                            lastStage[0] = newStage
+                        }
+                    },
+                    onDragStopped = {
+                        val fired = action
+                        lastStage[0] = 0
+                        scope.launch { offset.animateTo(0f) }
+                        fired?.onTrigger?.invoke()
+                    },
+                ),
+        ) {
+            content()
+        }
+    }
+}

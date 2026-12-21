@@ -1,0 +1,239 @@
+package com.jassycliq.orbit.data.reddit
+
+import com.jassycliq.orbit.core.model.CommentNode
+import com.jassycliq.orbit.core.model.Media
+import com.jassycliq.orbit.core.model.Page
+import com.jassycliq.orbit.core.model.Post
+import com.jassycliq.orbit.core.model.Subreddit
+import com.jassycliq.orbit.core.model.VoteDirection
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.doubleOrNull
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.longOrNull
+
+/**
+ * Maps Reddit's "thing" JSON (kind + data) to domain models. Hand-rolled over [JsonElement] because the
+ * schema is loose: `replies` is "" or a Listing, `edited` is false or a timestamp, media shapes vary.
+ * Expects `raw_json=1` responses (no HTML-escaped URLs).
+ */
+internal object RedditJson {
+
+    fun postListing(root: JsonElement): Page<Post> {
+        val data = root.obj("data") ?: return Page(emptyList(), null)
+        val posts = data.arr("children").orEmpty().mapNotNull { child ->
+            val obj = child as? JsonObject ?: return@mapNotNull null
+            if (obj.str("kind") != "t3") return@mapNotNull null
+            obj.obj("data")?.let(::post)
+        }
+        return Page(posts, data.str("after"))
+    }
+
+    fun subredditListing(root: JsonElement): Page<Subreddit> {
+        val data = root.obj("data") ?: return Page(emptyList(), null)
+        val subs = data.arr("children").orEmpty().mapNotNull { child ->
+            val obj = child as? JsonObject ?: return@mapNotNull null
+            if (obj.str("kind") != "t5") return@mapNotNull null
+            obj.obj("data")?.let(::subreddit)
+        }
+        return Page(subs, data.str("after"))
+    }
+
+    /** `/comments/{id}` returns `[postListing, commentListing]`. */
+    fun postWithComments(root: JsonElement): Pair<Post, List<CommentNode>> {
+        val parts = root.jsonArray
+        val post = postListing(parts[0]).items.firstOrNull() ?: error("Post not found")
+        val comments = commentChildren(parts.getOrNull(1)?.obj("data")?.arr("children"), depth = 0, opAuthor = post.author)
+        return post to comments
+    }
+
+    /** `/api/morechildren` returns a flat list; rebuild the tree by parent id. */
+    fun moreChildren(root: JsonElement, baseDepth: Int, opAuthor: String): List<CommentNode> {
+        val things = root.obj("json")?.obj("data")?.arr("things").orEmpty().mapNotNull { it as? JsonObject }
+        val byParent = things.groupBy { it.obj("data")?.str("parent_id").orEmpty() }
+        val ids = things.mapNotNull { it.obj("data")?.str("name") }.toSet()
+
+        fun build(thing: JsonObject, depth: Int): CommentNode? {
+            val data = thing.obj("data") ?: return null
+            val children = byParent[data.str("name").orEmpty()].orEmpty().mapNotNull { build(it, depth + 1) }
+            return when (thing.str("kind")) {
+                "t1" -> comment(data, depth, opAuthor, replies = children)
+                "more" -> more(data, depth)
+                else -> null
+            }
+        }
+        return things
+            .filter { it.obj("data")?.str("parent_id") !in ids }
+            .mapNotNull { build(it, baseDepth) }
+    }
+
+    private fun commentChildren(children: JsonArray?, depth: Int, opAuthor: String): List<CommentNode> =
+        children.orEmpty().mapNotNull { child ->
+            val obj = child as? JsonObject ?: return@mapNotNull null
+            val data = obj.obj("data") ?: return@mapNotNull null
+            when (obj.str("kind")) {
+                "t1" -> {
+                    val replies = (data["replies"] as? JsonObject)?.obj("data")?.arr("children")
+                    comment(data, depth, opAuthor, commentChildren(replies, depth + 1, opAuthor))
+                }
+                "more" -> more(data, depth)
+                else -> null
+            }
+        }
+
+    private fun comment(data: JsonObject, depth: Int, opAuthor: String, replies: List<CommentNode>) =
+        CommentNode.Comment(
+            id = data.str("id").orEmpty(),
+            depth = data.int("depth") ?: depth,
+            author = data.str("author") ?: "[deleted]",
+            body = data.str("body").orEmpty(),
+            score = data.int("score") ?: 0,
+            createdUtcSeconds = data.long("created_utc") ?: 0,
+            isSubmitter = data.bool("is_submitter") ?: (data.str("author") == opAuthor),
+            isStickied = data.bool("stickied") ?: false,
+            vote = vote(data),
+            isSaved = data.bool("saved") ?: false,
+            flair = data.str("author_flair_text")?.takeIf { it.isNotBlank() },
+            replies = replies,
+        )
+
+    private fun more(data: JsonObject, depth: Int) = CommentNode.More(
+        id = data.str("id").orEmpty(),
+        depth = data.int("depth") ?: depth,
+        parentId = data.str("parent_id").orEmpty(),
+        count = data.int("count") ?: 0,
+        childIds = data.arr("children").orEmpty().mapNotNull { (it as? JsonPrimitive)?.contentOrNull },
+    )
+
+    fun post(data: JsonObject): Post {
+        val url = data.str("url_overridden_by_dest") ?: data.str("url").orEmpty()
+        val isSelf = data.bool("is_self") ?: false
+        return Post(
+            id = data.str("id").orEmpty(),
+            title = data.str("title").orEmpty(),
+            author = data.str("author") ?: "[deleted]",
+            subreddit = data.str("subreddit").orEmpty(),
+            score = data.int("score") ?: 0,
+            commentCount = data.int("num_comments") ?: 0,
+            createdUtcSeconds = data.long("created_utc") ?: 0,
+            permalink = data.str("permalink").orEmpty(),
+            url = url,
+            domain = data.str("domain").orEmpty(),
+            selfText = data.str("selftext").orEmpty(),
+            isSelf = isSelf,
+            isNsfw = data.bool("over_18") ?: false,
+            isSpoiler = data.bool("spoiler") ?: false,
+            isStickied = data.bool("stickied") ?: false,
+            flair = data.str("link_flair_text")?.takeIf { it.isNotBlank() },
+            vote = vote(data),
+            isSaved = data.bool("saved") ?: false,
+            thumbnailUrl = data.str("thumbnail")?.takeIf { it.startsWith("http") },
+            media = media(data, url, isSelf),
+        )
+    }
+
+    fun subreddit(data: JsonObject) = Subreddit(
+        name = data.str("display_name").orEmpty(),
+        title = data.str("title").orEmpty(),
+        subscribers = data.long("subscribers") ?: 0,
+        iconUrl = (data.str("community_icon") ?: data.str("icon_img"))
+            ?.takeIf { it.startsWith("http") }
+            ?.substringBefore('?'),
+        isNsfw = data.bool("over18") ?: false,
+        publicDescription = data.str("public_description").orEmpty(),
+    )
+
+    private fun vote(data: JsonObject): VoteDirection = when ((data["likes"] as? JsonPrimitive)?.booleanOrNull) {
+        true -> VoteDirection.Up
+        false -> VoteDirection.Down
+        null -> VoteDirection.None
+    }
+
+    internal fun media(data: JsonObject, url: String, isSelf: Boolean): Media {
+        gallery(data)?.let { return it }
+
+        val redditVideo = (data.obj("secure_media") ?: data.obj("media"))?.obj("reddit_video")
+        val preview = data.obj("preview")?.arr("images")?.firstOrNull() as? JsonObject
+        val previewSource = preview?.obj("source")
+        val previewUrl = preview?.let(::bestResolution)
+
+        if (redditVideo != null) {
+            return Media.Video(
+                url = redditVideo.str("fallback_url").orEmpty(),
+                hlsUrl = redditVideo.str("hls_url"),
+                width = redditVideo.int("width") ?: 0,
+                height = redditVideo.int("height") ?: 0,
+                posterUrl = previewUrl,
+                isGif = redditVideo.bool("is_gif") ?: false,
+            )
+        }
+        // GIFs hosted on Reddit come with an mp4 variant: play that instead of the heavy GIF.
+        preview?.obj("variants")?.obj("mp4")?.obj("source")?.let { mp4 ->
+            return Media.Video(
+                url = mp4.str("url").orEmpty(),
+                hlsUrl = null,
+                width = mp4.int("width") ?: 0,
+                height = mp4.int("height") ?: 0,
+                posterUrl = previewUrl,
+                isGif = true,
+            )
+        }
+        if (url.contains("imgur.com") && url.endsWith(".gifv")) {
+            return Media.Video(url.removeSuffix(".gifv") + ".mp4", null, 0, 0, previewUrl, isGif = true)
+        }
+        if (data.str("post_hint") == "image" || IMAGE_EXT.any { url.substringBefore('?').endsWith(it, ignoreCase = true) }) {
+            return Media.Image(
+                url = url,
+                width = previewSource?.int("width") ?: 0,
+                height = previewSource?.int("height") ?: 0,
+                previewUrl = previewUrl,
+            )
+        }
+        if (isSelf) return Media.None
+        return Media.Link(url, previewUrl)
+    }
+
+    private fun gallery(data: JsonObject): Media.Gallery? {
+        if (data.bool("is_gallery") != true) return null
+        val metadata = data.obj("media_metadata") ?: return null
+        val items = data.obj("gallery_data")?.arr("items").orEmpty().mapNotNull { it as? JsonObject }
+        val images = ArrayList<Media.Image>()
+        val captions = ArrayList<String?>()
+        items.forEach { item ->
+            val meta = metadata.obj(item.str("media_id").orEmpty()) ?: return@forEach
+            if (meta.str("status") != "valid") return@forEach
+            val source = meta.obj("s") ?: return@forEach
+            val full = source.str("u") ?: source.str("gif") ?: return@forEach
+            val preview = meta.arr("p").orEmpty().mapNotNull { it as? JsonObject }
+                .firstOrNull { (it.int("x") ?: 0) >= PREVIEW_WIDTH }?.str("u")
+            images += Media.Image(full, source.int("x") ?: 0, source.int("y") ?: 0, preview ?: full)
+            captions += item.str("caption")
+        }
+        return if (images.isEmpty()) null else Media.Gallery(images, captions)
+    }
+
+    /** Smallest preview at least [PREVIEW_WIDTH] wide (falls back to the source). */
+    private fun bestResolution(image: JsonObject): String? {
+        val resolutions = image.arr("resolutions").orEmpty().mapNotNull { it as? JsonObject }
+        return resolutions.firstOrNull { (it.int("width") ?: 0) >= PREVIEW_WIDTH }?.str("url")
+            ?: image.obj("source")?.str("url")
+            ?: resolutions.lastOrNull()?.str("url")
+    }
+
+    private const val PREVIEW_WIDTH = 640
+    private val IMAGE_EXT = listOf(".jpg", ".jpeg", ".png", ".gif", ".webp")
+
+    private fun JsonElement.obj(key: String): JsonObject? = (this as? JsonObject)?.get(key) as? JsonObject
+    private fun JsonObject.arr(key: String): JsonArray? = this[key] as? JsonArray
+    private fun JsonObject.str(key: String): String? = (this[key] as? JsonPrimitive)?.takeIf { it !is JsonNull }?.contentOrNull
+    private fun JsonObject.int(key: String): Int? = (this[key] as? JsonPrimitive)?.let { it.intOrNull ?: it.doubleOrNull?.toInt() }
+    private fun JsonObject.long(key: String): Long? = (this[key] as? JsonPrimitive)?.let { it.longOrNull ?: it.doubleOrNull?.toLong() }
+    private fun JsonObject.bool(key: String): Boolean? = (this[key] as? JsonPrimitive)?.booleanOrNull
+}

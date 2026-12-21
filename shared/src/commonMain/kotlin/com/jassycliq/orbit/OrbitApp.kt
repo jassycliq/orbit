@@ -1,0 +1,47 @@
+package com.jassycliq.orbit
+
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.adaptive.WindowAdaptiveInfo
+import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import coil3.ImageLoader
+import coil3.compose.setSingletonImageLoaderFactory
+import coil3.request.crossfade
+import com.jassycliq.orbit.core.designsystem.components.LocalWindowAdaptiveInfo
+import com.jassycliq.orbit.core.designsystem.components.windowSizeClassFor
+import com.jassycliq.orbit.core.designsystem.theme.OrbitTheme
+import com.jassycliq.orbit.data.settings.AppearanceSettings
+import com.jassycliq.orbit.data.settings.ThemeMode
+import com.jassycliq.orbit.di.AppGraph
+
+/** Root composable shared by Android and desktop. */
+@Composable
+fun OrbitApp(graph: AppGraph) {
+    setSingletonImageLoaderFactory { context -> ImageLoader.Builder(context).crossfade(true).build() }
+    val appearance by graph.settings.appearance.collectAsState(AppearanceSettings())
+    val dark = when (appearance.themeMode) {
+        ThemeMode.System -> isSystemInDarkTheme()
+        ThemeMode.Light -> false
+        ThemeMode.Dark -> true
+    }
+    OrbitTheme(darkTheme = dark) {
+        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+            // Window size from the root constraints (tracks desktop resizes too), posture from the platform
+            // (fold/hinge awareness on foldables).
+            BoxWithConstraints(Modifier.fillMaxSize()) {
+                val info = WindowAdaptiveInfo(windowSizeClassFor(maxWidth, maxHeight), currentWindowAdaptiveInfoV2().windowPosture)
+                CompositionLocalProvider(LocalWindowAdaptiveInfo provides info) {
+                    graph.navHost()
+                }
+            }
+        }
+    }
+}

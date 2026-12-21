@@ -1,0 +1,73 @@
+package com.jassycliq.orbit.feature.feed
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.adaptive.layout.AnimatedPane
+import androidx.compose.material3.adaptive.layout.ListDetailPaneScaffold
+import androidx.compose.material3.adaptive.layout.ListDetailPaneScaffoldRole
+import androidx.compose.material3.adaptive.layout.calculatePaneScaffoldDirective
+import androidx.compose.material3.adaptive.navigation.rememberListDetailPaneScaffoldNavigator
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import com.jassycliq.orbit.core.designsystem.components.LocalWindowAdaptiveInfo
+import com.jassycliq.orbit.core.designsystem.theme.Dimens
+import com.jassycliq.orbit.feature.feed.screen.FeedScreen
+import com.slack.circuit.codegen.annotations.CircuitInject
+import com.slack.circuit.foundation.CircuitContent
+import dev.zacsweers.metro.AppScope
+
+/**
+ * The post feed. On compact/medium windows it's a single list and opening a post pushes it; on expanded
+ * windows (tablets, unfolded foldables, desktop) the post opens in a detail pane beside the list, which
+ * is how Apollo's iPad split view behaves. Fold-aware via the hinge policy in the pane directive.
+ */
+@CircuitInject(FeedScreen::class, AppScope::class)
+@Composable
+fun FeedUi(state: FeedState, modifier: Modifier = Modifier) {
+    val directive = calculatePaneScaffoldDirective(LocalWindowAdaptiveInfo.current)
+        .let { it.copy(horizontalPartitionSpacerSize = Dimens.space8) }
+    val twoPane = directive.maxHorizontalPartitions > 1
+    val paneNavigator = rememberListDetailPaneScaffoldNavigator(scaffoldDirective = directive)
+    val listState = rememberLazyListState()
+
+    LaunchedEffect(state.selectedPost, twoPane) {
+        if (state.selectedPost != null && twoPane) {
+            paneNavigator.navigateTo(ListDetailPaneScaffoldRole.Detail)
+        } else if (paneNavigator.canNavigateBack()) {
+            paneNavigator.navigateBack()
+        }
+    }
+
+    Box(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        ListDetailPaneScaffold(
+            directive = directive,
+            scaffoldState = paneNavigator.scaffoldState,
+            listPane = {
+                AnimatedPane {
+                    FeedListPane(state = state, listState = listState, twoPane = twoPane)
+                }
+            },
+            detailPane = {
+                AnimatedPane {
+                    val selected = state.selectedPost
+                    if (selected != null) {
+                        CircuitContent(
+                            screen = selected,
+                            onNavEvent = { state.eventSink(FeedEvent.PaneNavigation(it)) },
+                        )
+                    } else {
+                        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainerLow), contentAlignment = Alignment.Center) {
+                            Text("Pick a post", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+            },
+        )
+    }
+}

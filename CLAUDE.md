@@ -1,0 +1,21 @@
+# Orbit — guide for AI sessions
+
+Apollo-inspired Reddit client. Android is the primary target; desktop (JVM) exists for Compose Hot Reload
+and fast tests. Read README.md for the module map.
+
+## Conventions
+- Each screen = `:feature:<name>:screen` (the `@CommonParcelize` Circuit `Screen`) + `:feature:<name>` with
+  one class per file: `<Name>State`, `<Name>Event`, `<Name>Presenter` (`@AssistedInject` class with a nested
+  `@CircuitInject @AssistedFactory fun interface Factory`), `<Name>Ui` (`@CircuitInject` composable), and
+  `<Name>Components` for helper composables. No central screen factory: Metro aggregates them.
+- Features depend on `:data:*:api` and other features' `:screen` modules only, never on impls.
+- `:core:model` stays pure (no Compose/DI) and gets unit tests for logic.
+- Material 3 Expressive everywhere (`MaterialExpressiveTheme`, flexible app bars, LoadingIndicator, button
+  groups). Expressive/experimental opt-ins are set project-wide in `orbit.compose`.
+- Adaptive: read `LocalWindowAdaptiveInfo` (provided in `OrbitApp`) and feed `calculatePaneScaffoldDirective`.
+- Behavior target: Apollo's UX, catalogued in the project's apollo-behaviors checklist (gestures, media viewer,
+  comments). Don't copy Apollo's assets or visual design.
+- API keys are user-entered at runtime and stored in DataStore. Never commit keys; the repo is public.
+
+## Verify
+`./gradlew jvmTest :androidApp:assembleDebug :desktopApp:compileKotlin` (same as CI).
