@@ -2,6 +2,7 @@ package com.jassycliq.orbit.feature.settings
 
 import androidx.compose.runtime.Composable
 import com.jassycliq.orbit.core.coroutines.PresenterScopes
+import com.jassycliq.orbit.core.mediacache.MediaCache
 import com.jassycliq.orbit.data.applock.AppLock
 import com.jassycliq.orbit.data.settings.CommunityPrefsRepository
 import com.jassycliq.orbit.data.source.ContentRepository
@@ -26,13 +27,14 @@ class SettingsCategoryPresenter(
     private val appLock: AppLock,
     private val content: ContentRepository,
     private val scopes: PresenterScopes,
+    private val mediaCache: MediaCache,
 ) : Presenter<SettingsCategoryState> {
     @Composable
     override fun present(): SettingsCategoryState {
         val scope = scopes.rememberScope()
         val updates = rememberUpdateCheck(updater, scope)
-        val stores = SettingsStores(settings, communityPrefs, appLock)
-        val values = collectSettingsValues(settings, communityPrefs, updates.status, appLock, content)
+        val stores = SettingsStores(settings, communityPrefs, appLock, mediaCache)
+        val values = collectSettingsValues(settings, communityPrefs, updates.status, appLock, content, mediaCache)
         return SettingsCategoryState(screen.category, screen.inPane, values) { event ->
             when (event) {
                 SettingsCategoryEvent.Back -> navigator.pop()

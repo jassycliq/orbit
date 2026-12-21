@@ -1,6 +1,7 @@
 package com.jassycliq.orbit.feature.settings
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -8,6 +9,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import com.jassycliq.orbit.core.coroutines.PresenterScopes
+import com.jassycliq.orbit.core.mediacache.MediaCache
 import com.jassycliq.orbit.core.designsystem.theme.isDynamicColorAvailable
 import com.jassycliq.orbit.core.model.ApiCredentials
 import com.jassycliq.orbit.data.applock.AppLock
@@ -44,6 +46,7 @@ class SettingsPresenter(
     private val appLock: AppLock,
     private val content: ContentRepository,
     private val scopes: PresenterScopes,
+    private val mediaCache: MediaCache,
 ) : Presenter<SettingsState> {
     @Composable
     override fun present(): SettingsState {
@@ -55,8 +58,8 @@ class SettingsPresenter(
         fun open(page: Screen, pane: Screen, inline: Boolean) {
             if (inline) selected = pane else navigator.goTo(page)
         }
-        val stores = SettingsStores(settings, communityPrefs, appLock)
-        val values = collectSettingsValues(settings, communityPrefs, updates.status, appLock, content)
+        val stores = SettingsStores(settings, communityPrefs, appLock, mediaCache)
+        val values = collectSettingsValues(settings, communityPrefs, updates.status, appLock, content, mediaCache)
         return SettingsState(credentials.hasRedditClient, selected, query, values) { event ->
             when (event) {
                 is SettingsEvent.OpenApiKeys -> open(ApiKeysScreen(), ApiKeysScreen(inPane = true), event.inline)
@@ -84,6 +87,7 @@ internal fun collectSettingsValues(
     updates: UpdateCheckStatus?,
     appLock: AppLock,
     content: ContentRepository,
+    mediaCache: MediaCache,
 ): SettingsValues {
     val appearance by settings.appearance.collectAsRetainedState(AppearanceSettings())
     val comments by settings.comments.collectAsRetainedState(CommentSettings())
@@ -94,6 +98,9 @@ internal fun collectSettingsValues(
     // Asked again whenever the lock's settings change; a screen lock set up meanwhile shows on the next visit.
     val availability = remember(lock) { appLock.availability() }
     val capabilities by content.capabilities.collectAsState()
+    // Measured whenever a settings page shows (and again after Clear media cache); the cache grows as media loads.
+    val mediaCacheUsed by mediaCache.usage.collectAsState()
+    LaunchedEffect(mediaCache) { mediaCache.measure() }
     return SettingsValues(
         appearance = appearance,
         comments = comments,
@@ -106,5 +113,6 @@ internal fun collectSettingsValues(
         appLockAvailability = availability,
         hasBlockedUsersList = capabilities.hasBlockedUsersList,
         inAppBrowserAvailable = inAppBrowserAvailable,
+        mediaCacheUsedBytes = mediaCacheUsed,
     )
 }

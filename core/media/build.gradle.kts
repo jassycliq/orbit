@@ -21,6 +21,8 @@ kotlin {
     sourceSets.commonMain.dependencies {
         implementation(project(":core:model"))
         implementation(project(":core:coroutines"))
+        // The media cache budget the video cache sizes itself from, and the MediaStore it registers as.
+        implementation(project(":core:mediacache"))
         implementation(project(":core:designsystem"))
         implementation(project(":core:permissions"))
         implementation(libs.kotlinx.coroutinesCore)
