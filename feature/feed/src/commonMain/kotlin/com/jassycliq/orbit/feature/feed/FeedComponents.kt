@@ -59,6 +59,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.jassycliq.orbit.core.designsystem.components.OrbitTextLink
 import com.jassycliq.orbit.core.designsystem.components.ActionSheetButton
 import com.jassycliq.orbit.core.designsystem.components.EmptyState
 import com.jassycliq.orbit.core.designsystem.components.ErrorState
@@ -571,19 +572,15 @@ private fun PostFooter(post: Post, menu: PostMenuOptions, onEvent: (FeedEvent) -
 private fun PostMeta(post: Post, showSubreddit: Boolean = true, subredditSource: Any? = null, onSubredditClick: (() -> Unit)? = null) {
     val now = Clock.System.now().epochSeconds
     Row(horizontalArrangement = Arrangement.spacedBy(Dimens.space4), verticalAlignment = Alignment.CenterVertically) {
-        if (showSubreddit) {
-            Text(
-                "r/${post.subreddit}",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = if (onSubredditClick != null) {
-                    Modifier
-                        .orbitSharedBounds(SubredditNameKey(post.subreddit), source = subredditSource)
-                        .throttledClickable(onClick = onSubredditClick)
-                } else {
-                    Modifier
-                },
+        if (showSubreddit && onSubredditClick != null) {
+            // Inline reach (AUDIT T2): a tap beside the link opens the post, not the subreddit.
+            OrbitTextLink(
+                text = "r/${post.subreddit}",
+                textModifier = Modifier.orbitSharedBounds(SubredditNameKey(post.subreddit), source = subredditSource),
+                onClick = onSubredditClick,
             )
+        } else if (showSubreddit) {
+            Text("r/${post.subreddit}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
         }
         Text(
             "· ${post.author} · ${relativeAge(post.createdUtcSeconds, now)} · ${compactCount(post.commentCount)} 💬",

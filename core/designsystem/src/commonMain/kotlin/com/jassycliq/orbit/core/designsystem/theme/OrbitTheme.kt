@@ -16,6 +16,7 @@ import androidx.compose.ui.text.TextStyle
 import com.jassycliq.orbit.core.designsystem.tokens.OrbitColorSchemeTokens
 import com.jassycliq.orbit.core.designsystem.tokens.OrbitTokens
 import com.jassycliq.orbit.core.designsystem.tokens.OrbitTypeStyleTokens
+import com.jassycliq.orbit.core.model.CommentsTheme
 
 /**
  * Orbit's Material 3 Expressive theme, built from the design tokens in `design/orbit.tokens.json` (spec:
@@ -25,12 +26,14 @@ import com.jassycliq.orbit.core.designsystem.tokens.OrbitTypeStyleTokens
  *
  * @param dynamicColor use Material You colors where the platform has them.
  * @param pureBlack in dark theme, put surfaces on true black (OLED), under dynamic color too.
+ * @param commentsTheme which set of comment depth rails [OrbitColors.rail] returns.
  */
 @Composable
 fun OrbitTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     dynamicColor: Boolean = true,
     pureBlack: Boolean = false,
+    commentsTheme: CommentsTheme = CommentsTheme.Spectrum,
     content: @Composable () -> Unit,
 ) {
     val tokens = when {
@@ -44,7 +47,7 @@ fun OrbitTheme(
         darkTheme && pureBlack -> remember(dynamicScheme, tokens) { dynamicScheme.withSurfacesFrom(tokens) }
         else -> dynamicScheme
     }
-    val extendedColors = remember(tokens) { tokens.toExtendedColors() }
+    val extendedColors = remember(tokens, commentsTheme) { tokens.toExtendedColors(commentsTheme) }
     CompositionLocalProvider(LocalOrbitExtendedColors provides extendedColors) {
         MaterialExpressiveTheme(
             colorScheme = colorScheme,

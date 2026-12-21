@@ -72,6 +72,13 @@ colors:
     rail5: "#0B90AE"
     rail6: "#657FD9"
     rail7: "#AD6ABD"
+    ocean-rail1: "#18956D"
+    ocean-rail2: "#0A938E"
+    ocean-rail3: "#0390A8"
+    ocean-rail4: "#2E8BC3"
+    ocean-rail5: "#6182CD"
+    ocean-rail6: "#8679CA"
+    ocean-rail7: "#A370B9"
     on-surface-read: "#6B6A6F"
   dark:
     primary: "#CDBDFF"
@@ -139,6 +146,13 @@ colors:
     rail5: "#35B9DC"
     rail6: "#8DA8FF"
     rail7: "#D792E7"
+    ocean-rail1: "#4FBE94"
+    ocean-rail2: "#22BEB7"
+    ocean-rail3: "#2CBAD7"
+    ocean-rail4: "#5BB3EE"
+    ocean-rail5: "#87AAF8"
+    ocean-rail6: "#ADA0F5"
+    ocean-rail7: "#CC98E4"
     on-surface-read: "#9E9DA3"
 typography:
   display-large: { fontFamily: Roboto, fontSize: 57px, fontWeight: 400, lineHeight: 64px, letterSpacing: -0.2px }
@@ -308,7 +322,8 @@ touches primitives (`color.palette.*` is not exported); it uses roles.
 | neutral / neutralVariant | 295, low chroma | surfaces, text, outlines |
 | error | 27 | errors, destructive actions |
 | ember, periwinkle, clover, sky, bark | 42, 275, 150, 245, 60 | upvote, downvote, save, reply, collapse |
-| rail1 to rail7 | 25 to 320 | comment depth rails |
+| rail1 to rail7 | 25 to 320 | comment depth rails (Spectrum comments theme) |
+| ocean1 to ocean7 | 165 to 315 | comment depth rails (Ocean comments theme) |
 
 Roles come in three schemes: `light`, `dark`, and `darkPureBlack` (OLED; only surfaces change, to true
 black). Material roles use Material's standard tone mapping: for example `{color.scheme.light.primary}`
@@ -321,6 +336,7 @@ Orbit adds semantic roles that Material doesn't have:
 | `upvote`, `downvote`, `save`, `reply`, `collapse` | 45 / 80 | Tint for icons and the vote score, and the swipe fill. At least 4.5:1 on `surface`, 3:1 on `surfaceContainerHigh`. |
 | `onUpvote` and friends | 100 / 20 | Icon on that fill. At least 4.5:1. |
 | `rail1` to `rail7` | 55 / 70 | Comment depth rails (wrap after 7). At least 3:1 on `surface`. |
+| `oceanRail1` to `oceanRail7` | 55 / 70 | The same, for the Ocean comments theme. |
 | `onSurfaceRead` | 45 / 65 | Title of a post you have read. Dimmer than secondary text but still 4.5:1 on `surface`. Don't dim with alpha. |
 
 States that Material roles already cover, so every screen uses the same one:
@@ -345,7 +361,7 @@ Contrast rules checked by the build:
 
 Theme settings map onto the tokens: Light, Dark or System picks the scheme, Pure Black swaps `dark` for
 `darkPureBlack` (under wallpaper colors it swaps in that scheme's background and surface roles), and
-Wallpaper colors turns Material You on (`OrbitTheme(darkTheme, dynamicColor, pureBlack)`). A Comments Theme is another set of seven rails. Under dynamic color, Material
+Wallpaper colors turns Material You on (`OrbitTheme(darkTheme, dynamicColor, pureBlack)`). Comments theme picks the set of seven rails (`OrbitTheme(commentsTheme = ...)`, `CommentsTheme` in `:core:model`): Spectrum (`rail*`) or Ocean (`oceanRail*`). Under dynamic color, Material
 roles come from the wallpaper; Orbit's semantic roles stay fixed and still pass, because Material keeps
 surfaces at the same tones.
 
@@ -381,8 +397,9 @@ is `{space.page}` (16dp), comments indent `{space.threadIndent}` per depth with 
 
 - Touch targets are at least `{size.touchTarget}` (48dp), even when the glyph is 18 or 24dp. Material
   components reserve that space for you. Compose also widens the tap area of a small `clickable`
-  invisibly, which makes neighbors overlap, so give a text link inside a tappable row its own slot
-  instead of relying on that.
+  invisibly, which makes neighbors overlap, so r/ and u/ links use `OrbitTextLink`: `LinkReach.Slot`
+  (its own 48dp slot) where links sit side by side with nothing tappable behind them, and the default
+  `LinkReach.Inline` (text plus 4dp, no widening) inside a tappable row, so taps beside it reach the row.
 - Adaptive: read `LocalWindowAdaptiveInfo` and feed `calculatePaneScaffoldDirective`. Compact windows
   get a bottom navigation bar; medium and expanded get a rail and list-detail panes. Single-pane content
   caps at `{size.contentMaxWidth}`.
@@ -443,7 +460,7 @@ The front matter's `components` block lists the token pairings. Shared component
   matching `on*` color, picked automatically (`OrbitColors.contentColorFor`).
 - **VoteControls**: `IconToggleButton`s (48dp targets) with the score between them, tinted by vote.
 - **LoadingState / ErrorState / EmptyState**: the three non-content states every list screen needs.
-- **Thread rails**: `OrbitColors.rail(depth)`, `{size.rail}` wide.
+- **Thread rails**: `OrbitColors.rail(depth)`, `{size.rail}` wide; the set follows Settings › Comments theme.
 - **App bars**: `LargeFlexibleTopAppBar` that collapses on scroll, or a single-row `TopAppBar` that
   slides away when Hide Bars on Scroll is on. A feed's title is also its Jump Bar trigger. Keep to two
   actions; everything else goes in the screen's ••• sheet.
