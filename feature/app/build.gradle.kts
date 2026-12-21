@@ -12,6 +12,7 @@ kotlin {
         implementation(project(":feature:home:screen"))
         implementation(project(":feature:media:screen"))
         implementation(libs.circuitx.gestureNavigation)
+        implementation(libs.circuit.sharedelements)
         implementation(libs.coil.compose)
         // Coil finds its network fetcher through a service loader, so it only has to be on the classpath.
         implementation(libs.coil.networkKtor)

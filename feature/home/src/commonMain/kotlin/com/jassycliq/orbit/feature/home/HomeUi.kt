@@ -38,6 +38,7 @@ import com.jassycliq.orbit.feature.home.resources.switch_account
 import com.jassycliq.orbit.feature.home.screen.HomeScreen
 import com.slack.circuit.codegen.annotations.CircuitInject
 import com.slack.circuit.foundation.NavEvent
+import com.jassycliq.orbit.core.designsystem.components.NestedNavigation
 import com.slack.circuit.foundation.NavigableCircuitContent
 import dev.zacsweers.metro.AppScope
 import org.jetbrains.compose.resources.stringResource
@@ -128,7 +129,7 @@ fun HomeUi(state: HomeState, modifier: Modifier = Modifier) {
         }
         CompositionLocalProvider(LocalBarsVisibility provides bars) {
             tabStates.SaveableStateProvider(tab.name) {
-                key(tab) { NavigableCircuitContent(navigator = navigator, navStack = stack) }
+                key(tab) { NestedNavigation { NavigableCircuitContent(navigator = navigator, navStack = stack) } }
             }
         }
     }

@@ -72,6 +72,12 @@ dependencies {
     testImplementation(projects.feature.composer)
     testImplementation(projects.feature.composer.screen)
 
+    // Mid-transition captures of the shared element flights (SharedTransitionScreenshots).
+    testImplementation(libs.circuit.foundation)
+    testImplementation(libs.androidx.compose.uiTestJunit4)
+    debugImplementation(libs.androidx.compose.uiTestManifest)
+    testImplementation(libs.circuit.sharedelements)
+    testImplementation(projects.core.navigation)
     testImplementation(libs.compose.runtime)
     testImplementation(libs.compose.ui)
     testImplementation(libs.compose.material3)

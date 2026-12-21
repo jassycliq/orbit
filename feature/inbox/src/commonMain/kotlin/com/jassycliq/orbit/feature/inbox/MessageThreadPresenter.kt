@@ -75,6 +75,7 @@ class MessageThreadPresenter(
 
         val current = thread
         return MessageThreadState(
+            threadId = screen.threadId,
             subject = current?.subject ?: screen.subject,
             partner = current?.partner(me),
             me = me,

@@ -349,7 +349,7 @@ class PostPresenter(
                 }
                 PostEvent.ExternalLinkOpened -> externalUrl = null
                 is PostEvent.OpenMedia -> post?.let { p ->
-                    p.media.toViewerScreen(event.index, p.id, event.origin)?.let { navigator.goTo(it) }
+                    p.media.toViewerScreen(event.index, p.id)?.let { navigator.goTo(it) }
                 }
                 is PostEvent.OpenSubreddit -> navigator.goTo(FeedScreen(event.name))
                 is PostEvent.OpenUser -> {
