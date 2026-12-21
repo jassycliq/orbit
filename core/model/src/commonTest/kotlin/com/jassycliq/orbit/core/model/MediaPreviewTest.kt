@@ -51,4 +51,16 @@ class MediaPreviewTest {
         assertFalse(image.playsInline())
         assertFalse(Media.Gallery(listOf(image.copy(animated = true))).playsInline())
     }
+
+    @Test
+    fun rowThumbnailIsWhatTheViewerOpensOn() {
+        val gallery = Media.Gallery(listOf(Media.Image("https://img/1.jpg", 0, 0), Media.Image("https://img/2.jpg", 0, 0)))
+        // A source thumbnail that's a different picture (a collage) loses to the media's own first image.
+        assertEquals("https://img/1.jpg", gallery.rowThumbnailUrl("https://img/collage.webp"))
+        assertEquals("https://img/p.jpg", Media.Image("https://img/full.jpg", 1, 1, previewUrl = "https://img/p.jpg").rowThumbnailUrl("https://img/t.jpg"))
+        // A link keeps the source's thumbnail; a posterless video falls back to it.
+        assertEquals("https://img/t.jpg", Media.Link("https://site", "https://img/og.jpg").rowThumbnailUrl("https://img/t.jpg"))
+        assertEquals("https://img/t.jpg", Media.Video("https://v.mp4", null, 0, 0, null, false).rowThumbnailUrl("https://img/t.jpg"))
+        assertNull(Media.None.rowThumbnailUrl(null))
+    }
 }
