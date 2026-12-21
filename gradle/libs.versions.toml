@@ -19,6 +19,7 @@ kotlinxSerialization = "1.13.0"
 ktor = "3.6.3"
 material3 = "1.13.0"
 material3Adaptive = "1.4.0-alpha01"
+media3 = "1.11.1"
 metro = "1.6.1"
 
 [libraries]
@@ -73,6 +74,10 @@ ktor-clientLogging = { module = "io.ktor:ktor-client-logging", version.ref = "kt
 ktor-serializationKotlinxJson = { module = "io.ktor:ktor-serialization-kotlinx-json", version.ref = "ktor" }
 
 coil-compose = { module = "io.coil-kt.coil3:coil-compose", version.ref = "coil" }
+media3-exoplayer = { module = "androidx.media3:media3-exoplayer", version.ref = "media3" }
+media3-exoplayerHls = { module = "androidx.media3:media3-exoplayer-hls", version.ref = "media3" }
+media3-uiCompose = { module = "androidx.media3:media3-ui-compose", version.ref = "media3" }
+
 coil-networkKtor = { module = "io.coil-kt.coil3:coil-network-ktor3", version.ref = "coil" }
 
 [plugins]

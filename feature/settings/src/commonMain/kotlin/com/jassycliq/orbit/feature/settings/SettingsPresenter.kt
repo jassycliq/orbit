@@ -44,6 +44,8 @@ class SettingsPresenter(
                 is SettingsEvent.SetPostLayout -> scope.launch { settings.updateAppearance { it.copy(postLayout = event.layout) } }
                 is SettingsEvent.SetBlurNsfw -> scope.launch { settings.updateAppearance { it.copy(blurNsfw = event.enabled) } }
                 is SettingsEvent.SetBlurSpoilers -> scope.launch { settings.updateAppearance { it.copy(blurSpoilers = event.enabled) } }
+                is SettingsEvent.SetAutoplayMedia -> scope.launch { settings.updateAppearance { it.copy(autoplayMedia = event.enabled) } }
+                is SettingsEvent.SetShowMediaProgress -> scope.launch { settings.updateAppearance { it.copy(showMediaProgress = event.enabled) } }
                 is SettingsEvent.UpdateComments -> scope.launch { settings.updateComments(event.transform) }
             }
         }

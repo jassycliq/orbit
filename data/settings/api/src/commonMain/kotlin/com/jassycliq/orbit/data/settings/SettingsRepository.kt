@@ -16,6 +16,10 @@ data class AppearanceSettings(
     val postLayout: PostLayout = PostLayout.Large,
     val blurNsfw: Boolean = true,
     val blurSpoilers: Boolean = true,
+    /** Apollo's "Autoplay GIFs/Videos" (default Always): the most visible feed video plays inline, muted. */
+    val autoplayMedia: Boolean = true,
+    /** Apollo's "Show GIF Progress": a thin progress line along inline videos and GIFs. */
+    val showMediaProgress: Boolean = true,
 )
 
 /** Apollo's General › Comments options. */

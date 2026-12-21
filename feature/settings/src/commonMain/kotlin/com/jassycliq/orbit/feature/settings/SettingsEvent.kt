@@ -11,5 +11,7 @@ sealed interface SettingsEvent : CircuitUiEvent {
     data class SetPostLayout(val layout: PostLayout) : SettingsEvent
     data class SetBlurNsfw(val enabled: Boolean) : SettingsEvent
     data class SetBlurSpoilers(val enabled: Boolean) : SettingsEvent
+    data class SetAutoplayMedia(val enabled: Boolean) : SettingsEvent
+    data class SetShowMediaProgress(val enabled: Boolean) : SettingsEvent
     data class UpdateComments(val transform: (CommentSettings) -> CommentSettings) : SettingsEvent
 }

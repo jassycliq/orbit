@@ -46,7 +46,9 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -71,6 +73,8 @@ import com.jassycliq.orbit.core.designsystem.components.VoteControls
 import com.jassycliq.orbit.core.designsystem.components.tint
 import com.jassycliq.orbit.core.designsystem.theme.Dimens
 import com.jassycliq.orbit.core.designsystem.theme.OrbitColors
+import com.jassycliq.orbit.core.media.InlineVideo
+import com.jassycliq.orbit.core.media.VideoSource
 import com.jassycliq.orbit.core.model.FeedSort
 import com.jassycliq.orbit.core.model.Media
 import com.jassycliq.orbit.core.model.Post
@@ -80,6 +84,7 @@ import com.jassycliq.orbit.core.model.compactCount
 import com.jassycliq.orbit.core.model.relativeAge
 import com.jassycliq.orbit.data.settings.AppearanceSettings
 import com.jassycliq.orbit.data.settings.PostLayout
+import kotlin.math.abs
 import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
 
@@ -110,6 +115,13 @@ fun FeedListPane(state: FeedState, listState: LazyListState, twoPane: Boolean, m
     LaunchedEffect(nearEnd, state.posts.size) {
         if (nearEnd && state.posts.isNotEmpty() && !state.endReached) state.eventSink(FeedEvent.LoadMore)
     }
+    // Apollo autoplays feed videos muted; Orbit plays only the one nearest the middle of the list, and at
+    // most one is audible (unmuting another, or scrolling the audible one out of focus, mutes it).
+    val activeVideoId by rememberActiveVideoId(state, listState)
+    var unmutedVideoId by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(activeVideoId) { if (activeVideoId != unmutedVideoId) unmutedVideoId = null }
+    val onToggleMute = remember { { id: String -> unmutedVideoId = if (unmutedVideoId == id) null else id } }
+    val playback = FeedPlayback(activeVideoId, unmutedVideoId, state.appearance.showMediaProgress, onToggleMute)
 
     Scaffold(
         modifier = modifier.fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -159,6 +171,7 @@ fun FeedListPane(state: FeedState, listState: LazyListState, twoPane: Boolean, m
                         PostRow(
                             post = post,
                             appearance = state.appearance,
+                            playback = playback,
                             selected = twoPane && state.selectedPost?.postId == post.id,
                             onEvent = state.eventSink,
                             twoPane = twoPane,
@@ -179,6 +192,7 @@ fun FeedListPane(state: FeedState, listState: LazyListState, twoPane: Boolean, m
 fun PostRow(
     post: Post,
     appearance: AppearanceSettings,
+    playback: FeedPlayback,
     selected: Boolean,
     twoPane: Boolean,
     modifier: Modifier = Modifier,
@@ -202,7 +216,7 @@ fun PostRow(
             modifier = Modifier.fillMaxWidth().clickable { onEvent(FeedEvent.OpenPost(post, inline = twoPane)) },
         ) {
             when (appearance.postLayout) {
-                PostLayout.Large -> LargePost(post, appearance, onEvent)
+                PostLayout.Large -> LargePost(post, appearance, playback, onEvent)
                 PostLayout.Compact -> CompactPost(post, appearance, onEvent)
             }
         }
@@ -210,11 +224,11 @@ fun PostRow(
 }
 
 @Composable
-private fun LargePost(post: Post, appearance: AppearanceSettings, onEvent: (FeedEvent) -> Unit) {
+private fun LargePost(post: Post, appearance: AppearanceSettings, playback: FeedPlayback, onEvent: (FeedEvent) -> Unit) {
     Column(Modifier.padding(horizontal = Dimens.pagePadding, vertical = Dimens.space12), verticalArrangement = Arrangement.spacedBy(Dimens.space8)) {
         Text(post.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
         PostFlags(post)
-        PostMediaPreview(post, appearance, onEvent)
+        PostMediaPreview(post, appearance, playback, onEvent)
         if (post.isSelf && post.selfText.isNotBlank()) {
             Text(
                 post.selfText,
@@ -254,7 +268,7 @@ private fun CompactPost(post: Post, appearance: AppearanceSettings, onEvent: (Fe
 }
 
 @Composable
-private fun PostMediaPreview(post: Post, appearance: AppearanceSettings, onEvent: (FeedEvent) -> Unit) {
+private fun PostMediaPreview(post: Post, appearance: AppearanceSettings, playback: FeedPlayback, onEvent: (FeedEvent) -> Unit) {
     val uriHandler = LocalUriHandler.current
     when (val media = post.media) {
         Media.None -> Unit
@@ -275,16 +289,33 @@ private fun PostMediaPreview(post: Post, appearance: AppearanceSettings, onEvent
         }
         else -> {
             val aspect = aspectOf(media).coerceIn(0.6f, 2.2f)
+            val blurred = shouldBlur(post, appearance)
+            // Blurred (NSFW/spoiler) media never autoplays: it stays hidden until opened.
+            val playing = media is Media.Video && playback.activeId == post.id && !blurred
             PeekableMedia(peekUrl = fullUrl(media), onOpen = { openMedia(post, onEvent) }) {
                 Box(Modifier.fillMaxWidth().heightIn(max = 520.dp).aspectRatio(aspect).clip(MaterialTheme.shapes.large)) {
-                    RemoteImage(
-                        url = previewUrl(media),
-                        contentDescription = post.title,
-                        contentScale = ContentScale.Crop,
-                        blurred = shouldBlur(post, appearance),
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                    MediaBadge(media, Modifier.align(Alignment.BottomEnd).padding(Dimens.space8))
+                    val poster = @Composable {
+                        RemoteImage(
+                            url = previewUrl(media),
+                            contentDescription = post.title,
+                            contentScale = ContentScale.Crop,
+                            blurred = blurred,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
+                    if (playing) {
+                        InlineVideo(
+                            source = media.toVideoSource(),
+                            muted = playback.unmutedId != post.id,
+                            onToggleMute = { playback.onToggleMute(post.id) },
+                            showProgress = playback.showProgress,
+                            modifier = Modifier.fillMaxSize(),
+                            poster = poster,
+                        )
+                    } else {
+                        poster()
+                    }
+                    MediaBadge(media, playing, Modifier.align(Alignment.BottomEnd).padding(Dimens.space8))
                 }
             }
         }
@@ -292,14 +323,14 @@ private fun PostMediaPreview(post: Post, appearance: AppearanceSettings, onEvent
 }
 
 @Composable
-private fun MediaBadge(media: Media, modifier: Modifier = Modifier) {
+private fun MediaBadge(media: Media, playing: Boolean, modifier: Modifier = Modifier) {
     val label = when (media) {
         is Media.Gallery -> "${media.images.size} images"
         is Media.Video -> if (media.isGif) "GIF" else null
         else -> null
     }
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(Dimens.space4)) {
-        if (media is Media.Video && !media.isGif) {
+        if (media is Media.Video && !media.isGif && !playing) {
             Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.inverseSurface.copy(alpha = 0.8f)) {
                 Icon(Icons.Filled.PlayArrow, "Video", Modifier.padding(Dimens.space8), tint = MaterialTheme.colorScheme.inverseOnSurface)
             }
@@ -444,3 +475,35 @@ private fun aspectOf(media: Media): Float {
     }
     return if (w > 0 && h > 0) w.toFloat() / h else 16f / 9f
 }
+
+/** Which feed video plays inline and which one (if any) has its sound on. */
+@Immutable
+data class FeedPlayback(
+    val activeId: String?,
+    val unmutedId: String?,
+    val showProgress: Boolean,
+    val onToggleMute: (postId: String) -> Unit,
+)
+
+/**
+ * The id of the video post whose row is closest to the middle of the list viewport, or null when autoplay
+ * is off or the feed uses compact rows (thumbnails only). Blurred posts are skipped by the row itself.
+ */
+@Composable
+private fun rememberActiveVideoId(state: FeedState, listState: LazyListState): State<String?> {
+    val videoIds = remember(state.posts) { state.posts.filter { it.media is Media.Video }.mapTo(HashSet<Any>()) { it.id } }
+    val enabled = state.appearance.autoplayMedia && state.appearance.postLayout == PostLayout.Large
+    return remember(videoIds, enabled) {
+        derivedStateOf {
+            if (!enabled || videoIds.isEmpty()) return@derivedStateOf null
+            val info = listState.layoutInfo
+            val center = (info.viewportStartOffset + info.viewportEndOffset) / 2
+            info.visibleItemsInfo
+                .filter { it.key in videoIds }
+                .minByOrNull { abs(it.offset + it.size / 2 - center) }
+                ?.key as? String
+        }
+    }
+}
+
+private fun Media.Video.toVideoSource() = VideoSource(url = url, hlsUrl = hlsUrl, isGif = isGif)

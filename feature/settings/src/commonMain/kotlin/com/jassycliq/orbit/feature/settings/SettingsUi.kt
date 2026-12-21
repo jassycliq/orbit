@@ -64,6 +64,13 @@ fun SettingsUi(state: SettingsState, modifier: Modifier = Modifier) {
                         onSelect = { state.eventSink(SettingsEvent.SetPostLayout(it)) },
                     )
                 }
+                item { SectionHeader("Media") }
+                item {
+                    SwitchRow("Autoplay GIFs & videos", state.appearance.autoplayMedia) { state.eventSink(SettingsEvent.SetAutoplayMedia(it)) }
+                }
+                item {
+                    SwitchRow("Show GIF progress", state.appearance.showMediaProgress) { state.eventSink(SettingsEvent.SetShowMediaProgress(it)) }
+                }
                 commentSettings(state.comments) { state.eventSink(SettingsEvent.UpdateComments(it)) }
                 item { SectionHeader("Filters") }
                 item {
