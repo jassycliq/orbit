@@ -9,13 +9,13 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import com.jassycliq.orbit.core.designsystem.components.EmptyState
+import com.jassycliq.orbit.core.designsystem.components.OrbitProgressBar
 import com.jassycliq.orbit.core.designsystem.theme.Dimens
 import com.jassycliq.orbit.feature.search.resources.Res
 import com.jassycliq.orbit.feature.search.resources.search_go_to_subreddit
@@ -43,7 +43,7 @@ fun SearchUi(state: SearchState, modifier: Modifier = Modifier) {
                     modifier = Modifier.padding(Dimens.pagePadding),
                 )
             }
-            if (state.isLoading) item(content = { LinearWavyProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = Dimens.pagePadding)) })
+            if (state.isLoading) item(content = { OrbitProgressBar(Modifier.padding(horizontal = Dimens.pagePadding)) })
             state.error?.let { item(content = { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(Dimens.pagePadding)) }) }
             if (state.query.isBlank()) {
                 item(content = { ShortcutRows { state.eventSink(SearchEvent.Open(it)) } })

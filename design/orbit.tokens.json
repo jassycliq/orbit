@@ -3383,6 +3383,13 @@
       },
       "$description": "Full-area M3E LoadingIndicator."
     },
+    "loadingIndicatorInline": {
+      "$value": {
+        "value": 40,
+        "unit": "px"
+      },
+      "$description": "M3E LoadingIndicator inside a row, sheet or list footer."
+    },
     "contentMaxWidth": {
       "$value": {
         "value": 840,

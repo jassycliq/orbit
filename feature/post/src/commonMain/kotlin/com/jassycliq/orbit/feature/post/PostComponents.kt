@@ -26,16 +26,10 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Star
-import androidx.compose.material3.Badge
-import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.FloatingActionButtonDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -62,8 +56,13 @@ import com.jassycliq.orbit.core.designsystem.components.ActionSheet
 import com.jassycliq.orbit.core.designsystem.components.ActionSheetButton
 import com.jassycliq.orbit.core.designsystem.components.LocalClickThrottleWindow
 import com.jassycliq.orbit.core.designsystem.components.MarkdownText
+import com.jassycliq.orbit.core.designsystem.components.OrbitBadgedBox
+import com.jassycliq.orbit.core.designsystem.components.OrbitDivider
+import com.jassycliq.orbit.core.designsystem.components.OrbitDividerStyle
 import com.jassycliq.orbit.core.designsystem.components.OrbitFilledTonalButton
 import com.jassycliq.orbit.core.designsystem.components.OrbitIconButton
+import com.jassycliq.orbit.core.designsystem.components.OrbitLoadingIndicator
+import com.jassycliq.orbit.core.designsystem.components.OrbitLoadingSize
 import com.jassycliq.orbit.core.designsystem.components.OrbitTextButton
 import com.jassycliq.orbit.core.designsystem.components.PeekableMedia
 import com.jassycliq.orbit.core.designsystem.components.RemoteImage
@@ -371,7 +370,7 @@ fun CommentItem(
                     }
                 }
             }
-            HorizontalDivider(color = MaterialTheme.colorScheme.surfaceContainerHigh)
+            OrbitDivider(style = OrbitDividerStyle.Faint)
         }
     }
 }
@@ -382,7 +381,7 @@ fun MoreItem(more: CommentNode.More, loading: Boolean, modifier: Modifier = Modi
         ThreadRails(more.depth)
         Box(Modifier.padding(Dimens.space8)) {
             if (loading) {
-                LoadingIndicator(Modifier.size(32.dp))
+                OrbitLoadingIndicator(size = OrbitLoadingSize.Icon)
             } else {
                 OrbitTextButton(
                     onClick = onClick,
@@ -398,12 +397,12 @@ fun MoreItem(more: CommentNode.More, loading: Boolean, modifier: Modifier = Modi
 fun LoadParentsRow(loading: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Box(modifier.fillMaxWidth().padding(horizontal = Dimens.space8, vertical = Dimens.space4)) {
         if (loading) {
-            LoadingIndicator(Modifier.size(32.dp).align(Alignment.CenterStart))
+            OrbitLoadingIndicator(Modifier.align(Alignment.CenterStart), size = OrbitLoadingSize.Icon)
         } else {
             OrbitTextButton(onClick = onClick, content = { Text(stringResource(Res.string.post_load_parents)) })
         }
     }
-    HorizontalDivider(color = MaterialTheme.colorScheme.surfaceContainerHigh)
+    OrbitDivider(style = OrbitDividerStyle.Faint)
 }
 
 /** Context view footer: leave the isolated thread for the whole post. */
@@ -427,8 +426,8 @@ fun ViewAllCommentsRow(commentCount: Int, modifier: Modifier = Modifier, onClick
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun JumpButton(newCount: Int, onJump: () -> Unit, onJumpBack: () -> Unit, modifier: Modifier = Modifier) {
-    BadgedBox(
-        badge = { if (newCount > 0) Badge(content = { Text(compactCount(newCount)) }) },
+    OrbitBadgedBox(
+        badge = if (newCount > 0) compactCount(newCount) else null,
         modifier = modifier,
         // Tapping through threads quickly is the point of this button, so it sees every tap.
         content = { CompositionLocalProvider(LocalClickThrottleWindow provides Duration.ZERO, content = { JumpSurface(onJump, onJumpBack) }) },

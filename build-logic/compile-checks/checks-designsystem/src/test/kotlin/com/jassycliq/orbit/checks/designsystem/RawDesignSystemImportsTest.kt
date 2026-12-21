@@ -46,6 +46,22 @@ class RawDesignSystemImportsTest {
     }
 
     @Test
+    fun `wrapped components and star imports fail`() {
+        val result = compile(
+            """
+            import androidx.compose.material3.Scaffold
+            import androidx.compose.material3.OutlinedTextField
+            import androidx.compose.material3.ListItem
+            import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+            import androidx.compose.material3.*
+            """,
+        )
+        assertEquals((1..5).toList(), result.errorLines, result.messages)
+        assertTrue("use OrbitPullToRefresh" in result.messages, result.messages)
+        assertTrue("use explicit imports" in result.messages, result.messages)
+    }
+
+    @Test
     fun `tests are not checked and modules can opt out`() {
         val code = "import androidx.compose.material3.Button"
         assertEquals(emptyList(), compile(code, tests = true).errorLines)

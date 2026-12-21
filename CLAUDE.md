@@ -65,6 +65,14 @@ and fast tests. Read README.md for the module map.
   Other taps use `Modifier.throttledClickable`/`throttledCombinedClickable` or `rememberThrottleFirst`.
   The `design-system-imports` compile check fails on raw imports listed in `DesignSystemWrappers.BANNED`
   (`checks-designsystem`); a wrapper's own import of the raw API takes `// ds-wrapper`.
+- Components: screens are built from the designsystem `Orbit*` wrappers, not raw Material: `OrbitScaffold`
+  (snackbar + top-bar scroll wired in), `OrbitTopBar` (+ `rememberOrbitTopBarScroll`), `OrbitTextField`, `OrbitCard`,
+  `OrbitListItem`, `OrbitFilterChip`/`OrbitSuggestionChip`/`OrbitInputChip`/`OrbitTagChip`, `OrbitAlertDialog`,
+  `OrbitBottomSheet` (menus: `ActionSheet`), `OrbitTabRow`, `OrbitChoiceGroup`, `OrbitLoadingIndicator`/`OrbitLoadingRow`,
+  `OrbitProgressBar`, `OrbitPullToRefresh`, `OrbitSwitch`, `OrbitSlider`, `OrbitDivider`, `OrbitBadgedBox`. Raw on
+  purpose: `MaterialTheme`, `Text`, `Icon`, `Surface`, snackbar state types and the adaptive pane/navigation scaffolds.
+  Need something new? Add a wrapper to designsystem, ban the raw API in `DesignSystemWrappers.BANNED`, and mark the wrapper's own import
+  `// ds-wrapper`. One-line lambdas go in named parameters (`content = { Text(x) }`); trailing lambdas are for blocks.
 - Adaptive: read `LocalWindowAdaptiveInfo` (provided in `OrbitApp`) and feed `calculatePaneScaffoldDirective`.
 - Behavior target: Apollo's UX, catalogued in the project's apollo-behaviors checklist (gestures, media viewer,
   comments). Don't copy Apollo's assets or visual design.

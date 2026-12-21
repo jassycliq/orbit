@@ -14,7 +14,7 @@ import androidx.compose.material3.FilledTonalIconButton // ds-wrapper
 import androidx.compose.material3.IconButton // ds-wrapper
 import androidx.compose.material3.IconButtonColors
 import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.LoadingIndicator
+import androidx.compose.material3.LoadingIndicator // ds-wrapper
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.OutlinedButton // ds-wrapper
 import androidx.compose.material3.TextButton // ds-wrapper

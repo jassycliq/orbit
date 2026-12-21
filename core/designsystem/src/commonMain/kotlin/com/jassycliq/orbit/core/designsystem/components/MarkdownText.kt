@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -125,7 +124,7 @@ private fun MarkdownBlock(block: MdBlock, style: TextStyle, onLinkClick: (String
                 modifier = Modifier.horizontalScroll(rememberScrollState()).padding(Dimens.space8),
             )
         }
-        MdBlock.Rule -> HorizontalDivider(Modifier.padding(vertical = Dimens.space4))
+        MdBlock.Rule -> OrbitDivider(Modifier.padding(vertical = Dimens.space4))
         is MdBlock.Table -> MarkdownTable(block, style, onLinkClick)
     }
 }
@@ -141,7 +140,7 @@ private fun MarkdownTable(table: MdBlock.Table, style: TextStyle, onLinkClick: (
         Column {
             TableRow(table, table.header, columns, header = true, style, onLinkClick)
             table.rows.forEach { row ->
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                OrbitDivider()
                 TableRow(table, row, columns, header = false, style, onLinkClick)
             }
         }

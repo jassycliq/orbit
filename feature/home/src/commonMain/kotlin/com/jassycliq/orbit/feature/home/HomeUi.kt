@@ -7,8 +7,6 @@ import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material3.Badge
-import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteItem
@@ -29,6 +27,8 @@ import com.jassycliq.orbit.core.designsystem.components.AccountSwitcherSheet
 import com.jassycliq.orbit.core.designsystem.components.BarsVisibility
 import com.jassycliq.orbit.core.designsystem.components.LocalBarsVisibility
 import com.jassycliq.orbit.core.designsystem.components.LocalWindowAdaptiveInfo
+import com.jassycliq.orbit.core.designsystem.components.NestedNavigation
+import com.jassycliq.orbit.core.designsystem.components.OrbitBadgedBox
 import com.jassycliq.orbit.core.designsystem.components.rememberThrottleFirst
 import com.jassycliq.orbit.core.designsystem.components.throttledCombinedClickable
 import com.jassycliq.orbit.core.navigation.FullWindowScreen
@@ -39,7 +39,6 @@ import com.jassycliq.orbit.feature.home.resources.switch_account
 import com.jassycliq.orbit.feature.home.screen.HomeScreen
 import com.slack.circuit.codegen.annotations.CircuitInject
 import com.slack.circuit.foundation.NavEvent
-import com.jassycliq.orbit.core.designsystem.components.NestedNavigation
 import com.slack.circuit.foundation.NavigableCircuitContent
 import dev.zacsweers.metro.AppScope
 import org.jetbrains.compose.resources.stringResource
@@ -107,8 +106,8 @@ fun HomeUi(state: HomeState, modifier: Modifier = Modifier) {
                     onClick = select,
                     icon = {
                         if (tab == HomeTab.Inbox && state.unreadCount > 0) {
-                            BadgedBox(
-                                badge = { Badge(content = { Text(if (state.unreadCount > 99) "99+" else "${state.unreadCount}") }) },
+                            OrbitBadgedBox(
+                                badge = if (state.unreadCount > 99) "99+" else "${state.unreadCount}",
                                 content = { Icon(tab.icon(), contentDescription = null) },
                             )
                         } else {
