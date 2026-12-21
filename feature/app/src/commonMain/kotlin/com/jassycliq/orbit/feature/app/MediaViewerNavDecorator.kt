@@ -1,4 +1,4 @@
-package com.jassycliq.orbit
+package com.jassycliq.orbit.feature.app
 
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.ContentTransform
