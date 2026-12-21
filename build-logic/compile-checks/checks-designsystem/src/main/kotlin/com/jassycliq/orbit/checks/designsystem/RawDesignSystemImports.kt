@@ -45,7 +45,7 @@ object RawDesignSystemImports : CompileCheck {
             map.put(
                 Diagnostics.ORBIT_RAW_DESIGN_SYSTEM_IMPORT,
                 "{0} has a :core:designsystem wrapper (throttleFirst, loading states, ...): use {1}. " +
-                    "A wrapper's own import of the raw API takes // $MARKER.",
+                    "A wrapper''s own import of the raw API takes // $MARKER.",
                 CommonRenderers.STRING,
                 CommonRenderers.STRING,
             )

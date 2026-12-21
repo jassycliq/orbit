@@ -20,6 +20,7 @@ class RawDesignSystemImportsTest {
         )
         assertEquals((1..6).toList(), result.errorLines, result.messages)
         assertTrue("use OrbitButton" in result.messages, result.messages)
+        assertTrue("wrapper's own import" in result.messages, result.messages)
         assertTrue("use throttledCombinedClickable" in result.messages, result.messages)
     }
 
