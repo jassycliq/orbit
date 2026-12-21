@@ -25,15 +25,16 @@ and fast tests. Read README.md for the module map.
 - No hard-coded user-facing text: it goes in the module's `src/commonMain/composeResources/values/strings.xml`
   (`stringResource` in UI, `getString` in presenter coroutines). Labels shared across features (actions, sorts,
   profile sections) live in `:core:designsystem` (`DsRes`, `ModelLabels.kt`); model enums carry no display text,
-  so map them to resources in the module that shows them. `checkUiStrings` (runs with `jvmTest`) fails on new
-  literals; a line that really isn't UI text (icon vector name, HTTP header) takes `// not-ui-text`.
+  so map them to resources in the module that shows them. The `ui-strings` compile check fails on new
+  literals; a line that really isn't UI text (icon vector name, HTTP header) takes `// not-ui-text: <why>`.
 - Coroutines come from DI (`:core:coroutines`): presenters inject `PresenterScopes` and use
   `scopes.rememberScope { message = it.userMessage() }`, then `scope.launch {}` / `scope.LaunchedEffect(keys) {}`;
   a failure goes to that handler (or a call's own `onError`, e.g. to roll back an optimistic edit), never a
   try/catch. App-lifetime work takes `@AppCoroutineScope CoroutineScope`, dispatchers come from `OrbitDispatchers`
   (`LocalOrbitDispatchers` in non-DI composables), and an expected failure uses `runSuspendCatching`.
-  `checkCoroutineScopes` (runs with `jvmTest`) fails on self-made scopes, raw `Dispatchers`, `rememberCoroutineScope`
-  in a presenter and `catch (CancellationException)`; UI code may keep `rememberCoroutineScope` for animations.
+  The `coroutine-scopes` compile check fails on self-made scopes, raw `Dispatchers`, `rememberCoroutineScope`
+  in a presenter and `catch (CancellationException)` (escape: `// coroutines-ok: <why>`); UI code may keep
+  `rememberCoroutineScope` for animations.
 - `:core:model` stays pure (no Compose/DI) and gets unit tests for logic.
 - Lambda style: trailing-lambda syntax is for multi-line UI blocks; a one-line lambda for a `@Composable` slot goes
   in as a named argument (`OrbitButton(onClick = save, content = { Text(label) })`). Non-UI lambdas (`launch`,
@@ -41,10 +42,13 @@ and fast tests. Read README.md for the module map.
   enforces it.
 - Compile checks: repo rules that need types belong in `build-logic/compile-checks`, a Kotlin compiler plugin
   (FIR checkers) so a break fails `compileKotlin*` in the IDE and CI. `checks-core` (the plugin, no rules) is on
-  every module via `orbit.kmp.library`; each rule set is its own module (`checks-compose`, ...) that a convention
-  adds with `orbitChecks { ruleSet("compose") }` (`orbit.compose` and the app shells do). New rule: a `CompileCheck`
+  every module via `orbit.kmp.library`; each rule set is its own module that a convention adds with
+  `orbitChecks { ruleSet("<name>") }`: `checks-coroutines` (`orbit.kmp.library`, all but `:core:coroutines`),
+  `checks-compose`, `checks-strings` and `checks-designsystem` (`orbit.compose`; the app shells add `compose`).
+  Rules about shipped code set `checksTests = false` and skip test compilations. A line-comment escape
+  (`// not-ui-text`) uses `hasMarker` from `checks-core`. New rule: a `CompileCheck`
   in the rule set that fits (or a new `checks-<name>` module with a `CompileCheckSet` in META-INF/services), with a
-  test there (tests run with `./gradlew jvmTest`). Opt a module out with `orbitChecks { disable("<rule>") }`, one
+  test there using `CheckHarness` (checks-core test fixtures; add the module to the root `jvmTest` list). Opt a module out with `orbitChecks { disable("<rule>") }`, one
   site with `@Suppress("<DIAGNOSTIC>")`. Its Kotlin version is the app's; rerun its tests on a Kotlin bump.
 - Material 3 Expressive everywhere (`MaterialExpressiveTheme`, flexible app bars, LoadingIndicator, button
   groups). Expressive/experimental opt-ins are set project-wide in `orbit.compose`.

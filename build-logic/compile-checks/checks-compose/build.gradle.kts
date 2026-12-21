@@ -25,6 +25,7 @@ dependencies {
 
     // Tests compile snippets with the real compiler, core plugin and these rules.
     testImplementation(project(":checks-core"))
+    testImplementation(testFixtures(project(":checks-core")))
     testImplementation(libs.kotlin.compilerEmbeddable)
     testImplementation(libs.kotlin.test)
 }

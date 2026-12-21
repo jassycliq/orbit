@@ -37,17 +37,11 @@ compose.resources {
     packageOfResClass = "com.jassycliq.orbit." + path.removePrefix(":").replace(':', '.').replace('-', '.') + ".resources"
 }
 
-// "Don't use hard-coded strings": user-facing text in main sources must come from those resources. The check
-// runs with the module's unit tests, so `./gradlew jvmTest` (and CI) catches new literals.
-val checkUiStrings = tasks.register<com.jassycliq.orbit.buildlogic.CheckUserFacingStringsTask>("checkUiStrings") {
-    group = "verification"
-    description = "Fails on hard-coded user-facing text in main Kotlin sources."
-    sources.from(fileTree("src") { include("*Main/kotlin/**/*.kt") })
-    projectDir.set(layout.projectDirectory)
-    report.set(layout.buildDirectory.file("reports/checkUiStrings.txt"))
-}
-tasks.matching { it.name == "jvmTest" || it.name == "check" }.configureEach { dependsOn(checkUiStrings) }
-
-// Compose rules from build-logic/compile-checks (e.g. one-line slot lambdas go in as named arguments).
+// Compose rules from build-logic/compile-checks, each failing compileKotlin* on a break:
+// - compose: one-line slot lambdas go in as named arguments.
+// - strings: no hard-coded user-facing text; it lives in src/commonMain/composeResources/values/strings.xml
+//   (a line that isn't UI text takes `// not-ui-text: <why>`).
+// - designsystem: no raw Material components that have a :core:designsystem wrapper (the wrapper's own import
+//   takes `// ds-wrapper`).
 apply(plugin = "orbit.compile-checks")
-extensions.configure<com.jassycliq.orbit.buildlogic.CompileChecksExtension> { ruleSet("compose") }
+extensions.configure<com.jassycliq.orbit.buildlogic.CompileChecksExtension> { ruleSet("compose", "strings") }

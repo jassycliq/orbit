@@ -60,7 +60,6 @@ jobs:
           name: test-reports
           path: |
             **/build/reports/tests/
-            **/build/reports/checkUiStrings.txt
           retention-days: 7
 
   android:
