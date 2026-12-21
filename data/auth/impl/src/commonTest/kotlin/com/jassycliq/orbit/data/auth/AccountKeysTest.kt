@@ -17,11 +17,11 @@ class AccountKeysTest {
             stringPreferencesKey("auth_access_token") to "access",
             longPreferencesKey("auth_expires_at") to 42L,
         )
-        AccountKeys.migrateLegacy(prefs)
+        AccountKeys.migrateLegacy(prefs) { "sealed:$it" }
 
         assertEquals(Accounts(listOf("Alice"), "Alice"), AccountKeys.read(prefs))
-        assertEquals("refresh", prefs[AccountKeys.refresh("alice")])
-        assertEquals("access", prefs[AccountKeys.access("ALICE")])
+        assertEquals("sealed:refresh", prefs[AccountKeys.refresh("alice")])
+        assertEquals("sealed:access", prefs[AccountKeys.access("ALICE")])
         assertEquals(42L, prefs[AccountKeys.expiresAt("Alice")])
         assertNull(prefs[stringPreferencesKey("auth_username")])
         assertNull(prefs[stringPreferencesKey("auth_refresh_token")])

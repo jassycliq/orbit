@@ -1,32 +1,49 @@
 package com.jassycliq.orbit.data.settings
 
 import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.jassycliq.orbit.core.model.ApiCredentials
+import com.jassycliq.orbit.data.platform.SecretCipher
+import com.jassycliq.orbit.data.platform.encryptLegacySecrets
+import com.jassycliq.orbit.data.platform.open
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 
 @Inject
 @ContributesBinding(AppScope::class)
 @SingleIn(AppScope::class)
-internal class DataStoreSettingsRepository(private val dataStore: DataStore<Preferences>) : SettingsRepository {
+internal class DataStoreSettingsRepository(
+    private val dataStore: DataStore<Preferences>,
+    private val cipher: SecretCipher,
+    appScope: CoroutineScope,
+) : SettingsRepository {
+
+    init {
+        // Client ids saved before encryption existed are re-written encrypted.
+        appScope.launch { runCatching { dataStore.encryptLegacySecrets(cipher, SECRET_KEYS) } }
+    }
 
     override val credentials: Flow<ApiCredentials> = dataStore.data.map { prefs ->
         ApiCredentials(
-            redditClientId = prefs[REDDIT_CLIENT_ID].orEmpty(),
+            redditClientId = cipher.open(prefs[REDDIT_CLIENT_ID]).orEmpty(),
             redditRedirectUri = prefs[REDDIT_REDIRECT_URI] ?: ApiCredentials.DEFAULT_REDIRECT_URI,
             redditUserAgent = prefs[REDDIT_USER_AGENT].orEmpty(),
-            imgurClientId = prefs[IMGUR_CLIENT_ID].orEmpty(),
+            imgurClientId = cipher.open(prefs[IMGUR_CLIENT_ID]).orEmpty(),
         )
-    }.distinctUntilChanged()
+    }.distinctUntilChanged().flowOn(Dispatchers.Default) // Keystore calls stay off the main thread.
 
     override val appearance: Flow<AppearanceSettings> = dataStore.data.map { prefs ->
         val defaults = AppearanceSettings()
@@ -40,10 +57,10 @@ internal class DataStoreSettingsRepository(private val dataStore: DataStore<Pref
 
     override suspend fun updateCredentials(credentials: ApiCredentials) {
         dataStore.edit { prefs ->
-            prefs[REDDIT_CLIENT_ID] = credentials.redditClientId.trim()
+            prefs.putSecret(REDDIT_CLIENT_ID, credentials.redditClientId.trim())
             prefs[REDDIT_REDIRECT_URI] = credentials.redditRedirectUri.trim().ifBlank { ApiCredentials.DEFAULT_REDIRECT_URI }
             prefs[REDDIT_USER_AGENT] = credentials.redditUserAgent.trim()
-            prefs[IMGUR_CLIENT_ID] = credentials.imgurClientId.trim()
+            prefs.putSecret(IMGUR_CLIENT_ID, credentials.imgurClientId.trim())
         }
     }
 
@@ -63,6 +80,10 @@ internal class DataStoreSettingsRepository(private val dataStore: DataStore<Pref
         }
     }
 
+    private fun MutablePreferences.putSecret(key: Preferences.Key<String>, value: String) {
+        if (value.isEmpty()) remove(key) else this[key] = cipher.encrypt(value)
+    }
+
     private companion object {
         val REDDIT_CLIENT_ID = stringPreferencesKey("reddit_client_id")
         val REDDIT_REDIRECT_URI = stringPreferencesKey("reddit_redirect_uri")
@@ -72,5 +93,8 @@ internal class DataStoreSettingsRepository(private val dataStore: DataStore<Pref
         val POST_LAYOUT = stringPreferencesKey("post_layout")
         val BLUR_NSFW = booleanPreferencesKey("blur_nsfw")
         val BLUR_SPOILERS = booleanPreferencesKey("blur_spoilers")
+
+        /** Stored encrypted via [SecretCipher]. */
+        val SECRET_KEYS = listOf(REDDIT_CLIENT_ID, IMGUR_CLIENT_ID)
     }
 }

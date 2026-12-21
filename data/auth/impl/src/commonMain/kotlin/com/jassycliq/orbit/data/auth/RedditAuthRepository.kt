@@ -7,6 +7,9 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import com.jassycliq.orbit.core.model.Accounts
 import com.jassycliq.orbit.core.model.ApiCredentials
 import com.jassycliq.orbit.core.model.AuthState
+import com.jassycliq.orbit.data.platform.SecretCipher
+import com.jassycliq.orbit.data.platform.isEncryptedSecret
+import com.jassycliq.orbit.data.platform.open
 import com.jassycliq.orbit.data.settings.SettingsRepository
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
@@ -38,7 +41,8 @@ import kotlinx.serialization.json.Json
 /**
  * Reddit OAuth2 for an "installed app" (no client secret). Handles the user code flow, refresh, and the
  * app-only `installed_client` grant used for browsing while signed out. Several accounts can be signed in;
- * each keeps its own tokens in the app DataStore under [AccountKeys], and requests use the active one.
+ * each keeps its own tokens in the app DataStore under [AccountKeys], encrypted with [SecretCipher], and
+ * requests use the active one.
  */
 @OptIn(ExperimentalTime::class)
 @Inject
@@ -50,6 +54,7 @@ internal class RedditAuthRepository(
     private val dataStore: DataStore<Preferences>,
     private val settings: SettingsRepository,
     private val json: Json,
+    private val cipher: SecretCipher,
     appScope: CoroutineScope,
 ) : AuthRepository, AccessTokenProvider {
 
@@ -68,7 +73,10 @@ internal class RedditAuthRepository(
     init {
         appScope.launch {
             mutex.withLock {
-                dataStore.edit { AccountKeys.migrateLegacy(it) }
+                // Old single-account tokens (plaintext or encrypted) move to per-account keys, sealed if needed.
+                dataStore.edit { prefs ->
+                    AccountKeys.migrateLegacy(prefs) { if (isEncryptedSecret(it)) it else cipher.encrypt(it) }
+                }
                 publish(AccountKeys.read(dataStore.data.first()))
             }
         }
@@ -110,8 +118,8 @@ internal class RedditAuthRepository(
         mutex.withLock {
             val updated = _accounts.value.add(username)
             dataStore.edit {
-                it[AccountKeys.refresh(username)] = refresh
-                it[AccountKeys.access(username)] = access
+                it[AccountKeys.refresh(username)] = cipher.encrypt(refresh)
+                it[AccountKeys.access(username)] = cipher.encrypt(access)
                 it[AccountKeys.expiresAt(username)] = expiresAt
                 AccountKeys.write(it, updated)
             }
@@ -181,8 +189,8 @@ internal class RedditAuthRepository(
         val username = _accounts.value.active ?: return null
         userToken?.takeIf { it.username == username && it.isFresh() }?.let { return it.value }
         val prefs = dataStore.data.first()
-        val refresh = prefs[AccountKeys.refresh(username)] ?: return null
-        val stored = prefs[AccountKeys.access(username)]
+        val refresh = cipher.open(prefs[AccountKeys.refresh(username)]) ?: return null
+        val stored = cipher.open(prefs[AccountKeys.access(username)])
         val storedExpiry = prefs[AccountKeys.expiresAt(username)] ?: 0
         if (stored != null && CachedToken(username, stored, storedExpiry).isFresh()) {
             return stored.also { userToken = CachedToken(username, stored, storedExpiry) }
@@ -206,9 +214,9 @@ internal class RedditAuthRepository(
         val expiresAt = expiryFrom(response.expiresIn)
         userToken = CachedToken(username, access, expiresAt)
         dataStore.edit {
-            it[AccountKeys.access(username)] = access
+            it[AccountKeys.access(username)] = cipher.encrypt(access)
             it[AccountKeys.expiresAt(username)] = expiresAt
-            response.refreshToken?.let { r -> it[AccountKeys.refresh(username)] = r }
+            response.refreshToken?.let { r -> it[AccountKeys.refresh(username)] = cipher.encrypt(r) }
         }
         return access
     }

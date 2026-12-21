@@ -8,7 +8,8 @@ import com.jassycliq.orbit.core.model.Accounts
 
 /**
  * DataStore layout for signed-in accounts: the ordered list and the active name, plus one set of token keys
- * per account (keyed by the lowercased username, since Reddit names are case-insensitive).
+ * per account (keyed by the lowercased username, since Reddit names are case-insensitive). Token values are
+ * stored encrypted by the caller.
  */
 internal object AccountKeys {
     val ACCOUNTS = stringPreferencesKey("auth_accounts")
@@ -47,13 +48,16 @@ internal object AccountKeys {
         prefs.remove(expiresAt(username))
     }
 
-    /** Moves a signed-in account from the old single-account keys into the per-account layout. */
-    fun migrateLegacy(prefs: MutablePreferences) {
+    /**
+     * Moves a signed-in account from the old single-account keys into the per-account layout. [seal] turns a
+     * stored token into its encrypted form (a no-op for values that already are).
+     */
+    fun migrateLegacy(prefs: MutablePreferences, seal: (String) -> String = { it }) {
         val username = prefs[LEGACY_USERNAME]
         val refreshToken = prefs[LEGACY_REFRESH]
         if (username != null && refreshToken != null) {
-            prefs[refresh(username)] = refreshToken
-            prefs[LEGACY_ACCESS]?.let { prefs[access(username)] = it }
+            prefs[refresh(username)] = seal(refreshToken)
+            prefs[LEGACY_ACCESS]?.let { prefs[access(username)] = seal(it) }
             prefs[LEGACY_EXPIRES_AT]?.let { prefs[expiresAt(username)] = it }
             write(prefs, read(prefs).add(username))
         }
