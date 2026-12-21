@@ -19,6 +19,12 @@
     <string name="settings_disable_nav_gestures">Disable navigation gestures</string>
     <string name="settings_disable_nav_gestures_summary">No full-screen back and forward swipes; system back still works</string>
     <string name="settings_open_youtube_in_app">Open videos in YouTube app</string>
+    <string name="settings_media_cache_size">Media cache size</string>
+    <string name="settings_clear_media_cache">Clear media cache</string>
+    <string name="settings_media_cache_used">%1$s of %2$s used by pictures, GIFs and videos</string>
+    <string name="settings_media_cache_measuring">Pictures, GIFs and videos kept on this device</string>
+    <string name="byte_size_mb">%1$s MB</string>
+    <string name="byte_size_gb">%1$s GB</string>
     <string name="settings_smart_rotation_lock">Smart rotation lock</string>
     <string name="settings_smart_rotation_lock_summary">Keeps phones in portrait, except in the media viewer</string>
     <string name="settings_links_title">Open Reddit links in Orbit</string>
@@ -131,7 +137,7 @@
     <string name="settings_appearance_summary">Theme, wallpaper colors, comment colors, post size</string>
     <string name="settings_posts_summary">Default feed, upvote on save, read posts, subscriptions</string>
     <string name="settings_comments_summary">Jump button, new comments, auto-collapse</string>
-    <string name="settings_media_summary">Autoplay, GIF progress, YouTube, rotation lock</string>
+    <string name="settings_media_summary">Autoplay, GIF progress, YouTube, rotation lock, cache</string>
     <string name="settings_gestures_summary">Swipe actions, long swipe distance, back and forward swipes</string>
     <string name="settings_filters_summary">NSFW and spoiler blur, filtered keywords and subreddits, blocked users</string>
     <string name="settings_search_hint">Search settings</string>

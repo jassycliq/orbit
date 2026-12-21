@@ -54,6 +54,11 @@ import com.jassycliq.orbit.data.settings.DefaultFeed
 import com.jassycliq.orbit.data.settings.FeedSettings
 import com.jassycliq.orbit.core.model.AutoplayMode
 import com.jassycliq.orbit.core.model.UnmuteVideos
+import com.jassycliq.orbit.core.model.MediaCacheSize
+import com.jassycliq.orbit.feature.settings.resources.settings_media_cache_size
+import com.jassycliq.orbit.feature.settings.resources.settings_clear_media_cache
+import com.jassycliq.orbit.feature.settings.resources.settings_media_cache_used
+import com.jassycliq.orbit.feature.settings.resources.settings_media_cache_measuring
 import com.jassycliq.orbit.core.model.CommentsTheme
 import com.jassycliq.orbit.core.model.FeedFilters
 import com.jassycliq.orbit.core.model.JumpHorizontal
@@ -274,6 +279,11 @@ fun settingItems(
             switchItem(Res.string.settings_smart_rotation_lock, appearance.smartRotationLock, Res.string.settings_smart_rotation_lock_summary) { on ->
                 editAppearance { it.copy(smartRotationLock = on) }
             },
+            // One cache for pictures, GIFs and videos everywhere in the app; the least recently used go first.
+            sheetChoiceItem(Res.string.settings_media_cache_size, MediaCacheSize.entries, appearance.mediaCacheSize, { byteSizeLabel(it.bytes) }) { size ->
+                editAppearance { it.copy(mediaCacheSize = size) }
+            },
+            clearMediaCacheItem(values.mediaCacheUsedBytes, appearance.mediaCacheSize) { onChange(SettingsChange.ClearMediaCache) },
         )
         // Apollo's Gestures: each list's four swipe slots, then Other.
         SettingsCategory.Gestures -> buildList {
@@ -375,6 +385,19 @@ private fun restoreSwipesItem(isDefault: Boolean, onRestore: () -> Unit): Settin
         key = "restore_swipes",
         terms = listOf(title),
         content = { ActionRow(title = title, subtitle = subtitle, enabled = !isDefault, onClick = onRestore) },
+    )
+}
+
+/** Clear media cache, with how much it holds of the chosen size. Dimmed while it's empty. */
+@Composable
+private fun clearMediaCacheItem(usedBytes: Long?, size: MediaCacheSize, onClear: () -> Unit): SettingItem {
+    val title = stringResource(Res.string.settings_clear_media_cache)
+    val subtitle = usedBytes?.let { stringResource(Res.string.settings_media_cache_used, byteSizeLabel(it), byteSizeLabel(size.bytes)) }
+        ?: stringResource(Res.string.settings_media_cache_measuring)
+    return SettingItem(
+        key = Res.string.settings_clear_media_cache.key,
+        terms = listOf(title, subtitle),
+        content = { ActionRow(title = title, subtitle = subtitle, enabled = usedBytes != 0L, onClick = onClear) },
     )
 }
 

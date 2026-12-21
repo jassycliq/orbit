@@ -12,6 +12,7 @@ import com.jassycliq.orbit.core.coroutines.OrbitDispatchers
 import com.jassycliq.orbit.core.model.ApiCredentials
 import com.jassycliq.orbit.core.model.AutoplayMode
 import com.jassycliq.orbit.core.model.UnmuteVideos
+import com.jassycliq.orbit.core.model.MediaCacheSize
 import com.jassycliq.orbit.core.model.FeedFilters
 import com.jassycliq.orbit.core.model.FeedSortChoice
 import com.jassycliq.orbit.core.model.JumpHorizontal
@@ -96,6 +97,7 @@ internal class DataStoreSettingsRepository(
             smartRotationLock = this[SMART_ROTATION_LOCK] ?: d.smartRotationLock,
             showControlsWhenOpened = this[SHOW_CONTROLS_WHEN_OPENED] ?: d.showControlsWhenOpened,
             unmuteVideos = enumOrNull<UnmuteVideos>(this[UNMUTE_VIDEOS]) ?: d.unmuteVideos,
+            mediaCacheSize = enumOrNull<MediaCacheSize>(this[MEDIA_CACHE_SIZE]) ?: d.mediaCacheSize,
             viewerMuted = this[VIEWER_MUTED] ?: d.viewerMuted,
             loopVideosWithAudio = this[LOOP_VIDEOS_WITH_AUDIO] ?: d.loopVideosWithAudio,
             hapticFeedback = this[HAPTIC_FEEDBACK] ?: d.hapticFeedback,
@@ -230,6 +232,7 @@ internal class DataStoreSettingsRepository(
             prefs[SMART_ROTATION_LOCK] = next.smartRotationLock
             prefs[SHOW_CONTROLS_WHEN_OPENED] = next.showControlsWhenOpened
             prefs[UNMUTE_VIDEOS] = next.unmuteVideos.name
+            prefs[MEDIA_CACHE_SIZE] = next.mediaCacheSize.name
             prefs[VIEWER_MUTED] = next.viewerMuted
             prefs[LOOP_VIDEOS_WITH_AUDIO] = next.loopVideosWithAudio
             prefs[HAPTIC_FEEDBACK] = next.hapticFeedback
@@ -276,6 +279,7 @@ internal class DataStoreSettingsRepository(
         val SMART_ROTATION_LOCK = booleanPreferencesKey("smart_rotation_lock")
         val SHOW_CONTROLS_WHEN_OPENED = booleanPreferencesKey("show_controls_when_opened")
         val UNMUTE_VIDEOS = stringPreferencesKey("unmute_videos")
+        val MEDIA_CACHE_SIZE = stringPreferencesKey("media_cache_size")
         val VIEWER_MUTED = booleanPreferencesKey("viewer_muted")
         val LOOP_VIDEOS_WITH_AUDIO = booleanPreferencesKey("loop_videos_with_audio")
         val HAPTIC_FEEDBACK = booleanPreferencesKey("haptic_feedback")

@@ -1,5 +1,8 @@
 package com.jassycliq.orbit.feature.settings
 
+import com.jassycliq.orbit.core.model.ByteSize
+import com.jassycliq.orbit.feature.settings.resources.byte_size_gb
+import com.jassycliq.orbit.feature.settings.resources.byte_size_mb
 import com.jassycliq.orbit.feature.settings.resources.swipe_none
 import com.jassycliq.orbit.feature.settings.resources.swipe_trailing_long
 import com.jassycliq.orbit.feature.settings.resources.swipe_trailing_short
@@ -286,3 +289,16 @@ fun SwipeCommand.label(): String = stringResource(
         SwipeCommand.MarkRead -> DsRes.string.action_mark_read
     },
 )
+
+/** A byte count the way Settings shows it: "312 MB", "1.5 GB". */
+@Composable
+internal fun byteSizeLabel(bytes: Long): String {
+    val size = ByteSize.of(bytes)
+    return stringResource(
+        when (size.unit) {
+            ByteSize.Unit.MB -> Res.string.byte_size_mb
+            ByteSize.Unit.GB -> Res.string.byte_size_gb
+        },
+        size.amount,
+    )
+}

@@ -12,5 +12,7 @@ kotlin {
         implementation(project(":data:source:api"))
         implementation(project(":data:applock:api"))
         implementation(project(":feature:profile:screen"))
+        // Settings › Media: the media cache's size and Clear media cache.
+        implementation(project(":core:mediacache"))
     }
 }
