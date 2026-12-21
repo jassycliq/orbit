@@ -3845,12 +3845,19 @@
       },
       "$description": "Comment thread rail width."
     },
-    "choiceSeparator": {
+    "squiggleAmplitude": {
+      "$value": {
+        "value": 3,
+        "unit": "px"
+      },
+      "$description": "How far the wavy separator between choice segments swings either side of center (one wave per separator)."
+    },
+    "squiggleStroke": {
       "$value": {
         "value": 1.5,
         "unit": "px"
       },
-      "$description": "Line width of the separator between two unselected choice segments."
+      "$description": "Line width of the wavy seam between two unselected choice segments."
     },
     "loadingIndicator": {
       "$value": {
