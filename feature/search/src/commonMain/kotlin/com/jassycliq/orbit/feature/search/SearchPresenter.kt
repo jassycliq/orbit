@@ -19,6 +19,7 @@ import com.jassycliq.orbit.feature.profile.screen.ProfileScreen
 import com.jassycliq.orbit.feature.search.screen.SearchScreen
 import com.slack.circuit.codegen.annotations.CircuitInject
 import com.slack.circuit.retained.collectAsRetainedState
+import com.slack.circuit.retained.rememberRetained
 import com.slack.circuit.runtime.Navigator
 import com.slack.circuit.runtime.presenter.Presenter
 import dev.zacsweers.metro.AppScope
@@ -46,12 +47,12 @@ class SearchPresenter(
         val account = auth.accounts.collectAsState().value.active
         val recent by history.recent.collectAsRetainedState(emptyList())
         var query by rememberSaveable { mutableStateOf("") }
-        var results by remember { mutableStateOf(emptyList<Subreddit>()) }
-        var users by remember { mutableStateOf(emptyList<UserProfile>()) }
-        var subscriptions by remember { mutableStateOf(emptyList<Subreddit>()) }
-        var trending by remember { mutableStateOf(emptyList<Subreddit>()) }
-        var loading by remember { mutableStateOf(false) }
-        var error by remember { mutableStateOf<String?>(null) }
+        var results by rememberRetained { mutableStateOf(emptyList<Subreddit>()) }
+        var users by rememberRetained { mutableStateOf(emptyList<UserProfile>()) }
+        var subscriptions by rememberRetained { mutableStateOf(emptyList<Subreddit>()) }
+        var trending by rememberRetained { mutableStateOf(emptyList<Subreddit>()) }
+        var loading by remember { mutableStateOf(false) } // presenter-state-ok: in flight, cancelled with the screen
+        var error by rememberRetained { mutableStateOf<String?>(null) }
 
         val scope = scopes.rememberScope {
             error = it.userMessage()
@@ -59,17 +60,17 @@ class SearchPresenter(
         }
 
         // Subscriptions and trending only fill the empty state, so a failure there stays quiet.
-        scope.LaunchedEffect(account, onError = {}) {
+        scope.LaunchedRetainedEffect(account, onError = {}) {
             subscriptions = source.subscriptions()
         }
-        scope.LaunchedEffect(capabilities.hasTrendingCommunities, account, onError = { trending = emptyList() }) {
+        scope.LaunchedRetainedEffect(capabilities.hasTrendingCommunities, account, onError = { trending = emptyList() }) {
             trending = if (capabilities.hasTrendingCommunities) source.trendingCommunities() else emptyList()
         }
-        scope.LaunchedEffect(query) {
+        scope.LaunchedRetainedEffect(query) {
             if (query.isBlank()) {
                 results = emptyList()
                 loading = false
-                return@LaunchedEffect
+                return@LaunchedRetainedEffect
             }
             delay(DEBOUNCE_MS)
             loading = true
@@ -78,9 +79,9 @@ class SearchPresenter(
             loading = false
         }
         // Users come in beside communities; a failed user search leaves the community results standing.
-        scope.LaunchedEffect(query, capabilities.canSearchUsers, onError = { users = emptyList() }) {
+        scope.LaunchedRetainedEffect(query, capabilities.canSearchUsers, onError = { users = emptyList() }) {
             users = emptyList()
-            if (query.isBlank() || !capabilities.canSearchUsers) return@LaunchedEffect
+            if (query.isBlank() || !capabilities.canSearchUsers) return@LaunchedRetainedEffect
             delay(DEBOUNCE_MS)
             users = source.searchUsers(query.trim().removePrefix("u/")).take(MAX_USERS)
         }

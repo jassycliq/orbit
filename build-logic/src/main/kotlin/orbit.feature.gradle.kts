@@ -26,3 +26,7 @@ kotlin {
         implementation(libs.findLibrary("circuit-test").get())
     }
 }
+
+// Presenter state survives the screen sitting in the back stack: the "presenters" rule set fails the compile on
+// plain remember'd mutable state, collectAsState(initial) and produceState in *Presenter.kt files.
+extensions.configure<com.jassycliq.orbit.buildlogic.CompileChecksExtension> { ruleSet("presenters") }

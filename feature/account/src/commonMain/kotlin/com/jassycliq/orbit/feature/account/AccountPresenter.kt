@@ -22,6 +22,7 @@ import com.jassycliq.orbit.feature.account.screen.AccountScreen
 import com.jassycliq.orbit.feature.profile.screen.ProfileScreen
 import com.jassycliq.orbit.feature.settings.screen.ApiKeysScreen
 import com.slack.circuit.codegen.annotations.CircuitInject
+import com.slack.circuit.retained.rememberRetained
 import com.slack.circuit.runtime.Navigator
 import com.slack.circuit.runtime.presenter.Presenter
 import dev.zacsweers.metro.AppScope
@@ -41,11 +42,11 @@ class AccountPresenter(
     override fun present(): AccountState {
         val authState by auth.authState.collectAsState()
         val accounts by auth.accounts.collectAsState()
-        var working by remember { mutableStateOf(false) }
-        var awaitingPaste by remember { mutableStateOf(false) }
-        var showSwitcher by remember { mutableStateOf(false) }
-        var addingAccount by remember { mutableStateOf(false) }
-        var error by remember { mutableStateOf<String?>(null) }
+        var working by remember { mutableStateOf(false) } // presenter-state-ok: in flight, cancelled with the screen
+        var awaitingPaste by rememberRetained { mutableStateOf(false) }
+        var showSwitcher by rememberRetained { mutableStateOf(false) }
+        var addingAccount by rememberRetained { mutableStateOf(false) }
+        var error by rememberRetained { mutableStateOf<String?>(null) }
         val scope = scopes.rememberScope { error = it.userMessage() }
 
         suspend fun complete(url: String) {

@@ -110,9 +110,9 @@ class PostPresenter(
         val categories by savedCategories.categories.collectAsRetainedState(emptyList())
         val categoryOf by savedCategories.assignments.collectAsRetainedState(emptyMap())
         // "Saved!" toast with its Category button, and the category picker it opens.
-        var savedPrompt by remember { mutableStateOf<String?>(null) }
-        var categoryPicker by remember { mutableStateOf<String?>(null) }
-        var flairPicker by remember { mutableStateOf<FlairPicker?>(null) }
+        var savedPrompt by rememberRetained { mutableStateOf<String?>(null) }
+        var categoryPicker by rememberRetained { mutableStateOf<String?>(null) }
+        var flairPicker by rememberRetained { mutableStateOf<FlairPicker?>(null) }
         // Retained so returning from the composer or media viewer keeps the thread (and the reply we
         // just inserted) instead of refetching it.
         var reloadKey by rememberRetained { mutableIntStateOf(0) }
@@ -121,18 +121,18 @@ class PostPresenter(
         var anchor by rememberRetained { mutableStateOf(screen.commentId?.let { Anchor(it, screen.context) }) }
         var loadedKey by rememberRetained { mutableStateOf<LoadKey?>(null) }
         var hasMoreParents by rememberRetained { mutableStateOf(false) }
-        var loadingParents by remember { mutableStateOf(false) }
+        var loadingParents by remember { mutableStateOf(false) } // presenter-state-ok: in flight, cancelled with the screen
         var post by rememberRetained { mutableStateOf<Post?>(null) }
         var tree by rememberRetained { mutableStateOf(emptyList<CommentNode>()) }
         var collapsed by rememberSaveable { mutableStateOf(emptySet<String>()) }
         var loading by rememberRetained { mutableStateOf(true) }
-        var refreshing by remember { mutableStateOf(false) }
-        var loadingMore by remember { mutableStateOf(emptySet<String>()) }
-        var error by remember { mutableStateOf<String?>(null) }
-        var message by remember { mutableStateOf<String?>(null) }
+        var refreshing by remember { mutableStateOf(false) } // presenter-state-ok: in flight, cancelled with the screen
+        var loadingMore by remember { mutableStateOf(emptySet<String>()) } // presenter-state-ok: in flight, cancelled with the screen
+        var error by rememberRetained { mutableStateOf<String?>(null) }
+        var message by rememberRetained { mutableStateOf<String?>(null) }
         val scope = scopes.rememberScope { message = it.userMessage() }
-        var externalUrl by remember { mutableStateOf<String?>(null) }
-        var savingMedia by remember { mutableStateOf(false) }
+        var externalUrl by rememberRetained { mutableStateOf<String?>(null) }
+        var savingMedia by remember { mutableStateOf(false) } // presenter-state-ok: in flight, cancelled with the screen
         val authState by auth.authState.collectAsState()
         val username = (authState as? AuthState.SignedIn)?.username
         val commentSettings by settings.comments.collectAsRetainedState(null)
@@ -169,7 +169,7 @@ class PostPresenter(
 
         // Opening a post's comments counts as reading it (feeds Recently Read and, later, read dimming). Read
         // history is a nicety, so a failed write stays quiet.
-        scope.LaunchedEffect(screen.postId, onError = {}) {
+        scope.LaunchedRetainedEffect(screen.postId, onError = {}) {
             readHistory.markRead(screen.postId)
         }
 

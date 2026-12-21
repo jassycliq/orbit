@@ -31,6 +31,7 @@ import com.jassycliq.orbit.feature.post.screen.PostScreen
 import com.slack.circuit.codegen.annotations.CircuitInject
 import com.slack.circuit.foundation.NavEvent
 import com.slack.circuit.foundation.onNavEvent
+import com.slack.circuit.retained.rememberRetained
 import com.slack.circuit.runtime.Navigator
 import com.slack.circuit.runtime.presenter.Presenter
 import com.slack.circuit.runtime.screen.Screen
@@ -54,21 +55,21 @@ class InboxPresenter(
         val unread by inbox.unreadCount.collectAsState()
         val signedIn = authState is AuthState.SignedIn
         var box by rememberSaveable { mutableStateOf(InboxBox.All) }
-        var reloadKey by remember { mutableIntStateOf(0) }
-        var items by remember { mutableStateOf(emptyList<InboxItem>()) }
-        var after by remember { mutableStateOf<String?>(null) }
-        var endReached by remember { mutableStateOf(false) }
-        var loading by remember { mutableStateOf(true) }
-        var refreshing by remember { mutableStateOf(false) }
-        var appending by remember { mutableStateOf(false) }
-        var error by remember { mutableStateOf<String?>(null) }
-        var message by remember { mutableStateOf<String?>(null) }
-        var replyingTo by remember { mutableStateOf<InboxItem?>(null) }
-        var sending by remember { mutableStateOf(false) }
+        var reloadKey by rememberRetained { mutableIntStateOf(0) }
+        var items by rememberRetained { mutableStateOf(emptyList<InboxItem>()) }
+        var after by rememberRetained { mutableStateOf<String?>(null) }
+        var endReached by rememberRetained { mutableStateOf(false) }
+        var loading by rememberRetained { mutableStateOf(true) }
+        var refreshing by remember { mutableStateOf(false) } // presenter-state-ok: in flight, cancelled with the screen
+        var appending by remember { mutableStateOf(false) } // presenter-state-ok: in flight, cancelled with the screen
+        var error by rememberRetained { mutableStateOf<String?>(null) }
+        var message by rememberRetained { mutableStateOf<String?>(null) }
+        var replyingTo by rememberRetained { mutableStateOf<InboxItem?>(null) }
+        var sending by remember { mutableStateOf(false) } // presenter-state-ok: in flight, cancelled with the screen
         var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
         val scope = scopes.rememberScope { message = it.userMessage() }
 
-        scope.LaunchedEffect(
+        scope.LaunchedRetainedEffect(
             box,
             reloadKey,
             signedIn,
@@ -82,7 +83,7 @@ class InboxPresenter(
                 items = emptyList()
                 loading = false
                 refreshing = false
-                return@LaunchedEffect
+                return@LaunchedRetainedEffect
             }
             error = null
             val page = inbox.inbox(box, after = null)

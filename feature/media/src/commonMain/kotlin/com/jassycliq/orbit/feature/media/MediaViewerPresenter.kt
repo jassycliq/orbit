@@ -52,8 +52,8 @@ class MediaViewerPresenter(
 ) : Presenter<MediaViewerState> {
     @Composable
     override fun present(): MediaViewerState {
-        var saving by remember { mutableStateOf(false) }
-        var message by remember { mutableStateOf<String?>(null) }
+        var saving by remember { mutableStateOf(false) } // presenter-state-ok: in flight, cancelled with the screen
+        var message by rememberRetained { mutableStateOf<String?>(null) }
         val scope = scopes.rememberScope {
             message = it.userMessage()
             saving = false
