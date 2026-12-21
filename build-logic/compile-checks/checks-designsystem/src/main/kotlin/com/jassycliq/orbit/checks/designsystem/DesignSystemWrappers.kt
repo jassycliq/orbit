@@ -36,6 +36,7 @@ object DesignSystemWrappers {
         put("$m3.LargeTopAppBar", "OrbitTopBar(size = Large)")
         put("$m3.MediumFlexibleTopAppBar", "OrbitTopBar")
         put("$m3.LargeFlexibleTopAppBar", "OrbitTopBar(size = Large)")
+        put("$m3.TwoRowsTopAppBar", "OrbitTopBar(size = Large)")
         put("$m3.TopAppBarDefaults", "rememberOrbitTopBarScroll")
         put("$m3.TextField", "OrbitTextField")
         put("$m3.OutlinedTextField", "OrbitTextField")
