@@ -8,6 +8,7 @@ import io.ktor.utils.io.ByteReadChannel
 @ContributesBinding(AppScope::class)
 internal class DesktopInstalledApp : InstalledApp {
     override val versionCode: Long? = null
+    override val versionName: String? = null
 
     override suspend fun install(apk: ByteReadChannel, sha256: String) = Unit
 }

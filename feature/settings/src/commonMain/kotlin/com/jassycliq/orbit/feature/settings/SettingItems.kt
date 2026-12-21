@@ -57,6 +57,12 @@ import com.jassycliq.orbit.feature.settings.resources.settings_show_jump_button
 import com.jassycliq.orbit.feature.settings.resources.settings_smart_rotation_lock
 import com.jassycliq.orbit.feature.settings.resources.settings_smart_rotation_lock_summary
 import com.jassycliq.orbit.feature.settings.resources.settings_theme
+import com.jassycliq.orbit.feature.settings.resources.settings_update_available
+import com.jassycliq.orbit.feature.settings.resources.settings_update_check
+import com.jassycliq.orbit.feature.settings.resources.settings_update_checking
+import com.jassycliq.orbit.feature.settings.resources.settings_update_failed
+import com.jassycliq.orbit.feature.settings.resources.settings_update_latest
+import com.jassycliq.orbit.feature.settings.resources.settings_update_version
 import com.jassycliq.orbit.feature.settings.resources.settings_upvote_on_save
 import com.jassycliq.orbit.feature.settings.resources.wallpaper_colors
 import com.jassycliq.orbit.feature.settings.resources.wallpaper_colors_summary
@@ -78,6 +84,7 @@ fun settingItems(
     category: SettingsCategory,
     values: SettingsValues,
     linkHandling: LinkHandling?,
+    onCheckForUpdates: () -> Unit,
     onChange: (SettingsChange) -> Unit,
 ): List<SettingItem> {
     val appearance = values.appearance
@@ -97,6 +104,7 @@ fun settingItems(
             },
             switchItem(Res.string.settings_hide_bars_on_scroll, feed.hideBarsOnScroll) { on -> editFeed { it.copy(hideBarsOnScroll = on) } },
             switchItem(Res.string.settings_haptic_feedback, appearance.hapticFeedback) { on -> editAppearance { it.copy(hapticFeedback = on) } },
+            values.updates?.let { updateCheckItem(it, onCheckForUpdates) },
         )
         SettingsCategory.Appearance -> listOfNotNull(
             choiceItem(Res.string.settings_theme, ThemeMode.entries, appearance.themeMode, { it.label() }) { mode -> editAppearance { it.copy(themeMode = mode) } },
@@ -196,6 +204,24 @@ fun settingItems(
             )
         }
     }
+}
+
+/** Check for updates: the subtitle shows this build's version, then what the last tap found. */
+@Composable
+private fun updateCheckItem(status: UpdateCheckStatus, onCheck: () -> Unit): SettingItem {
+    val title = stringResource(Res.string.settings_update_check)
+    val subtitle = when (status.progress) {
+        UpdateCheckProgress.NotChecked -> stringResource(Res.string.settings_update_version, status.version)
+        UpdateCheckProgress.Checking -> stringResource(Res.string.settings_update_checking)
+        UpdateCheckProgress.UpToDate -> stringResource(Res.string.settings_update_latest, status.version)
+        UpdateCheckProgress.Available -> stringResource(Res.string.settings_update_available)
+        UpdateCheckProgress.Failed -> stringResource(Res.string.settings_update_failed)
+    }
+    return SettingItem(
+        key = "check_for_updates",
+        terms = listOf(title, subtitle),
+        content = { UpdateCheckRow(title, subtitle, checking = status.progress == UpdateCheckProgress.Checking, onClick = onCheck) },
+    )
 }
 
 @Composable

@@ -9,6 +9,9 @@ import com.jassycliq.orbit.data.settings.CommunityPrefsRepository
 import com.jassycliq.orbit.data.settings.DefaultFeed
 import com.jassycliq.orbit.data.settings.FeedSettings
 import com.jassycliq.orbit.data.settings.SettingsRepository
+import com.jassycliq.orbit.data.update.AppUpdater
+import com.jassycliq.orbit.data.update.UpdateCheck
+import com.jassycliq.orbit.data.update.UpdateState
 import com.jassycliq.orbit.feature.settings.screen.SettingsCategory
 import com.jassycliq.orbit.feature.settings.screen.SettingsCategoryScreen
 import com.jassycliq.orbit.feature.settings.screen.SettingsScreen
@@ -18,14 +21,18 @@ import com.slack.circuit.test.test
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 
 class SettingsPresenterTest {
-    private fun TestScope.presenter(navigator: FakeNavigator, settings: SettingsRepository = FakeSettings()) =
-        SettingsPresenter(navigator, settings, FakeCommunityPrefs(), PresenterScopes.forTest(OrbitDispatchers.single(StandardTestDispatcher(testScheduler))))
+    private fun TestScope.presenter(
+        navigator: FakeNavigator,
+        settings: SettingsRepository = FakeSettings(),
+        updater: AppUpdater = FakeUpdater(version = null),
+    ) = SettingsPresenter(navigator, settings, FakeCommunityPrefs(), updater, PresenterScopes.forTest(OrbitDispatchers.single(StandardTestDispatcher(testScheduler))))
 
     @Test
     fun phonesPushTheCategoryPage() = runTest {
@@ -63,6 +70,43 @@ class SettingsPresenterTest {
             assertEquals(true, settings.appearance.value.smartRotationLock)
             cancelAndIgnoreRemainingEvents()
         }
+    }
+
+    @Test
+    fun checkForUpdatesShowsProgressThenResult() = runTest {
+        val updater = FakeUpdater(version = "0.1.41")
+        presenter(FakeNavigator(SettingsScreen), updater = updater).test {
+            val first = awaitItem()
+            assertEquals(UpdateCheckStatus("0.1.41"), first.values.updates)
+            first.eventSink(SettingsEvent.CheckForUpdates)
+            assertEquals(UpdateCheckProgress.Checking, awaitItem().values.updates?.progress)
+            updater.result.complete(UpdateCheck.UpToDate)
+            assertEquals(UpdateCheckProgress.UpToDate, awaitItem().values.updates?.progress)
+            assertEquals(1, updater.checks)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun buildsThatCantUpdateHideTheRow() = runTest {
+        presenter(FakeNavigator(SettingsScreen)).test {
+            assertNull(awaitItem().values.updates)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    private class FakeUpdater(version: String?) : AppUpdater {
+        val result = CompletableDeferred<UpdateCheck>()
+        var checks = 0
+        override val state = MutableStateFlow<UpdateState>(UpdateState.Idle)
+        override val installedVersion = version
+        override fun checkOnLaunch() = Unit
+        override suspend fun checkNow(): UpdateCheck {
+            checks++
+            return result.await()
+        }
+        override fun install() = Unit
+        override fun dismiss() = Unit
     }
 
     private class FakeCommunityPrefs : CommunityPrefsRepository {

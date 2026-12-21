@@ -19,6 +19,12 @@
     <string name="settings_links_off">Off. Tap, choose Add link and select every link.</string>
     <string name="settings_links_partial">On for %1$d of %2$d kinds of link. Tap to add the rest.</string>
     <string name="settings_links_on">On</string>
+    <string name="settings_update_check">Check for updates</string>
+    <string name="settings_update_version">Version %1$s</string>
+    <string name="settings_update_checking">Checking…</string>
+    <string name="settings_update_latest">Version %1$s is the latest</string>
+    <string name="settings_update_available">A newer version is ready to install</string>
+    <string name="settings_update_failed">Couldn't check. Tap to try again.</string>
     <string name="settings_title">Settings</string>
     <string name="api_keys">API keys</string>
     <string name="api_keys_reddit_set">Reddit client ID set</string>

@@ -145,7 +145,13 @@ private fun LazyListScope.categoryRows(state: SettingsState, shownInPane: Any?, 
 private fun searchResults(query: String, state: SettingsState, linkHandling: LinkHandling?): List<Pair<SettingsCategory, List<SettingItem>>> =
     SettingsCategory.entries.mapNotNull { category ->
         key(category) {
-            val items = settingItems(category, state.values, linkHandling) { state.eventSink(SettingsEvent.Change(it)) }
+            val items = settingItems(
+                category = category,
+                values = state.values,
+                linkHandling = linkHandling,
+                onCheckForUpdates = { state.eventSink(SettingsEvent.CheckForUpdates) },
+                onChange = { state.eventSink(SettingsEvent.Change(it)) },
+            )
             val shown = if (category.title().contains(query, ignoreCase = true)) items else items.filter { it.matches(query) }
             shown.takeIf { it.isNotEmpty() }?.let { category to it }
         }

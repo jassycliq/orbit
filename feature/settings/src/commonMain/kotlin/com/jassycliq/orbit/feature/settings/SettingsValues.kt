@@ -21,15 +21,21 @@ data class SettingsValues(
     val defaultFeed: DefaultFeed = DefaultFeed(),
     /** Your favorites, offered as default feeds. */
     val favorites: List<String> = emptyList(),
+    /** The Check for updates row, or null on builds that can't update themselves. */
+    val updates: UpdateCheckStatus? = null,
 )
 
 /** The stored settings, as presenters read them. */
 @Composable
-internal fun collectSettingsValues(settings: SettingsRepository, communityPrefs: CommunityPrefsRepository): SettingsValues {
+internal fun collectSettingsValues(
+    settings: SettingsRepository,
+    communityPrefs: CommunityPrefsRepository,
+    updates: UpdateCheckStatus?,
+): SettingsValues {
     val appearance by settings.appearance.collectAsState(AppearanceSettings())
     val comments by settings.comments.collectAsState(CommentSettings())
     val feed by settings.feed.collectAsState(FeedSettings())
     val defaultFeed by communityPrefs.defaultFeed.collectAsState(DefaultFeed())
     val favorites by communityPrefs.favorites.collectAsState(emptyList())
-    return SettingsValues(appearance, comments, feed, isDynamicColorAvailable, defaultFeed, favorites)
+    return SettingsValues(appearance, comments, feed, isDynamicColorAvailable, defaultFeed, favorites, updates)
 }

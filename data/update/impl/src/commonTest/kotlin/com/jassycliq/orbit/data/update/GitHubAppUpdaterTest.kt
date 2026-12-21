@@ -1,5 +1,8 @@
 package com.jassycliq.orbit.data.update
 
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.emptyPreferences
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -7,6 +10,8 @@ import io.ktor.client.engine.mock.respondError
 import io.ktor.http.HttpStatusCode
 import io.ktor.utils.io.ByteReadChannel
 import io.ktor.utils.io.readRemaining
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
@@ -24,7 +29,20 @@ class GitHubAppUpdaterTest {
          "sha256": "abc", "commit": "deadbeef", "notes": "Faster feeds", "extra": true}
     """.trimIndent()
 
-    private class FakeApp(override val versionCode: Long?) : InstalledApp {
+    /** Stands in for the app's DataStore; share one between two updaters to play an app restart. */
+    private class MemoryStore : DataStore<Preferences> {
+        private val prefs = MutableStateFlow(emptyPreferences())
+        override val data: Flow<Preferences> = prefs
+
+        override suspend fun updateData(transform: suspend (t: Preferences) -> Preferences): Preferences =
+            transform(prefs.value).also { prefs.value = it }
+    }
+
+    private class FakeApp(private val code: Long?) : InstalledApp {
+        /** Each check reads the version first, so this counts checks started. */
+        var versionReads = 0
+        override val versionCode: Long? get() = code.also { versionReads++ }
+        override val versionName: String? = code?.let { "0.1.$it" }
         var installed: ByteArray? = null
         var checksum: String? = null
 
@@ -47,57 +65,91 @@ class GitHubAppUpdaterTest {
         }
     }
 
-    private fun TestScope.updater(app: InstalledApp, http: HttpClient = client()) =
-        GitHubAppUpdater(http, Json { ignoreUnknownKeys = true }, app, backgroundScope)
+    private fun TestScope.updater(app: InstalledApp, http: HttpClient = client(), store: DataStore<Preferences> = MemoryStore()) =
+        GitHubAppUpdater(http, Json { ignoreUnknownKeys = true }, app, store, backgroundScope)
 
     @Test
     fun offersNewerBuild() = runTest {
-        val updater = updater(FakeApp(versionCode = 41))
-        updater.check()
+        val updater = updater(FakeApp(code = 41))
+        updater.checkOnLaunch()
         val state = assertIs<UpdateState.Available>(updater.state.first { it != UpdateState.Idle })
         assertEquals(AppUpdate(42, "0.1.42", "Faster feeds"), state.update)
     }
 
     @Test
     fun staysQuietWhenUpToDate() = runTest {
-        val updater = updater(FakeApp(versionCode = 42))
-        updater.check()
+        val updater = updater(FakeApp(code = 42))
+        updater.checkOnLaunch()
         advanceUntilIdle()
         assertEquals(UpdateState.Idle, updater.state.value)
     }
 
     @Test
     fun neverChecksWhenBuildCantSelfUpdate() = runTest {
-        val updater = updater(FakeApp(versionCode = null))
-        updater.check()
+        val updater = updater(FakeApp(code = null))
+        updater.checkOnLaunch()
         advanceUntilIdle()
         assertEquals(UpdateState.Idle, updater.state.value)
     }
 
     @Test
     fun failedCheckStaysIdle() = runTest {
-        val updater = updater(FakeApp(versionCode = 1), client(HttpStatusCode.Forbidden))
-        updater.check()
+        val updater = updater(FakeApp(code = 1), client(HttpStatusCode.Forbidden))
+        updater.checkOnLaunch()
         advanceUntilIdle()
         assertEquals(UpdateState.Idle, updater.state.value)
     }
 
     @Test
-    fun dismissHidesThatVersion() = runTest {
-        val updater = updater(FakeApp(versionCode = 41))
-        updater.check()
+    fun launchCheckRunsOncePerProcess() = runTest {
+        val app = FakeApp(code = 41)
+        val updater = updater(app)
+        updater.checkOnLaunch()
+        updater.state.first { it is UpdateState.Available }
+        val reads = app.versionReads
+        updater.checkOnLaunch()
+        advanceUntilIdle()
+        assertEquals(reads, app.versionReads)
+    }
+
+    @Test
+    fun laterSticksAcrossRestarts() = runTest {
+        val store = MemoryStore()
+        val first = updater(FakeApp(code = 41), store = store)
+        first.checkOnLaunch()
+        first.state.first { it is UpdateState.Available }
+        first.dismiss()
+        advanceUntilIdle()
+        assertEquals(UpdateState.Idle, first.state.value)
+
+        val restarted = updater(FakeApp(code = 41), store = store)
+        restarted.checkOnLaunch()
+        advanceUntilIdle()
+        assertEquals(UpdateState.Idle, restarted.state.value)
+    }
+
+    @Test
+    fun manualCheckOffersBuildPutOffEarlier() = runTest {
+        val updater = updater(FakeApp(code = 41))
+        updater.checkOnLaunch()
         updater.state.first { it is UpdateState.Available }
         updater.dismiss()
-        updater.check()
         advanceUntilIdle()
-        assertEquals(UpdateState.Idle, updater.state.value)
+        assertEquals(UpdateCheck.Available, updater.checkNow())
+        assertIs<UpdateState.Available>(updater.state.value)
+    }
+
+    @Test
+    fun manualCheckReportsUpToDateAndFailure() = runTest {
+        assertEquals(UpdateCheck.UpToDate, updater(FakeApp(code = 42)).checkNow())
+        assertEquals(UpdateCheck.Failed, updater(FakeApp(code = 1), client(HttpStatusCode.Forbidden)).checkNow())
     }
 
     @Test
     fun installStreamsApkWithChecksum() = runTest {
-        val app = FakeApp(versionCode = 41)
+        val app = FakeApp(code = 41)
         val updater = updater(app)
-        updater.check()
+        updater.checkOnLaunch()
         updater.state.first { it is UpdateState.Available }
         updater.install()
         updater.state.first { it !is UpdateState.Downloading }
@@ -110,10 +162,11 @@ class GitHubAppUpdaterTest {
     fun installFailureCanBeRetried() = runTest {
         val app = object : InstalledApp {
             override val versionCode: Long = 41
+            override val versionName = "0.1.41"
             override suspend fun install(apk: ByteReadChannel, sha256: String) = throw UpdateChecksumException()
         }
         val updater = updater(app)
-        updater.check()
+        updater.checkOnLaunch()
         updater.state.first { it is UpdateState.Available }
         updater.install()
         updater.state.first { it !is UpdateState.Downloading }
