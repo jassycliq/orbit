@@ -130,6 +130,8 @@ internal class RedditRepositoryImpl(
 
     override suspend fun resolveShareLink(url: String): String = api.resolveRedirects(url)
 
+    override fun userWebUrl(username: String): String = "https://www.reddit.com/user/$username"
+
     override suspend fun user(username: String): UserProfile =
         RedditJson.userAbout(api.get("/user/$username/about"))
 

@@ -18,6 +18,19 @@ class SourceCapabilitiesTest {
     }
 
     @Test
+    fun itemActionsFollowTheirFeatures() {
+        assertTrue(SourceCapabilities.All.canDownvote)
+        val noDownvotes = SourceCapabilities.All.without(listOf(SourceFeature.Downvote))
+        assertTrue(noDownvotes.canVote)
+        assertFalse(noDownvotes.canDownvote)
+        // A downvote without votes at all makes no sense.
+        assertFalse(SourceCapabilities.All.without(listOf(SourceFeature.Vote)).canDownvote)
+        val readOnly = SourceCapabilities.All.without(SourceFeature.NeedsAccount)
+        listOf(readOnly.canVote, readOnly.canSave, readOnly.canComment, readOnly.canHide, readOnly.canEditOwn, readOnly.canSubmit, readOnly.canCrosspost)
+            .forEach { assertFalse(it) }
+    }
+
+    @Test
     fun readOnlyDropsEverythingThatNeedsAnAccount() {
         val readOnly = SourceCapabilities.All.without(SourceFeature.NeedsAccount)
         assertFalse(SourceFeature.Vote in readOnly)

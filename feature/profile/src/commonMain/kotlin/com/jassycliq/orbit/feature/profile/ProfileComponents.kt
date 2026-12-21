@@ -111,6 +111,7 @@ import com.jassycliq.orbit.core.model.Media
 import com.jassycliq.orbit.core.model.Post
 import com.jassycliq.orbit.core.model.ProfileItem
 import com.jassycliq.orbit.core.model.ProfileSection
+import com.jassycliq.orbit.core.model.SourceCapabilities
 import com.jassycliq.orbit.core.model.SourceFeature
 import com.jassycliq.orbit.core.model.UserProfile
 import com.jassycliq.orbit.core.model.VoteDirection
@@ -264,9 +265,9 @@ fun ProfileListPane(state: ProfileState, listState: LazyListState, twoPane: Bool
                         Column(animateListItem()) {
                             when (item) {
                                 is ProfileItem.PostItem ->
-                                    ProfilePostRow(item, state.appearance, selected, twoPane, state.categoryOf[item.ref.key], state.eventSink)
+                                    ProfilePostRow(item, state.appearance, selected, twoPane, state.categoryOf[item.ref.key], state.capabilities, state.eventSink)
                                 is ProfileItem.CommentItem ->
-                                    ProfileCommentRow(item, selected, twoPane, state.categoryOf[item.ref.key], state.eventSink)
+                                    ProfileCommentRow(item, selected, twoPane, state.categoryOf[item.ref.key], state.capabilities, state.eventSink)
                             }
                             OrbitDivider(style = OrbitDividerStyle.ListRow)
                         }
@@ -343,7 +344,10 @@ private fun KarmaStat(value: Int?, label: String) {
     }
 }
 
-/** Apollo's default Profile Posts swipes: right = upvote (long: downvote), left = reply (long: save). */
+/**
+ * Apollo's default Profile Posts swipes: right = upvote (long: downvote), left = reply (long: save), each
+ * only where the source has it.
+ */
 @Composable
 fun ProfilePostRow(
     item: ProfileItem.PostItem,
@@ -351,18 +355,19 @@ fun ProfilePostRow(
     selected: Boolean,
     twoPane: Boolean,
     category: String?,
+    capabilities: SourceCapabilities = SourceCapabilities.All,
     onEvent: (ProfileEvent) -> Unit,
 ) {
     val post = item.post
     SwipeActions(
-        leadingShort = SwipeAction(Icons.Filled.KeyboardArrowUp, stringResource(DsRes.string.action_upvote), OrbitColors.Upvote) {
+        leadingShort = if (!capabilities.canVote) null else SwipeAction(Icons.Filled.KeyboardArrowUp, stringResource(DsRes.string.action_upvote), OrbitColors.Upvote) {
             onEvent(ProfileEvent.Vote(item, item.vote.toggled(VoteDirection.Up)))
         },
-        leadingLong = SwipeAction(Icons.Filled.KeyboardArrowDown, stringResource(DsRes.string.action_downvote), OrbitColors.Downvote) {
+        leadingLong = if (!capabilities.canDownvote) null else SwipeAction(Icons.Filled.KeyboardArrowDown, stringResource(DsRes.string.action_downvote), OrbitColors.Downvote) {
             onEvent(ProfileEvent.Vote(item, item.vote.toggled(VoteDirection.Down)))
         },
-        trailingShort = SwipeAction(Icons.Filled.Edit, stringResource(DsRes.string.action_reply), OrbitColors.Reply) { onEvent(ProfileEvent.OpenPost(post, inline = false)) },
-        trailingLong = SwipeAction(Icons.Filled.Star, stringResource(if (item.isSaved) DsRes.string.action_unsave else DsRes.string.action_save), OrbitColors.Save) {
+        trailingShort = if (!capabilities.canComment) null else SwipeAction(Icons.Filled.Edit, stringResource(DsRes.string.action_reply), OrbitColors.Reply) { onEvent(ProfileEvent.OpenPost(post, inline = false)) },
+        trailingLong = if (!capabilities.canSave) null else SwipeAction(Icons.Filled.Star, stringResource(if (item.isSaved) DsRes.string.action_unsave else DsRes.string.action_save), OrbitColors.Save) {
             onEvent(ProfileEvent.ToggleSave(item))
         },
     ) {
@@ -404,33 +409,37 @@ fun ProfilePostRow(
                         )
                     }
                 }
-                ItemMenu(item, onEvent)
+                ItemMenu(item, capabilities, onEvent)
             }
         }
     }
 }
 
-/** Apollo's default Profile Comments swipes: right = upvote (long: downvote), left = save (long: reply). */
+/**
+ * Apollo's default Profile Comments swipes: right = upvote (long: downvote), left = save (long: reply), each
+ * only where the source has it.
+ */
 @Composable
 fun ProfileCommentRow(
     item: ProfileItem.CommentItem,
     selected: Boolean,
     twoPane: Boolean,
     category: String?,
+    capabilities: SourceCapabilities = SourceCapabilities.All,
     onEvent: (ProfileEvent) -> Unit,
 ) {
     val comment = item.comment
     SwipeActions(
-        leadingShort = SwipeAction(Icons.Filled.KeyboardArrowUp, stringResource(DsRes.string.action_upvote), OrbitColors.Upvote) {
+        leadingShort = if (!capabilities.canVote) null else SwipeAction(Icons.Filled.KeyboardArrowUp, stringResource(DsRes.string.action_upvote), OrbitColors.Upvote) {
             onEvent(ProfileEvent.Vote(item, item.vote.toggled(VoteDirection.Up)))
         },
-        leadingLong = SwipeAction(Icons.Filled.KeyboardArrowDown, stringResource(DsRes.string.action_downvote), OrbitColors.Downvote) {
+        leadingLong = if (!capabilities.canDownvote) null else SwipeAction(Icons.Filled.KeyboardArrowDown, stringResource(DsRes.string.action_downvote), OrbitColors.Downvote) {
             onEvent(ProfileEvent.Vote(item, item.vote.toggled(VoteDirection.Down)))
         },
-        trailingShort = SwipeAction(Icons.Filled.Star, stringResource(if (item.isSaved) DsRes.string.action_unsave else DsRes.string.action_save), OrbitColors.Save) {
+        trailingShort = if (!capabilities.canSave) null else SwipeAction(Icons.Filled.Star, stringResource(if (item.isSaved) DsRes.string.action_unsave else DsRes.string.action_save), OrbitColors.Save) {
             onEvent(ProfileEvent.ToggleSave(item))
         },
-        trailingLong = SwipeAction(Icons.Filled.Edit, stringResource(DsRes.string.action_reply), OrbitColors.Reply) { onEvent(ProfileEvent.OpenComment(comment, inline = false)) },
+        trailingLong = if (!capabilities.canComment) null else SwipeAction(Icons.Filled.Edit, stringResource(DsRes.string.action_reply), OrbitColors.Reply) { onEvent(ProfileEvent.OpenComment(comment, inline = false)) },
     ) {
         Surface(
             color = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface,
@@ -452,7 +461,7 @@ fun ProfileCommentRow(
                         if (item.isSaved) SavedLabel(category)
                     }
                 }
-                ItemMenu(item, onEvent)
+                ItemMenu(item, capabilities, onEvent)
             }
         }
     }
@@ -481,7 +490,7 @@ private fun ItemMeta(subreddit: String, author: String, createdUtcSeconds: Long,
 
 /** Post/comment ••• sheet. Toggle rows flip their label (Save ↔ Unsave, Hide ↔ Unhide). */
 @Composable
-private fun ItemMenu(item: ProfileItem, onEvent: (ProfileEvent) -> Unit) {
+private fun ItemMenu(item: ProfileItem, capabilities: SourceCapabilities, onEvent: (ProfileEvent) -> Unit) {
     val uriHandler = LocalUriHandler.current
     val (subreddit, permalink) = when (item) {
         is ProfileItem.PostItem -> item.post.subreddit to item.post.permalink
@@ -489,19 +498,19 @@ private fun ItemMenu(item: ProfileItem, onEvent: (ProfileEvent) -> Unit) {
     }
     ActionSheetButton(contentDescription = stringResource(DsRes.string.action_more)) {
         buildList {
-            add(
+            if (capabilities.canVote) add(
                 SheetAction(if (item.vote == VoteDirection.Up) stringResource(DsRes.string.action_undo_upvote) else stringResource(DsRes.string.action_upvote), Icons.Filled.KeyboardArrowUp) {
                     onEvent(ProfileEvent.Vote(item, item.vote.toggled(VoteDirection.Up)))
                 },
             )
-            add(
+            if (capabilities.canDownvote) add(
                 SheetAction(if (item.vote == VoteDirection.Down) stringResource(DsRes.string.action_undo_downvote) else stringResource(DsRes.string.action_downvote), Icons.Filled.KeyboardArrowDown) {
                     onEvent(ProfileEvent.Vote(item, item.vote.toggled(VoteDirection.Down)))
                 },
             )
-            add(SheetAction(if (item.isSaved) stringResource(DsRes.string.action_unsave) else stringResource(DsRes.string.action_save), Icons.Filled.Star) { onEvent(ProfileEvent.ToggleSave(item)) })
+            if (capabilities.canSave) add(SheetAction(if (item.isSaved) stringResource(DsRes.string.action_unsave) else stringResource(DsRes.string.action_save), Icons.Filled.Star) { onEvent(ProfileEvent.ToggleSave(item)) })
             if (item.isSaved) add(SheetAction(stringResource(Res.string.profile_saved_category), Icons.Filled.Edit) { onEvent(ProfileEvent.PickCategory(item.ref.key)) })
-            if (item is ProfileItem.PostItem) {
+            if (item is ProfileItem.PostItem && capabilities.canHide) {
                 add(SheetAction(if (item.isHidden) stringResource(DsRes.string.action_unhide) else stringResource(DsRes.string.action_hide), Icons.Filled.Close) { onEvent(ProfileEvent.ToggleHidden(item)) })
             }
             add(SheetAction(stringResource(DsRes.string.action_go_to_subreddit, subreddit), Icons.AutoMirrored.Filled.ArrowForward) { onEvent(ProfileEvent.OpenSubreddit(subreddit)) })
@@ -555,7 +564,7 @@ private fun ProfileMoreMenu(state: ProfileState) {
     val uriHandler = LocalUriHandler.current
     val share = rememberShareText()
     val profile = state.profile
-    val link = "https://www.reddit.com/user/${profile?.name ?: state.username}"
+    val link = state.webUrl
     val linkCopied = stringResource(Res.string.profile_link_copied)
     ActionSheetButton(contentDescription = stringResource(DsRes.string.action_more), title = stringResource(Res.string.profile_sheet_title, profile?.name ?: state.username)) {
         buildList {

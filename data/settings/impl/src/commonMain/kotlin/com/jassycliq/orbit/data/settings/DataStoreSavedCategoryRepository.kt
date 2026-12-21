@@ -3,7 +3,6 @@ package com.jassycliq.orbit.data.settings
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
-import androidx.datastore.preferences.core.stringSetPreferencesKey
 import com.jassycliq.orbit.core.model.ContentRef
 import com.jassycliq.orbit.core.model.SavedCategories
 import dev.zacsweers.metro.AppScope
@@ -21,29 +20,34 @@ internal class DataStoreSavedCategoryRepository(
     private val dataStore: DataStore<Preferences>,
 ) : SavedCategoryRepository {
 
+    // Categories and assignments are per source (and Lemmy instance): see SourceScope.
     override val categories: Flow<List<String>> =
-        dataStore.data.map { SavedCategories.sorted(it[CATEGORIES].orEmpty()) }.distinctUntilChanged()
+        dataStore.data.map { SavedCategories.sorted(it[SourceScope.stringSet(CATEGORIES, it)].orEmpty()) }.distinctUntilChanged()
 
     override val assignments: Flow<Map<String, String>> =
-        dataStore.data.map { decode(it[ASSIGNMENTS]) }.distinctUntilChanged()
+        dataStore.data.map { decode(it[SourceScope.stringSet(ASSIGNMENTS, it)]) }.distinctUntilChanged()
 
     override suspend fun assign(key: String, category: String?) {
         val name = category?.let(SavedCategories::normalize)
         dataStore.edit { prefs ->
-            val existing = prefs[CATEGORIES].orEmpty()
+            val categoriesKey = SourceScope.stringSet(CATEGORIES, prefs)
+            val assignmentsKey = SourceScope.stringSet(ASSIGNMENTS, prefs)
+            val existing = prefs[categoriesKey].orEmpty()
             // Reuse the existing spelling when the name differs only by case.
             val canonical = name?.let { n -> existing.firstOrNull { it.equals(n, ignoreCase = true) } ?: n }
-            if (canonical != null) prefs[CATEGORIES] = existing + canonical
-            val map = decode(prefs[ASSIGNMENTS]).toMutableMap()
+            if (canonical != null) prefs[categoriesKey] = existing + canonical
+            val map = decode(prefs[assignmentsKey]).toMutableMap()
             if (canonical == null) map.remove(key) else map[key] = canonical
-            prefs[ASSIGNMENTS] = encode(map)
+            prefs[assignmentsKey] = encode(map)
         }
     }
 
     override suspend fun delete(category: String) {
         dataStore.edit { prefs ->
-            prefs[CATEGORIES] = prefs[CATEGORIES].orEmpty().filterNot { it.equals(category, ignoreCase = true) }.toSet()
-            prefs[ASSIGNMENTS] = encode(decode(prefs[ASSIGNMENTS]).filterValues { !it.equals(category, ignoreCase = true) })
+            val categoriesKey = SourceScope.stringSet(CATEGORIES, prefs)
+            val assignmentsKey = SourceScope.stringSet(ASSIGNMENTS, prefs)
+            prefs[categoriesKey] = prefs[categoriesKey].orEmpty().filterNot { it.equals(category, ignoreCase = true) }.toSet()
+            prefs[assignmentsKey] = encode(decode(prefs[assignmentsKey]).filterValues { !it.equals(category, ignoreCase = true) })
         }
     }
 
@@ -63,7 +67,7 @@ internal class DataStoreSavedCategoryRepository(
     private fun encode(map: Map<String, String>): Set<String> = map.mapTo(HashSet()) { (k, v) -> "$k\t$v" }
 
     private companion object {
-        val CATEGORIES = stringSetPreferencesKey("saved_categories")
-        val ASSIGNMENTS = stringSetPreferencesKey("saved_category_assignments")
+        const val CATEGORIES = "saved_categories"
+        const val ASSIGNMENTS = "saved_category_assignments"
     }
 }

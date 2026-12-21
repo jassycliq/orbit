@@ -124,7 +124,7 @@ import com.jassycliq.orbit.core.model.Media
 import com.jassycliq.orbit.core.model.MediaHost
 import com.jassycliq.orbit.core.model.MediaLinks
 import com.jassycliq.orbit.core.model.Post
-import com.jassycliq.orbit.core.model.SourceFeature
+import com.jassycliq.orbit.core.model.SourceCapabilities
 import com.jassycliq.orbit.core.model.TimeRange
 import com.jassycliq.orbit.core.model.VoteDirection
 import com.jassycliq.orbit.core.model.aspectRatio
@@ -314,7 +314,7 @@ fun FeedListPane(state: FeedState, listState: LazyListState, twoPane: Boolean, m
                                 layout = state.layout,
                                 isRead = post.id in state.readIds,
                                 canFilterSubreddit = state.canFilterSubreddits,
-                                canCrosspost = SourceFeature.Crosspost in state.capabilities,
+                                capabilities = state.capabilities,
                                 playback = playback,
                                 selected = twoPane && state.selectedPost?.postId == post.id,
                                 onEvent = state.eventSink,
@@ -330,7 +330,10 @@ fun FeedListPane(state: FeedState, listState: LazyListState, twoPane: Boolean, m
     }
 }
 
-/** A feed row with Apollo's default post swipes: drag right = upvote (long: downvote), left = reply (long: save). */
+/**
+ * A feed row with Apollo's default post swipes: drag right = upvote (long: downvote), left = reply (long: save).
+ * Swipes, buttons and menu rows the source can't do ([capabilities]) aren't offered.
+ */
 @Composable
 fun PostRow(
     post: Post,
@@ -342,19 +345,19 @@ fun PostRow(
     selected: Boolean,
     twoPane: Boolean,
     modifier: Modifier = Modifier,
-    canCrosspost: Boolean = true,
+    capabilities: SourceCapabilities = SourceCapabilities.All,
     onEvent: (FeedEvent) -> Unit,
 ) {
     SwipeActions(
         modifier = modifier,
-        leadingShort = SwipeAction(Icons.Filled.KeyboardArrowUp, stringResource(DsRes.string.action_upvote), OrbitColors.Upvote) {
+        leadingShort = if (!capabilities.canVote) null else SwipeAction(Icons.Filled.KeyboardArrowUp, stringResource(DsRes.string.action_upvote), OrbitColors.Upvote) {
             onEvent(FeedEvent.Vote(post, post.vote.toggled(VoteDirection.Up)))
         },
-        leadingLong = SwipeAction(Icons.Filled.KeyboardArrowDown, stringResource(DsRes.string.action_downvote), OrbitColors.Downvote) {
+        leadingLong = if (!capabilities.canDownvote) null else SwipeAction(Icons.Filled.KeyboardArrowDown, stringResource(DsRes.string.action_downvote), OrbitColors.Downvote) {
             onEvent(FeedEvent.Vote(post, post.vote.toggled(VoteDirection.Down)))
         },
-        trailingShort = SwipeAction(Icons.Filled.Edit, stringResource(DsRes.string.action_reply), OrbitColors.Reply) { onEvent(FeedEvent.Reply(post)) },
-        trailingLong = SwipeAction(Icons.Filled.Star, stringResource(if (post.isSaved) DsRes.string.action_unsave else DsRes.string.action_save), OrbitColors.Save) {
+        trailingShort = if (!capabilities.canComment) null else SwipeAction(Icons.Filled.Edit, stringResource(DsRes.string.action_reply), OrbitColors.Reply) { onEvent(FeedEvent.Reply(post)) },
+        trailingLong = if (!capabilities.canSave) null else SwipeAction(Icons.Filled.Star, stringResource(if (post.isSaved) DsRes.string.action_unsave else DsRes.string.action_save), OrbitColors.Save) {
             onEvent(FeedEvent.ToggleSave(post))
         },
     ) {
@@ -362,7 +365,7 @@ fun PostRow(
             color = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface,
             modifier = Modifier.fillMaxWidth().throttledClickable { onEvent(FeedEvent.OpenPost(post, inline = twoPane)) },
         ) {
-            val menu = PostMenuOptions(canFilterSubreddit, canCrosspost)
+            val menu = PostMenuOptions(canFilterSubreddit, capabilities)
             // In a two-pane layout the row stays on screen beside the open post; see SharedRowElement.
             val detailShowsThis = if (twoPane) selected else null
             when (layout) {
@@ -561,7 +564,13 @@ private fun PostFooter(post: Post, menu: PostMenuOptions, onEvent: (FeedEvent) -
                 onEvent(FeedEvent.OpenSubreddit(post.subreddit))
             }
         }
-        VoteControls(post.score, post.vote, onVote = { onEvent(FeedEvent.Vote(post, it)) })
+        VoteControls(
+            post.score,
+            post.vote,
+            canVote = menu.capabilities.canVote,
+            canDownvote = menu.capabilities.canDownvote,
+            onVote = { onEvent(FeedEvent.Vote(post, it)) },
+        )
         PostOverflowMenu(post, menu, onEvent)
     }
 }
@@ -617,22 +626,23 @@ private fun PostFlags(post: Post) {
 private fun PostOverflowMenu(post: Post, menu: PostMenuOptions, onEvent: (FeedEvent) -> Unit) {
     val uriHandler = LocalUriHandler.current
     ActionSheetButton(contentDescription = stringResource(DsRes.string.action_more), title = post.title) {
+        val can = menu.capabilities
         buildList {
-            add(
+            if (can.canVote) add(
                 SheetAction(if (post.vote == VoteDirection.Up) stringResource(DsRes.string.action_undo_upvote) else stringResource(DsRes.string.action_upvote), Icons.Filled.KeyboardArrowUp) {
                     onEvent(FeedEvent.Vote(post, post.vote.toggled(VoteDirection.Up)))
                 },
             )
-            add(
+            if (can.canDownvote) add(
                 SheetAction(if (post.vote == VoteDirection.Down) stringResource(DsRes.string.action_undo_downvote) else stringResource(DsRes.string.action_downvote), Icons.Filled.KeyboardArrowDown) {
                     onEvent(FeedEvent.Vote(post, post.vote.toggled(VoteDirection.Down)))
                 },
             )
-            add(SheetAction(if (post.isSaved) stringResource(DsRes.string.action_unsave) else stringResource(DsRes.string.action_save), Icons.Filled.Star) { onEvent(FeedEvent.ToggleSave(post)) })
-            add(SheetAction(stringResource(DsRes.string.action_reply), Icons.Filled.Edit) { onEvent(FeedEvent.Reply(post)) })
+            if (can.canSave) add(SheetAction(if (post.isSaved) stringResource(DsRes.string.action_unsave) else stringResource(DsRes.string.action_save), Icons.Filled.Star) { onEvent(FeedEvent.ToggleSave(post)) })
+            if (can.canComment) add(SheetAction(stringResource(DsRes.string.action_reply), Icons.Filled.Edit) { onEvent(FeedEvent.Reply(post)) })
             add(SheetAction(stringResource(DsRes.string.action_hide), Icons.Filled.Close) { onEvent(FeedEvent.Hide(post)) })
             add(SheetAction(stringResource(Res.string.hide_posts_above), Icons.Filled.KeyboardArrowUp) { onEvent(FeedEvent.HidePostsAbove(post)) })
-            if (menu.canCrosspost) add(SheetAction(stringResource(DsRes.string.action_crosspost), Icons.Filled.Share) { onEvent(FeedEvent.Crosspost(post)) })
+            if (can.canCrosspost) add(SheetAction(stringResource(DsRes.string.action_crosspost), Icons.Filled.Share) { onEvent(FeedEvent.Crosspost(post)) })
             if (menu.canFilterSubreddit) {
                 add(SheetAction(stringResource(Res.string.filter_named_subreddit, post.subreddit), Icons.Filled.Clear) { onEvent(FeedEvent.SetSubredditFiltered(post.subreddit, filtered = true)) })
             }
@@ -642,9 +652,9 @@ private fun PostOverflowMenu(post: Post, menu: PostMenuOptions, onEvent: (FeedEv
     }
 }
 
-/** What a post's ••• menu offers beyond the defaults, which depends on the feed it's in. */
+/** What a post's ••• menu offers: depends on the feed it's in and on what the source can do. */
 @Immutable
-data class PostMenuOptions(val canFilterSubreddit: Boolean, val canCrosspost: Boolean = true)
+data class PostMenuOptions(val canFilterSubreddit: Boolean, val capabilities: SourceCapabilities = SourceCapabilities.All)
 
 /**
  * The feed's own ••• sheet. New post comes first, as in Apollo (and keeps the top bar to two actions),
@@ -654,7 +664,7 @@ data class PostMenuOptions(val canFilterSubreddit: Boolean, val canCrosspost: Bo
 private fun FeedMenu(state: FeedState) {
     ActionSheetButton(contentDescription = stringResource(Res.string.feed_options), title = state.title) {
         buildList {
-            add(SheetAction(stringResource(Res.string.new_post), Icons.Filled.Add) { state.eventSink(FeedEvent.NewPost) })
+            if (state.capabilities.canSubmit) add(SheetAction(stringResource(Res.string.new_post), Icons.Filled.Add) { state.eventSink(FeedEvent.NewPost) })
             if (state.hasReadPosts) add(SheetAction(stringResource(Res.string.hide_read_posts), Icons.Filled.Check) { state.eventSink(FeedEvent.HideRead) })
             val other = if (state.layout == PostLayout.Large) PostLayout.Compact else PostLayout.Large
             add(

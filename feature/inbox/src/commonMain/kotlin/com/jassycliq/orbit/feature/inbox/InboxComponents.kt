@@ -79,6 +79,8 @@ import com.jassycliq.orbit.core.designsystem.theme.OrbitColors
 import com.jassycliq.orbit.core.designsystem.theme.animateListItem
 import com.jassycliq.orbit.core.model.InboxBox
 import com.jassycliq.orbit.core.model.InboxItem
+import com.jassycliq.orbit.core.model.SourceCapabilities
+import com.jassycliq.orbit.core.model.SourceFeature
 import com.jassycliq.orbit.core.model.VoteDirection
 import com.jassycliq.orbit.core.model.compactCount
 import com.jassycliq.orbit.core.model.relativeAge
@@ -172,6 +174,7 @@ fun InboxListPane(state: InboxState, listState: LazyListState, twoPane: Boolean,
                                     onEvent = state.eventSink,
                                     twoPane = twoPane,
                                     sent = state.box == InboxBox.Sent,
+                                    capabilities = state.capabilities,
                                 )
                                 OrbitDivider(style = OrbitDividerStyle.ListRow)
                             }
@@ -201,7 +204,7 @@ fun BoxChips(selected: InboxBox, boxes: List<InboxBox>, onSelect: (InboxBox) -> 
 
 /**
  * An inbox row with Apollo's default inbox swipes: drag right = upvote (long: downvote, comments only),
- * drag left = mark read/unread (long: reply).
+ * drag left = mark read/unread (long: reply). Votes and replies only where the source has them.
  */
 @Composable
 fun InboxRow(
@@ -210,18 +213,20 @@ fun InboxRow(
     twoPane: Boolean,
     sent: Boolean,
     modifier: Modifier = Modifier,
+    capabilities: SourceCapabilities = SourceCapabilities.All,
     onEvent: (InboxEvent) -> Unit,
 ) {
+    val canReply = if (item.isComment) capabilities.canComment else SourceFeature.PrivateMessages in capabilities
     SwipeActions(
         modifier = modifier,
-        leadingShort = if (item.isComment) {
+        leadingShort = if (item.isComment && capabilities.canVote) {
             SwipeAction(Icons.Filled.KeyboardArrowUp, stringResource(DsRes.string.action_upvote), OrbitColors.Upvote) {
                 onEvent(InboxEvent.Vote(item, item.vote.toggled(VoteDirection.Up)))
             }
         } else {
             null
         },
-        leadingLong = if (item.isComment) {
+        leadingLong = if (item.isComment && capabilities.canDownvote) {
             SwipeAction(Icons.Filled.KeyboardArrowDown, stringResource(DsRes.string.action_downvote), OrbitColors.Downvote) {
                 onEvent(InboxEvent.Vote(item, item.vote.toggled(VoteDirection.Down)))
             }
@@ -231,7 +236,7 @@ fun InboxRow(
         trailingShort = SwipeAction(Icons.Filled.Done, stringResource(if (item.isUnread) DsRes.string.action_mark_read else DsRes.string.action_mark_unread), OrbitColors.Save) {
             onEvent(InboxEvent.ToggleRead(item))
         },
-        trailingLong = SwipeAction(Icons.Filled.Edit, stringResource(DsRes.string.action_reply), OrbitColors.Reply) { onEvent(InboxEvent.StartReply(item)) },
+        trailingLong = if (!canReply) null else SwipeAction(Icons.Filled.Edit, stringResource(DsRes.string.action_reply), OrbitColors.Reply) { onEvent(InboxEvent.StartReply(item)) },
     ) {
         Surface(
             color = when {

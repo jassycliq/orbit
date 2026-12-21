@@ -19,7 +19,6 @@ import com.jassycliq.orbit.core.model.CommentNode
 import com.jassycliq.orbit.core.model.CommentSort
 import com.jassycliq.orbit.core.model.CommentTree
 import com.jassycliq.orbit.core.model.ContentRef
-import com.jassycliq.orbit.core.model.LinkRouter
 import com.jassycliq.orbit.core.model.LinkTarget
 import com.jassycliq.orbit.core.model.Post
 import com.jassycliq.orbit.core.model.VoteDirection
@@ -338,12 +337,12 @@ class PostPresenter(
                         navigator.pop()
                     }
                 }
-                is PostEvent.OpenLink -> when (val target = LinkRouter.route(event.url)) {
+                is PostEvent.OpenLink -> when (val target = source.route(event.url)) {
                     is LinkTarget.Subreddit -> navigator.goTo(FeedScreen(target.name))
                     is LinkTarget.Post -> navigator.goTo(PostScreen(target.postId, commentId = target.commentId))
                     // Images, Imgur, Giphy, RedGIFs and Streamable links open in the viewer.
                     is LinkTarget.Image, is LinkTarget.Video, is LinkTarget.Hosted -> mediaViewerScreenFor(event.url)?.let { navigator.goTo(it) }
-                    is LinkTarget.User -> externalUrl = "https://www.reddit.com/user/${target.name}"
+                    is LinkTarget.User -> navigator.goTo(ProfileScreen(target.name))
                     is LinkTarget.ShareLink -> navigator.goTo(LinkScreen(target.url))
                     is LinkTarget.External -> externalUrl = target.url
                 }

@@ -5,6 +5,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import com.jassycliq.orbit.core.coroutines.AppCoroutineScope
 import com.jassycliq.orbit.core.coroutines.PresenterScopes
 import com.jassycliq.orbit.core.designsystem.userMessage
 import com.jassycliq.orbit.core.model.ApiCredentials
@@ -19,6 +20,8 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
 import org.jetbrains.compose.resources.getString
 
@@ -27,6 +30,7 @@ class ApiKeysPresenter(
     @Assisted private val navigator: Navigator,
     private val settings: SettingsRepository,
     private val scopes: PresenterScopes,
+    @AppCoroutineScope private val appScope: CoroutineScope,
 ) : Presenter<ApiKeysState> {
 
     @CircuitInject(ApiKeysScreen::class, AppScope::class)
@@ -49,10 +53,16 @@ class ApiKeysPresenter(
         return ApiKeysState(draft, isDirty = saved != null && draft != saved, savedMessage = message) { event ->
             when (event) {
                 is ApiKeysEvent.Edit -> draft = event.credentials
-                ApiKeysEvent.Save -> scope.launch {
-                    settings.updateCredentials(draft)
-                    saved = draft
-                    message = getString(Res.string.api_keys_saved)
+                ApiKeysEvent.Save -> {
+                    val toSave = draft
+                    // The write runs in the app scope so backing out right after Save doesn't cancel it; this
+                    // screen only waits for it (failures still reach its handler through await).
+                    val write = appScope.async { settings.updateCredentials(toSave) }
+                    scope.launch {
+                        write.await()
+                        saved = toSave
+                        message = getString(Res.string.api_keys_saved)
+                    }
                 }
                 ApiKeysEvent.MessageShown -> message = null
                 ApiKeysEvent.Back -> navigator.pop()

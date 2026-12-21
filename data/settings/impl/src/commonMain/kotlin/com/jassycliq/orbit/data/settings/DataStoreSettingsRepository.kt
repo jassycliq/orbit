@@ -184,8 +184,8 @@ internal class DataStoreSettingsRepository(
         val REDDIT_CLIENT_ID = stringPreferencesKey("reddit_client_id")
         val REDDIT_REDIRECT_URI = stringPreferencesKey("reddit_redirect_uri")
         val REDDIT_USER_AGENT = stringPreferencesKey("reddit_user_agent")
-        val DATA_SOURCE = stringPreferencesKey("data_source")
-        val LEMMY_INSTANCE = stringPreferencesKey("lemmy_instance")
+        val DATA_SOURCE = SourceScope.DATA_SOURCE
+        val LEMMY_INSTANCE = SourceScope.LEMMY_INSTANCE
         val IMGUR_CLIENT_ID = stringPreferencesKey("imgur_client_id")
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val POST_LAYOUT = stringPreferencesKey("post_layout")
