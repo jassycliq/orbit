@@ -24,9 +24,7 @@ import org.jetbrains.compose.resources.stringResource
 /** Full-area expressive loading indicator (the M3E morphing shape). */
 @Composable
 fun LoadingState(modifier: Modifier = Modifier) {
-    Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        LoadingIndicator(Modifier.size(Dimens.loadingIndicator))
-    }
+    Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center, content = { LoadingIndicator(Modifier.size(Dimens.loadingIndicator)) })
 }
 
 /** Full-area error: say what happened and what to do, with a retry when one makes sense. */

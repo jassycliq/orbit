@@ -52,9 +52,7 @@ fun ProfileUi(state: ProfileState, modifier: Modifier = Modifier) {
             directive = directive,
             scaffoldState = paneNavigator.scaffoldState,
             listPane = {
-                AnimatedPane {
-                    ProfileListPane(state = state, listState = listState, twoPane = twoPane)
-                }
+                AnimatedPane(content = { ProfileListPane(state = state, listState = listState, twoPane = twoPane) })
             },
             detailPane = {
                 AnimatedPane {
@@ -66,9 +64,11 @@ fun ProfileUi(state: ProfileState, modifier: Modifier = Modifier) {
                                 onNavEvent = { state.eventSink(ProfileEvent.PaneNavigation(it)) },
                             )
                         } else {
-                            Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainerLow), contentAlignment = Alignment.Center) {
-                                Text(stringResource(DsRes.string.pick_a_post), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
+                            Box(
+                                Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainerLow),
+                                contentAlignment = Alignment.Center,
+                                content = { Text(stringResource(DsRes.string.pick_a_post), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) },
+                            )
                         }
                     }
                 }

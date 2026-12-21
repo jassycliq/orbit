@@ -106,9 +106,17 @@ fun AccountSwitcherSheet(
             title = { Text(stringResource(Res.string.account_sign_out_title, name)) },
             text = { Text(stringResource(Res.string.account_sign_out_message)) },
             confirmButton = {
-                OrbitTextButton(onClick = { confirmRemove = null; onRemove(name) }, content = { Text(stringResource(Res.string.account_sign_out)) })
+                OrbitTextButton(
+                    onClick = { confirmRemove = null; onRemove(name) },
+                    content = { Text(stringResource(Res.string.account_sign_out)) },
+                )
             },
-            dismissButton = { OrbitTextButton(onClick = { confirmRemove = null }, content = { Text(stringResource(Res.string.action_cancel)) }) },
+            dismissButton = {
+                OrbitTextButton(
+                    onClick = { confirmRemove = null },
+                    content = { Text(stringResource(Res.string.action_cancel)) },
+                )
+            },
         )
     }
 }

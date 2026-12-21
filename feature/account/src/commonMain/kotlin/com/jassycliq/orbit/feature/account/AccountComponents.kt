@@ -135,7 +135,12 @@ fun PasteRedirectCard(working: Boolean, modifier: Modifier = Modifier, onSubmit:
                 style = MaterialTheme.typography.bodyMedium,
             )
             OutlinedTextField(url, { url = it }, label = { Text(stringResource(Res.string.account_redirect_url)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            OrbitButton(onClick = { onSubmit(url) }, enabled = url.isNotBlank(), loading = working, content = { Text(stringResource(Res.string.account_finish)) })
+            OrbitButton(
+                onClick = { onSubmit(url) },
+                enabled = url.isNotBlank(),
+                loading = working,
+                content = { Text(stringResource(Res.string.account_finish)) },
+            )
         }
     }
 }

@@ -1,5 +1,12 @@
-# Unit tests (JVM), Roborazzi screenshot tests, Android debug APK + desktop compile on every push and PR,
-# then Maestro end-to-end flows against that APK in apksim (no emulator).
+# CI on every push to main and every PR. Jobs run side by side on separate runners:
+#
+#   jvm      unit tests (+ build checks that ride on jvmTest) and the desktop compile   ┐
+#   android  debug APK + Roborazzi screenshot tests                                     ├─ build (the required check)
+#   smoke    20-second launch of that APK in apksim (needs android)                     ┘
+#   e2e      Maestro flows against that APK in apksim (needs android)
+#
+# Each job makes one Gradle call, so the build is configured once per job. Unchanged modules come back FROM-CACHE
+# (their compiles and tests are skipped), and PR branches keep their own cache between pushes.
 name: CI
 
 on:
@@ -13,17 +20,56 @@ permissions:
 
 concurrency:
   group: "ci-${{ github.ref }}"
-  cancel-in-progress: true
+  # Superseded PR pushes are cancelled; main runs always finish so they save the cache PRs start from.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  # Pinned together: droidsim's control socket is undocumented and may change between CLI builds.
+  ANDROID_CLI_ZIP: commandlinetools-linux-17093898_latest.zip   # android CLI 1.1.17205650
+  MAESTRO_RUNNER_REPO: https://github.com/tajchert/maestro-runner-droidsim
+  MAESTRO_RUNNER_SHA: d391f9fbcd2f0c53b94329ef9da07b52160bb4c5
 
 jobs:
-  build:
+  jvm:
+    name: Unit tests + desktop
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
-        uses: actions/checkout@v5
+      - uses: actions/checkout@v5
 
-      - name: Set up JDK 21
-        uses: actions/setup-java@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          # Main writes the cache PRs read; a PR also saves its own, so its next push only rebuilds what changed.
+          cache-read-only: false
+          # Lets the configuration cache be saved and reused across runs (skips ~30 s of configuration).
+          # Optional: without the secret the build still works, it just configures from scratch.
+          cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
+
+      - name: Unit tests and desktop compile
+        run: ./gradlew jvmTest :desktopApp:compileKotlin --continue
+
+      - name: Upload test reports on failure
+        if: failure()
+        uses: actions/upload-artifact@v5
+        with:
+          name: test-reports
+          path: |
+            **/build/reports/tests/
+            **/build/reports/checkUiStrings.txt
+          retention-days: 7
+
+  android:
+    name: APK + screenshots
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '21'
@@ -33,60 +79,30 @@ jobs:
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
 
       - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v5
-
-      - name: Unit tests
-        run: ./gradlew jvmTest --continue
-
-      - name: Android debug APK
-        run: ./gradlew :androidApp:assembleDebug
-
-      # Launch the APK in apksim (droidsim, the in-process simulator in Google's `android` CLI: no emulator,
-      # no KVM) for 20 seconds. Exit 124 = still running at the timeout; 1 = crash, 3 = ANR.
-      - name: Launch smoke test (apksim)
-        env:
-          ANDROID_CLI_APKSIM: '1'
-        run: |
-          curl -fsSL -o /tmp/clt.zip https://dl.google.com/android/repository/commandlinetools-linux-17093898_latest.zip
-          unzip -q -o /tmp/clt.zip -d /tmp/clt
-          set +e
-          /tmp/clt/cmdline-tools/bin/android --sdk="$ANDROID_HOME" --no-metrics apksim -- \
-            androidApp/build/outputs/apk/debug/androidApp-debug.apk --headless --fresh --timeout 20 > apksim.log 2>&1
-          code=$?
-          set -e
-          grep -E "AndroidRuntime|ComposeInternal|FATAL" -A20 apksim.log | head -80 || true
-          if [ "$code" != "124" ]; then echo "apksim exited $code (1 = crash, 3 = ANR)"; exit 1; fi
-
-      - name: Desktop compile
-        run: ./gradlew :desktopApp:compileKotlin
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-read-only: false
+          cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
 
       # Every module's screenshot tests (orbit.screenshots). Fails when a screen no longer matches its golden in
       # <module>/src/androidHostTest/screenshots. Intended UI change? Run
       # ./gradlew :<module>:recordRoborazziAndroidHostTest and commit the PNGs.
-      - name: Screenshot tests
-        run: ./gradlew verifyRoborazziAndroidHostTest --continue
+      # Both share the Android compiles, so one call builds them once.
+      - name: Debug APK and screenshot tests
+        run: ./gradlew :androidApp:assembleDebug verifyRoborazziAndroidHostTest --continue
 
       - name: Upload APK
-        uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() && hashFiles('androidApp/build/outputs/apk/debug/*.apk') != '' }}
+        uses: actions/upload-artifact@v5
         with:
           name: orbit-debug-apk
           path: androidApp/build/outputs/apk/debug/*.apk
           retention-days: 14
 
-      - name: Upload test reports on failure
-        if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: test-reports
-          path: |
-            **/build/reports/tests/
-            apksim.log
-          retention-days: 7
-
       # The new rendering of each changed screen (*_actual.png) and a side-by-side diff (*_compare.png).
       - name: Upload screenshot diffs on failure
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: screenshot-diffs
           path: |
@@ -96,23 +112,79 @@ jobs:
             **/build/reports/roborazzi/
           retention-days: 7
 
+  # Launch the APK in apksim (droidsim, the in-process simulator in Google's `android` CLI: no emulator, no KVM)
+  # for 20 seconds. Exit 124 = still running at the timeout; 1 = crash, 3 = ANR.
+  smoke:
+    name: Launch smoke test (apksim)
+    needs: android
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      ANDROID_CLI_APKSIM: '1'
+    steps:
+      - name: Download APK
+        uses: actions/download-artifact@v5
+        with:
+          name: orbit-debug-apk
+          path: apk
+
+      - name: Cache android CLI
+        id: clt
+        uses: actions/cache@v4
+        with:
+          path: ~/tools/clt
+          key: android-cli-${{ env.ANDROID_CLI_ZIP }}
+
+      - name: Install android CLI
+        if: steps.clt.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/tools
+          curl -fsSL -o /tmp/clt.zip "https://dl.google.com/android/repository/$ANDROID_CLI_ZIP"
+          unzip -q -o /tmp/clt.zip -d ~/tools/clt
+
+      - name: Launch for 20 seconds
+        run: |
+          set +e
+          ~/tools/clt/cmdline-tools/bin/android --sdk="$ANDROID_HOME" --no-metrics apksim -- \
+            apk/*.apk --headless --fresh --timeout 20 > apksim.log 2>&1
+          code=$?
+          set -e
+          grep -E "AndroidRuntime|ComposeInternal|FATAL" -A20 apksim.log | head -80 || true
+          if [ "$code" != "124" ]; then echo "apksim exited $code (1 = crash, 3 = ANR)"; exit 1; fi
+
+      - name: Upload apksim log on failure
+        if: failure()
+        uses: actions/upload-artifact@v5
+        with:
+          name: apksim-log
+          path: apksim.log
+          retention-days: 7
+
+  # The required status check. Kept under its old name so the "Protect main" ruleset needs no change.
+  build:
+    needs: [jvm, android, smoke]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: All required jobs passed
+        run: |
+          echo "jvm=${{ needs.jvm.result }} android=${{ needs.android.result }} smoke=${{ needs.smoke.result }}"
+          test "${{ needs.jvm.result }}" = success
+          test "${{ needs.android.result }}" = success
+          test "${{ needs.smoke.result }}" = success
+
   e2e:
     name: e2e (Maestro on apksim)
-    needs: build
+    needs: android
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
-      # Pinned together: droidsim's control socket is undocumented and may change between CLI builds.
-      ANDROID_CLI_ZIP: commandlinetools-linux-17093898_latest.zip   # android CLI 1.1.17205650
-      MAESTRO_RUNNER_REPO: https://github.com/tajchert/maestro-runner-droidsim
-      MAESTRO_RUNNER_SHA: d391f9fbcd2f0c53b94329ef9da07b52160bb4c5
       ANDROID_CLI_APKSIM: '1'
       ADB_MDNS: '0'
       ADB_MDNS_OPENSCREEN: '0'
       DO_NOT_TRACK: '1'
     steps:
-      - name: Checkout
-        uses: actions/checkout@v5
+      - uses: actions/checkout@v5
 
       - name: Download APK
         uses: actions/download-artifact@v5
@@ -120,40 +192,54 @@ jobs:
           name: orbit-debug-apk
           path: apk
 
-      - name: Set up JDK 21
-        uses: actions/setup-java@v5
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '21'
 
+      # apksim (droidsim) runs the APK in-process on the runner: no emulator, no KVM. Stock Maestro can't drive it
+      # (its on-device server never starts), so the flows run with an unofficial Maestro-compatible runner built
+      # from a pinned commit. Both tools are cached by version, so a normal run skips the download and Go build.
+      - name: Cache android CLI and maestro-runner
+        id: tools
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/tools/clt
+            ~/tools/maestro-runner
+          key: e2e-tools-${{ env.ANDROID_CLI_ZIP }}-${{ env.MAESTRO_RUNNER_SHA }}
+
       - name: Set up Go
+        if: steps.tools.outputs.cache-hit != 'true'
         uses: actions/setup-go@v6
         with:
           go-version: '1.26'
 
-      # apksim (droidsim) runs the APK in-process on the runner: no emulator, no KVM. Stock Maestro can't
-      # drive it (its on-device server never starts), so the flows run with an unofficial Maestro-compatible
-      # runner, built from a pinned commit.
       - name: Install android CLI and maestro-runner
+        if: steps.tools.outputs.cache-hit != 'true'
         run: |
+          mkdir -p ~/tools
           curl -fsSL -o /tmp/clt.zip "https://dl.google.com/android/repository/$ANDROID_CLI_ZIP"
-          unzip -q -o /tmp/clt.zip -d /tmp/clt
-          echo "/tmp/clt/cmdline-tools/bin" >> "$GITHUB_PATH"
-          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          unzip -q -o /tmp/clt.zip -d ~/tools/clt
           git init -q /tmp/runner && cd /tmp/runner
           git fetch -q --depth 1 "$MAESTRO_RUNNER_REPO" "$MAESTRO_RUNNER_SHA" && git checkout -q FETCH_HEAD
-          go build -o /tmp/maestro-runner .
+          go build -o ~/tools/maestro-runner .
+
+      - name: Put tools on PATH
+        run: |
+          echo "$HOME/tools/clt/cmdline-tools/bin" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
 
       # Flows tagged `network` need reddit.com, which tends to block datacenter IPs: run those locally.
       - name: Run Maestro flows
         run: |
           android --sdk="$ANDROID_HOME" --no-metrics apksim -- --version
-          /tmp/maestro-runner --start-droidsim --app-file apk/*.apk --output maestro-out \
+          ~/tools/maestro-runner --start-droidsim --app-file apk/*.apk --output maestro-out \
             test .maestro --exclude-tags network
 
       - name: Upload Maestro results
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: maestro-results
           path: maestro-out/

@@ -65,7 +65,10 @@ fun ComposerUi(state: ComposerState, modifier: Modifier = Modifier) {
             TopAppBar(
                 title = { Text(state.title, maxLines = 1) },
                 navigationIcon = {
-                    OrbitIconButton(onClick = { state.eventSink(ComposerEvent.Close) }, content = { Icon(Icons.Filled.Close, stringResource(DsRes.string.action_close)) })
+                    OrbitIconButton(
+                        onClick = { state.eventSink(ComposerEvent.Close) },
+                        content = { Icon(Icons.Filled.Close, stringResource(DsRes.string.action_close)) },
+                    )
                 },
                 actions = {
                     OrbitButton(
@@ -123,8 +126,18 @@ fun ComposerUi(state: ComposerState, modifier: Modifier = Modifier) {
             onDismissRequest = { state.eventSink(ComposerEvent.DismissError) },
             title = { Text(stringResource(Res.string.composer_send_failed)) },
             text = { Text(message) },
-            confirmButton = { OrbitTextButton(onClick = { state.eventSink(ComposerEvent.Submit) }, content = { Text(stringResource(DsRes.string.action_retry)) }) },
-            dismissButton = { OrbitTextButton(onClick = { state.eventSink(ComposerEvent.DismissError) }, content = { Text(stringResource(DsRes.string.action_cancel)) }) },
+            confirmButton = {
+                OrbitTextButton(
+                    onClick = { state.eventSink(ComposerEvent.Submit) },
+                    content = { Text(stringResource(DsRes.string.action_retry)) },
+                )
+            },
+            dismissButton = {
+                OrbitTextButton(
+                    onClick = { state.eventSink(ComposerEvent.DismissError) },
+                    content = { Text(stringResource(DsRes.string.action_cancel)) },
+                )
+            },
         )
     }
     state.uploadError?.let { message ->
@@ -132,15 +145,30 @@ fun ComposerUi(state: ComposerState, modifier: Modifier = Modifier) {
             onDismissRequest = { state.eventSink(ComposerEvent.DismissUploadError) },
             title = { Text(stringResource(Res.string.composer_upload_failed_title)) },
             text = { Text(message) },
-            confirmButton = { OrbitTextButton(onClick = { state.eventSink(ComposerEvent.DismissUploadError) }, content = { Text(stringResource(DsRes.string.action_ok)) }) },
+            confirmButton = {
+                OrbitTextButton(
+                    onClick = { state.eventSink(ComposerEvent.DismissUploadError) },
+                    content = { Text(stringResource(DsRes.string.action_ok)) },
+                )
+            },
         )
     }
     if (state.confirmDiscard) {
         AlertDialog(
             onDismissRequest = { state.eventSink(ComposerEvent.KeepEditing) },
             title = { Text(stringResource(Res.string.composer_discard_title)) },
-            confirmButton = { OrbitTextButton(onClick = { state.eventSink(ComposerEvent.ConfirmDiscard) }, content = { Text(stringResource(DsRes.string.action_discard)) }) },
-            dismissButton = { OrbitTextButton(onClick = { state.eventSink(ComposerEvent.KeepEditing) }, content = { Text(stringResource(Res.string.composer_keep_editing)) }) },
+            confirmButton = {
+                OrbitTextButton(
+                    onClick = { state.eventSink(ComposerEvent.ConfirmDiscard) },
+                    content = { Text(stringResource(DsRes.string.action_discard)) },
+                )
+            },
+            dismissButton = {
+                OrbitTextButton(
+                    onClick = { state.eventSink(ComposerEvent.KeepEditing) },
+                    content = { Text(stringResource(Res.string.composer_keep_editing)) },
+                )
+            },
         )
     }
 }

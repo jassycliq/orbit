@@ -56,7 +56,7 @@ data object OuterNavigationScope : SharedElementTransitionScope.AnimatedScope
 @Composable
 fun NestedNavigation(content: @Composable () -> Unit) {
     val outer = currentSharedScope()?.findAnimatedScope(Navigation)
-    if (outer == null) content() else ProvideAnimatedTransitionScope(OuterNavigationScope, outer) { content() }
+    if (outer == null) content() else ProvideAnimatedTransitionScope(OuterNavigationScope, outer, content = { content() })
 }
 
 /**
@@ -156,7 +156,7 @@ fun SharedRowElement(
 ) {
     val shared = currentSharedScope()
     if (shared == null || detailShowsThis == null) {
-        Box(modifier.orbitSharedElement(key, shape)) { content() }
+        Box(modifier.orbitSharedElement(key, shape), content = { content() })
         return
     }
     val navigation = shared.navigationScope()?.transition
@@ -172,7 +172,7 @@ fun SharedRowElement(
                 clipInOverlayDuringTransition = overlayClip(shape),
             )
         }
-        Box(ghost) { content() }
+        Box(ghost, content = { content() })
     }
 }
 
@@ -195,9 +195,8 @@ fun <T> DetailPaneContent(
         modifier = modifier,
         transitionSpec = { (enter togetherWith exit).using(SizeTransform(clip = false)) },
         contentKey = contentKey,
-    ) { shown ->
-        ProvideAnimatedTransitionScope(DetailPaneScope, this) { content(shown) }
-    }
+        content = { shown -> ProvideAnimatedTransitionScope(DetailPaneScope, this, content = { content(shown) }) },
+    )
 }
 
 private fun SharedTransitionScope.overlayClip(shape: Shape?): SharedTransitionScope.OverlayClip =
@@ -222,7 +221,7 @@ private fun orbitBoundsTransform(): BoundsTransform {
 private fun currentSharedScope(): SharedElementTransitionScope? {
     if (!SharedElementTransitionScope.isAvailable) return null
     var scope: SharedElementTransitionScope? = null
-    SharedElementTransitionScope { scope = this }
+    SharedElementTransitionScope(content = { scope = this })
     return scope
 }
 

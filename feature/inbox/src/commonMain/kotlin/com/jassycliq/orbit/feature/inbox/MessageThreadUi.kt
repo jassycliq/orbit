@@ -1,7 +1,5 @@
 package com.jassycliq.orbit.feature.inbox
 
-import com.jassycliq.orbit.core.designsystem.components.orbitSharedElement
-import com.jassycliq.orbit.core.navigation.MessageSubjectKey
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -32,9 +30,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import com.jassycliq.orbit.core.designsystem.components.ErrorState
 import com.jassycliq.orbit.core.designsystem.components.LoadingState
 import com.jassycliq.orbit.core.designsystem.components.OrbitIconButton
+import com.jassycliq.orbit.core.designsystem.components.orbitSharedElement
 import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
 import com.jassycliq.orbit.core.designsystem.resources.action_back
 import com.jassycliq.orbit.core.designsystem.theme.Dimens
+import com.jassycliq.orbit.core.navigation.MessageSubjectKey
 import com.jassycliq.orbit.feature.inbox.resources.Res
 import com.jassycliq.orbit.feature.inbox.resources.inbox_message
 import com.jassycliq.orbit.feature.inbox.resources.inbox_with_user
@@ -82,9 +82,10 @@ fun MessageThreadUi(state: MessageThreadState, modifier: Modifier = Modifier) {
                     }
                 },
                 navigationIcon = {
-                    OrbitIconButton(onClick = { state.eventSink(MessageThreadEvent.Back) }) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(DsRes.string.action_back))
-                    }
+                    OrbitIconButton(
+                        onClick = { state.eventSink(MessageThreadEvent.Back) },
+                        content = { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(DsRes.string.action_back)) },
+                    )
                 },
             )
         },

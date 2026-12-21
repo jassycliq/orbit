@@ -78,17 +78,14 @@ import com.jassycliq.orbit.core.designsystem.components.OrbitIconButton
 import com.jassycliq.orbit.core.designsystem.components.OrbitTextButton
 import com.jassycliq.orbit.core.designsystem.components.PeekableMedia
 import com.jassycliq.orbit.core.designsystem.components.RemoteImage
-import com.jassycliq.orbit.core.designsystem.components.SharedRowElement
-import com.jassycliq.orbit.core.designsystem.components.orbitSharedBounds
-import com.jassycliq.orbit.core.navigation.PostMediaKey
-import com.jassycliq.orbit.core.navigation.PostTitleKey
-import com.jassycliq.orbit.core.navigation.UserNameKey
 import com.jassycliq.orbit.core.designsystem.components.SavedCategoryDialog
+import com.jassycliq.orbit.core.designsystem.components.SharedRowElement
 import com.jassycliq.orbit.core.designsystem.components.SheetAction
 import com.jassycliq.orbit.core.designsystem.components.SortSheetButton
 import com.jassycliq.orbit.core.designsystem.components.SwipeAction
 import com.jassycliq.orbit.core.designsystem.components.SwipeActions
 import com.jassycliq.orbit.core.designsystem.components.label
+import com.jassycliq.orbit.core.designsystem.components.orbitSharedBounds
 import com.jassycliq.orbit.core.designsystem.components.rememberShareText
 import com.jassycliq.orbit.core.designsystem.components.throttledClickable
 import com.jassycliq.orbit.core.designsystem.components.tint
@@ -132,6 +129,9 @@ import com.jassycliq.orbit.core.model.compactCount
 import com.jassycliq.orbit.core.model.peekImageUrl
 import com.jassycliq.orbit.core.model.previewImageUrl
 import com.jassycliq.orbit.core.model.relativeAge
+import com.jassycliq.orbit.core.navigation.PostMediaKey
+import com.jassycliq.orbit.core.navigation.PostTitleKey
+import com.jassycliq.orbit.core.navigation.UserNameKey
 import com.jassycliq.orbit.data.settings.AppearanceSettings
 import com.jassycliq.orbit.feature.profile.resources.Res
 import com.jassycliq.orbit.feature.profile.resources.profile_account_age
@@ -210,9 +210,10 @@ fun ProfileListPane(state: ProfileState, listState: LazyListState, twoPane: Bool
                 title = { Text("u/${state.username}", maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 subtitle = { Text(sortLabel(state)) },
                 navigationIcon = {
-                    OrbitIconButton(onClick = { state.eventSink(ProfileEvent.Back) }) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(DsRes.string.action_back))
-                    }
+                    OrbitIconButton(
+                        onClick = { state.eventSink(ProfileEvent.Back) },
+                        content = { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(DsRes.string.action_back)) },
+                    )
                 },
                 actions = {
                     if (state.section.sortable) {
@@ -251,7 +252,7 @@ fun ProfileListPane(state: ProfileState, listState: LazyListState, twoPane: Bool
                 state = listState,
                 modifier = Modifier.fillMaxSize().then(if (twoPane) Modifier else Modifier.widthIn(max = Dimens.contentMaxWidth)),
             ) {
-                item(key = "header") { ProfileHeader(state.username, state.profile) }
+                item(key = "header", content = { ProfileHeader(state.username, state.profile) })
                 item(key = "sections") {
                     val index = state.sections.indexOf(state.section).coerceAtLeast(0)
                     PrimaryScrollableTabRow(selectedTabIndex = index, edgePadding = Dimens.pagePadding) {
@@ -265,13 +266,14 @@ fun ProfileListPane(state: ProfileState, listState: LazyListState, twoPane: Bool
                     }
                 }
                 if (state.section == ProfileSection.Saved && state.categories.isNotEmpty()) {
-                    item(key = "categories") { CategoryFilterRow(state.categories, state.categoryFilter, state.eventSink) }
+                    item(key = "categories", content = { CategoryFilterRow(state.categories, state.categoryFilter, state.eventSink) })
                 }
                 when {
-                    state.isLoading -> item(key = "loading") { CenteredBox { LoadingIndicator() } }
-                    state.error != null && state.items.isEmpty() -> item(key = "error") {
-                        ErrorState(state.error, onRetry = { state.eventSink(ProfileEvent.Refresh) })
-                    }
+                    state.isLoading -> item(key = "loading", content = { CenteredBox(content = { LoadingIndicator() }) })
+                    state.error != null && state.items.isEmpty() -> item(
+                        key = "error",
+                        content = { ErrorState(state.error, onRetry = { state.eventSink(ProfileEvent.Refresh) }) },
+                    )
                     state.section == ProfileSection.Friends && state.friends.isNotEmpty() ->
                         items(state.friends, key = { "friend_${it.name}" }) { friend ->
                             Column(animateListItem()) {
@@ -279,7 +281,7 @@ fun ProfileListPane(state: ProfileState, listState: LazyListState, twoPane: Bool
                                 HorizontalDivider(color = MaterialTheme.colorScheme.surfaceContainerHighest)
                             }
                         }
-                    state.items.isEmpty() -> item(key = "empty") { EmptyState(title = emptyLabel(state)) }
+                    state.items.isEmpty() -> item(key = "empty", content = { EmptyState(title = emptyLabel(state)) })
                     else -> items(state.items, key = { it.ref.key }) { item ->
                         val selected = twoPane && when (item) {
                             is ProfileItem.PostItem -> state.selectedPost?.postId == item.post.id
@@ -298,7 +300,7 @@ fun ProfileListPane(state: ProfileState, listState: LazyListState, twoPane: Bool
                     }
                 }
                 if (state.isAppending) {
-                    item(key = "appending") { CenteredBox { LoadingIndicator() } }
+                    item(key = "appending", content = { CenteredBox(content = { LoadingIndicator() }) })
                 }
             }
         }
@@ -428,9 +430,8 @@ fun ProfilePostRow(
                             detailShowsThis = if (twoPane) selected else null,
                             shape = MaterialTheme.shapes.medium,
                             modifier = Modifier.size(Dimens.compactThumbnail).clip(MaterialTheme.shapes.medium),
-                        ) {
-                            RemoteImage(url = thumb, contentDescription = null, blurred = blurred, modifier = Modifier.fillMaxSize())
-                        }
+                            content = { RemoteImage(url = thumb, contentDescription = null, blurred = blurred, modifier = Modifier.fillMaxSize()) },
+                        )
                     }
                 }
                 ItemMenu(item, onEvent)
@@ -541,7 +542,7 @@ private fun ItemMenu(item: ProfileItem, onEvent: (ProfileEvent) -> Unit) {
 
 @Composable
 private fun CenteredBox(content: @Composable () -> Unit) {
-    Box(Modifier.fillMaxWidth().padding(Dimens.space24), contentAlignment = Alignment.Center) { content() }
+    Box(Modifier.fillMaxWidth().padding(Dimens.space24), contentAlignment = Alignment.Center, content = { content() })
 }
 
 @Composable
@@ -628,7 +629,12 @@ private fun ProfileDialogs(state: ProfileState) {
                     content = { Text(stringResource(DsRes.string.action_block)) },
                 )
             },
-            dismissButton = { OrbitTextButton(onClick = { state.eventSink(ProfileEvent.DismissDialog) }, content = { Text(stringResource(DsRes.string.action_cancel)) }) },
+            dismissButton = {
+                OrbitTextButton(
+                    onClick = { state.eventSink(ProfileEvent.DismissDialog) },
+                    content = { Text(stringResource(DsRes.string.action_cancel)) },
+                )
+            },
         )
         is ProfileDialog.CategoryPicker ->
             SavedCategoryDialog(
@@ -678,7 +684,11 @@ private fun MessageDialog(username: String, sending: Boolean, onEvent: (ProfileE
             )
         },
         dismissButton = {
-            OrbitTextButton(enabled = !sending, onClick = { onEvent(ProfileEvent.DismissDialog) }, content = { Text(stringResource(DsRes.string.action_cancel)) })
+            OrbitTextButton(
+                enabled = !sending,
+                onClick = { onEvent(ProfileEvent.DismissDialog) },
+                content = { Text(stringResource(DsRes.string.action_cancel)) },
+            )
         },
     )
 }
@@ -714,9 +724,10 @@ private fun FriendRow(friend: Friend, onEvent: (ProfileEvent) -> Unit) {
         },
         leadingContent = { Icon(Icons.Filled.Face, null, tint = MaterialTheme.colorScheme.primary) },
         trailingContent = {
-            OrbitIconButton(onClick = { onEvent(ProfileEvent.RemoveFriend(friend.name)) }) {
-                Icon(Icons.Filled.Close, stringResource(Res.string.profile_remove_friend_named, friend.name))
-            }
+            OrbitIconButton(
+                onClick = { onEvent(ProfileEvent.RemoveFriend(friend.name)) },
+                content = { Icon(Icons.Filled.Close, stringResource(Res.string.profile_remove_friend_named, friend.name)) },
+            )
         },
         modifier = Modifier.throttledClickable { onEvent(ProfileEvent.OpenUser(friend.name)) },
     )

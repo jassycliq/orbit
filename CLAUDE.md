@@ -35,6 +35,17 @@ and fast tests. Read README.md for the module map.
   `checkCoroutineScopes` (runs with `jvmTest`) fails on self-made scopes, raw `Dispatchers`, `rememberCoroutineScope`
   in a presenter and `catch (CancellationException)`; UI code may keep `rememberCoroutineScope` for animations.
 - `:core:model` stays pure (no Compose/DI) and gets unit tests for logic.
+- Lambda style: trailing-lambda syntax is for multi-line UI blocks; a one-line lambda for a `@Composable` slot goes
+  in as a named argument (`OrbitButton(onClick = save, content = { Text(label) })`). Non-UI lambdas (`launch`,
+  `map`, `remember`, `LaunchedEffect`, click handlers) are unaffected. The `one-line-slot-lambda` compile check
+  enforces it.
+- Compile checks: repo rules that need types belong in `build-logic/compile-checks`, a Kotlin compiler plugin
+  (FIR checkers) so a break fails `compileKotlin*` in the IDE and CI. `checks-core` (the plugin, no rules) is on
+  every module via `orbit.kmp.library`; each rule set is its own module (`checks-compose`, ...) that a convention
+  adds with `orbitChecks { ruleSet("compose") }` (`orbit.compose` and the app shells do). New rule: a `CompileCheck`
+  in the rule set that fits (or a new `checks-<name>` module with a `CompileCheckSet` in META-INF/services), with a
+  test there (tests run with `./gradlew jvmTest`). Opt a module out with `orbitChecks { disable("<rule>") }`, one
+  site with `@Suppress("<DIAGNOSTIC>")`. Its Kotlin version is the app's; rerun its tests on a Kotlin bump.
 - Material 3 Expressive everywhere (`MaterialExpressiveTheme`, flexible app bars, LoadingIndicator, button
   groups). Expressive/experimental opt-ins are set project-wide in `orbit.compose`.
 - Design system: `design/DESIGN.md` is the spec and `design/orbit.tokens.json` (W3C DTCG) the source of

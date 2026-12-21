@@ -7,7 +7,5 @@ import org.junit.Test
 // The resolving state is only LoadingState, whose endless animation never lets Robolectric go idle.
 class LinkScreenshots : ScreenshotTest() {
     @Test
-    fun failed() = snapshot("link_failed") {
-        LinkUi(LinkState(failed = true, externalUrl = null, eventSink = {}))
-    }
+    fun failed() = snapshot("link_failed", content = { LinkUi(LinkState(failed = true, externalUrl = null, eventSink = {})) })
 }

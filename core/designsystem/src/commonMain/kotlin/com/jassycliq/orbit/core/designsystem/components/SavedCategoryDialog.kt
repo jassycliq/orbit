@@ -71,7 +71,11 @@ fun SavedCategoryDialog(
             }
         },
         confirmButton = {
-            OrbitTextButton(enabled = normalized != null, onClick = { onAssign(normalized) }, content = { Text(stringResource(Res.string.action_add)) })
+            OrbitTextButton(
+                enabled = normalized != null,
+                onClick = { onAssign(normalized) },
+                content = { Text(stringResource(Res.string.action_add)) },
+            )
         },
         dismissButton = { OrbitTextButton(onClick = onDismiss, content = { Text(stringResource(Res.string.action_cancel)) }) },
     )

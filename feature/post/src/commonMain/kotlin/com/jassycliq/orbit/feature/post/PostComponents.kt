@@ -66,19 +66,15 @@ import com.jassycliq.orbit.core.designsystem.components.OrbitFilledTonalButton
 import com.jassycliq.orbit.core.designsystem.components.OrbitIconButton
 import com.jassycliq.orbit.core.designsystem.components.OrbitTextButton
 import com.jassycliq.orbit.core.designsystem.components.PeekableMedia
-import com.jassycliq.orbit.core.designsystem.components.SharedElementSources
-import com.jassycliq.orbit.core.designsystem.components.orbitSharedBounds
-import com.jassycliq.orbit.core.designsystem.components.orbitSharedElement
-import com.jassycliq.orbit.core.navigation.PostMediaKey
-import com.jassycliq.orbit.core.navigation.PostTitleKey
-import com.jassycliq.orbit.core.navigation.SubredditNameKey
-import com.jassycliq.orbit.core.navigation.UserNameKey
 import com.jassycliq.orbit.core.designsystem.components.RemoteImage
+import com.jassycliq.orbit.core.designsystem.components.SharedElementSources
 import com.jassycliq.orbit.core.designsystem.components.SheetAction
 import com.jassycliq.orbit.core.designsystem.components.SwipeAction
 import com.jassycliq.orbit.core.designsystem.components.SwipeActions
 import com.jassycliq.orbit.core.designsystem.components.VoteControls
 import com.jassycliq.orbit.core.designsystem.components.label
+import com.jassycliq.orbit.core.designsystem.components.orbitSharedBounds
+import com.jassycliq.orbit.core.designsystem.components.orbitSharedElement
 import com.jassycliq.orbit.core.designsystem.components.throttledClickable
 import com.jassycliq.orbit.core.designsystem.components.throttledCombinedClickable
 import com.jassycliq.orbit.core.designsystem.components.tint
@@ -112,6 +108,10 @@ import com.jassycliq.orbit.core.model.Post
 import com.jassycliq.orbit.core.model.VoteDirection
 import com.jassycliq.orbit.core.model.compactCount
 import com.jassycliq.orbit.core.model.relativeAge
+import com.jassycliq.orbit.core.navigation.PostMediaKey
+import com.jassycliq.orbit.core.navigation.PostTitleKey
+import com.jassycliq.orbit.core.navigation.SubredditNameKey
+import com.jassycliq.orbit.core.navigation.UserNameKey
 import com.jassycliq.orbit.data.settings.AppearanceSettings
 import com.jassycliq.orbit.feature.post.resources.Res
 import com.jassycliq.orbit.feature.post.resources.collapse_child_comments
@@ -207,10 +207,14 @@ fun PostHeader(
         Row(verticalAlignment = Alignment.CenterVertically) {
             VoteControls(post.score, post.vote, onVote = { onEvent(PostEvent.VotePost(it)) })
             Spacer(Modifier.weight(1f))
-            OrbitIconButton(onClick = { onEvent(PostEvent.ToggleSavePost) }) {
-                Icon(Icons.Filled.Star, stringResource(if (post.isSaved) DsRes.string.action_unsave else DsRes.string.action_save), tint = if (post.isSaved) OrbitColors.Save else MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            OrbitIconButton(onClick = { onEvent(PostEvent.Reply(null)) }, content = { Icon(Icons.Filled.Edit, stringResource(DsRes.string.action_reply)) })
+            OrbitIconButton(
+                onClick = { onEvent(PostEvent.ToggleSavePost) },
+                content = { Icon(Icons.Filled.Star, stringResource(if (post.isSaved) DsRes.string.action_unsave else DsRes.string.action_save), tint = if (post.isSaved) OrbitColors.Save else MaterialTheme.colorScheme.onSurfaceVariant) },
+            )
+            OrbitIconButton(
+                onClick = { onEvent(PostEvent.Reply(null)) },
+                content = { Icon(Icons.Filled.Edit, stringResource(DsRes.string.action_reply)) },
+            )
             PostHeaderMenu(post, isMine, allCollapsed, onEvent, onRequestDelete)
         }
     }
@@ -269,7 +273,10 @@ private fun PostHeaderMedia(post: Post, media: Media, appearance: AppearanceSett
             }
             // The poster is the shared element (feed row → here → media viewer); a playing video covers it at
             // rest, since its surface can't be drawn mid-flight.
-            Box(Modifier.fillMaxSize().orbitSharedElement(PostMediaKey(post.id, blurred), MaterialTheme.shapes.large)) { poster() }
+            Box(
+                Modifier.fillMaxSize().orbitSharedElement(PostMediaKey(post.id, blurred), MaterialTheme.shapes.large),
+                content = { poster() },
+            )
             if (autoplay && media is Media.Video) {
                 InlineVideo(
                     source = VideoSource(media.url, media.hlsUrl, media.isGif),
@@ -352,9 +359,11 @@ fun CommentItem(
                         if (comment.isSaved) Icon(Icons.Filled.Star, stringResource(DsRes.string.saved), Modifier.size(14.dp), tint = OrbitColors.Save)
                         if (row.isCollapsed && row.hiddenCount > 0) {
                             Spacer(Modifier.weight(1f))
-                            Surface(shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.secondaryContainer) {
-                                Text("+${row.hiddenCount}", Modifier.padding(horizontal = Dimens.space8), style = MaterialTheme.typography.labelMedium)
-                            }
+                            Surface(
+                                shape = MaterialTheme.shapes.small,
+                                color = MaterialTheme.colorScheme.secondaryContainer,
+                                content = { Text("+${row.hiddenCount}", Modifier.padding(horizontal = Dimens.space8), style = MaterialTheme.typography.labelMedium) },
+                            )
                         }
                     }
                     if (!row.isCollapsed) {
@@ -375,9 +384,10 @@ fun MoreItem(more: CommentNode.More, loading: Boolean, modifier: Modifier = Modi
             if (loading) {
                 LoadingIndicator(Modifier.size(32.dp))
             } else {
-                OrbitTextButton(onClick = onClick) {
-                    Text(if (more.count > 0) stringResource(Res.string.post_load_more, more.count) else stringResource(Res.string.post_continue_thread))
-                }
+                OrbitTextButton(
+                    onClick = onClick,
+                    content = { Text(if (more.count > 0) stringResource(Res.string.post_load_more, more.count) else stringResource(Res.string.post_continue_thread)) },
+                )
             }
         }
     }
@@ -399,8 +409,14 @@ fun LoadParentsRow(loading: Boolean, modifier: Modifier = Modifier, onClick: () 
 /** Context view footer: leave the isolated thread for the whole post. */
 @Composable
 fun ViewAllCommentsRow(commentCount: Int, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    Box(modifier.fillMaxWidth().padding(Dimens.space16), contentAlignment = Alignment.Center) {
-        OrbitFilledTonalButton(onClick = onClick, content = { Text(pluralStringResource(Res.plurals.post_view_all_comments, commentCount, compactCount(commentCount))) })
+    Box(
+        modifier.fillMaxWidth().padding(Dimens.space16),
+        contentAlignment = Alignment.Center,
+    ) {
+        OrbitFilledTonalButton(
+            onClick = onClick,
+            content = { Text(pluralStringResource(Res.plurals.post_view_all_comments, commentCount, compactCount(commentCount))) },
+        )
     }
 }
 
@@ -412,12 +428,11 @@ fun ViewAllCommentsRow(commentCount: Int, modifier: Modifier = Modifier, onClick
 @Composable
 fun JumpButton(newCount: Int, onJump: () -> Unit, onJumpBack: () -> Unit, modifier: Modifier = Modifier) {
     BadgedBox(
-        badge = { if (newCount > 0) Badge { Text(compactCount(newCount)) } },
+        badge = { if (newCount > 0) Badge(content = { Text(compactCount(newCount)) }) },
         modifier = modifier,
-    ) {
         // Tapping through threads quickly is the point of this button, so it sees every tap.
-        CompositionLocalProvider(LocalClickThrottleWindow provides Duration.ZERO, content = { JumpSurface(onJump, onJumpBack) })
-    }
+        content = { CompositionLocalProvider(LocalClickThrottleWindow provides Duration.ZERO, content = { JumpSurface(onJump, onJumpBack) }) },
+    )
 }
 
 @Composable
@@ -442,9 +457,8 @@ private fun JumpSurface(onJump: () -> Unit, onJumpBack: () -> Unit) {
                     onClick = onJump,
                 ),
             contentAlignment = Alignment.Center,
-        ) {
-            Icon(Icons.Filled.KeyboardArrowDown, contentDescription = stringResource(Res.string.post_next_comment))
-        }
+            content = { Icon(Icons.Filled.KeyboardArrowDown, contentDescription = stringResource(Res.string.post_next_comment)) },
+        )
     }
 }
 

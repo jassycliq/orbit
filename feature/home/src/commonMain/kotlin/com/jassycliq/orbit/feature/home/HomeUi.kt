@@ -107,9 +107,10 @@ fun HomeUi(state: HomeState, modifier: Modifier = Modifier) {
                     onClick = select,
                     icon = {
                         if (tab == HomeTab.Inbox && state.unreadCount > 0) {
-                            BadgedBox(badge = { Badge { Text(if (state.unreadCount > 99) "99+" else "${state.unreadCount}") } }) {
-                                Icon(tab.icon(), contentDescription = null)
-                            }
+                            BadgedBox(
+                                badge = { Badge(content = { Text(if (state.unreadCount > 99) "99+" else "${state.unreadCount}") }) },
+                                content = { Icon(tab.icon(), contentDescription = null) },
+                            )
                         } else {
                             Icon(tab.icon(), contentDescription = null, modifier = gestures)
                         }
@@ -131,9 +132,15 @@ fun HomeUi(state: HomeState, modifier: Modifier = Modifier) {
             )
         }
         CompositionLocalProvider(LocalBarsVisibility provides bars) {
-            tabStates.SaveableStateProvider(tab.name) {
-                key(tab) { NestedNavigation { NavigableCircuitContent(navigator = navigator, navStack = stack) } }
-            }
+            tabStates.SaveableStateProvider(
+                tab.name,
+                content = {
+                    key(
+                        tab,
+                        block = { NestedNavigation(content = { NavigableCircuitContent(navigator = navigator, navStack = stack) }) },
+                    )
+                },
+            )
         }
     }
 }

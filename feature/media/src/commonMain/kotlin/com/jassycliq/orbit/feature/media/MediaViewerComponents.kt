@@ -13,11 +13,11 @@ import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -69,9 +69,8 @@ import com.jassycliq.orbit.core.designsystem.components.OrbitFilledTonalIconButt
 import com.jassycliq.orbit.core.designsystem.components.OrbitIconButton
 import com.jassycliq.orbit.core.designsystem.components.OrbitOutlinedButton
 import com.jassycliq.orbit.core.designsystem.components.RemoteImage
-import com.jassycliq.orbit.core.designsystem.components.orbitSharedElement
-import com.jassycliq.orbit.feature.media.screen.HostedSource
 import com.jassycliq.orbit.core.designsystem.components.SheetAction
+import com.jassycliq.orbit.core.designsystem.components.orbitSharedElement
 import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
 import com.jassycliq.orbit.core.designsystem.resources.action_close
 import com.jassycliq.orbit.core.designsystem.resources.action_more
@@ -124,6 +123,7 @@ import com.jassycliq.orbit.feature.media.resources.media_playback_speed
 import com.jassycliq.orbit.feature.media.resources.media_save_all
 import com.jassycliq.orbit.feature.media.resources.media_speed_normal
 import com.jassycliq.orbit.feature.media.resources.media_tap_to_open
+import com.jassycliq.orbit.feature.media.screen.HostedSource
 import com.jassycliq.orbit.feature.media.screen.MediaItem
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -351,9 +351,10 @@ private fun VideoControls(player: VideoPlayer, hasAudio: Boolean, onToggleMute: 
         modifier = modifier.fillMaxWidth().widthIn(max = 640.dp),
     ) {
         Row(Modifier.padding(horizontal = Dimens.space4), verticalAlignment = Alignment.CenterVertically) {
-            OrbitIconButton(onClick = { player.togglePlay() }) {
-                Icon(if (player.isPlaying) MediaIcons.Pause else Icons.Filled.PlayArrow, stringResource(if (player.isPlaying) Res.string.media_pause else Res.string.media_play))
-            }
+            OrbitIconButton(
+                onClick = { player.togglePlay() },
+                content = { Icon(if (player.isPlaying) MediaIcons.Pause else Icons.Filled.PlayArrow, stringResource(if (player.isPlaying) Res.string.media_pause else Res.string.media_play)) },
+            )
             Text(formatPlaybackTime(player.positionMs), style = MaterialTheme.typography.labelMedium)
             @Suppress("DEPRECATION") // The value overload maps straight onto the player's progress; no SliderState to sync.
             Slider(
@@ -363,9 +364,10 @@ private fun VideoControls(player: VideoPlayer, hasAudio: Boolean, onToggleMute: 
             )
             Text(formatPlaybackTime(player.durationMs), style = MaterialTheme.typography.labelMedium)
             if (hasAudio) {
-                OrbitIconButton(onClick = onToggleMute) {
-                    Icon(if (player.isMuted) MediaIcons.VolumeOff else MediaIcons.VolumeUp, stringResource(if (player.isMuted) DsRes.string.unmute else DsRes.string.mute))
-                }
+                OrbitIconButton(
+                    onClick = onToggleMute,
+                    content = { Icon(if (player.isMuted) MediaIcons.VolumeOff else MediaIcons.VolumeUp, stringResource(if (player.isMuted) DsRes.string.unmute else DsRes.string.mute)) },
+                )
             } else {
                 Spacer(Modifier.size(Dimens.space12))
             }
@@ -447,14 +449,17 @@ fun BoxScope.ViewerChrome(
     ) {
         OrbitFilledTonalIconButton(onClick = onClose, content = { Icon(Icons.Filled.Close, stringResource(DsRes.string.action_close)) })
         if (count > 1) {
-            Surface(shape = MaterialTheme.shapes.extraLarge, color = Color.Black.copy(alpha = 0.6f)) {
-                Text(stringResource(Res.string.media_page_position, current + 1, count), Modifier.padding(horizontal = Dimens.space12, vertical = Dimens.space4), color = Color.White)
-            }
+            Surface(
+                shape = MaterialTheme.shapes.extraLarge,
+                color = Color.Black.copy(alpha = 0.6f),
+                content = { Text(stringResource(Res.string.media_page_position, current + 1, count), Modifier.padding(horizontal = Dimens.space12, vertical = Dimens.space4), color = Color.White) },
+            )
         }
         Box {
-            OrbitFilledTonalIconButton(onClick = { menuOpen = true }) {
-                if (isSaving) LoadingIndicator(Modifier.size(24.dp)) else Icon(Icons.Filled.MoreVert, stringResource(DsRes.string.action_more))
-            }
+            OrbitFilledTonalIconButton(
+                onClick = { menuOpen = true },
+                content = { if (isSaving) LoadingIndicator(Modifier.size(24.dp)) else Icon(Icons.Filled.MoreVert, stringResource(DsRes.string.action_more)) },
+            )
             if (menuOpen && item != null) {
                 ActionSheet(
                     onDismiss = { menuOpen = false },
@@ -478,9 +483,11 @@ fun BoxScope.ViewerChrome(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         item?.caption?.let {
-            Surface(shape = MaterialTheme.shapes.large, color = Color.Black.copy(alpha = 0.6f)) {
-                Text(it, Modifier.padding(Dimens.space12), color = Color.White)
-            }
+            Surface(
+                shape = MaterialTheme.shapes.large,
+                color = Color.Black.copy(alpha = 0.6f),
+                content = { Text(it, Modifier.padding(Dimens.space12), color = Color.White) },
+            )
         }
         if (hasComments) OrbitFilledTonalButton(onClick = onComments, content = { Text(stringResource(DsRes.string.comments)) })
     }
@@ -536,8 +543,14 @@ fun HostedPlaceholder(state: MediaViewerState, modifier: Modifier = Modifier) {
                         textAlign = TextAlign.Center,
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(Dimens.space8)) {
-                        OrbitOutlinedButton(onClick = { uriHandler.openUri(source.url) }, content = { Text(stringResource(Res.string.hosted_open_in_browser)) })
-                        OrbitButton(onClick = { state.eventSink(MediaViewerEvent.RetryHosted) }, content = { Text(stringResource(Res.string.hosted_try_again)) })
+                        OrbitOutlinedButton(
+                            onClick = { uriHandler.openUri(source.url) },
+                            content = { Text(stringResource(Res.string.hosted_open_in_browser)) },
+                        )
+                        OrbitButton(
+                            onClick = { state.eventSink(MediaViewerEvent.RetryHosted) },
+                            content = { Text(stringResource(Res.string.hosted_try_again)) },
+                        )
                     }
                 }
             }
@@ -587,8 +600,9 @@ fun FlightImage(key: Any, item: MediaItem?, hosted: HostedSource?, visible: Bool
     }
     Box(modifier, contentAlignment = Alignment.Center) {
         val fit = if (w > 0 && h > 0) Modifier.aspectRatio(w.toFloat() / h) else Modifier.fillMaxSize()
-        Box(fit.orbitSharedElement(key).graphicsLayer { alpha = if (visible) 1f else 0f }) {
-            RemoteImage(url, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-        }
+        Box(
+            fit.orbitSharedElement(key).graphicsLayer { alpha = if (visible) 1f else 0f },
+            content = { RemoteImage(url, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) },
+        )
     }
 }

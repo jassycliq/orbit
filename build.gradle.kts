@@ -13,8 +13,9 @@ plugins {
     id("orbit.module-graph") apply false
 }
 
-// One dependency rule set for every module, including ones that skip the convention plugins (ModuleGraph in
-// build-logic): only :shared may collect feature and data implementations.
-subprojects {
-    apply(plugin = "orbit.module-graph")
+// The compile-checks plugin's own tests run with `./gradlew jvmTest`, like every other unit test (and in CI).
+tasks.register("jvmTest") {
+    group = "verification"
+    description = "Runs the tests of the compile-checks compiler plugin (build-logic/compile-checks)."
+    dependsOn(gradle.includedBuild("compile-checks").task(":checks-compose:test"))
 }

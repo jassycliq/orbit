@@ -5,8 +5,8 @@ import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
 // Generates Compose constants from design/orbit.tokens.json (W3C DTCG) into commonMain, after linting the
 // tokens (references, orphans, WCAG contrast) and checking design/DESIGN.md is in sync. Apply after
 // orbit.compose.
-val tokensJson = rootProject.layout.projectDirectory.file("design/orbit.tokens.json")
-val designMdSource = rootProject.layout.projectDirectory.file("design/DESIGN.md")
+val tokensJson = isolated.rootProject.projectDirectory.file("design/orbit.tokens.json")
+val designMdSource = isolated.rootProject.projectDirectory.file("design/DESIGN.md")
 
 val generateDesignTokens = tasks.register<GenerateDesignTokensTask>("generateDesignTokens") {
     group = "design system"

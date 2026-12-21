@@ -58,6 +58,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -84,18 +85,13 @@ import com.jassycliq.orbit.core.designsystem.components.RemoteImage
 import com.jassycliq.orbit.core.designsystem.components.SavedCategoryDialog
 import com.jassycliq.orbit.core.designsystem.components.SharedElementSources
 import com.jassycliq.orbit.core.designsystem.components.SharedRowElement
-import com.jassycliq.orbit.core.designsystem.components.orbitSharedBounds
-import com.jassycliq.orbit.core.navigation.PostMediaKey
-import com.jassycliq.orbit.core.navigation.PostTitleKey
-import com.jassycliq.orbit.core.navigation.SubredditNameKey
-import androidx.compose.runtime.saveable.rememberSaveable
-import kotlin.random.Random
 import com.jassycliq.orbit.core.designsystem.components.SheetAction
 import com.jassycliq.orbit.core.designsystem.components.SortSheetButton
 import com.jassycliq.orbit.core.designsystem.components.SwipeAction
 import com.jassycliq.orbit.core.designsystem.components.SwipeActions
 import com.jassycliq.orbit.core.designsystem.components.VoteControls
 import com.jassycliq.orbit.core.designsystem.components.label
+import com.jassycliq.orbit.core.designsystem.components.orbitSharedBounds
 import com.jassycliq.orbit.core.designsystem.components.rememberHideBarsOnScroll
 import com.jassycliq.orbit.core.designsystem.components.throttledClickable
 import com.jassycliq.orbit.core.designsystem.components.tint
@@ -142,6 +138,9 @@ import com.jassycliq.orbit.core.model.compactCount
 import com.jassycliq.orbit.core.model.peekImageUrl
 import com.jassycliq.orbit.core.model.previewImageUrl
 import com.jassycliq.orbit.core.model.relativeAge
+import com.jassycliq.orbit.core.navigation.PostMediaKey
+import com.jassycliq.orbit.core.navigation.PostTitleKey
+import com.jassycliq.orbit.core.navigation.SubredditNameKey
 import com.jassycliq.orbit.data.settings.AppearanceSettings
 import com.jassycliq.orbit.data.settings.PostLayout
 import com.jassycliq.orbit.feature.feed.resources.Res
@@ -166,6 +165,7 @@ import com.jassycliq.orbit.feature.feed.resources.layout_for_subreddit
 import com.jassycliq.orbit.feature.feed.resources.new_post
 import com.jassycliq.orbit.feature.feed.resources.unfilter_subreddit
 import kotlin.math.abs
+import kotlin.random.Random
 import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
 import org.jetbrains.compose.resources.getString
@@ -244,9 +244,10 @@ fun FeedListPane(state: FeedState, listState: LazyListState, twoPane: Boolean, m
         topBar = {
             val navigationIcon = @Composable {
                 if (state.canGoBack) {
-                    OrbitIconButton(onClick = { state.eventSink(FeedEvent.Back) }) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(DsRes.string.action_back))
-                    }
+                    OrbitIconButton(
+                        onClick = { state.eventSink(FeedEvent.Back) },
+                        content = { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(DsRes.string.action_back)) },
+                    )
                 }
             }
             val actions: @Composable RowScope.() -> Unit = {
@@ -359,7 +360,13 @@ fun FeedListPane(state: FeedState, listState: LazyListState, twoPane: Boolean, m
                         }
                     }
                     if (state.isAppending) {
-                        item { Box(Modifier.fillMaxWidth().padding(Dimens.space16), contentAlignment = Alignment.Center) { LoadingIndicator() } }
+                        item {
+                            Box(
+                                Modifier.fillMaxWidth().padding(Dimens.space16),
+                                contentAlignment = Alignment.Center,
+                                content = { LoadingIndicator() },
+                            )
+                        }
                     }
                 }
             }
@@ -475,9 +482,8 @@ private fun CompactPost(post: Post, isRead: Boolean, appearance: AppearanceSetti
                     detailShowsThis = detailShowsThis,
                     shape = MaterialTheme.shapes.medium,
                     modifier = Modifier.size(Dimens.compactThumbnail).clip(MaterialTheme.shapes.medium),
-                ) {
-                    RemoteImage(url = thumb, contentDescription = null, blurred = blurred, modifier = Modifier.fillMaxSize())
-                }
+                    content = { RemoteImage(url = thumb, contentDescription = null, blurred = blurred, modifier = Modifier.fillMaxSize()) },
+                )
             }
         }
     }
@@ -572,14 +578,18 @@ private fun MediaBadge(media: Media, playing: Boolean, modifier: Modifier = Modi
     }
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(Dimens.space4)) {
         if ((media is Media.Video && !media.isGif && !playing) || (media is Media.Hosted && media.host != MediaHost.ImgurAlbum)) {
-            Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.inverseSurface.copy(alpha = 0.8f)) {
-                Icon(Icons.Filled.PlayArrow, stringResource(DsRes.string.video), Modifier.padding(Dimens.space8), tint = MaterialTheme.colorScheme.inverseOnSurface)
-            }
+            Surface(
+                shape = MaterialTheme.shapes.extraLarge,
+                color = MaterialTheme.colorScheme.inverseSurface.copy(alpha = 0.8f),
+                content = { Icon(Icons.Filled.PlayArrow, stringResource(DsRes.string.video), Modifier.padding(Dimens.space8), tint = MaterialTheme.colorScheme.inverseOnSurface) },
+            )
         }
         if (label != null) {
-            Surface(shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.inverseSurface.copy(alpha = 0.8f)) {
-                Text(label, Modifier.padding(horizontal = Dimens.space8, vertical = Dimens.space4), color = MaterialTheme.colorScheme.inverseOnSurface, style = MaterialTheme.typography.labelMedium)
-            }
+            Surface(
+                shape = MaterialTheme.shapes.small,
+                color = MaterialTheme.colorScheme.inverseSurface.copy(alpha = 0.8f),
+                content = { Text(label, Modifier.padding(horizontal = Dimens.space8, vertical = Dimens.space4), color = MaterialTheme.colorScheme.inverseOnSurface, style = MaterialTheme.typography.labelMedium) },
+            )
         }
     }
 }
@@ -641,9 +651,10 @@ private fun PostFlags(post: Post) {
         post.flair?.let(::add)
     }
     if (flags.isEmpty()) return
-    Row(horizontalArrangement = Arrangement.spacedBy(Dimens.space8)) {
-        flags.forEach { AssistChip(onClick = {}, label = { Text(it, maxLines = 1) }) }
-    }
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(Dimens.space8),
+        content = { flags.forEach { AssistChip(onClick = {}, label = { Text(it, maxLines = 1) }) } },
+    )
 }
 
 @Composable

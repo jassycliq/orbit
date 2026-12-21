@@ -96,9 +96,8 @@ fun VoteControls(
                     .togetherWith(slideOutVertically(roll) { -sign * it } + fadeOut(fadeIn))
                     .using(SizeTransform(clip = true))
             },
-        ) { value ->
-            Text(compactCount(value), style = MaterialTheme.typography.labelLarge, color = vote.tint(neutral))
-        }
+            content = { value -> Text(compactCount(value), style = MaterialTheme.typography.labelLarge, color = vote.tint(neutral)) },
+        )
         VoteArrow(
             checked = vote == VoteDirection.Down,
             icon = Icons.Filled.KeyboardArrowDown,

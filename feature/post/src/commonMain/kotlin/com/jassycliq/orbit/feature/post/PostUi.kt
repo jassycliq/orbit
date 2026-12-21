@@ -150,7 +150,10 @@ fun PostUi(state: PostState, modifier: Modifier = Modifier) {
                     )
                 },
                 navigationIcon = {
-                    OrbitIconButton(onClick = { state.eventSink(PostEvent.Back) }, content = { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(DsRes.string.action_back)) })
+                    OrbitIconButton(
+                        onClick = { state.eventSink(PostEvent.Back) },
+                        content = { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(DsRes.string.action_back)) },
+                    )
                 },
                 actions = { CommentSortMenu(state.sort, state.capabilities.commentSorts) { state.eventSink(PostEvent.ChangeSort(it)) } },
                 scrollBehavior = scrollBehavior,
@@ -197,9 +200,10 @@ fun PostUi(state: PostState, modifier: Modifier = Modifier) {
                             }
                         }
                         if (state.isContextView) {
-                            item(key = "view-all") {
-                                ViewAllCommentsRow(post.commentCount) { state.eventSink(PostEvent.ViewAllComments) }
-                            }
+                            item(
+                                key = "view-all",
+                                content = { ViewAllCommentsRow(post.commentCount) { state.eventSink(PostEvent.ViewAllComments) } },
+                            )
                         }
                     }
                 }

@@ -50,9 +50,10 @@ fun LinkUi(state: LinkState, modifier: Modifier = Modifier) {
             TopAppBar(
                 title = { Text(stringResource(Res.string.link_title)) },
                 navigationIcon = {
-                    OrbitIconButton(onClick = { state.eventSink(LinkEvent.Back) }) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.link_back))
-                    }
+                    OrbitIconButton(
+                        onClick = { state.eventSink(LinkEvent.Back) },
+                        content = { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.link_back)) },
+                    )
                 },
             )
         },
@@ -69,9 +70,10 @@ fun LinkUi(state: LinkState, modifier: Modifier = Modifier) {
                     // Sized to its content so the browser button sits right under it.
                     modifier = Modifier.height(IntrinsicSize.Min),
                 )
-                OrbitOutlinedButton(onClick = { state.eventSink(LinkEvent.OpenInBrowser) }) {
-                    Text(stringResource(Res.string.link_open_in_browser))
-                }
+                OrbitOutlinedButton(
+                    onClick = { state.eventSink(LinkEvent.OpenInBrowser) },
+                    content = { Text(stringResource(Res.string.link_open_in_browser)) },
+                )
             }
         } else {
             LoadingState(Modifier.padding(padding))

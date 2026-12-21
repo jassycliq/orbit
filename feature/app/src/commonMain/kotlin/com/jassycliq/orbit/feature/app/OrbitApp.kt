@@ -68,9 +68,8 @@ class OrbitApp(
                         LocalLongSwipeTrigger provides appearance.longSwipeTrigger,
                         LocalUriHandler provides links,
                         LocalOrbitDispatchers provides dispatchers,
-                    ) {
-                        navHost(root = root, onRootPop = onRootPop)
-                    }
+                        content = { navHost(root = root, onRootPop = onRootPop) },
+                    )
                 }
             }
         }

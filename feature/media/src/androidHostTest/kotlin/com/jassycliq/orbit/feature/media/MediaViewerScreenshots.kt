@@ -12,9 +12,11 @@ class MediaViewerScreenshots : ScreenshotTest() {
     private val album = HostedSource(MediaHost.ImgurAlbum, "AbC12dE", "https://imgur.com/a/AbC12dE")
 
     @Test
-    fun albumWithoutImgurKey() = snapshot("media_viewer_album_no_key", dark = true) {
-        MediaViewerUi(hostedState(failure = MediaFailure(MediaError.MissingImgurKey, MediaHost.ImgurAlbum)))
-    }
+    fun albumWithoutImgurKey() = snapshot(
+        "media_viewer_album_no_key",
+        dark = true,
+        content = { MediaViewerUi(hostedState(failure = MediaFailure(MediaError.MissingImgurKey, MediaHost.ImgurAlbum))) },
+    )
 
     @Test
     fun removedRedGifs() = snapshot("media_viewer_redgifs_removed") {

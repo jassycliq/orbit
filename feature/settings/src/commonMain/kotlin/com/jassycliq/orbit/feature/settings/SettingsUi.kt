@@ -93,7 +93,7 @@ fun SettingsUi(state: SettingsState, modifier: Modifier = Modifier) {
     ) { padding ->
         Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background), contentAlignment = Alignment.TopCenter) {
             LazyColumn(Modifier.widthIn(max = Dimens.contentMaxWidth).fillMaxWidth(), contentPadding = padding) {
-                item { SectionHeader(stringResource(Res.string.section_services)) }
+                item(content = { SectionHeader(stringResource(Res.string.section_services)) })
                 item {
                     NavigationRow(
                         title = stringResource(Res.string.api_keys),
@@ -101,8 +101,8 @@ fun SettingsUi(state: SettingsState, modifier: Modifier = Modifier) {
                         onClick = { state.eventSink(SettingsEvent.OpenApiKeys) },
                     )
                 }
-                linkHandling?.let { links -> item { LinkHandlingRow(links) } }
-                item { SectionHeader(stringResource(Res.string.section_appearance)) }
+                linkHandling?.let { links -> item(content = { LinkHandlingRow(links) }) }
+                item(content = { SectionHeader(stringResource(Res.string.section_appearance)) })
                 item {
                     ChoiceRow(
                         title = stringResource(Res.string.settings_theme),
@@ -140,7 +140,7 @@ fun SettingsUi(state: SettingsState, modifier: Modifier = Modifier) {
                     )
                 }
                 feedSettings(state.feed) { state.eventSink(SettingsEvent.UpdateFeed(it)) }
-                item { SectionHeader(stringResource(Res.string.section_media)) }
+                item(content = { SectionHeader(stringResource(Res.string.section_media)) })
                 item {
                     ChoiceRow(
                         title = stringResource(Res.string.settings_autoplay),
@@ -150,9 +150,7 @@ fun SettingsUi(state: SettingsState, modifier: Modifier = Modifier) {
                         onSelect = { state.eventSink(SettingsEvent.SetAutoplayMedia(it)) },
                     )
                 }
-                item {
-                    SwitchRow(stringResource(Res.string.settings_show_gif_progress), state.appearance.showMediaProgress) { state.eventSink(SettingsEvent.SetShowMediaProgress(it)) }
-                }
+                item(content = { SwitchRow(stringResource(Res.string.settings_show_gif_progress), state.appearance.showMediaProgress) { state.eventSink(SettingsEvent.SetShowMediaProgress(it)) } })
                 item {
                     SwitchRow(stringResource(Res.string.settings_open_youtube_in_app), state.appearance.openYouTubeInApp) { on ->
                         state.eventSink(SettingsEvent.UpdateAppearance { it.copy(openYouTubeInApp = on) })
@@ -168,7 +166,7 @@ fun SettingsUi(state: SettingsState, modifier: Modifier = Modifier) {
                     }
                 }
                 commentSettings(state.comments) { state.eventSink(SettingsEvent.UpdateComments(it)) }
-                item { SectionHeader(stringResource(Res.string.section_gestures)) }
+                item(content = { SectionHeader(stringResource(Res.string.section_gestures)) })
                 item {
                     val labels = LongSwipeTrigger.entries.associateWith { stringResource(it.labelRes) }
                     ChoiceRow(
@@ -179,13 +177,9 @@ fun SettingsUi(state: SettingsState, modifier: Modifier = Modifier) {
                         onSelect = { state.eventSink(SettingsEvent.SetLongSwipeTrigger(it)) },
                     )
                 }
-                item { SectionHeader(stringResource(Res.string.section_filters)) }
-                item {
-                    SwitchRow(stringResource(Res.string.settings_blur_nsfw), state.appearance.blurNsfw) { state.eventSink(SettingsEvent.SetBlurNsfw(it)) }
-                }
-                item {
-                    SwitchRow(stringResource(Res.string.settings_blur_spoilers), state.appearance.blurSpoilers) { state.eventSink(SettingsEvent.SetBlurSpoilers(it)) }
-                }
+                item(content = { SectionHeader(stringResource(Res.string.section_filters)) })
+                item(content = { SwitchRow(stringResource(Res.string.settings_blur_nsfw), state.appearance.blurNsfw) { state.eventSink(SettingsEvent.SetBlurNsfw(it)) } })
+                item(content = { SwitchRow(stringResource(Res.string.settings_blur_spoilers), state.appearance.blurSpoilers) { state.eventSink(SettingsEvent.SetBlurSpoilers(it)) } })
                 filterSettings(state.feed.filters) { transform -> state.eventSink(SettingsEvent.UpdateFeed { it.copy(filters = transform(it.filters)) }) }
             }
         }
@@ -194,11 +188,11 @@ fun SettingsUi(state: SettingsState, modifier: Modifier = Modifier) {
 
 /** Apollo's Mark Read / Hiding Posts and Hide Bars on Scroll, plus the per-subreddit post sizes you've set. */
 private fun LazyListScope.feedSettings(feed: FeedSettings, update: ((FeedSettings) -> FeedSettings) -> Unit) {
-    item { SectionHeader(stringResource(Res.string.section_posts)) }
-    item { SwitchRow(stringResource(Res.string.settings_hide_bars_on_scroll), feed.hideBarsOnScroll) { on -> update { it.copy(hideBarsOnScroll = on) } } }
-    item { SwitchRow(stringResource(Res.string.settings_mark_read_on_scroll), feed.markReadOnScroll) { on -> update { it.copy(markReadOnScroll = on) } } }
-    item { SwitchRow(stringResource(Res.string.settings_show_hide_read_button), feed.showHideReadButton) { on -> update { it.copy(showHideReadButton = on) } } }
-    item { SwitchRow(stringResource(Res.string.settings_auto_hide_read), feed.autoHideRead) { on -> update { it.copy(autoHideRead = on) } } }
+    item(content = { SectionHeader(stringResource(Res.string.section_posts)) })
+    item(content = { SwitchRow(stringResource(Res.string.settings_hide_bars_on_scroll), feed.hideBarsOnScroll) { on -> update { it.copy(hideBarsOnScroll = on) } } })
+    item(content = { SwitchRow(stringResource(Res.string.settings_mark_read_on_scroll), feed.markReadOnScroll) { on -> update { it.copy(markReadOnScroll = on) } } })
+    item(content = { SwitchRow(stringResource(Res.string.settings_show_hide_read_button), feed.showHideReadButton) { on -> update { it.copy(showHideReadButton = on) } } })
+    item(content = { SwitchRow(stringResource(Res.string.settings_auto_hide_read), feed.autoHideRead) { on -> update { it.copy(autoHideRead = on) } } })
     if (feed.layoutByFeed.isNotEmpty()) {
         item {
             val home = stringResource(Res.string.settings_post_size_home)
@@ -240,8 +234,8 @@ private fun LazyListScope.filterSettings(filters: FeedFilters, update: ((FeedFil
 
 /** Apollo's General › Comments: the jump button, new-comment highlighting and auto-collapse. */
 private fun LazyListScope.commentSettings(comments: CommentSettings, update: ((CommentSettings) -> CommentSettings) -> Unit) {
-    item { SectionHeader(stringResource(Res.string.section_comments)) }
-    item { SwitchRow(stringResource(Res.string.settings_show_jump_button), comments.showJumpButton) { on -> update { it.copy(showJumpButton = on) } } }
+    item(content = { SectionHeader(stringResource(Res.string.section_comments)) })
+    item(content = { SwitchRow(stringResource(Res.string.settings_show_jump_button), comments.showJumpButton) { on -> update { it.copy(showJumpButton = on) } } })
     if (comments.showJumpButton) {
         item {
             ChoiceRow(stringResource(Res.string.settings_jump_goes_to), JumpMode.entries, comments.jumpMode, { it.label() }) { mode ->
@@ -259,10 +253,10 @@ private fun LazyListScope.commentSettings(comments: CommentSettings, update: ((C
             }
         }
     }
-    item { SwitchRow(stringResource(Res.string.settings_highlight_new_comments), comments.highlightNewComments) { on -> update { it.copy(highlightNewComments = on) } } }
-    item { SwitchRow(stringResource(Res.string.settings_collapse_children), comments.autoCollapseChildren) { on -> update { it.copy(autoCollapseChildren = on) } } }
-    item { SwitchRow(stringResource(Res.string.settings_collapse_automod), comments.collapseAutoModerator) { on -> update { it.copy(collapseAutoModerator = on) } } }
-    item { SwitchRow(stringResource(Res.string.settings_collapse_pinned), comments.collapseStickied) { on -> update { it.copy(collapseStickied = on) } } }
+    item(content = { SwitchRow(stringResource(Res.string.settings_highlight_new_comments), comments.highlightNewComments) { on -> update { it.copy(highlightNewComments = on) } } })
+    item(content = { SwitchRow(stringResource(Res.string.settings_collapse_children), comments.autoCollapseChildren) { on -> update { it.copy(autoCollapseChildren = on) } } })
+    item(content = { SwitchRow(stringResource(Res.string.settings_collapse_automod), comments.collapseAutoModerator) { on -> update { it.copy(collapseAutoModerator = on) } } })
+    item(content = { SwitchRow(stringResource(Res.string.settings_collapse_pinned), comments.collapseStickied) { on -> update { it.copy(collapseStickied = on) } } })
 }
 
 private val LongSwipeTrigger.labelRes: StringResource
