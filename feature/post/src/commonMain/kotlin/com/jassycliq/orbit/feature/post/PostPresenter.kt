@@ -168,7 +168,8 @@ class PostPresenter(
                     } else {
                         tree = CommentTree.update(tree, result.fullname.removePrefix("t1_")) { it.copy(body = result.body) }
                     }
-                is ComposerScreen.Submitted -> Unit
+                // A crosspost from this post's menu: open the new post.
+                is ComposerScreen.Submitted -> navigator.goTo(PostScreen(result.postId, result.subreddit))
             }
         }
 
@@ -296,6 +297,9 @@ class PostPresenter(
                     }
                 }
                 PostEvent.EditPost -> post?.let { composer.goTo(ComposerScreen(ComposerScreen.Edit(it.fullname, it.selfText))) }
+                PostEvent.Crosspost -> post?.let {
+                    composer.goTo(ComposerScreen(ComposerScreen.Crosspost(it.fullname, it.title, it.subreddit, it.author, it.isNsfw)))
+                }
                 PostEvent.DeletePost -> post?.let { p ->
                     guarded({}) {
                         reddit.delete(p.fullname)

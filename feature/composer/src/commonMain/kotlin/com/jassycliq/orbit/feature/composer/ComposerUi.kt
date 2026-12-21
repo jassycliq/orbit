@@ -35,11 +35,15 @@ import dev.zacsweers.metro.AppScope
 
 /**
  * Apollo-style composer: the thing you're replying to on top, a markdown editor with a Write/Preview
- * switch, and the formatting bar docked above the keyboard. Failures keep the draft and offer Retry.
+ * switch, and the formatting bar (with inline r/ u/ autocomplete) docked above the keyboard. New posts
+ * add the subreddit picker, Text/Link/Image types and flair; crossposts reuse the same fields.
+ * Failures keep the draft and offer Retry.
  */
 @CircuitInject(ComposerScreen::class, AppScope::class)
 @Composable
 fun ComposerUi(state: ComposerState, modifier: Modifier = Modifier) {
+    val pickPostImage = rememberImagePicker { state.eventSink(ComposerEvent.ImagePicked(it)) }
+    val pickPhoto = rememberImagePicker { state.eventSink(ComposerEvent.InsertPhoto(it)) }
     Scaffold(
         modifier = modifier.fillMaxSize(),
         topBar = {
@@ -62,9 +66,19 @@ fun ComposerUi(state: ComposerState, modifier: Modifier = Modifier) {
             )
         },
         bottomBar = {
-            Column(Modifier.imePadding()) {
-                HorizontalDivider()
-                MarkdownBar(enabled = !state.isSubmitting && !state.showPreview) { state.eventSink(ComposerEvent.Format(it)) }
+            if (state.hasBody) {
+                Column(Modifier.imePadding()) {
+                    state.mentions?.let { mentions ->
+                        HorizontalDivider()
+                        MentionSuggestionRow(mentions) { state.eventSink(ComposerEvent.CompleteMention(it)) }
+                    }
+                    HorizontalDivider()
+                    MarkdownBar(
+                        enabled = !state.isSubmitting && !state.showPreview,
+                        isUploadingPhoto = state.isUploadingPhoto,
+                        onPhoto = pickPhoto,
+                    ) { state.eventSink(ComposerEvent.Format(it)) }
+                }
             }
         },
     ) { padding ->
@@ -81,7 +95,9 @@ fun ComposerUi(state: ComposerState, modifier: Modifier = Modifier) {
             ) {
                 when (val mode = state.mode) {
                     is ComposerScreen.Reply -> ReplyContext(mode.parentAuthor, mode.context)
-                    is ComposerScreen.NewPost -> state.post?.let { PostFieldsEditor(it, enabled = !state.isSubmitting, onEvent = state.eventSink) }
+                    is ComposerScreen.NewPost, is ComposerScreen.Crosspost -> state.post?.let {
+                        PostFieldsEditor(it, enabled = !state.isSubmitting, onPickImage = pickPostImage, onEvent = state.eventSink)
+                    }
                     is ComposerScreen.Edit -> Unit
                 }
                 BodyEditor(state)
@@ -96,6 +112,14 @@ fun ComposerUi(state: ComposerState, modifier: Modifier = Modifier) {
             text = { Text(message) },
             confirmButton = { TextButton(onClick = { state.eventSink(ComposerEvent.Submit) }) { Text("Retry") } },
             dismissButton = { TextButton(onClick = { state.eventSink(ComposerEvent.DismissError) }) { Text("Cancel") } },
+        )
+    }
+    state.uploadError?.let { message ->
+        AlertDialog(
+            onDismissRequest = { state.eventSink(ComposerEvent.DismissUploadError) },
+            title = { Text("Couldn't upload image") },
+            text = { Text(message) },
+            confirmButton = { TextButton(onClick = { state.eventSink(ComposerEvent.DismissUploadError) }) { Text("OK") } },
         )
     }
     if (state.confirmDiscard) {

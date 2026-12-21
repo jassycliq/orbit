@@ -351,6 +351,7 @@ private fun PostHeaderMenu(post: Post, isMine: Boolean, allCollapsed: Boolean, o
                 text = { Text(if (allCollapsed) "Expand child comments" else "Collapse child comments") },
                 onClick = { open = false; onEvent(PostEvent.ToggleCollapseAll) },
             )
+            DropdownMenuItem(text = { Text("Crosspost") }, onClick = { open = false; onEvent(PostEvent.Crosspost) })
             DropdownMenuItem(text = { Text("Go to r/${post.subreddit}") }, onClick = { open = false; onEvent(PostEvent.OpenSubreddit(post.subreddit)) })
             DropdownMenuItem(text = { Text("Open in browser") }, onClick = { open = false; uriHandler.openUri("https://www.reddit.com${post.permalink}") })
         }

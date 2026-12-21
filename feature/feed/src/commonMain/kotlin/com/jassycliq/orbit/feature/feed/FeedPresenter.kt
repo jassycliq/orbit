@@ -204,6 +204,10 @@ class FeedPresenter(
                     val context = listOf(p.title, p.selfText).filter { it.isNotBlank() }.joinToString("\n\n")
                     composer.goTo(ComposerScreen(ComposerScreen.Reply(p.fullname, p.author, context)))
                 }
+                is FeedEvent.Crosspost -> {
+                    val p = event.post
+                    composer.goTo(ComposerScreen(ComposerScreen.Crosspost(p.fullname, p.title, p.subreddit, p.author, p.isNsfw)))
+                }
                 FeedEvent.NewPost -> {
                     val sub = screen.subreddit?.takeIf { it.isNotBlank() && '+' !in it && it !in setOf("all", "popular") }
                     composer.goTo(ComposerScreen(ComposerScreen.NewPost(sub.orEmpty())))

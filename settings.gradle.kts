@@ -49,6 +49,8 @@ include(":data:auth:api")
 include(":data:auth:impl")
 include(":data:reddit:api")
 include(":data:reddit:impl")
+include(":data:imgur:api")
+include(":data:imgur:impl")
 
 include(":feature:home")
 include(":feature:home:screen")

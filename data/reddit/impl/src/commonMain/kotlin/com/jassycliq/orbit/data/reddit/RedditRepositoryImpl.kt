@@ -201,6 +201,19 @@ internal class RedditRepositoryImpl(private val api: RedditApiClient) : RedditRe
                     put("kind", "link")
                     put("url", submission.url.trim())
                 }
+                // Uploaded to Imgur first, so to Reddit it's a link to the direct image.
+                PostKind.Image -> {
+                    put("kind", "link")
+                    put("url", submission.imageUrl)
+                }
+                PostKind.Crosspost -> {
+                    put("kind", "crosspost")
+                    put("crosspost_fullname", submission.crosspostFullname)
+                }
+            }
+            submission.flair?.let {
+                put("flair_id", it.templateId)
+                put("flair_text", it.text)
             }
         }
         return RedditJson.submittedPostId(api.post("/api/submit", form))
