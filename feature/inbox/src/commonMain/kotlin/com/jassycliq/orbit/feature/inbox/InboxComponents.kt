@@ -57,6 +57,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.jassycliq.orbit.core.designsystem.components.EmptyState
+import com.jassycliq.orbit.core.designsystem.components.SharedRowElement
+import com.jassycliq.orbit.core.navigation.MessageSubjectKey
 import com.jassycliq.orbit.core.designsystem.components.ErrorState
 import com.jassycliq.orbit.core.designsystem.components.LoadingState
 import com.jassycliq.orbit.core.designsystem.components.OrbitButton
@@ -257,26 +259,35 @@ fun InboxRow(
             },
             modifier = Modifier.fillMaxWidth().throttledClickable { onEvent(InboxEvent.Open(item, inline = twoPane)) },
         ) {
-            InboxRowContent(item, sent)
+            InboxRowContent(item, sent, detailShowsThis = if (twoPane) selected else null)
         }
     }
 }
 
 @OptIn(ExperimentalTime::class)
 @Composable
-private fun InboxRowContent(item: InboxItem, sent: Boolean) {
+private fun InboxRowContent(item: InboxItem, sent: Boolean, detailShowsThis: Boolean?) {
     val now = Clock.System.now().epochSeconds
     Row(Modifier.padding(Dimens.space16), horizontalArrangement = Arrangement.spacedBy(Dimens.space12)) {
         val dot = if (item.isUnread) Modifier.background(MaterialTheme.colorScheme.primary, CircleShape) else Modifier
         Box(Modifier.padding(top = 6.dp).size(8.dp).then(dot))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Dimens.space4)) {
-            Text(
-                text = item.headline(),
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = if (item.isUnread) FontWeight.Bold else FontWeight.Normal,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
+            val headline = @Composable {
+                Text(
+                    text = item.headline(),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = if (item.isUnread) FontWeight.Bold else FontWeight.Normal,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            // A conversation's subject flies into the thread's title, pushed or in the detail pane.
+            val thread = item.threadId
+            if (thread != null) {
+                SharedRowElement(MessageSubjectKey(thread), detailShowsThis, shape = null, content = headline)
+            } else {
+                headline()
+            }
             val kind = kindLabel(item.kind)
             val recipient = item.recipient
             val who = if (sent && recipient != null) stringResource(Res.string.inbox_to_user, recipient) else "u/${item.author}"

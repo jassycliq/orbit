@@ -2,6 +2,7 @@
 // (features, data impls, platform infra), so a new module joins the graph without an edit here.
 plugins {
     id("orbit.app-root")
+    id("orbit.screenshots")
 }
 
 kotlin {
@@ -11,6 +12,20 @@ kotlin {
         api(projects.data.auth.api)
         api(projects.core.navigation)
         api(projects.feature.app)
+    }
+    // Screenshots of shared element flights between features (feed -> post, feed -> viewer, two-pane). They
+    // cross feature boundaries, so they live here, in the one module that sees every feature.
+    sourceSets.getByName("androidHostTest").dependencies {
+        implementation(projects.feature.feed)
+        implementation(projects.feature.post)
+        implementation(projects.feature.media)
+        implementation(projects.feature.post.screen)
+        implementation(projects.feature.media.screen)
+        implementation(projects.data.settings.api)
+        implementation(libs.circuit.foundation)
+        implementation(libs.circuit.sharedelements)
+        implementation(libs.androidx.compose.uiTestJunit4)
+        implementation(libs.androidx.compose.uiTestManifest)
     }
     sourceSets.jvmTest.dependencies {
         implementation(projects.feature.post.screen)

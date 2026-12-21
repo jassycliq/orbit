@@ -5,8 +5,9 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import com.jassycliq.orbit.core.coroutines.PresenterScopes
+import com.jassycliq.orbit.core.designsystem.userMessage
 import com.jassycliq.orbit.core.model.ProfileSection
 import com.jassycliq.orbit.data.auth.AuthRepository
 import com.jassycliq.orbit.data.auth.OAuthLaunchResult
@@ -25,8 +26,6 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
 
 @AssistedInject
@@ -35,6 +34,7 @@ class AccountPresenter(
     private val auth: AuthRepository,
     private val launcher: OAuthLauncher,
     private val source: ContentRepository,
+    private val scopes: PresenterScopes,
 ) : Presenter<AccountState> {
 
     @CircuitInject(AccountScreen::class, AppScope::class)
@@ -45,13 +45,13 @@ class AccountPresenter(
 
     @Composable
     override fun present(): AccountState {
-        val scope = rememberCoroutineScope()
         val authState by auth.authState.collectAsState()
         val accounts by auth.accounts.collectAsState()
         var working by remember { mutableStateOf(false) }
         var awaitingPaste by remember { mutableStateOf(false) }
         var showSwitcher by remember { mutableStateOf(false) }
         var error by remember { mutableStateOf<String?>(null) }
+        val scope = scopes.rememberScope { error = it.userMessage() }
 
         suspend fun complete(url: String) {
             auth.completeAuthorization(url)
@@ -63,23 +63,21 @@ class AccountPresenter(
         val sections = ProfileSection.visibleFor(isSelf = true, available = capabilities.profileSections)
         return AccountState(authState, accounts, working, awaitingPaste, showSwitcher, error, sections = sections) { event ->
             when (event) {
-                AccountEvent.SignIn -> scope.launch {
+                AccountEvent.SignIn -> scope.launch(
+                    onError = {
+                        error = it.userMessage(Res.string.account_sign_in_start_failed)
+                        working = false
+                    },
+                ) {
                     showSwitcher = false
                     working = true
-                    try {
-                        val request = auth.beginAuthorization()
-                        when (val result = launcher.launch(request)) {
-                            is OAuthLaunchResult.Redirected -> complete(result.url)
-                            OAuthLaunchResult.OpenedExternally -> awaitingPaste = true
-                            OAuthLaunchResult.Cancelled -> Unit
-                        }
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (e: Exception) {
-                        error = e.message ?: getString(Res.string.account_sign_in_start_failed)
-                    } finally {
-                        working = false
+                    val request = auth.beginAuthorization()
+                    when (val result = launcher.launch(request)) {
+                        is OAuthLaunchResult.Redirected -> complete(result.url)
+                        OAuthLaunchResult.OpenedExternally -> awaitingPaste = true
+                        OAuthLaunchResult.Cancelled -> Unit
                     }
+                    working = false
                 }
                 is AccountEvent.SubmitRedirectUrl -> scope.launch {
                     working = true

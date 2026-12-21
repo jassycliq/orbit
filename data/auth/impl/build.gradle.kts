@@ -9,6 +9,7 @@ kotlin {
         implementation(project(":data:auth:api"))
         implementation(project(":data:settings:api"))
         implementation(project(":data:platform"))
+        implementation(project(":core:coroutines"))
         implementation(libs.kotlinx.serializationJson)
         implementation(libs.ktor.clientCore)
     }

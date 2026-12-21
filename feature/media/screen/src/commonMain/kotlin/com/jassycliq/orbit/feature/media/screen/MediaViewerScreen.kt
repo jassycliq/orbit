@@ -18,8 +18,11 @@ data class MediaViewerScreen(
     val postId: String? = null,
     /** Media behind a host's page (Imgur album, RedGIFs, Streamable) that loads when the viewer opens; [items] starts empty. */
     val hosted: HostedSource? = null,
-    /** Where the tapped thumbnail sits in the window, so the viewer can zoom out of it. */
-    val origin: MediaOrigin? = null,
+    /**
+     * The media is the post's own (not a link in a comment), so it flies in from and back to the post's
+     * thumbnail as the shared element `PostMediaKey(postId)`.
+     */
+    val fromPostMedia: Boolean = false,
 ) : Screen, CommonParcelable, FullWindowScreen
 
 @CommonParcelize
@@ -47,10 +50,6 @@ data class HostedSource(
     val coverHeight: Int = 0,
 ) : CommonParcelable
 
-/** A thumbnail's bounds in window pixels. */
-@CommonParcelize
-data class MediaOrigin(val left: Float, val top: Float, val width: Float, val height: Float) : CommonParcelable
-
 /** Builds the viewer arguments for a post's media; null when there's nothing to view. */
 fun Media.toViewerItems(): List<MediaItem>? = when (this) {
     // Images carry their feed preview as the poster: the viewer shows it while the full image loads.
@@ -63,14 +62,14 @@ fun Media.toViewerItems(): List<MediaItem>? = when (this) {
 }
 
 /** The viewer for a post's media (albums load in the viewer); null when there's nothing to view. */
-fun Media.toViewerScreen(startIndex: Int = 0, postId: String? = null, origin: MediaOrigin? = null): MediaViewerScreen? = when (this) {
+fun Media.toViewerScreen(startIndex: Int = 0, postId: String? = null): MediaViewerScreen? = when (this) {
     is Media.Hosted -> MediaViewerScreen(
         items = emptyList(),
         postId = postId,
         hosted = HostedSource(host, id, url, previewUrl, width, height),
-        origin = origin,
+        fromPostMedia = postId != null,
     )
-    else -> toViewerItems()?.let { MediaViewerScreen(it, startIndex, postId, origin = origin) }
+    else -> toViewerItems()?.let { MediaViewerScreen(it, startIndex, postId, fromPostMedia = postId != null) }
 }
 
 /**

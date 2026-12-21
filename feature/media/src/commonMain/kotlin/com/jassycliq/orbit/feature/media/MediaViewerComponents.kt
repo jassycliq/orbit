@@ -13,6 +13,7 @@ import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -68,6 +69,8 @@ import com.jassycliq.orbit.core.designsystem.components.OrbitFilledTonalIconButt
 import com.jassycliq.orbit.core.designsystem.components.OrbitIconButton
 import com.jassycliq.orbit.core.designsystem.components.OrbitOutlinedButton
 import com.jassycliq.orbit.core.designsystem.components.RemoteImage
+import com.jassycliq.orbit.core.designsystem.components.orbitSharedElement
+import com.jassycliq.orbit.feature.media.screen.HostedSource
 import com.jassycliq.orbit.core.designsystem.components.SheetAction
 import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
 import com.jassycliq.orbit.core.designsystem.resources.action_close
@@ -567,3 +570,25 @@ private fun failureMessage(failure: MediaFailure): String {
 }
 
 private const val DOUBLE_TAP_SCALE = 2.5f
+
+/**
+ * The image that flies between the tapped thumbnail and the viewer (shared element [key]): the item's
+ * preview (a video's poster, never its surface, which can't be drawn mid-flight), cropped like the
+ * thumbnail and fitted to the media's shape. It's only drawn while [visible] (a flight is running); at rest
+ * the pager shows the real media in the same place.
+ */
+@Composable
+fun FlightImage(key: Any, item: MediaItem?, hosted: HostedSource?, visible: Boolean, modifier: Modifier = Modifier) {
+    val url = item?.posterUrl ?: item?.url?.takeUnless { item.isVideo } ?: hosted?.coverUrl
+    val (w, h) = when {
+        item != null && item.width > 0 && item.height > 0 -> item.width to item.height
+        hosted != null -> hosted.coverWidth to hosted.coverHeight
+        else -> 0 to 0
+    }
+    Box(modifier, contentAlignment = Alignment.Center) {
+        val fit = if (w > 0 && h > 0) Modifier.aspectRatio(w.toFloat() / h) else Modifier.fillMaxSize()
+        Box(fit.orbitSharedElement(key).graphicsLayer { alpha = if (visible) 1f else 0f }) {
+            RemoteImage(url, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+        }
+    }
+}

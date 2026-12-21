@@ -12,7 +12,9 @@ and fast tests. Read README.md for the module map.
   Reddit, Lemmy or another backend can sit behind it. Address items with `ContentRef`, keep API names (fullnames,
   sort paths) inside the source's impl, and gate features on `SourceCapabilities` rather than assuming Reddit.
 - Features depend on `:data:*:api` and other features' `:screen` modules only, never on impls;
-  `:screen` modules depend on `:core:*` only. `orbit.feature`/`orbit.screen` fail the build on a forbidden edge.
+  `:screen` modules depend on `:core:*` only. Only `:shared` (the app root) may depend on feature or data impls,
+  so no catch-all modules (tests go in the module they cover). `ModuleGraph` in build-logic, applied to every
+  project, fails the build on a forbidden edge.
 - Compile speed: new code goes in a module of the right layer (or a new one). `:shared` is the only module
   that sees everything and holds only `AppGraph`: bind things where they live (`@ContributesBinding`,
   `@ContributesTo` binding containers, `@CircuitInject`), never in the graph. `orbit.app-root` adds every
@@ -25,6 +27,13 @@ and fast tests. Read README.md for the module map.
   profile sections) live in `:core:designsystem` (`DsRes`, `ModelLabels.kt`); model enums carry no display text,
   so map them to resources in the module that shows them. `checkUiStrings` (runs with `jvmTest`) fails on new
   literals; a line that really isn't UI text (icon vector name, HTTP header) takes `// not-ui-text`.
+- Coroutines come from DI (`:core:coroutines`): presenters inject `PresenterScopes` and use
+  `scopes.rememberScope { message = it.userMessage() }`, then `scope.launch {}` / `scope.LaunchedEffect(keys) {}`;
+  a failure goes to that handler (or a call's own `onError`, e.g. to roll back an optimistic edit), never a
+  try/catch. App-lifetime work takes `@AppCoroutineScope CoroutineScope`, dispatchers come from `OrbitDispatchers`
+  (`LocalOrbitDispatchers` in non-DI composables), and an expected failure uses `runSuspendCatching`.
+  `checkCoroutineScopes` (runs with `jvmTest`) fails on self-made scopes, raw `Dispatchers`, `rememberCoroutineScope`
+  in a presenter and `catch (CancellationException)`; UI code may keep `rememberCoroutineScope` for animations.
 - `:core:model` stays pure (no Compose/DI) and gets unit tests for logic.
 - Material 3 Expressive everywhere (`MaterialExpressiveTheme`, flexible app bars, LoadingIndicator, button
   groups). Expressive/experimental opt-ins are set project-wide in `orbit.compose`.
@@ -46,6 +55,7 @@ and fast tests. Read README.md for the module map.
 - API keys are user-entered at runtime and stored in DataStore. Never commit keys; the repo is public.
 
 ## Verify
-`./gradlew jvmTest :androidApp:assembleDebug :desktopApp:compileKotlin :screenshot-tests:verifyRoborazziDebug`
-(same as CI). A UI change that's intended: `:screenshot-tests:recordRoborazziDebug` and commit the PNGs; new screens
-get a screenshot test. User-visible flows get a Maestro flow in `.maestro/` (CI runs them in apksim; see README).
+`./gradlew jvmTest :androidApp:assembleDebug :desktopApp:compileKotlin verifyRoborazziAndroidHostTest`
+(same as CI). Screenshot tests live in the module they cover (`orbit.screenshots`; `<Thing>Screenshots` classes in
+`src/androidHostTest/kotlin`, helpers from `:core:screenshots`). A UI change that's intended:
+`:<module>:recordRoborazziAndroidHostTest` and commit the PNGs; new screens get a screenshot test. User-visible flows get a Maestro flow in `.maestro/` (CI runs them in apksim; see README).

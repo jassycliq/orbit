@@ -18,20 +18,25 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.jassycliq.orbit.core.designsystem.components.RemoteImage
+import com.jassycliq.orbit.core.designsystem.components.SharedElementSources
+import com.jassycliq.orbit.core.designsystem.components.orbitSharedBounds
 import com.jassycliq.orbit.core.designsystem.components.throttledClickable
 import com.jassycliq.orbit.core.designsystem.theme.Dimens
 import com.jassycliq.orbit.core.model.Subreddit
+import com.jassycliq.orbit.core.navigation.SubredditNameKey
 import com.jassycliq.orbit.feature.search.resources.Res
 import com.jassycliq.orbit.feature.search.resources.search_all
 import com.jassycliq.orbit.feature.search.resources.search_front_page
 import com.jassycliq.orbit.feature.search.resources.search_hint
 import com.jassycliq.orbit.feature.search.resources.search_popular
+import kotlin.random.Random
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -85,12 +90,18 @@ fun ListHeader(title: String, modifier: Modifier = Modifier) {
 
 @Composable
 fun SubredditRow(subreddit: Subreddit, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    // The name flies into the subreddit feed's title; a subreddit can be listed twice, so claim this row.
+    val key = SubredditNameKey(subreddit.name)
+    val source = rememberSaveable { Random.nextLong() }
     ListItem(
-        headlineContent = { Text("r/${subreddit.name}") },
+        headlineContent = { Text("r/${subreddit.name}", Modifier.orbitSharedBounds(key, source = source)) },
         supportingContent = subreddit.publicDescription.takeIf { it.isNotBlank() }?.let { { Text(it, maxLines = 2) } },
         leadingContent = {
             RemoteImage(subreddit.iconUrl, null, Modifier.size(40.dp).clip(CircleShape))
         },
-        modifier = modifier.throttledClickable(onClick = onClick),
+        modifier = modifier.throttledClickable {
+            SharedElementSources.claim(key, source)
+            onClick()
+        },
     )
 }

@@ -4,14 +4,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
+import com.jassycliq.orbit.core.coroutines.PresenterScopes
+import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
 import com.jassycliq.orbit.core.designsystem.resources.action_crosspost
 import com.jassycliq.orbit.core.designsystem.resources.action_reply
 import com.jassycliq.orbit.core.designsystem.resources.action_save
+import com.jassycliq.orbit.core.designsystem.userMessage
 import com.jassycliq.orbit.core.model.ContentRef
 import com.jassycliq.orbit.core.model.MarkdownFormatter
 import com.jassycliq.orbit.core.model.Mentions
@@ -41,13 +43,9 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.job
-import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
-import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
 
 @AssistedInject
 class ComposerPresenter(
@@ -56,6 +54,7 @@ class ComposerPresenter(
     private val source: ContentRepository,
     private val submitLookups: SubmitRepository,
     private val uploader: ImageUploader,
+    private val scopes: PresenterScopes,
 ) : Presenter<ComposerState> {
 
     @CircuitInject(ComposerScreen::class, AppScope::class)
@@ -66,7 +65,6 @@ class ComposerPresenter(
 
     @Composable
     override fun present(): ComposerState {
-        val scope = rememberCoroutineScope()
         val mode = screen.mode
         val crosspost = mode as? ComposerScreen.Crosspost
         val isPost = mode is ComposerScreen.NewPost || crosspost != null
@@ -89,6 +87,7 @@ class ComposerPresenter(
         var submitting by rememberSaveable { mutableStateOf(false) }
         var error by rememberSaveable { mutableStateOf<String?>(null) }
         var confirmDiscard by rememberSaveable { mutableStateOf(false) }
+        val scope = scopes.rememberScope { error = it.userMessage() }
 
         // Image post: the picked bytes aren't saveable, but the uploaded link is.
         var pickedImage by remember { mutableStateOf<PickedImage?>(null) }
@@ -146,42 +145,33 @@ class ComposerPresenter(
             pickedImage = image
             imageUrl = ""
             imageError = null
-            imageJob = scope.launch {
-                val self = coroutineContext.job
-                try {
-                    imageUrl = uploader.upload(image)
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    imageError = e.message ?: getString(Res.string.composer_image_upload_failed)
-                } finally {
-                    // A replaced upload finishes after its successor started; leave that one's job alone.
-                    if (imageJob === self) imageJob = null
-                }
+            val job = scope.launch(onError = { imageError = it.userMessage(Res.string.composer_image_upload_failed) }) {
+                imageUrl = uploader.upload(image)
             }
+            imageJob = job
+            // A replaced upload finishes after its successor started; leave that one's job alone.
+            job.invokeOnCompletion { if (imageJob === job) imageJob = null }
         }
 
         fun insertPhoto(image: PickedImage) {
             photoUploading = true
-            scope.launch {
-                try {
-                    val link = uploader.upload(image)
-                    // Read the body now, not when the upload started: the user may have kept typing.
-                    val start = minOf(body.selection.start, body.selection.end)
-                    val end = maxOf(body.selection.start, body.selection.end)
-                    val label = body.text.substring(start, end).ifBlank { getString(Res.string.composer_image_link_label) }
-                    val needsSpace = start > 0 && !body.text[start - 1].isWhitespace()
-                    val insert = (if (needsSpace) " " else "") + "[$label]($link)"
-                    val text = body.text.substring(0, start) + insert + body.text.substring(end)
-                    body = TextFieldValue(text, TextRange(start + insert.length))
-                    showPreview = false
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    uploadError = e.message ?: getString(Res.string.composer_image_upload_failed)
-                } finally {
+            scope.launch(
+                onError = {
+                    uploadError = it.userMessage(Res.string.composer_image_upload_failed)
                     photoUploading = false
-                }
+                },
+            ) {
+                val link = uploader.upload(image)
+                // Read the body now, not when the upload started: the user may have kept typing.
+                val start = minOf(body.selection.start, body.selection.end)
+                val end = maxOf(body.selection.start, body.selection.end)
+                val label = body.text.substring(start, end).ifBlank { getString(Res.string.composer_image_link_label) }
+                val needsSpace = start > 0 && !body.text[start - 1].isWhitespace()
+                val insert = (if (needsSpace) " " else "") + "[$label]($link)"
+                val text = body.text.substring(0, start) + insert + body.text.substring(end)
+                body = TextFieldValue(text, TextRange(start + insert.length))
+                showPreview = false
+                photoUploading = false
             }
         }
 
@@ -197,25 +187,23 @@ class ComposerPresenter(
             if (!canSubmit) return
             submitting = true
             error = null
-            scope.launch {
-                try {
-                    val result: ComposerScreen.Result = when (mode) {
-                        is ComposerScreen.Reply -> {
-                            val comment = source.reply(refOf(mode.parentKey), body.text)
-                            ComposerScreen.Replied(mode.parentKey, comment.id, comment.author, comment.body, comment.createdUtcSeconds)
-                        }
-                        is ComposerScreen.Edit -> ComposerScreen.Edited(mode.key, source.editText(refOf(mode.key), body.text))
-                        is ComposerScreen.NewPost, is ComposerScreen.Crosspost ->
-                            ComposerScreen.Submitted(source.submitPost(submission!!), sr)
-                    }
-                    navigator.pop(result)
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    error = e.message ?: getString(Res.string.composer_reddit_refused)
-                } finally {
+            scope.launch(
+                onError = {
+                    error = it.userMessage(Res.string.composer_reddit_refused)
                     submitting = false
+                },
+            ) {
+                val result: ComposerScreen.Result = when (mode) {
+                    is ComposerScreen.Reply -> {
+                        val comment = source.reply(refOf(mode.parentKey), body.text)
+                        ComposerScreen.Replied(mode.parentKey, comment.id, comment.author, comment.body, comment.createdUtcSeconds)
+                    }
+                    is ComposerScreen.Edit -> ComposerScreen.Edited(mode.key, source.editText(refOf(mode.key), body.text))
+                    is ComposerScreen.NewPost, is ComposerScreen.Crosspost ->
+                        ComposerScreen.Submitted(source.submitPost(submission!!), sr)
                 }
+                navigator.pop(result)
+                submitting = false
             }
         }
 
