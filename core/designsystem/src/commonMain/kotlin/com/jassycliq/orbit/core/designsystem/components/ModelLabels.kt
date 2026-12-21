@@ -20,6 +20,7 @@ import com.jassycliq.orbit.core.designsystem.resources.sort_new
 import com.jassycliq.orbit.core.designsystem.resources.sort_rising
 import com.jassycliq.orbit.core.designsystem.resources.sort_top
 import com.jassycliq.orbit.core.designsystem.resources.source_lemmy
+import com.jassycliq.orbit.core.designsystem.resources.source_piefed
 import com.jassycliq.orbit.core.designsystem.resources.source_reddit
 import com.jassycliq.orbit.core.designsystem.resources.time_range_all
 import com.jassycliq.orbit.core.designsystem.resources.time_range_day
@@ -93,6 +94,7 @@ val SourceKind.labelRes: StringResource
     get() = when (this) {
         SourceKind.Reddit -> Res.string.source_reddit
         SourceKind.Lemmy -> Res.string.source_lemmy
+        SourceKind.PieFed -> Res.string.source_piefed
     }
 
 @Composable fun SourceKind.label(): String = stringResource(labelRes)

@@ -11,8 +11,9 @@ Reddit blocked its keyless `.json` endpoints in May 2026 and ended RSS in Novemb
 "needs an API key" state (`MissingApiKeyState`, shared by any data source that throws `ApiKeyMissingException`)
 that opens Settings › API keys.
 
-Lemmy needs no key: pick **Lemmy** under **Settings › API keys**, enter your instance (like `lemmy.world`), and
-sign in from the Profile tab with your username and password. Each source keeps its own accounts.
+Lemmy and PieFed need no key: pick **Lemmy** or **PieFed** under **Settings › API keys**, enter your instance
+(like `lemmy.world` or `piefed.social`), and sign in from the Profile tab with your username and password. Each
+source, and each instance, keeps its own accounts.
 
 ## Stack
 
@@ -38,7 +39,7 @@ sign in from the Profile tab with your username and password. Each source keeps 
 | `:data:source:api` | The source-neutral content API features use: `ContentRepository`, `InboxRepository`, `SubmitRepository`, plus `SourceCapabilities` (what the source can do) and `SourceStatus` (which source, and what it still needs set up). Items are addressed by `ContentRef`, never by a source's own ids. |
 | `:data:source:impl` | Hands features the repositories (content, inbox, composer lookups, sign-in) of the source picked in **Settings › API keys**. Sources contribute theirs into `Map<SourceKind, …>` with `@SourceKey`, so a new source never touches features or the app root. |
 | `:data:reddit:impl` | Reddit's implementation of `:data:source:api` (fullnames, sort paths and JSON mapping stay in here). |
-| `:data:lemmy:impl` | Lemmy's implementation (instance `/api/v3`, served by Lemmy 0.19 and 1.0): browsing, voting, saving, commenting, posting, inbox and messages, with username/password sign-in and accounts kept per instance. |
+| `:data:lemmy:impl` | Lemmy's and PieFed's implementation (Lemmy's `/api/v3`, served by Lemmy 0.19 and 1.0; PieFed's Lemmy-style `/api/alpha`, picked per session by `LemmyDialect`): browsing, voting, saving, commenting, posting, inbox and messages, with username/password sign-in and accounts kept per instance. |
 | `:data:{settings,auth}:{api,impl}` | Repositories. Features only see `api`. |
 | `:data:imgur:{api,impl}` | Image uploads for posts and comments, with the user's own Imgur client id |
 | `:feature:<name>` + `:feature:<name>:screen` | One feature each; other features navigate via the `:screen` module only |

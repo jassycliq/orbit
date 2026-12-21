@@ -1,6 +1,6 @@
-// Lemmy behind the source-neutral API: content, inbox, composer lookups and password sign-in, contributed
-// into the graph's source maps with @SourceKey(SourceKind.Lemmy). Talks to the instance's /api/v3, which
-// Lemmy 0.19 serves and Lemmy 1.0 keeps.
+// Lemmy and PieFed behind the source-neutral API: content, inbox, composer lookups and password sign-in,
+// contributed into the session's source maps under @SourceKey(SourceKind.Lemmy) and (PieFed). Lemmy's /api/v3
+// (Lemmy 0.19 and 1.0) and PieFed's Lemmy-style /api/alpha share one client; LemmyDialect holds the differences.
 plugins {
     id("orbit.kmp.library")
     id("dev.zacsweers.metro")

@@ -26,6 +26,9 @@ import com.jassycliq.orbit.feature.settings.resources.api_keys_imgur_help
 import com.jassycliq.orbit.feature.settings.resources.api_keys_lemmy_help
 import com.jassycliq.orbit.feature.settings.resources.api_keys_lemmy_instance
 import com.jassycliq.orbit.feature.settings.resources.api_keys_lemmy_instance_example
+import com.jassycliq.orbit.feature.settings.resources.api_keys_piefed_help
+import com.jassycliq.orbit.feature.settings.resources.api_keys_piefed_instance
+import com.jassycliq.orbit.feature.settings.resources.api_keys_piefed_instance_example
 import com.jassycliq.orbit.feature.settings.resources.api_keys_reddit
 import com.jassycliq.orbit.feature.settings.resources.api_keys_reddit_help
 import com.jassycliq.orbit.feature.settings.resources.api_keys_redirect_uri
@@ -33,6 +36,7 @@ import com.jassycliq.orbit.feature.settings.resources.api_keys_source
 import com.jassycliq.orbit.feature.settings.resources.api_keys_source_help
 import com.jassycliq.orbit.feature.settings.resources.api_keys_user_agent
 import com.jassycliq.orbit.feature.settings.resources.api_keys_user_agent_example
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -49,15 +53,15 @@ fun ApiKeysForm(draft: ApiCredentials, modifier: Modifier = Modifier, onChange: 
                 modifier = Modifier.fillMaxWidth(),
                 onSelect = { onChange(draft.copy(source = it)) },
             )
-            if (draft.source == SourceKind.Lemmy) {
+            instanceStrings(draft.source)?.let { strings ->
                 KeyField(
-                    label = stringResource(Res.string.api_keys_lemmy_instance),
-                    value = draft.lemmyInstance,
-                    placeholder = stringResource(Res.string.api_keys_lemmy_instance_example),
+                    label = stringResource(strings.label),
+                    value = draft.instanceFor(draft.source),
+                    placeholder = stringResource(strings.example),
                     keyboardType = KeyboardType.Uri,
-                ) { onChange(draft.copy(lemmyInstance = it)) }
+                ) { onChange(draft.withInstance(draft.source, it)) }
                 Text(
-                    stringResource(Res.string.api_keys_lemmy_help),
+                    stringResource(strings.help),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -83,6 +87,15 @@ fun ApiKeysForm(draft: ApiCredentials, modifier: Modifier = Modifier, onChange: 
             content = { KeyField(stringResource(Res.string.api_keys_client_id), draft.imgurClientId) { onChange(draft.copy(imgurClientId = it)) } },
         )
     }
+}
+
+/** The instance field's texts for a federated source; null for Reddit, which has no instance to pick. */
+private class InstanceStrings(val label: StringResource, val example: StringResource, val help: StringResource)
+
+private fun instanceStrings(kind: SourceKind): InstanceStrings? = when (kind) {
+    SourceKind.Reddit -> null
+    SourceKind.Lemmy -> InstanceStrings(Res.string.api_keys_lemmy_instance, Res.string.api_keys_lemmy_instance_example, Res.string.api_keys_lemmy_help)
+    SourceKind.PieFed -> InstanceStrings(Res.string.api_keys_piefed_instance, Res.string.api_keys_piefed_instance_example, Res.string.api_keys_piefed_help)
 }
 
 @Composable
