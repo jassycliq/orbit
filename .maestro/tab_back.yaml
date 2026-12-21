@@ -34,8 +34,12 @@ tags:
 - back
 - assertNotVisible: "Add your Reddit client ID to sign in"
 - assertVisible: "Home"
-- tapOn: "Search"
-- assertVisible: "Search posts, subreddits and users"
+# Search was tapped a few fast steps ago, so this one can land inside its throttle window too: retry it.
+- retry:
+    maxRetries: 3
+    commands:
+      - tapOn: "Search"
+      - assertVisible: "Search posts, subreddits and users"
 - back
 - assertNotVisible: "Search posts, subreddits and users"
 - assertVisible: "Home"
