@@ -1,5 +1,6 @@
 package com.jassycliq.orbit
 
+import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -11,6 +12,7 @@ import com.slack.circuit.foundation.CircuitCompositionLocals
 import com.slack.circuit.foundation.NavigableCircuitContent
 import com.slack.circuit.foundation.navstack.rememberSaveableNavStack
 import com.slack.circuit.foundation.rememberCircuitNavigator
+import com.slack.circuit.sharedelements.SharedElementTransitionLayout
 import com.slack.circuitx.gesturenavigation.GestureNavigationDecorationFactory
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
@@ -20,9 +22,11 @@ import dev.zacsweers.metro.SingleIn
  * Circuit navigation over a saveable stack rooted at the tab shell. The CircuitX gesture decorator owns
  * back (predictive back on Android 14+), so the navigator's own back handler is off to avoid double pops.
  * The media viewer opens and closes over the current screen instead (see [MediaViewerNavDecoratorFactory]).
+ * Shared elements (designsystem `SharedElements.kt`) fly between screens on top of these transitions.
  */
 @Inject
 @SingleIn(AppScope::class)
+@OptIn(ExperimentalSharedTransitionApi::class)
 class OrbitNavHost(private val circuit: Circuit) {
     @Composable
     operator fun invoke(modifier: Modifier = Modifier) {
@@ -34,7 +38,11 @@ class OrbitNavHost(private val circuit: Circuit) {
             val navStack = rememberSaveableNavStack(root = HomeScreen)
             val navigator = rememberCircuitNavigator(navStack = navStack, onRootPop = {}, enableBackHandler = false)
             ProvideNavigationBackDispatcher {
-                NavigableCircuitContent(navigator = navigator, navStack = navStack, modifier = modifier.fillMaxSize())
+                // One shared transition layout for the whole app: screen pushes (Navigation scope, from
+                // the animated decorator) and list-detail panes (DetailPaneScope) match keys inside it.
+                SharedElementTransitionLayout(modifier.fillMaxSize()) {
+                    NavigableCircuitContent(navigator = navigator, navStack = navStack, modifier = Modifier.fillMaxSize())
+                }
             }
         }
     }

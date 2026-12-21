@@ -98,7 +98,6 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -116,6 +115,14 @@ import com.jassycliq.orbit.core.designsystem.components.LoadingState
 import com.jassycliq.orbit.core.designsystem.components.PeekableMedia
 import com.jassycliq.orbit.core.designsystem.components.RemoteImage
 import com.jassycliq.orbit.core.designsystem.components.SavedCategoryDialog
+import com.jassycliq.orbit.core.designsystem.components.SharedElementSources
+import com.jassycliq.orbit.core.designsystem.components.SharedRowElement
+import com.jassycliq.orbit.core.designsystem.components.orbitSharedBounds
+import com.jassycliq.orbit.core.navigation.PostMediaKey
+import com.jassycliq.orbit.core.navigation.PostTitleKey
+import com.jassycliq.orbit.core.navigation.SubredditNameKey
+import androidx.compose.runtime.saveable.rememberSaveable
+import kotlin.random.Random
 import com.jassycliq.orbit.core.designsystem.components.rememberHideBarsOnScroll
 import com.jassycliq.orbit.core.designsystem.components.SwipeAction
 import com.jassycliq.orbit.core.designsystem.components.SwipeActions
@@ -132,7 +139,6 @@ import com.jassycliq.orbit.core.model.MediaHost
 import com.jassycliq.orbit.core.model.MediaLinks
 import com.jassycliq.orbit.feature.feed.resources.feed_badge_album
 import com.jassycliq.orbit.feature.feed.resources.feed_youtube_video
-import com.jassycliq.orbit.feature.media.screen.MediaOrigin
 import com.jassycliq.orbit.core.model.Post
 import com.jassycliq.orbit.core.model.TimeRange
 import com.jassycliq.orbit.core.model.VoteDirection
@@ -237,7 +243,7 @@ fun FeedListPane(state: FeedState, listState: LazyListState, twoPane: Boolean, m
                 TopAppBar(
                     title = {
                         Column {
-                            Text(state.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(state.title, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = sharedFeedTitle(state.subreddit))
                             Text(
                                 sortLabel(state.sort, state.timeRange),
                                 style = MaterialTheme.typography.labelMedium,
@@ -251,7 +257,7 @@ fun FeedListPane(state: FeedState, listState: LazyListState, twoPane: Boolean, m
                 )
             } else {
                 LargeFlexibleTopAppBar(
-                    title = { Text(state.title) },
+                    title = { Text(state.title, modifier = sharedFeedTitle(state.subreddit)) },
                     subtitle = { Text(sortLabel(state.sort, state.timeRange)) },
                     navigationIcon = navigationIcon,
                     actions = actions,
@@ -366,9 +372,11 @@ fun PostRow(
             modifier = Modifier.fillMaxWidth().clickable { onEvent(FeedEvent.OpenPost(post, inline = twoPane)) },
         ) {
             val menu = PostMenuOptions(canFilterSubreddit)
+            // In a two-pane layout the row stays on screen beside the open post; see SharedRowElement.
+            val detailShowsThis = if (twoPane) selected else null
             when (layout) {
-                PostLayout.Large -> LargePost(post, isRead, appearance, playback, menu, onEvent)
-                PostLayout.Compact -> CompactPost(post, isRead, appearance, onEvent)
+                PostLayout.Large -> LargePost(post, isRead, appearance, playback, menu, detailShowsThis, onEvent)
+                PostLayout.Compact -> CompactPost(post, isRead, appearance, detailShowsThis, onEvent)
             }
         }
     }
@@ -381,6 +389,7 @@ private fun LargePost(
     appearance: AppearanceSettings,
     playback: FeedPlayback,
     menu: PostMenuOptions,
+    detailShowsThis: Boolean?,
     onEvent: (FeedEvent) -> Unit,
 ) {
     Column(Modifier.padding(horizontal = Dimens.pagePadding, vertical = Dimens.space12), verticalArrangement = Arrangement.spacedBy(Dimens.space8)) {
@@ -389,9 +398,10 @@ private fun LargePost(
             // Unread titles use the emphasized style; read ones drop back to the regular weight.
             style = if (isRead) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleMediumEmphasized,
             color = titleColor(isRead),
+            modifier = sharedTitle(post, detailShowsThis),
         )
         PostFlags(post)
-        PostMediaPreview(post, appearance, playback, onEvent)
+        PostMediaPreview(post, appearance, playback, detailShowsThis, onEvent)
         if (post.isSelf && post.selfText.isNotBlank()) {
             Text(
                 post.selfText,
@@ -411,10 +421,17 @@ private fun titleColor(isRead: Boolean): Color =
     if (isRead) OrbitColors.OnSurfaceRead else MaterialTheme.colorScheme.onSurface
 
 @Composable
-private fun CompactPost(post: Post, isRead: Boolean, appearance: AppearanceSettings, onEvent: (FeedEvent) -> Unit) {
+private fun CompactPost(post: Post, isRead: Boolean, appearance: AppearanceSettings, detailShowsThis: Boolean?, onEvent: (FeedEvent) -> Unit) {
     Row(Modifier.padding(horizontal = Dimens.pagePadding, vertical = Dimens.space12), horizontalArrangement = Arrangement.spacedBy(Dimens.space12)) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Dimens.space4)) {
-            Text(post.title, style = MaterialTheme.typography.titleSmall, color = titleColor(isRead), maxLines = 3, overflow = TextOverflow.Ellipsis)
+            Text(
+                post.title,
+                style = MaterialTheme.typography.titleSmall,
+                color = titleColor(isRead),
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis,
+                modifier = sharedTitle(post, detailShowsThis),
+            )
             PostMeta(post)
             Row(horizontalArrangement = Arrangement.spacedBy(Dimens.space12)) {
                 Text(compactCount(post.score), style = MaterialTheme.typography.labelMedium, color = post.vote.tint(MaterialTheme.colorScheme.onSurfaceVariant))
@@ -423,20 +440,29 @@ private fun CompactPost(post: Post, isRead: Boolean, appearance: AppearanceSetti
         }
         val thumb = post.thumbnailUrl ?: previewUrl(post.media)
         if (thumb != null) {
-            PeekableMedia(peekUrl = fullUrl(post.media) ?: thumb, onOpen = { openMedia(post, onEvent, it) }) {
-                RemoteImage(
-                    url = thumb,
-                    contentDescription = null,
-                    blurred = shouldBlur(post, appearance),
+            PeekableMedia(peekUrl = fullUrl(post.media) ?: thumb, onOpen = { openMedia(post, onEvent) }) {
+                val blurred = shouldBlur(post, appearance)
+                SharedRowElement(
+                    key = PostMediaKey(post.id, blurred),
+                    detailShowsThis = detailShowsThis,
+                    shape = MaterialTheme.shapes.medium,
                     modifier = Modifier.size(Dimens.compactThumbnail).clip(MaterialTheme.shapes.medium),
-                )
+                ) {
+                    RemoteImage(url = thumb, contentDescription = null, blurred = blurred, modifier = Modifier.fillMaxSize())
+                }
             }
         }
     }
 }
 
 @Composable
-private fun PostMediaPreview(post: Post, appearance: AppearanceSettings, playback: FeedPlayback, onEvent: (FeedEvent) -> Unit) {
+private fun PostMediaPreview(
+    post: Post,
+    appearance: AppearanceSettings,
+    playback: FeedPlayback,
+    detailShowsThis: Boolean?,
+    onEvent: (FeedEvent) -> Unit,
+) {
     val uriHandler = LocalUriHandler.current
     when (val media = post.media) {
         Media.None -> Unit
@@ -471,7 +497,7 @@ private fun PostMediaPreview(post: Post, appearance: AppearanceSettings, playbac
             val blurred = shouldBlur(post, appearance)
             // Blurred (NSFW/spoiler) media never autoplays: it stays hidden until opened.
             val playing = media is Media.Video && playback.activeId == post.id && !blurred
-            PeekableMedia(peekUrl = fullUrl(media), onOpen = { openMedia(post, onEvent, it) }) {
+            PeekableMedia(peekUrl = fullUrl(media), onOpen = { openMedia(post, onEvent) }) {
                 Box(Modifier.fillMaxWidth().heightIn(max = 520.dp).aspectRatio(aspect).clip(MaterialTheme.shapes.large)) {
                     val poster = @Composable {
                         RemoteImage(
@@ -482,6 +508,15 @@ private fun PostMediaPreview(post: Post, appearance: AppearanceSettings, playbac
                             modifier = Modifier.fillMaxSize(),
                         )
                     }
+                    // The poster is what flies to the post or the viewer: a playing video's surface can't be
+                    // drawn mid-flight, so the poster sits under it and goes in its place.
+                    SharedRowElement(
+                        key = PostMediaKey(post.id, blurred),
+                        detailShowsThis = detailShowsThis,
+                        shape = MaterialTheme.shapes.large,
+                        modifier = Modifier.fillMaxSize(),
+                        content = poster,
+                    )
                     if (playing) {
                         InlineVideo(
                             source = media.toVideoSource(),
@@ -491,8 +526,6 @@ private fun PostMediaPreview(post: Post, appearance: AppearanceSettings, playbac
                             modifier = Modifier.fillMaxSize(),
                             poster = poster,
                         )
-                    } else {
-                        poster()
                     }
                     MediaBadge(media, playing, Modifier.align(Alignment.BottomEnd).padding(Dimens.space8))
                 }
@@ -526,7 +559,14 @@ private fun MediaBadge(media: Media, playing: Boolean, modifier: Modifier = Modi
 @Composable
 private fun PostFooter(post: Post, menu: PostMenuOptions, onEvent: (FeedEvent) -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) { PostMeta(post, showSubreddit = true) { onEvent(FeedEvent.OpenSubreddit(post.subreddit)) } }
+        // Several rows show the same r/ name: only the tapped one flies into the subreddit's title.
+        val source = rememberSaveable { Random.nextLong() }
+        Column(Modifier.weight(1f)) {
+            PostMeta(post, showSubreddit = true, subredditSource = source) {
+                SharedElementSources.claim(SubredditNameKey(post.subreddit), source)
+                onEvent(FeedEvent.OpenSubreddit(post.subreddit))
+            }
+        }
         VoteControls(post.score, post.vote, onVote = { onEvent(FeedEvent.Vote(post, it)) })
         PostOverflowMenu(post, menu, onEvent)
     }
@@ -534,7 +574,7 @@ private fun PostFooter(post: Post, menu: PostMenuOptions, onEvent: (FeedEvent) -
 
 @OptIn(ExperimentalTime::class)
 @Composable
-private fun PostMeta(post: Post, showSubreddit: Boolean = true, onSubredditClick: (() -> Unit)? = null) {
+private fun PostMeta(post: Post, showSubreddit: Boolean = true, subredditSource: Any? = null, onSubredditClick: (() -> Unit)? = null) {
     val now = Clock.System.now().epochSeconds
     Row(horizontalArrangement = Arrangement.spacedBy(Dimens.space4), verticalAlignment = Alignment.CenterVertically) {
         if (showSubreddit) {
@@ -542,7 +582,13 @@ private fun PostMeta(post: Post, showSubreddit: Boolean = true, onSubredditClick
                 "r/${post.subreddit}",
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.primary,
-                modifier = if (onSubredditClick != null) Modifier.clickable(onClick = onSubredditClick) else Modifier,
+                modifier = if (onSubredditClick != null) {
+                    Modifier
+                        .orbitSharedBounds(SubredditNameKey(post.subreddit), source = subredditSource)
+                        .clickable(onClick = onSubredditClick)
+                } else {
+                    Modifier
+                },
             )
         }
         Text(
@@ -634,17 +680,27 @@ private fun FeedMenu(state: FeedState) {
     }
 }
 
+/** A subreddit's feed title is where the tapped r/ name (or search result) lands. */
+@Composable
+private fun sharedFeedTitle(subreddit: String?): Modifier =
+    if (subreddit != null) Modifier.orbitSharedBounds(SubredditNameKey(subreddit)) else Modifier
+
+/** The title flies into the post page's title on a push; in a two-pane layout it stays (the media flies). */
+@Composable
+private fun sharedTitle(post: Post, detailShowsThis: Boolean?): Modifier =
+    if (detailShowsThis == null) Modifier.orbitSharedBounds(PostTitleKey(post.id)) else Modifier
+
 private fun sortLabel(sort: FeedSort, time: TimeRange?): String =
     if (time != null && sort.supportsTimeRange) "${sort.label} · ${time.label}" else sort.label
 
 private fun shouldBlur(post: Post, appearance: AppearanceSettings): Boolean =
     (post.isNsfw && appearance.blurNsfw) || (post.isSpoiler && appearance.blurSpoilers)
 
-private fun openMedia(post: Post, onEvent: (FeedEvent) -> Unit, thumbnail: Rect) {
+private fun openMedia(post: Post, onEvent: (FeedEvent) -> Unit) {
     if (post.media is Media.Link || post.media == Media.None) {
         onEvent(FeedEvent.OpenPost(post, inline = false))
     } else {
-        onEvent(FeedEvent.OpenMedia(post, origin = MediaOrigin(thumbnail.left, thumbnail.top, thumbnail.width, thumbnail.height)))
+        onEvent(FeedEvent.OpenMedia(post))
     }
 }
 

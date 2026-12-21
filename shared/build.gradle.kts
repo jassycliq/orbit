@@ -43,6 +43,7 @@ kotlin {
             implementation(libs.material3.adaptive)
             implementation(libs.circuit.foundation)
             implementation(libs.circuitx.gestureNavigation)
+            implementation(libs.circuit.sharedelements)
             implementation(libs.coil.compose)
             implementation(libs.coil.networkKtor)
             implementation(libs.kotlinx.coroutinesCore)

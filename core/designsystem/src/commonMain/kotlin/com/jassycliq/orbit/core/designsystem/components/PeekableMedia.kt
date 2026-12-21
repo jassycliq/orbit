@@ -13,33 +13,28 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.boundsInWindow
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 
 /**
- * Tap opens the media viewer, with this thumbnail's bounds in the window so the viewer can zoom out of
- * it; press-and-hold shows a full-size peek that disappears on release (Apollo's long-press media preview).
+ * Tap opens the media viewer (the thumbnail flies into it as a shared element, see [orbitSharedElement]);
+ * press-and-hold shows a full-size peek that disappears on release (Apollo's long-press media preview).
  */
 @Composable
 fun PeekableMedia(
     peekUrl: String?,
-    onOpen: (bounds: Rect) -> Unit,
+    onOpen: () -> Unit,
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
     var peeking by remember { mutableStateOf(false) }
-    // Only read when tapped, so layout passes don't recompose this.
-    var bounds by remember { mutableStateOf(Rect.Zero) }
     Box(
-        modifier.onGloballyPositioned { bounds = it.boundsInWindow() }.pointerInput(peekUrl) {
+        modifier.pointerInput(peekUrl, onOpen) {
             detectTapGestures(
-                onTap = { onOpen(bounds) },
+                onTap = { onOpen() },
                 onLongPress = { if (peekUrl != null) peeking = true },
                 onPress = {
                     tryAwaitRelease()

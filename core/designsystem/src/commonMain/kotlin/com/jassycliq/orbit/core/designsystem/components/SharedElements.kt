@@ -1,0 +1,224 @@
+@file:OptIn(ExperimentalSharedTransitionApi::class)
+
+package com.jassycliq.orbit.core.designsystem.components
+
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.BoundsTransform
+import androidx.compose.animation.EnterExitState
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.animation.SharedTransitionScope.ResizeMode.Companion.scaleToBounds
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
+import com.jassycliq.orbit.core.designsystem.theme.OrbitMotion
+import com.slack.circuit.sharedelements.ProvideAnimatedTransitionScope
+import com.slack.circuit.sharedelements.SharedElementTransitionScope
+import com.slack.circuit.sharedelements.SharedElementTransitionScope.AnimatedScope.Navigation
+
+/*
+ * Orbit's shared element transitions (design/MOTION_AUDIT.md, M27 onward).
+ *
+ * One SharedElementTransitionLayout wraps the nav host, so every screen push gets Circuit's `Navigation`
+ * animated scope (predictive back scrubs the flight). List-detail layouts add a second scope for their
+ * detail pane ([DetailPaneContent]), because a pane swaps posts without any navigator push. Feature code
+ * only calls the modifiers below; they pick the right scope and do nothing where there is none (tests,
+ * previews), so the same code runs on phones, foldables and tablets.
+ */
+
+/** The animated scope of a list-detail layout's detail pane: each new selection enters it, the old one leaves. */
+data object DetailPaneScope : SharedElementTransitionScope.AnimatedScope
+
+/**
+ * Which element is the one the user tapped, for keys that several elements on a screen carry at once
+ * (every post in r/pics shows "r/pics"). Claim the key in the click handler, before navigating; only the
+ * claimed element takes part in the flight there and back.
+ */
+object SharedElementSources {
+    private val claimed = mutableStateMapOf<Any, Any>()
+
+    fun claim(key: Any, source: Any) {
+        claimed[key] = source
+    }
+
+    internal fun isClaimed(key: Any, source: Any): Boolean = claimed[key] == source
+}
+
+/**
+ * True while this screen is being pushed or popped (including a predictive back drag), so the media viewer can
+ * show its flying image instead of the pager. Known from the first frame, unlike the flight itself.
+ */
+val isScreenTransitionRunning: Boolean
+    @Composable get() {
+        val transition = currentSharedScope()?.findAnimatedScope(Navigation)?.transition ?: return false
+        return transition.currentState != EnterExitState.Visible || transition.targetState != EnterExitState.Visible
+    }
+
+/**
+ * This element (an image, an icon, a container) is the same object as the element with [key] on the
+ * screen or pane being opened or closed, and flies there. [shape] clips it while it flies, as its parent
+ * clips it at rest; null leaves it unclipped (text that keeps its own size while it moves). With a [source], it flies only if it's the one claimed in [SharedElementSources].
+ */
+@Composable
+fun Modifier.orbitSharedElement(key: Any, shape: Shape? = RectangleShape, source: Any? = null): Modifier {
+    val shared = currentSharedScope() ?: return this
+    if (source != null && !SharedElementSources.isClaimed(key, source)) return this
+    val animated = shared.activeScope() ?: return this
+    val bounds = orbitBoundsTransform()
+    return with(shared) {
+        this@orbitSharedElement.sharedElement(
+            sharedContentState = rememberSharedContentState(key),
+            animatedVisibilityScope = animated,
+            boundsTransform = bounds,
+            clipInOverlayDuringTransition = overlayClip(shape),
+        )
+    }
+}
+
+/**
+ * Text or a container whose two sides look different (a title in two type sizes, a row and a whole
+ * screen): the bounds fly while the two contents crossfade, each scaled into the moving bounds so text never
+ * reflows mid-flight. A [remeasure]d container instead lays its content out again at each size (a
+ * container transform), for content that can't be scaled.
+ */
+@Composable
+fun Modifier.orbitSharedBounds(
+    key: Any,
+    shape: Shape = RectangleShape,
+    source: Any? = null,
+    remeasure: Boolean = false,
+): Modifier {
+    val shared = currentSharedScope() ?: return this
+    if (source != null && !SharedElementSources.isClaimed(key, source)) return this
+    val animated = shared.activeScope() ?: return this
+    val bounds = orbitBoundsTransform()
+    val enter = fadeIn(OrbitMotion.defaultEffects())
+    val exit = fadeOut(OrbitMotion.fastEffects())
+    return with(shared) {
+        this@orbitSharedBounds.sharedBounds(
+            sharedContentState = rememberSharedContentState(key),
+            animatedVisibilityScope = animated,
+            enter = enter,
+            exit = exit,
+            boundsTransform = bounds,
+            resizeMode = if (remeasure) SharedTransitionScope.ResizeMode.RemeasureToBounds else scaleToBounds(ContentScale.Fit, Alignment.CenterStart),
+            clipInOverlayDuringTransition = OverlayClip(shape),
+        )
+    }
+}
+
+/**
+ * A piece of a list row (a thumbnail) that flies to the detail it opens, on phones and in two-pane layouts.
+ *
+ * [detailShowsThis] is null when no detail pane is on screen: the row then shares [key] through the
+ * navigation scope like any element. In a two-pane layout the row never leaves, so a copy of [content]
+ * ("ghost") is drawn over the real one and carries the key: while this row's item is open in the detail
+ * pane (or another screen covers the list) the ghost is hidden, which sends it flying into the pane, and
+ * it flies home when the pane moves on. The row underneath stays put.
+ */
+@Composable
+fun SharedRowElement(
+    key: Any,
+    detailShowsThis: Boolean?,
+    modifier: Modifier = Modifier,
+    shape: Shape? = RectangleShape,
+    content: @Composable () -> Unit,
+) {
+    val shared = currentSharedScope()
+    if (shared == null || detailShowsThis == null) {
+        Box(modifier.orbitSharedElement(key, shape)) { content() }
+        return
+    }
+    val navigation = shared.findAnimatedScope(Navigation)?.transition
+    val screenShown = navigation == null || navigation.targetState == EnterExitState.Visible
+    val bounds = orbitBoundsTransform()
+    Box(modifier) {
+        content()
+        val ghost = with(shared) {
+            Modifier.matchParentSize().sharedElementWithCallerManagedVisibility(
+                sharedContentState = rememberSharedContentState(key),
+                visible = !detailShowsThis && screenShown,
+                boundsTransform = bounds,
+                clipInOverlayDuringTransition = overlayClip(shape),
+            )
+        }
+        Box(ghost) { content() }
+    }
+}
+
+/**
+ * The detail pane of a list-detail layout: each new [target] crossfades in and gives its content the
+ * [DetailPaneScope], so the selected item's media can fly in from its row while the previous item's flies
+ * home (M35–M37).
+ */
+@Composable
+fun <T> DetailPaneContent(
+    target: T,
+    modifier: Modifier = Modifier,
+    contentKey: (T) -> Any? = { it },
+    content: @Composable (T) -> Unit,
+) {
+    val enter = fadeIn(OrbitMotion.defaultEffects())
+    val exit = fadeOut(OrbitMotion.fastEffects())
+    AnimatedContent(
+        targetState = target,
+        modifier = modifier,
+        transitionSpec = { (enter togetherWith exit).using(SizeTransform(clip = false)) },
+        contentKey = contentKey,
+    ) { shown ->
+        ProvideAnimatedTransitionScope(DetailPaneScope, this) { content(shown) }
+    }
+}
+
+private fun SharedTransitionScope.overlayClip(shape: Shape?): SharedTransitionScope.OverlayClip =
+    if (shape == null) NoClip else OverlayClip(shape)
+
+private object NoClip : SharedTransitionScope.OverlayClip {
+    override fun getClipPath(
+        sharedContentState: SharedTransitionScope.SharedContentState,
+        bounds: Rect,
+        layoutDirection: LayoutDirection,
+        density: Density,
+    ): Path? = null
+}
+
+@Composable
+private fun orbitBoundsTransform(): BoundsTransform {
+    val spec = OrbitMotion.defaultSpatial<Rect>()
+    return BoundsTransform { _, _ -> spec }
+}
+
+@Composable
+private fun currentSharedScope(): SharedElementTransitionScope? {
+    if (!SharedElementTransitionScope.isAvailable) return null
+    var scope: SharedElementTransitionScope? = null
+    SharedElementTransitionScope { scope = this }
+    return scope
+}
+
+/**
+ * The detail pane's scope while the screen itself sits still; the screen's navigation scope while it's being
+ * pushed, popped or covered, so a pane's media still flies into the media viewer and back.
+ */
+private fun SharedElementTransitionScope.activeScope(): AnimatedVisibilityScope? {
+    val navigation = findAnimatedScope(Navigation)
+    val pane = findAnimatedScope(DetailPaneScope) ?: return navigation
+    if (navigation == null) return pane
+    val transition = navigation.transition
+    val settled = transition.currentState == EnterExitState.Visible && transition.targetState == EnterExitState.Visible
+    return if (settled) pane else navigation
+}

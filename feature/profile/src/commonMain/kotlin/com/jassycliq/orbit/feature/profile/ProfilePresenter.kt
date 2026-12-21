@@ -289,7 +289,7 @@ class ProfilePresenter(
                 }
                 ProfileEvent.ClosePostPane -> selected = null
                 is ProfileEvent.OpenMedia ->
-                    event.post.media.toViewerScreen(postId = event.post.id, origin = event.origin)?.let { navigator.goTo(it) }
+                    event.post.media.toViewerScreen(postId = event.post.id)?.let { navigator.goTo(it) }
                 is ProfileEvent.OpenSubreddit -> navigator.goTo(FeedScreen(event.name))
                 is ProfileEvent.Vote -> mutate(
                     event.item,

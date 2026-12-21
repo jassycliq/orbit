@@ -5,7 +5,6 @@ import com.jassycliq.orbit.core.model.Post
 import com.jassycliq.orbit.core.model.TimeRange
 import com.jassycliq.orbit.core.model.VoteDirection
 import com.jassycliq.orbit.data.settings.PostLayout
-import com.jassycliq.orbit.feature.media.screen.MediaOrigin
 import com.slack.circuit.foundation.NavEvent
 import com.slack.circuit.runtime.CircuitUiEvent
 
@@ -17,8 +16,7 @@ sealed interface FeedEvent : CircuitUiEvent {
     /** [inline] = the window has room for a detail pane, so show the post beside the feed. */
     data class OpenPost(val post: Post, val inline: Boolean) : FeedEvent
     data object ClosePostPane : FeedEvent
-    /** [origin] is the tapped thumbnail, which the viewer zooms out of. */
-    data class OpenMedia(val post: Post, val index: Int = 0, val origin: MediaOrigin? = null) : FeedEvent
+    data class OpenMedia(val post: Post, val index: Int = 0) : FeedEvent
     data class OpenSubreddit(val name: String) : FeedEvent
     data class Crosspost(val post: Post) : FeedEvent
     data class Vote(val post: Post, val direction: VoteDirection) : FeedEvent

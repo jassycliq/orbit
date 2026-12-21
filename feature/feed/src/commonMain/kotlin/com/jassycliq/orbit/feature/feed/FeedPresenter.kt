@@ -245,7 +245,7 @@ class FeedPresenter(
                     if (event.inline) selected = event.post.id else navigator.goTo(PostScreen(event.post.id, event.post.subreddit))
                 FeedEvent.ClosePostPane -> selected = null
                 is FeedEvent.OpenMedia ->
-                    event.post.media.toViewerScreen(event.index, event.post.id, event.origin)?.let { navigator.goTo(it) }
+                    event.post.media.toViewerScreen(event.index, event.post.id)?.let { navigator.goTo(it) }
                 is FeedEvent.OpenSubreddit -> navigator.goTo(FeedScreen(event.name))
                 is FeedEvent.Vote -> mutate(
                     event.post,

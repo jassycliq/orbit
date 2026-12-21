@@ -28,6 +28,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
+import com.jassycliq.orbit.core.designsystem.components.orbitSharedElement
+import com.jassycliq.orbit.core.navigation.MessageSubjectKey
 import com.jassycliq.orbit.core.designsystem.components.ErrorState
 import com.jassycliq.orbit.core.designsystem.components.LoadingState
 import com.jassycliq.orbit.core.designsystem.theme.Dimens
@@ -57,7 +59,13 @@ fun MessageThreadUi(state: MessageThreadState, modifier: Modifier = Modifier) {
             TopAppBar(
                 title = {
                     Column {
-                        Text(state.subject.ifBlank { "Message" }, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(
+                            state.subject.ifBlank { "Message" },
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            // Where the inbox row's subject lands.
+                            modifier = Modifier.orbitSharedElement(MessageSubjectKey(state.threadId), shape = null),
+                        )
                         state.partner?.let {
                             Text(
                                 "with u/$it",
