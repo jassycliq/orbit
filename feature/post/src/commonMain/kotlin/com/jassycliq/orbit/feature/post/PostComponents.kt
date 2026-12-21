@@ -2,7 +2,9 @@ package com.jassycliq.orbit.feature.post
 
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -44,6 +46,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
@@ -99,6 +102,8 @@ import com.jassycliq.orbit.core.designsystem.resources.action_upvote
 import com.jassycliq.orbit.core.designsystem.resources.saved
 import com.jassycliq.orbit.core.designsystem.theme.Dimens
 import com.jassycliq.orbit.core.designsystem.theme.OrbitColors
+import com.jassycliq.orbit.core.designsystem.theme.OrbitPopVisibility
+import com.jassycliq.orbit.core.designsystem.theme.pressScale
 import com.jassycliq.orbit.core.media.InlineVideo
 import com.jassycliq.orbit.core.media.VideoSource
 import com.jassycliq.orbit.core.media.inlineVideoSupported
@@ -108,6 +113,7 @@ import com.jassycliq.orbit.core.model.CommentRow
 import com.jassycliq.orbit.core.model.CommentSort
 import com.jassycliq.orbit.core.model.Media
 import com.jassycliq.orbit.core.model.Post
+import com.jassycliq.orbit.core.model.SourceCapabilities
 import com.jassycliq.orbit.core.model.VoteDirection
 import com.jassycliq.orbit.core.model.compactCount
 import com.jassycliq.orbit.core.model.relativeAge
@@ -143,6 +149,7 @@ fun PostHeader(
     onEvent: (PostEvent) -> Unit,
     onRequestDelete: () -> Unit,
     modifier: Modifier = Modifier,
+    capabilities: SourceCapabilities = SourceCapabilities.All,
 ) {
     val uriHandler = LocalUriHandler.current
     val now = Clock.System.now().epochSeconds
@@ -210,17 +217,27 @@ fun PostHeader(
             MarkdownText(post.selfText, style = MaterialTheme.typography.bodyLarge, onLinkClick = { onEvent(PostEvent.OpenLink(it)) })
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            VoteControls(post.score, post.vote, onVote = { onEvent(PostEvent.VotePost(it)) })
+            VoteControls(
+                post.score,
+                post.vote,
+                canVote = capabilities.canVote,
+                canDownvote = capabilities.canDownvote,
+                onVote = { onEvent(PostEvent.VotePost(it)) },
+            )
             Spacer(Modifier.weight(1f))
-            OrbitIconButton(
-                onClick = { onEvent(PostEvent.ToggleSavePost) },
-                content = { Icon(Icons.Filled.Star, stringResource(if (post.isSaved) DsRes.string.action_unsave else DsRes.string.action_save), tint = if (post.isSaved) OrbitColors.Save else MaterialTheme.colorScheme.onSurfaceVariant) },
-            )
-            OrbitIconButton(
-                onClick = { onEvent(PostEvent.Reply(null)) },
-                content = { Icon(Icons.Filled.Edit, stringResource(DsRes.string.action_reply)) },
-            )
-            PostHeaderMenu(post, isMine, allCollapsed, onEvent, onRequestDelete)
+            if (capabilities.canSave) {
+                OrbitIconButton(
+                    onClick = { onEvent(PostEvent.ToggleSavePost) },
+                    content = { Icon(Icons.Filled.Star, stringResource(if (post.isSaved) DsRes.string.action_unsave else DsRes.string.action_save), tint = if (post.isSaved) OrbitColors.Save else MaterialTheme.colorScheme.onSurfaceVariant) },
+                )
+            }
+            if (capabilities.canComment) {
+                OrbitIconButton(
+                    onClick = { onEvent(PostEvent.Reply(null)) },
+                    content = { Icon(Icons.Filled.Edit, stringResource(DsRes.string.action_reply)) },
+                )
+            }
+            PostHeaderMenu(post, isMine, allCollapsed, capabilities, onEvent, onRequestDelete)
         }
     }
 }
@@ -309,6 +326,7 @@ fun CommentItem(
     onEvent: (PostEvent) -> Unit,
     onLongPress: () -> Unit,
     modifier: Modifier = Modifier,
+    capabilities: SourceCapabilities = SourceCapabilities.All,
 ) {
     val now = Clock.System.now().epochSeconds
     val surface = MaterialTheme.colorScheme.surface
@@ -320,16 +338,16 @@ fun CommentItem(
     }
     SwipeActions(
         modifier = modifier,
-        leadingShort = SwipeAction(Icons.Filled.KeyboardArrowUp, stringResource(DsRes.string.action_upvote), OrbitColors.Upvote) {
+        leadingShort = if (!capabilities.canVote) null else SwipeAction(Icons.Filled.KeyboardArrowUp, stringResource(DsRes.string.action_upvote), OrbitColors.Upvote) {
             onEvent(PostEvent.VoteComment(comment, comment.vote.toggled(VoteDirection.Up)))
         },
-        leadingLong = SwipeAction(Icons.Filled.KeyboardArrowDown, stringResource(DsRes.string.action_downvote), OrbitColors.Downvote) {
+        leadingLong = if (!capabilities.canDownvote) null else SwipeAction(Icons.Filled.KeyboardArrowDown, stringResource(DsRes.string.action_downvote), OrbitColors.Downvote) {
             onEvent(PostEvent.VoteComment(comment, comment.vote.toggled(VoteDirection.Down)))
         },
         trailingShort = SwipeAction(Icons.Filled.KeyboardArrowUp, stringResource(DsRes.string.action_collapse_thread), OrbitColors.Collapse) {
             onEvent(PostEvent.CollapseToTop(row.topLevelId))
         },
-        trailingLong = SwipeAction(Icons.Filled.Edit, stringResource(DsRes.string.action_reply), OrbitColors.Reply) { onEvent(PostEvent.Reply(comment)) },
+        trailingLong = if (!capabilities.canComment) null else SwipeAction(Icons.Filled.Edit, stringResource(DsRes.string.action_reply), OrbitColors.Reply) { onEvent(PostEvent.Reply(comment)) },
     ) {
         Column(
             Modifier
@@ -363,8 +381,9 @@ fun CommentItem(
                             color = comment.vote.tint(MaterialTheme.colorScheme.onSurfaceVariant),
                         )
                         if (comment.isSaved) Icon(Icons.Filled.Star, stringResource(DsRes.string.saved), Modifier.size(14.dp), tint = OrbitColors.Save)
-                        if (row.isCollapsed && row.hiddenCount > 0) {
-                            Spacer(Modifier.weight(1f))
+                        // The hidden-replies count grows in with the collapse that caused it.
+                        Spacer(Modifier.weight(1f))
+                        OrbitPopVisibility(visible = row.isCollapsed && row.hiddenCount > 0, origin = TransformOrigin(1f, 0.5f), fast = true) {
                             Surface(
                                 shape = MaterialTheme.shapes.small,
                                 color = MaterialTheme.colorScheme.secondaryContainer,
@@ -444,7 +463,10 @@ fun JumpButton(newCount: Int, onJump: () -> Unit, onJumpBack: () -> Unit, modifi
 @Composable
 private fun JumpSurface(onJump: () -> Unit, onJumpBack: () -> Unit) {
     val haptics = LocalHapticFeedback.current
+    // The press shrinks the button a little, confirming the tap before the list moves.
+    val interactions = remember { MutableInteractionSource() }
     Surface(
+        modifier = Modifier.pressScale(interactions),
         shape = FloatingActionButtonDefaults.smallShape,
         color = MaterialTheme.colorScheme.primaryContainer,
         contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -454,6 +476,8 @@ private fun JumpSurface(onJump: () -> Unit, onJumpBack: () -> Unit) {
             Modifier
                 .size(48.dp)
                 .throttledCombinedClickable(
+                    interactionSource = interactions,
+                    indication = LocalIndication.current,
                     onClickLabel = stringResource(Res.string.post_next_comment),
                     onLongClickLabel = stringResource(Res.string.post_previous_comment),
                     onLongClick = {
@@ -496,19 +520,27 @@ fun CommentSortMenu(current: CommentSort, options: List<CommentSort>, onSelect: 
 }
 
 @Composable
-private fun PostHeaderMenu(post: Post, isMine: Boolean, allCollapsed: Boolean, onEvent: (PostEvent) -> Unit, onRequestDelete: () -> Unit) {
+private fun PostHeaderMenu(
+    post: Post,
+    isMine: Boolean,
+    allCollapsed: Boolean,
+    capabilities: SourceCapabilities,
+    onEvent: (PostEvent) -> Unit,
+    onRequestDelete: () -> Unit,
+) {
     val uriHandler = LocalUriHandler.current
     ActionSheetButton(contentDescription = stringResource(DsRes.string.action_more), title = post.title) {
         buildList {
-            if (isMine && post.isSelf) add(SheetAction(stringResource(DsRes.string.action_edit), Icons.Filled.Edit) { onEvent(PostEvent.EditPost) })
-            if (isMine) add(SheetAction(stringResource(DsRes.string.action_delete), Icons.Filled.Delete, destructive = true, onClick = onRequestDelete))
+            val canEdit = isMine && capabilities.canEditOwn
+            if (canEdit && post.isSelf) add(SheetAction(stringResource(DsRes.string.action_edit), Icons.Filled.Edit) { onEvent(PostEvent.EditPost) })
+            if (canEdit) add(SheetAction(stringResource(DsRes.string.action_delete), Icons.Filled.Delete, destructive = true, onClick = onRequestDelete))
             add(
                 SheetAction(
                     if (allCollapsed) stringResource(Res.string.expand_child_comments) else stringResource(Res.string.collapse_child_comments),
                     if (allCollapsed) Icons.Filled.KeyboardArrowDown else Icons.Filled.KeyboardArrowUp,
                 ) { onEvent(PostEvent.ToggleCollapseAll) },
             )
-            add(SheetAction(stringResource(DsRes.string.action_crosspost), Icons.Filled.Share) { onEvent(PostEvent.Crosspost) })
+            if (capabilities.canCrosspost) add(SheetAction(stringResource(DsRes.string.action_crosspost), Icons.Filled.Share) { onEvent(PostEvent.Crosspost) })
             add(SheetAction(stringResource(DsRes.string.action_go_to_subreddit, post.subreddit), Icons.AutoMirrored.Filled.ArrowForward) { onEvent(PostEvent.OpenSubreddit(post.subreddit)) })
             add(SheetAction(stringResource(DsRes.string.action_open_in_browser), Icons.AutoMirrored.Filled.ExitToApp) { uriHandler.openUri(post.webUrl) })
         }
@@ -516,7 +548,8 @@ private fun PostHeaderMenu(post: Post, isMine: Boolean, allCollapsed: Boolean, o
 }
 
 /**
- * The comment ••• sheet (long-press), in Apollo's order; Edit/Delete only on your own comments.
+ * The comment ••• sheet (long-press), in Apollo's order; Edit/Delete only on your own comments, and only
+ * what the source can do.
  */
 @Composable
 fun commentActions(
@@ -525,21 +558,22 @@ fun commentActions(
     isMine: Boolean,
     onEvent: (PostEvent) -> Unit,
     onRequestDelete: () -> Unit,
+    capabilities: SourceCapabilities = SourceCapabilities.All,
 ): List<SheetAction> = buildList {
-    add(
+    if (capabilities.canVote) add(
         SheetAction(if (comment.vote == VoteDirection.Up) stringResource(DsRes.string.action_undo_upvote) else stringResource(DsRes.string.action_upvote), Icons.Filled.KeyboardArrowUp) {
             onEvent(PostEvent.VoteComment(comment, comment.vote.toggled(VoteDirection.Up)))
         },
     )
-    add(
+    if (capabilities.canDownvote) add(
         SheetAction(if (comment.vote == VoteDirection.Down) stringResource(DsRes.string.action_undo_downvote) else stringResource(DsRes.string.action_downvote), Icons.Filled.KeyboardArrowDown) {
             onEvent(PostEvent.VoteComment(comment, comment.vote.toggled(VoteDirection.Down)))
         },
     )
-    add(SheetAction(if (comment.isSaved) stringResource(DsRes.string.action_unsave) else stringResource(DsRes.string.action_save), Icons.Filled.Star) { onEvent(PostEvent.ToggleSaveComment(comment)) })
-    add(SheetAction(stringResource(DsRes.string.action_reply), Icons.Filled.Edit) { onEvent(PostEvent.Reply(comment)) })
+    if (capabilities.canSave) add(SheetAction(if (comment.isSaved) stringResource(DsRes.string.action_unsave) else stringResource(DsRes.string.action_save), Icons.Filled.Star) { onEvent(PostEvent.ToggleSaveComment(comment)) })
+    if (capabilities.canComment) add(SheetAction(stringResource(DsRes.string.action_reply), Icons.Filled.Edit) { onEvent(PostEvent.Reply(comment)) })
     add(SheetAction(stringResource(Res.string.collapse_to_top), Icons.Filled.KeyboardArrowUp) { onEvent(PostEvent.CollapseToTop(topLevelId)) })
-    if (isMine) {
+    if (isMine && capabilities.canEditOwn) {
         add(SheetAction(stringResource(DsRes.string.action_edit), Icons.Filled.Create) { onEvent(PostEvent.EditComment(comment)) })
         add(SheetAction(stringResource(DsRes.string.action_delete), Icons.Filled.Delete, destructive = true, onClick = onRequestDelete))
     }

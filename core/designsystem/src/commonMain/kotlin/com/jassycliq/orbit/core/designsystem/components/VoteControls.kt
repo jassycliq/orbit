@@ -54,13 +54,16 @@ fun VoteDirection.tint(default: Color): Color = when (this) {
 /**
  * Score with up/down toggles. Tapping an arrow gives a haptic tick (on or off), the arrow pops with a
  * slight overshoot when it turns on, the buttons morph their shape while pressed, and the count rolls up
- * after an upvote and down after a downvote.
+ * after an upvote and down after a downvote. Where the source can't vote ([canVote] false) only the score
+ * shows; where it has no downvotes ([canDownvote] false) the down arrow leaves.
  */
 @Composable
 fun VoteControls(
     score: Int,
     vote: VoteDirection,
     modifier: Modifier = Modifier,
+    canVote: Boolean = true,
+    canDownvote: Boolean = true,
     onVote: (VoteDirection) -> Unit,
 ) {
     val neutral = LocalContentColor.current
@@ -77,7 +80,7 @@ fun VoteControls(
         onVote(next)
     }
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        VoteArrow(
+        if (canVote) VoteArrow(
             checked = vote == VoteDirection.Up,
             icon = Icons.Filled.KeyboardArrowUp,
             label = stringResource(Res.string.action_upvote),
@@ -98,7 +101,7 @@ fun VoteControls(
             },
             content = { value -> Text(compactCount(value), style = MaterialTheme.typography.labelLarge, color = vote.tint(neutral)) },
         )
-        VoteArrow(
+        if (canVote && canDownvote) VoteArrow(
             checked = vote == VoteDirection.Down,
             icon = Icons.Filled.KeyboardArrowDown,
             label = stringResource(Res.string.action_downvote),

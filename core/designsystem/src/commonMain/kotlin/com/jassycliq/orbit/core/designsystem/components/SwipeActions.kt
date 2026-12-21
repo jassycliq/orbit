@@ -42,10 +42,14 @@ import com.jassycliq.orbit.core.designsystem.theme.Dimens
 import com.jassycliq.orbit.core.designsystem.theme.OrbitColors
 import com.jassycliq.orbit.core.designsystem.theme.OrbitMotion
 import com.jassycliq.orbit.core.model.LongSwipeTrigger
+import com.jassycliq.orbit.core.model.rubberBand
 import kotlinx.coroutines.launch
 
 /** Drag distance that arms the short action: 1.5 touch targets, reachable without re-gripping the phone. */
 private val ShortSwipe = 72.dp
+
+/** How far a row gives toward a side with no action before it stops: friction, not a wall. */
+private val EdgeGive = 24.dp
 
 private const val IDLE_ICON_SCALE = 0.9f
 private const val ARMED_ICON_SCALE = 1.15f
@@ -97,6 +101,10 @@ fun SwipeActions(
     val trigger = LocalLongSwipeTrigger.current
     val longPx = with(density) { trigger.distanceDp(widthPx[0] / density.density, ShortSwipe.value).dp.toPx() }
     val lastStage = remember { intArrayOf(0) }
+    val edgeGivePx = with(density) { EdgeGive.toPx() }
+    // Where the finger has actually dragged the row; the row shows it, or a resisted version toward a side
+    // that has no action.
+    val dragged = remember { floatArrayOf(0f) }
 
     val x = offset.value
     val stage = when {
@@ -160,11 +168,14 @@ fun SwipeActions(
                 .draggable(
                     enabled = enabled,
                     orientation = Orientation.Horizontal,
+                    onDragStarted = { dragged[0] = offset.value },
                     state = rememberDraggableState { delta ->
-                        val next = offset.value + delta
-                        val allowed = (next > 0 && leadingShort != null) || (next < 0 && trailingShort != null)
-                        scope.launch { offset.snapTo(if (allowed) next else 0f) }
-                        val newStage = when {
+                        dragged[0] += delta
+                        val raw = dragged[0]
+                        val allowed = (raw > 0 && leadingShort != null) || (raw < 0 && trailingShort != null)
+                        val next = if (allowed) raw else rubberBand(raw, edgeGivePx)
+                        scope.launch { offset.snapTo(next) }
+                        val newStage = if (!allowed) 0 else when {
                             abs(next) >= longPx -> 2
                             abs(next) >= shortPx -> 1
                             else -> 0
@@ -177,6 +188,7 @@ fun SwipeActions(
                     onDragStopped = { velocity ->
                         val fired = action
                         lastStage[0] = 0
+                        dragged[0] = 0f
                         // The row keeps the finger's momentum as it settles back.
                         scope.launch { offset.animateTo(0f, settle, initialVelocity = velocity) }
                         fired?.onTrigger?.invoke()

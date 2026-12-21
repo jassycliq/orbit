@@ -93,6 +93,7 @@ import com.jassycliq.orbit.core.media.rememberVideoPlayer
 import com.jassycliq.orbit.core.media.scrubTarget
 import com.jassycliq.orbit.core.media.speedLabel
 import com.jassycliq.orbit.core.model.MediaHost
+import com.jassycliq.orbit.core.model.ZoomLimits
 import com.jassycliq.orbit.data.media.MediaError
 import com.jassycliq.orbit.data.media.MediaFailure
 import com.jassycliq.orbit.feature.media.resources.Res
@@ -154,10 +155,11 @@ fun MediaPage(
     val scope = rememberCoroutineScope()
     val zoomSpec = OrbitMotion.defaultSpatial<Float>()
     var zoomAnimation by remember { mutableStateOf<Job?>(null) }
-    fun setScale(value: Float) {
+    // A pinch past the limits meets friction instead of a wall ([ZoomLimits]); see settleZoom.
+    fun pinchTo(rawScale: Float) {
         zoomAnimation?.cancel()
-        scale = value.coerceIn(1f, 5f)
-        if (scale == 1f) offset = Offset.Zero
+        scale = ZOOM_LIMITS.resist(rawScale)
+        if (scale <= 1f) offset = Offset.Zero
         onZoomChanged(scale > 1f)
     }
     // Double-tap zoom: scale and pan move together on one spring, so the spot you tapped stays under your
@@ -175,6 +177,11 @@ fun MediaPage(
             scale = targetScale
             offset = targetOffset
         }
+    }
+    // Fingers up past a limit: spring back to it. Zooming back in from 5.5x keeps the same spot centered.
+    fun settleZoom() {
+        val target = ZOOM_LIMITS.settle(scale) ?: return
+        animateZoom(target, if (target <= 1f) Offset.Zero else offset * (target / scale))
     }
     val uriHandler = LocalUriHandler.current
     val player = if (item.isVideo && inlineVideoSupported) rememberViewerPlayer(item, active, speed) else null
@@ -212,17 +219,28 @@ fun MediaPage(
             .pointerInput(item.url) {
                 awaitEachGesture {
                     awaitFirstDown(requireUnconsumed = false)
+                    // The fingers' own scale; the shown scale is this with friction past the limits.
+                    var rawScale = scale
+                    var pinched = false
                     do {
                         val event = awaitPointerEvent()
                         val pointers = event.changes.count { it.pressed }
                         if (pointers >= 2 || scale > 1f) {
                             val zoom = event.calculateZoom()
                             val pan = event.calculatePan()
-                            setScale(scale * zoom)
-                            if (scale > 1f) offset += pan
+                            if (zoom != 1f) {
+                                rawScale *= zoom
+                                pinched = true
+                                pinchTo(rawScale)
+                            }
+                            if (scale > 1f && pan != Offset.Zero) {
+                                zoomAnimation?.cancel()
+                                offset += pan
+                            }
                             event.changes.forEach { if (it.positionChanged()) it.consume() }
                         }
                     } while (event.changes.any { it.pressed })
+                    if (pinched) settleZoom()
                 }
             },
         contentAlignment = Alignment.Center,
@@ -245,7 +263,12 @@ fun MediaPage(
                     player.error != null -> MediaErrorCard(item.url) { uriHandler.openUri(item.url) }
                     player.isBuffering && !player.hasFirstFrame -> OrbitLoadingIndicator()
                 }
-                if (scrubbing) {
+                // The scrub time fades in as the drag starts and out once it ends, on the fast spec both ways.
+                AnimatedVisibility(
+                    visible = scrubbing,
+                    enter = fadeIn(OrbitMotion.fastEffects()),
+                    exit = fadeOut(OrbitMotion.fastEffects()),
+                ) {
                     Surface(shape = MaterialTheme.shapes.extraLarge, color = Color.Black.copy(alpha = 0.7f), contentColor = Color.White) {
                         Text(
                             stringResource(Res.string.media_playback_position, formatPlaybackTime(player.positionMs), formatPlaybackTime(player.durationMs)),
@@ -438,11 +461,12 @@ fun BoxScope.ViewerChrome(
     onSave: () -> Unit,
     onSaveAll: () -> Unit,
     onShare: () -> Unit,
+    topBarModifier: Modifier = Modifier,
 ) {
     val uriHandler = LocalUriHandler.current
     var menuOpen by remember { mutableStateOf(false) }
     Row(
-        Modifier.align(Alignment.TopCenter).fillMaxWidth().statusBarsPadding().padding(Dimens.space8),
+        topBarModifier.align(Alignment.TopCenter).fillMaxWidth().statusBarsPadding().padding(Dimens.space8),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -582,6 +606,9 @@ private fun failureMessage(failure: MediaFailure): String {
 }
 
 private const val DOUBLE_TAP_SCALE = 2.5f
+
+/** 1x to 5x, with friction down to about 0.8x and up to about 5.5x while pinching (MOTION_AUDIT M18). */
+private val ZOOM_LIMITS = ZoomLimits(min = 1f, max = 5f, underTravel = 0.2f, overTravel = 0.5f)
 
 /**
  * The image that flies between the tapped thumbnail and the viewer (shared element [key]): the item's

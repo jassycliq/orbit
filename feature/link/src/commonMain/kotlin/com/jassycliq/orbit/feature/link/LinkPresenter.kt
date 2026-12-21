@@ -7,7 +7,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import com.jassycliq.orbit.core.coroutines.PresenterScopes
-import com.jassycliq.orbit.core.model.LinkRouter
 import com.jassycliq.orbit.core.model.LinkTarget
 import com.jassycliq.orbit.data.source.ContentRepository
 import com.jassycliq.orbit.feature.link.screen.LinkScreen
@@ -50,7 +49,7 @@ class LinkPresenter(
         scope.LaunchedEffect(attempt) {
             failed = false
             val resolved = source.resolveShareLink(screen.url)
-            when (val target = LinkRouter.route(resolved)) {
+            when (val target = source.route(resolved)) {
                 // Still a share link, or nothing Orbit shows: hand the resolved page to the browser.
                 is LinkTarget.ShareLink, is LinkTarget.External -> {
                     leaving = true

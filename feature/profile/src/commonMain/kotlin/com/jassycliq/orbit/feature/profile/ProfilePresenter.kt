@@ -233,6 +233,7 @@ class ProfilePresenter(
 
         return ProfileState(
             capabilities = capabilities,
+            webUrl = source.userWebUrl(profile?.name ?: screen.username),
             username = screen.username,
             profile = profile,
             isSelf = isSelf,

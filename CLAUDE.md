@@ -58,7 +58,7 @@ and fast tests. Read README.md for the module map.
   code use `MaterialTheme.colorScheme`, `OrbitColors` (votes, swipe actions, rails, read titles) and `Dimens`;
   no color literals, 48dp minimum touch targets, menus as bottom sheets, and loading/empty/error states
   (`LoadingState`, `EmptyState`, `ErrorState`). Animations take their specs from `OrbitMotion` (the expressive motion
-  scheme), never `tween(...)`; lazy list rows use `animateListItem()`. `design/AUDIT.md` lists the UI fixes still open; `design/MOTION_AUDIT.md` the animation ones.
+  scheme), never `tween(...)`; lazy list rows use `animateListItem()`, whole-state swaps `OrbitCrossfade`, small pop-ins `OrbitPopVisibility` and edge friction `rubberBand` (`OrbitTransitions.kt`, `MotionMath.kt`). `design/AUDIT.md` lists the UI fixes still open; `design/MOTION_AUDIT.md` the animation ones.
 - Taps: buttons are the designsystem `OrbitButton`/`OrbitFilledTonalButton`/`OrbitOutlinedButton`/`OrbitTextButton`/
   `OrbitIconButton`/`OrbitFilledTonalIconButton`/`OrbitExtendedFab`, which throttleFirst the click (`ThrottleFirst` in
   `:core:model`) and take `loading = true` while the action they started waits on the network (send, submit, sign in).

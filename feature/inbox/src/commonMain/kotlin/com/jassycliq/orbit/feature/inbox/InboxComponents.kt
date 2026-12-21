@@ -74,11 +74,15 @@ import com.jassycliq.orbit.core.designsystem.resources.action_refresh
 import com.jassycliq.orbit.core.designsystem.resources.action_reply
 import com.jassycliq.orbit.core.designsystem.resources.action_send
 import com.jassycliq.orbit.core.designsystem.resources.action_upvote
+import com.jassycliq.orbit.core.designsystem.theme.BodyPhase
 import com.jassycliq.orbit.core.designsystem.theme.Dimens
 import com.jassycliq.orbit.core.designsystem.theme.OrbitColors
+import com.jassycliq.orbit.core.designsystem.theme.OrbitCrossfade
 import com.jassycliq.orbit.core.designsystem.theme.animateListItem
 import com.jassycliq.orbit.core.model.InboxBox
 import com.jassycliq.orbit.core.model.InboxItem
+import com.jassycliq.orbit.core.model.SourceCapabilities
+import com.jassycliq.orbit.core.model.SourceFeature
 import com.jassycliq.orbit.core.model.VoteDirection
 import com.jassycliq.orbit.core.model.compactCount
 import com.jassycliq.orbit.core.model.relativeAge
@@ -152,31 +156,39 @@ fun InboxListPane(state: InboxState, listState: LazyListState, twoPane: Boolean,
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
             BoxChips(selected = state.box, boxes = state.capabilities.inboxBoxes, onSelect = { state.eventSink(InboxEvent.SelectBox(it)) })
-            when {
-                state.isLoading -> LoadingState()
-                state.error != null && state.items.isEmpty() ->
-                    ErrorState(state.error, onRetry = { state.eventSink(InboxEvent.Refresh) })
-                else -> OrbitPullToRefresh(isRefreshing = state.isRefreshing, onRefresh = { state.eventSink(InboxEvent.Refresh) }) {
-                    LazyColumn(
-                        state = listState,
-                        modifier = Modifier.fillMaxSize().then(if (twoPane) Modifier else Modifier.widthIn(max = Dimens.contentMaxWidth)),
-                    ) {
-                        if (state.items.isEmpty()) {
-                            item(content = { EmptyBox(state.box) })
-                        }
-                        items(state.items, key = { it.ref.key }) { item ->
-                            Column(animateListItem()) {
-                                InboxRow(
-                                    item = item,
-                                    selected = twoPane && state.selectedId == item.ref.key,
-                                    onEvent = state.eventSink,
-                                    twoPane = twoPane,
-                                    sent = state.box == InboxBox.Sent,
-                                )
-                                OrbitDivider(style = OrbitDividerStyle.ListRow)
+            val phase = when {
+                state.isLoading -> BodyPhase.Loading
+                state.error != null && state.items.isEmpty() -> BodyPhase.Error
+                else -> BodyPhase.Content
+            }
+            OrbitCrossfade(phase, Modifier.weight(1f)) { shown ->
+                when (shown) {
+                    BodyPhase.Loading -> LoadingState()
+                    BodyPhase.Error ->
+                        ErrorState(state.error.orEmpty(), onRetry = { state.eventSink(InboxEvent.Refresh) })
+                    BodyPhase.Content -> OrbitPullToRefresh(isRefreshing = state.isRefreshing, onRefresh = { state.eventSink(InboxEvent.Refresh) }) {
+                        LazyColumn(
+                            state = listState,
+                            modifier = Modifier.fillMaxSize().then(if (twoPane) Modifier else Modifier.widthIn(max = Dimens.contentMaxWidth)),
+                        ) {
+                            if (state.items.isEmpty()) {
+                                item(content = { EmptyBox(state.box) })
                             }
+                            items(state.items, key = { it.ref.key }) { item ->
+                                Column(animateListItem()) {
+                                    InboxRow(
+                                        item = item,
+                                        selected = twoPane && state.selectedId == item.ref.key,
+                                        onEvent = state.eventSink,
+                                        twoPane = twoPane,
+                                        sent = state.box == InboxBox.Sent,
+                                        capabilities = state.capabilities,
+                                    )
+                                    OrbitDivider(style = OrbitDividerStyle.ListRow)
+                                }
+                            }
+                            if (state.isAppending) item(content = { OrbitLoadingRow() })
                         }
-                        if (state.isAppending) item(content = { OrbitLoadingRow() })
                     }
                 }
             }
@@ -201,7 +213,7 @@ fun BoxChips(selected: InboxBox, boxes: List<InboxBox>, onSelect: (InboxBox) -> 
 
 /**
  * An inbox row with Apollo's default inbox swipes: drag right = upvote (long: downvote, comments only),
- * drag left = mark read/unread (long: reply).
+ * drag left = mark read/unread (long: reply). Votes and replies only where the source has them.
  */
 @Composable
 fun InboxRow(
@@ -210,18 +222,20 @@ fun InboxRow(
     twoPane: Boolean,
     sent: Boolean,
     modifier: Modifier = Modifier,
+    capabilities: SourceCapabilities = SourceCapabilities.All,
     onEvent: (InboxEvent) -> Unit,
 ) {
+    val canReply = if (item.isComment) capabilities.canComment else SourceFeature.PrivateMessages in capabilities
     SwipeActions(
         modifier = modifier,
-        leadingShort = if (item.isComment) {
+        leadingShort = if (item.isComment && capabilities.canVote) {
             SwipeAction(Icons.Filled.KeyboardArrowUp, stringResource(DsRes.string.action_upvote), OrbitColors.Upvote) {
                 onEvent(InboxEvent.Vote(item, item.vote.toggled(VoteDirection.Up)))
             }
         } else {
             null
         },
-        leadingLong = if (item.isComment) {
+        leadingLong = if (item.isComment && capabilities.canDownvote) {
             SwipeAction(Icons.Filled.KeyboardArrowDown, stringResource(DsRes.string.action_downvote), OrbitColors.Downvote) {
                 onEvent(InboxEvent.Vote(item, item.vote.toggled(VoteDirection.Down)))
             }
@@ -231,7 +245,7 @@ fun InboxRow(
         trailingShort = SwipeAction(Icons.Filled.Done, stringResource(if (item.isUnread) DsRes.string.action_mark_read else DsRes.string.action_mark_unread), OrbitColors.Save) {
             onEvent(InboxEvent.ToggleRead(item))
         },
-        trailingLong = SwipeAction(Icons.Filled.Edit, stringResource(DsRes.string.action_reply), OrbitColors.Reply) { onEvent(InboxEvent.StartReply(item)) },
+        trailingLong = if (!canReply) null else SwipeAction(Icons.Filled.Edit, stringResource(DsRes.string.action_reply), OrbitColors.Reply) { onEvent(InboxEvent.StartReply(item)) },
     ) {
         Surface(
             color = when {

@@ -1,6 +1,11 @@
 package com.jassycliq.orbit.feature.media
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
@@ -36,6 +41,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.jassycliq.orbit.core.designsystem.components.OrbitSnackbarHost
@@ -183,19 +189,34 @@ fun MediaViewerUi(state: MediaViewerState, modifier: Modifier = Modifier) {
                 modifier = Modifier.fillMaxSize().offset { IntOffset(0, dismissOffset.value.roundToInt()) },
             )
         }
-        if (chromeVisible && progress < 0.2f && !flying) {
-            ViewerChrome(
-                current = pager.currentPage,
-                count = state.items.size,
-                item = state.items.getOrNull(pager.currentPage),
-                hasComments = state.hasComments,
-                isSaving = state.isSaving,
-                onClose = { state.eventSink(MediaViewerEvent.Dismiss) },
-                onComments = { state.eventSink(MediaViewerEvent.OpenComments) },
-                onSave = { state.items.getOrNull(pager.currentPage)?.let { state.eventSink(MediaViewerEvent.Save(listOf(it))) } },
-                onSaveAll = { state.eventSink(MediaViewerEvent.Save(state.items)) },
-                onShare = { state.items.getOrNull(pager.currentPage)?.let(::shareLink) },
-            )
+        // Tap toggles the chrome the same way it toggles the video controls: a fast fade, with the top bar
+        // also sliding a few dp so it reads as tucking away rather than blinking out.
+        AnimatedVisibility(
+            visible = chromeVisible && progress < 0.2f && !flying,
+            enter = fadeIn(OrbitMotion.fastEffects()),
+            exit = fadeOut(OrbitMotion.fastEffects()),
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            val slide = OrbitMotion.fastSpatial<IntOffset>()
+            val nudge = with(LocalDensity.current) { CHROME_NUDGE.roundToPx() }
+            Box(Modifier.fillMaxSize()) {
+                ViewerChrome(
+                    topBarModifier = Modifier.animateEnterExit(
+                        enter = slideInVertically(slide) { -nudge },
+                        exit = slideOutVertically(slide) { -nudge },
+                    ),
+                    current = pager.currentPage,
+                    count = state.items.size,
+                    item = state.items.getOrNull(pager.currentPage),
+                    hasComments = state.hasComments,
+                    isSaving = state.isSaving,
+                    onClose = { state.eventSink(MediaViewerEvent.Dismiss) },
+                    onComments = { state.eventSink(MediaViewerEvent.OpenComments) },
+                    onSave = { state.items.getOrNull(pager.currentPage)?.let { state.eventSink(MediaViewerEvent.Save(listOf(it))) } },
+                    onSaveAll = { state.eventSink(MediaViewerEvent.Save(state.items)) },
+                    onShare = { state.items.getOrNull(pager.currentPage)?.let(::shareLink) },
+                )
+            }
         }
         // Apollo's "Saved!" banner, above the video controls and the Comments button.
         OrbitSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 128.dp))
@@ -204,3 +225,6 @@ fun MediaViewerUi(state: MediaViewerState, modifier: Modifier = Modifier) {
 
 private const val DISMISS_FRACTION = 0.18f
 private const val DISMISS_VELOCITY = 2_500f
+
+/** How far the top bar slides as the chrome hides or shows (MOTION_AUDIT M19). */
+private val CHROME_NUDGE = 8.dp

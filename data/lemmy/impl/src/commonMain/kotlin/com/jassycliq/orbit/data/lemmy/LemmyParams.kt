@@ -10,15 +10,18 @@ import com.jassycliq.orbit.core.model.SignInMethod
 import com.jassycliq.orbit.core.model.SourceCapabilities
 import com.jassycliq.orbit.core.model.SourceFeature
 import com.jassycliq.orbit.core.model.TimeRange
+import kotlinx.serialization.json.JsonObject
 
-/** What Orbit can do on Lemmy (API v3): no friends, user follows, flair, crossposts, share links or karma. */
+/**
+ * What Orbit can do on Lemmy (API v3): no friends, user follows, flair, crossposts or karma. ShareLinks here
+ * means looking up other instances' links on this one (`resolve_object`).
+ */
 internal val LemmyCapabilities = SourceCapabilities(
     features = SourceFeature.entries.toSet() - setOf(
         SourceFeature.Friends,
         SourceFeature.FollowUsers,
         SourceFeature.PostFlair,
         SourceFeature.Crosspost,
-        SourceFeature.ShareLinks,
         SourceFeature.Karma,
     ),
     feedSorts = FeedSort.entries,
@@ -36,6 +39,12 @@ internal val LemmyCapabilities = SourceCapabilities(
     inboxBoxes = listOf(InboxBox.All, InboxBox.Unread, InboxBox.Messages, InboxBox.CommentReplies, InboxBox.Mentions, InboxBox.Sent),
     signIn = SignInMethod.Password,
 )
+
+/** [LemmyCapabilities] for an instance, given its `/api/v3/site` answer (null when it couldn't be read). */
+internal fun lemmyCapabilities(site: JsonObject?): SourceCapabilities {
+    val downvotes = site?.obj("site_view")?.obj("local_site")?.bool("enable_downvotes")
+    return if (downvotes == false) LemmyCapabilities.without(listOf(SourceFeature.Downvote)) else LemmyCapabilities
+}
 
 /** Lemmy's `SortType` for a feed or profile sort; Top folds the time range into the name (`TopWeek`). */
 internal fun sortType(sort: FeedSort, time: TimeRange?): String = when (sort) {

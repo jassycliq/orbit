@@ -6,19 +6,22 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import com.jassycliq.orbit.core.model.ContentRef
 import com.jassycliq.orbit.core.model.SavedCategories
-import dev.zacsweers.metro.AppScope
+import com.jassycliq.orbit.data.source.SessionScoped
+import com.jassycliq.orbit.data.source.SourceSessionScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
+import dev.zacsweers.metro.binding
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
+// One per source session (Reddit, or a Lemmy instance), on that session's own DataStore.
 @Inject
-@ContributesBinding(AppScope::class)
-@SingleIn(AppScope::class)
+@ContributesBinding(SourceSessionScope::class, binding = binding<@SessionScoped SavedCategoryRepository>())
+@SingleIn(SourceSessionScope::class)
 internal class DataStoreSavedCategoryRepository(
-    private val dataStore: DataStore<Preferences>,
+    @SessionScoped private val dataStore: DataStore<Preferences>,
 ) : SavedCategoryRepository {
 
     override val categories: Flow<List<String>> =

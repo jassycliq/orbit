@@ -4,6 +4,8 @@ import com.jassycliq.orbit.core.model.CommentNode
 import com.jassycliq.orbit.core.model.CommentSort
 import com.jassycliq.orbit.core.model.ContentRef
 import com.jassycliq.orbit.core.model.FeedSort
+import com.jassycliq.orbit.core.model.LinkRouter
+import com.jassycliq.orbit.core.model.LinkTarget
 import com.jassycliq.orbit.core.model.Friend
 import com.jassycliq.orbit.core.model.Page
 import com.jassycliq.orbit.core.model.Post
@@ -45,8 +47,20 @@ interface ContentRepository {
     suspend fun postWithComments(postId: String, sort: CommentSort, commentId: String? = null, context: Int = 0): PostWithComments
 
     /**
-     * Follows a share link that hides its target behind a redirect and returns the URL it leads to. Throws
-     * when it doesn't redirect anywhere. Only sources with [com.jassycliq.orbit.core.model.SourceFeature.ShareLinks].
+     * Where a tapped or deep-linked [url] goes, as this source reads links: its own posts, communities and
+     * users open in Orbit, media opens in the viewer, and the rest goes to the browser. The default is
+     * Reddit's link shapes ([LinkRouter]); other sources send Reddit links to the browser, since Reddit's ids
+     * mean nothing to them.
+     */
+    fun route(url: String): LinkTarget = LinkRouter.route(url)
+
+    /** [username]'s profile on the web, for Share and Open in browser. */
+    fun userWebUrl(username: String): String
+
+    /**
+     * Looks up a link [route] returned as [LinkTarget.ShareLink] (a redirect, or another server's copy of a
+     * post) and returns the URL it leads to, which [route] can then place. Throws when it leads nowhere.
+     * Only sources with [com.jassycliq.orbit.core.model.SourceFeature.ShareLinks].
      */
     suspend fun resolveShareLink(url: String): String
 

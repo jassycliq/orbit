@@ -29,6 +29,7 @@ import com.jassycliq.orbit.core.designsystem.resources.Res
 import com.jassycliq.orbit.core.designsystem.resources.state_loading
 import com.jassycliq.orbit.core.designsystem.theme.Dimens
 import com.jassycliq.orbit.core.designsystem.theme.OrbitMotion
+import com.jassycliq.orbit.core.designsystem.theme.OrbitPopVisibility
 import org.jetbrains.compose.resources.stringResource
 
 /*
@@ -191,6 +192,8 @@ private fun LoadingContent(loading: Boolean, content: @Composable RowScope.() ->
     val contentAlpha by animateFloatAsState(if (loading) 0f else 1f, OrbitMotion.fastEffects(), label = "buttonContent")
     Box(contentAlignment = Alignment.Center) {
         Row(Modifier.graphicsLayer { alpha = contentAlpha }, verticalAlignment = Alignment.CenterVertically, content = content)
-        if (loading) LoadingIndicator(Modifier.size(Dimens.buttonIndicator), color = LocalContentColor.current)
+        // The indicator grows out of the content it replaces, so the button reads as one thing changing state.
+        val indicatorColor = LocalContentColor.current
+        OrbitPopVisibility(visible = loading, fast = true, content = { LoadingIndicator(Modifier.size(Dimens.buttonIndicator), color = indicatorColor) })
     }
 }

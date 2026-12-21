@@ -22,6 +22,20 @@ data class SourceCapabilities(
 ) {
     operator fun contains(feature: SourceFeature): Boolean = feature in features
 
+    // What item rows, swipes and ••• sheets offer. Each hides its control when false.
+    val canVote: Boolean get() = SourceFeature.Vote in features
+
+    /** Downvoting needs voting too; some Lemmy instances turn it off. */
+    val canDownvote: Boolean get() = canVote && SourceFeature.Downvote in features
+    val canSave: Boolean get() = SourceFeature.Save in features
+    val canComment: Boolean get() = SourceFeature.Comment in features
+
+    /** Hiding on the source; Orbit can still hide a post from the current feed without it. */
+    val canHide: Boolean get() = SourceFeature.Hide in features
+    val canEditOwn: Boolean get() = SourceFeature.EditOwn in features
+    val canSubmit: Boolean get() = SourceFeature.Submit in features
+    val canCrosspost: Boolean get() = canSubmit && SourceFeature.Crosspost in features
+
     /** A copy without [removed], e.g. a read-only source dropping its writes. */
     fun without(removed: Collection<SourceFeature>): SourceCapabilities = copy(features = features - removed.toSet())
 
