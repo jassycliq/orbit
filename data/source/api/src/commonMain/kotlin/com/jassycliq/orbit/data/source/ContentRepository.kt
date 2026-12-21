@@ -17,6 +17,7 @@ import com.jassycliq.orbit.core.model.PostWithComments
 import com.jassycliq.orbit.core.model.ProfileItem
 import com.jassycliq.orbit.core.model.ProfileSection
 import com.jassycliq.orbit.core.model.ProfileSort
+import com.jassycliq.orbit.core.model.SearchSort
 import com.jassycliq.orbit.core.model.SourceCapabilities
 import com.jassycliq.orbit.core.model.SourceStatus
 import com.jassycliq.orbit.core.model.Subreddit
@@ -127,6 +128,23 @@ interface ContentRepository {
     suspend fun friends(): List<Friend>
 
     suspend fun searchCommunities(query: String): List<Subreddit>
+
+    /**
+     * One page of posts matching [query], across the source ([community] null) or inside one community.
+     * [time] applies to [SearchSort.supportsTimeRange] sorts. Needs
+     * [com.jassycliq.orbit.core.model.SourceCapabilities.canSearchPosts].
+     */
+    suspend fun searchPosts(query: String, community: String?, sort: SearchSort, time: TimeRange?, after: String?): Page<Post> =
+        throw UnsupportedBySourceException("Post search")
+
+    /** Users whose names match [query]. Needs [com.jassycliq.orbit.core.model.SourceCapabilities.canSearchUsers]. */
+    suspend fun searchUsers(query: String): List<UserProfile> = throw UnsupportedBySourceException("User search")
+
+    /**
+     * A short list of communities that are busy right now, for the Search tab. Needs
+     * [com.jassycliq.orbit.core.model.SourceCapabilities.hasTrendingCommunities].
+     */
+    suspend fun trendingCommunities(): List<Subreddit> = throw UnsupportedBySourceException("Trending communities")
 
     /** The signed-in user's subscribed communities, A-Z (empty signed out). */
     suspend fun subscriptions(): List<Subreddit>

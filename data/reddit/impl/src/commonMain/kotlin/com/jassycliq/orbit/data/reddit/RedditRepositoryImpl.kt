@@ -18,6 +18,7 @@ import com.jassycliq.orbit.core.model.PostWithComments
 import com.jassycliq.orbit.core.model.ProfileItem
 import com.jassycliq.orbit.core.model.ProfileSection
 import com.jassycliq.orbit.core.model.ProfileSort
+import com.jassycliq.orbit.core.model.SearchSort
 import com.jassycliq.orbit.core.model.SourceCapabilities
 import com.jassycliq.orbit.core.model.SourceKind
 import com.jassycliq.orbit.core.model.SourceRequirement
@@ -178,6 +179,35 @@ internal class RedditRepositoryImpl(
         return RedditJson.subredditListing(root).items
     }
 
+    // Inside a community (or a multireddit's `a+b`) the search is restricted to it; Home, Popular and All search
+    // all of Reddit.
+    override suspend fun searchPosts(query: String, community: String?, sort: SearchSort, time: TimeRange?, after: String?): Page<Post> {
+        val scoped = community?.takeUnless { it.isBlank() || it.lowercase() in SITE_WIDE }
+        val root = api.get(
+            if (scoped == null) "/search" else "/r/$scoped/search",
+            mapOf(
+                "q" to query,
+                "type" to "link",
+                "sort" to sort.apiValue,
+                "t" to time?.takeIf { sort.supportsTimeRange }?.apiValue,
+                "restrict_sr" to scoped?.let { "on" },
+                "include_over_18" to "on",
+                "after" to after,
+                "limit" to "50",
+            ),
+        )
+        return RedditJson.postListing(root)
+    }
+
+    override suspend fun searchUsers(query: String): List<UserProfile> {
+        if (query.isBlank()) return emptyList()
+        return RedditJson.userListing(api.get("/users/search", mapOf("q" to query, "limit" to "25")))
+    }
+
+    // Reddit retired its trending-subreddits list; its "popular communities" listing is the closest it has now.
+    override suspend fun trendingCommunities(): List<Subreddit> =
+        RedditJson.subredditListing(api.get("/subreddits/popular", mapOf("limit" to TRENDING_LIMIT.toString()))).items
+
     override suspend fun subscriptions(): List<Subreddit> {
         if (!api.isSignedIn()) return emptyList()
         val all = ArrayList<Subreddit>()
@@ -334,6 +364,8 @@ internal class RedditRepositoryImpl(
         const val INFO_BATCH = 100
         const val HIDE_BATCH = 50
         const val REPORT_REASON_MAX = 100
+        const val TRENDING_LIMIT = 10
+        val SITE_WIDE = setOf("all", "popular")
     }
 }
 

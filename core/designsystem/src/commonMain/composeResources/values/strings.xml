@@ -37,6 +37,7 @@
     <string name="action_cancel">Cancel</string>
     <string name="action_back">Back</string>
     <string name="action_close">Close</string>
+    <string name="action_clear">Clear</string>
     <string name="action_send">Send</string>
     <string name="action_retry">Retry</string>
     <string name="action_ok">OK</string>
@@ -122,6 +123,8 @@
     <string name="sort_top">Top</string>
     <string name="sort_rising">Rising</string>
     <string name="sort_controversial">Controversial</string>
+    <string name="sort_relevance">Relevance</string>
+    <string name="sort_most_comments">Most comments</string>
     <string name="comment_sort_best">Best</string>
     <string name="comment_sort_old">Old</string>
     <string name="comment_sort_qa">Q&amp;A</string>

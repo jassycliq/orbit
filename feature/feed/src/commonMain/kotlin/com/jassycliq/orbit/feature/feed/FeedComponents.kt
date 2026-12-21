@@ -1,5 +1,20 @@
 package com.jassycliq.orbit.feature.feed
 
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.ui.text.input.ImeAction
+import com.jassycliq.orbit.core.designsystem.components.OrbitTextField
+import com.jassycliq.orbit.core.designsystem.components.OrbitTextFieldStyle
+import com.jassycliq.orbit.core.model.SearchSort
+import com.jassycliq.orbit.feature.feed.resources.feed_search_empty_message
+import com.jassycliq.orbit.feature.feed.resources.feed_search_empty_title
+import com.jassycliq.orbit.feature.feed.resources.feed_search_hint
+import com.jassycliq.orbit.feature.feed.resources.feed_search_hint_in
+import com.jassycliq.orbit.feature.feed.resources.feed_search_open
+import com.jassycliq.orbit.core.designsystem.resources.action_close
 import androidx.compose.material.icons.filled.Face
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Person
@@ -301,7 +316,8 @@ fun FeedListPane(state: FeedState, listState: LazyListState, twoPane: Boolean, m
             // With Hide Bars on Scroll a single-row bar slides all the way off; the large one only collapses.
             OrbitTopBar(
                 title = state.title,
-                subtitle = sortLabel(state.sort, state.timeRange),
+                subtitle = state.search?.takeIf { it.query != null }?.let { searchSortLabel(it.sort, it.timeRange) }
+                    ?: sortLabel(state.sort, state.timeRange),
                 titleModifier = sharedFeedTitle(state.subreddit),
                 size = if (hideBars) OrbitTopBarSize.Small else OrbitTopBarSize.Large,
                 onNavigate = if (state.canGoBack) ({ state.eventSink(FeedEvent.Back) }) else null,
@@ -310,15 +326,35 @@ fun FeedListPane(state: FeedState, listState: LazyListState, twoPane: Boolean, m
                 onTitleClick = { state.eventSink(FeedEvent.OpenSwitcher) },
                 titleClickLabel = stringResource(DsRes.string.action_switch_feed),
             ) {
-                SortSheetButton(
-                    options = state.capabilities.feedSorts,
-                    current = state.sort,
-                    timeRanges = state.capabilities.timeRanges,
-                    label = { it.label() },
-                    currentTimeRange = state.timeRange,
-                    needsTimeRange = { it.supportsTimeRange },
-                    onSelect = { sort, time -> state.eventSink(FeedEvent.ChangeSort(sort, time)) },
-                )
+                if (state.search == null && state.capabilities.canSearchPosts) {
+                    OrbitIconButton(
+                        onClick = { state.eventSink(FeedEvent.OpenSearch) },
+                        content = { Icon(Icons.Filled.Search, stringResource(Res.string.feed_search_open)) },
+                    )
+                }
+                val search = state.search
+                if (search?.query != null) {
+                    // Showing a search: the sort button orders the results instead.
+                    SortSheetButton(
+                        options = state.capabilities.searchSorts,
+                        current = search.sort,
+                        timeRanges = state.capabilities.timeRanges,
+                        label = { it.label() },
+                        currentTimeRange = search.timeRange,
+                        needsTimeRange = { it.supportsTimeRange },
+                        onSelect = { sort, time -> state.eventSink(FeedEvent.ChangeSearchSort(sort, time)) },
+                    )
+                } else {
+                    SortSheetButton(
+                        options = state.capabilities.feedSorts,
+                        current = state.sort,
+                        timeRanges = state.capabilities.timeRanges,
+                        label = { it.label() },
+                        currentTimeRange = state.timeRange,
+                        needsTimeRange = { it.supportsTimeRange },
+                        onSelect = { sort, time -> state.eventSink(FeedEvent.ChangeSort(sort, time)) },
+                    )
+                }
                 FeedMenu(state)
             }
         },
@@ -343,74 +379,94 @@ fun FeedListPane(state: FeedState, listState: LazyListState, twoPane: Boolean, m
             }
         },
     ) { padding ->
-        // Loading, error and the list fade into each other instead of cutting.
-        OrbitCrossfade(state.bodyKind(), contentAlignment = Alignment.TopCenter) { kind ->
-            when (kind) {
-                FeedBody.Loading -> LoadingState(Modifier.padding(padding))
-                FeedBody.MissingKey ->
-                    MissingApiKeyState(
-                        serviceName = state.missingKeyFor.orEmpty(),
-                        onOpenApiKeys = { state.eventSink(FeedEvent.OpenApiKeys) },
-                        requirement = state.missingRequirement,
-                        modifier = Modifier.padding(padding),
-                    )
-                FeedBody.Error ->
-                    ErrorState(state.error.orEmpty(), onRetry = { state.eventSink(FeedEvent.Refresh) }, modifier = Modifier.padding(padding))
-                FeedBody.Posts -> OrbitPullToRefresh(
-                    isRefreshing = state.isRefreshing,
-                    onRefresh = { state.eventSink(FeedEvent.Refresh) },
-                    modifier = Modifier.padding(padding),
-                ) {
-                    LazyColumn(
-                        state = listState,
-                        modifier = Modifier.fillMaxSize().then(if (twoPane) Modifier else Modifier.widthIn(max = Dimens.contentMaxWidth)),
+        // The search field stays put above the body while results load under it.
+        Column(Modifier.padding(padding)) {
+            state.search?.let { search ->
+                FeedSearchField(
+                    search = search,
+                    community = state.subreddit,
+                    onEvent = state.eventSink,
+                    modifier = Modifier.widthIn(max = Dimens.contentMaxWidth).align(Alignment.CenterHorizontally),
+                )
+            }
+            // Loading, error and the list fade into each other instead of cutting.
+            OrbitCrossfade(state.bodyKind(), contentAlignment = Alignment.TopCenter) { kind ->
+                when (kind) {
+                    FeedBody.Loading -> LoadingState(Modifier)
+                    FeedBody.MissingKey ->
+                        MissingApiKeyState(
+                            serviceName = state.missingKeyFor.orEmpty(),
+                            onOpenApiKeys = { state.eventSink(FeedEvent.OpenApiKeys) },
+                            requirement = state.missingRequirement,
+                            modifier = Modifier,
+                        )
+                    FeedBody.Error ->
+                        ErrorState(state.error.orEmpty(), onRetry = { state.eventSink(FeedEvent.Refresh) }, modifier = Modifier)
+                    FeedBody.Posts -> OrbitPullToRefresh(
+                        isRefreshing = state.isRefreshing,
+                        onRefresh = { state.eventSink(FeedEvent.Refresh) },
+                        modifier = Modifier,
                     ) {
-                        state.community?.let { info ->
-                            item(key = "community-header") {
-                                Column {
-                                    CommunityHeader(
-                                        info = info,
-                                        favorite = state.isFavorite,
-                                        onFavorite = { state.eventSink(FeedEvent.ToggleFavorite) },
-                                        subscribing = state.subscribing,
-                                        onSubscribe = if (state.signedIn && state.capabilities.canSubscribe) ({ state.eventSink(FeedEvent.ToggleSubscribe) }) else null,
-                                        onClick = { state.eventSink(FeedEvent.OpenCommunityInfo(CommunityInfoScreen.Section.About)) },
+                        LazyColumn(
+                            state = listState,
+                            modifier = Modifier.fillMaxSize().then(if (twoPane) Modifier else Modifier.widthIn(max = Dimens.contentMaxWidth)),
+                        ) {
+                            state.community?.let { info ->
+                                item(key = "community-header") {
+                                    Column {
+                                        CommunityHeader(
+                                            info = info,
+                                            favorite = state.isFavorite,
+                                            onFavorite = { state.eventSink(FeedEvent.ToggleFavorite) },
+                                            subscribing = state.subscribing,
+                                            onSubscribe = if (state.signedIn && state.capabilities.canSubscribe) ({ state.eventSink(FeedEvent.ToggleSubscribe) }) else null,
+                                            onClick = { state.eventSink(FeedEvent.OpenCommunityInfo(CommunityInfoScreen.Section.About)) },
+                                        )
+                                        OrbitDivider(style = OrbitDividerStyle.ListRow)
+                                    }
+                                }
+                            }
+                            val searched = state.search?.query
+                            if (state.posts.isEmpty() && searched != null) {
+                                item(key = "empty") {
+                                    EmptyState(
+                                        title = stringResource(Res.string.feed_search_empty_title),
+                                        message = stringResource(Res.string.feed_search_empty_message, searched),
+                                        modifier = Modifier.fillParentMaxSize(),
+                                    )
+                                }
+                            } else if (state.posts.isEmpty()) {
+                                // Inside the list so pull to refresh still works.
+                                item(key = "empty") {
+                                    EmptyState(
+                                        title = stringResource(Res.string.feed_empty_title),
+                                        message = stringResource(Res.string.feed_empty_message),
+                                        actionLabel = stringResource(DsRes.string.action_refresh),
+                                        onAction = { state.eventSink(FeedEvent.Refresh) },
+                                        modifier = Modifier.fillParentMaxSize(),
+                                    )
+                                }
+                            }
+                            itemsIndexed(state.posts, key = { _, post -> post.id }) { _, post ->
+                                // Hiding, filtering or swiping a post away slides the rows below up into its place.
+                                Column(animateListItem()) {
+                                    PostRow(
+                                        post = post,
+                                        appearance = state.appearance,
+                                        layout = state.layout,
+                                        isRead = post.id in state.readIds,
+                                        canFilterSubreddit = state.canFilterSubreddits,
+                                        capabilities = state.capabilities,
+                                        playback = playback,
+                                        selected = twoPane && state.selectedPost?.postId == post.id,
+                                        onEvent = state.eventSink,
+                                        twoPane = twoPane,
                                     )
                                     OrbitDivider(style = OrbitDividerStyle.ListRow)
                                 }
                             }
+                            if (state.isAppending) item(content = { OrbitLoadingRow() })
                         }
-                        if (state.posts.isEmpty()) {
-                            // Inside the list so pull to refresh still works.
-                            item(key = "empty") {
-                                EmptyState(
-                                    title = stringResource(Res.string.feed_empty_title),
-                                    message = stringResource(Res.string.feed_empty_message),
-                                    actionLabel = stringResource(DsRes.string.action_refresh),
-                                    onAction = { state.eventSink(FeedEvent.Refresh) },
-                                    modifier = Modifier.fillParentMaxSize(),
-                                )
-                            }
-                        }
-                        itemsIndexed(state.posts, key = { _, post -> post.id }) { _, post ->
-                            // Hiding, filtering or swiping a post away slides the rows below up into its place.
-                            Column(animateListItem()) {
-                                PostRow(
-                                    post = post,
-                                    appearance = state.appearance,
-                                    layout = state.layout,
-                                    isRead = post.id in state.readIds,
-                                    canFilterSubreddit = state.canFilterSubreddits,
-                                    capabilities = state.capabilities,
-                                    playback = playback,
-                                    selected = twoPane && state.selectedPost?.postId == post.id,
-                                    onEvent = state.eventSink,
-                                    twoPane = twoPane,
-                                )
-                                OrbitDivider(style = OrbitDividerStyle.ListRow)
-                            }
-                        }
-                        if (state.isAppending) item(content = { OrbitLoadingRow() })
                     }
                 }
             }
@@ -987,6 +1043,37 @@ private fun FeedSwitcherSheet(onOpen: (Screen) -> Unit, onDismiss: () -> Unit) {
             onNavEvent = { event -> if (event is NavEvent.GoTo) onOpen(event.screen) else onDismiss() },
         )
     }
+}
+
+@Composable
+private fun searchSortLabel(sort: SearchSort, time: TimeRange?): String =
+    if (time != null && sort.supportsTimeRange) stringResource(DsRes.string.sort_with_time_range, sort.label(), time.label()) else sort.label()
+
+/** Apollo's in-feed search: searches this feed's community (or everything on Home/Popular/All) on submit. */
+@Composable
+private fun FeedSearchField(search: FeedSearch, community: String?, onEvent: (FeedEvent) -> Unit, modifier: Modifier = Modifier) {
+    val focus = remember { FocusRequester() }
+    // Opening the field puts the cursor in it; the Search tab's results arrive already searched, so they don't.
+    LaunchedEffect(Unit) { if (search.query == null) focus.requestFocus() }
+    OrbitTextField(
+        value = search.text,
+        onValueChange = { onEvent(FeedEvent.SearchTextChanged(it)) },
+        style = OrbitTextFieldStyle.Search,
+        leadingIcon = Icons.Filled.Search,
+        placeholder = community?.let { stringResource(Res.string.feed_search_hint_in, "r/$it") } ?: stringResource(Res.string.feed_search_hint),
+        singleLine = true,
+        trailing = if (!search.canClose) null else {
+            {
+                OrbitIconButton(
+                    onClick = { onEvent(FeedEvent.CloseSearch) },
+                    content = { Icon(Icons.Filled.Close, stringResource(DsRes.string.action_close)) },
+                )
+            }
+        },
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        keyboardActions = KeyboardActions(onSearch = { onEvent(FeedEvent.SubmitSearch) }),
+        modifier = modifier.fillMaxWidth().padding(horizontal = Dimens.pagePadding, vertical = Dimens.space8).focusRequester(focus),
+    )
 }
 
 @Composable

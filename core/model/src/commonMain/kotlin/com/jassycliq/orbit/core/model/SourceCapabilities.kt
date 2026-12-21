@@ -17,6 +17,8 @@ data class SourceCapabilities(
     val timeRanges: List<TimeRange>,
     val profileSections: List<ProfileSection>,
     val inboxBoxes: List<InboxBox>,
+    /** Orders a post search can use, best first (the first is the default). */
+    val searchSorts: List<SearchSort> = SearchSort.entries,
     /** How a user signs in to this source. */
     val signIn: SignInMethod = SignInMethod.OAuth,
 ) {
@@ -43,6 +45,11 @@ data class SourceCapabilities(
     val hasCommunityRules: Boolean get() = hasCommunityInfo && SourceFeature.CommunityRules in features
     val hasModerators: Boolean get() = hasCommunityInfo && SourceFeature.CommunityModerators in features
     val hasMultireddits: Boolean get() = SourceFeature.Communities in features && SourceFeature.Multireddits in features
+
+    // The Search tab and in-feed search. Community search is always there.
+    val canSearchPosts: Boolean get() = SourceFeature.SearchPosts in features && searchSorts.isNotEmpty()
+    val canSearchUsers: Boolean get() = SourceFeature.SearchUsers in features
+    val hasTrendingCommunities: Boolean get() = SourceFeature.Communities in features && SourceFeature.TrendingCommunities in features
 
     /** A copy without [removed], e.g. a read-only source dropping its writes. */
     fun without(removed: Collection<SourceFeature>): SourceCapabilities = copy(features = features - removed.toSet())
@@ -129,6 +136,15 @@ enum class SourceFeature {
 
     /** Short links that need a network lookup before they can be routed (Reddit's `/s/` share links). */
     ShareLinks,
+
+    /** Searching posts, across the source or inside one community (the Search tab and in-feed search). */
+    SearchPosts,
+
+    /** Searching users by name. */
+    SearchUsers,
+
+    /** A short list of communities that are busy right now, for the Search tab. */
+    TrendingCommunities,
     ;
 
     companion object {

@@ -11,9 +11,8 @@ tags:
     visible: "Search"
     timeout: 15000
 - tapOn: "Search"
-- tapOn: "Search or go to a subreddit"
+- tapOn: "Search posts, subreddits and users"
 - inputText: "androiddev"
-- pressKey: Enter
 - extendedWaitUntil:
     visible: "r/androiddev"
     timeout: 20000
@@ -24,3 +23,12 @@ tags:
 # New post lives in the feed options sheet (not the top bar), first row.
 - tapOn: "Feed options"
 - assertVisible: "New post"
+# Back on Search, Enter searches posts: results open in a feed titled "Search results".
+- back
+- back
+- tapOn: "Search posts, subreddits and users"
+- inputText: "compose"
+- pressKey: Enter
+- extendedWaitUntil:
+    visible: "Search results"
+    timeout: 20000

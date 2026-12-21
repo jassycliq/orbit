@@ -1,5 +1,22 @@
 package com.jassycliq.orbit.feature.search
 
+import androidx.compose.foundation.layout.Row
+import androidx.compose.material.icons.filled.AccountCircle
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.ui.Alignment
+import com.jassycliq.orbit.core.designsystem.components.OrbitIconButton
+import com.jassycliq.orbit.core.designsystem.components.OrbitTextButton
+import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
+import com.jassycliq.orbit.core.designsystem.resources.action_clear
+import com.jassycliq.orbit.core.model.UserProfile
+import com.jassycliq.orbit.feature.search.resources.search_clear_recent
+import com.jassycliq.orbit.feature.search.resources.search_go_to_subreddit
+import com.jassycliq.orbit.feature.search.resources.search_go_to_user
+import com.jassycliq.orbit.feature.search.resources.search_hint_communities
+import com.jassycliq.orbit.feature.search.resources.search_posts_with
+import com.jassycliq.orbit.feature.search.resources.search_recent
+import com.jassycliq.orbit.feature.search.resources.search_remove_recent
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -40,8 +57,9 @@ import kotlin.random.Random
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
-fun SubredditSearchField(
+fun SearchField(
     query: String,
+    canSearchPosts: Boolean,
     onQueryChange: (String) -> Unit,
     modifier: Modifier = Modifier,
     onSubmit: (String) -> Unit,
@@ -51,11 +69,79 @@ fun SubredditSearchField(
         onValueChange = onQueryChange,
         style = OrbitTextFieldStyle.Search,
         leadingIcon = Icons.Filled.Search,
-        placeholder = stringResource(Res.string.search_hint),
+        placeholder = stringResource(if (canSearchPosts) Res.string.search_hint else Res.string.search_hint_communities),
         singleLine = true,
-        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go, autoCorrectEnabled = false),
-        keyboardActions = KeyboardActions(onGo = { onSubmit(query) }),
+        trailing = if (query.isEmpty()) null else {
+            { OrbitIconButton(onClick = { onQueryChange("") }, content = { Icon(Icons.Filled.Close, stringResource(DsRes.string.action_clear)) }) }
+        },
+        keyboardOptions = KeyboardOptions(imeAction = if (canSearchPosts) ImeAction.Search else ImeAction.Go, autoCorrectEnabled = false),
+        keyboardActions = KeyboardActions(onSearch = { onSubmit(query) }, onGo = { onSubmit(query) }),
         modifier = modifier.fillMaxWidth(),
+    )
+}
+
+/**
+ * The rows above the results while you type: search posts for the text, and go straight to the community or
+ * user of that [name] (null when the text can't be a name).
+ */
+@Composable
+fun QueryActions(query: String, name: String?, canSearchPosts: Boolean, canGoToUser: Boolean, onEvent: (SearchEvent) -> Unit) {
+    Column {
+        if (canSearchPosts) {
+            Shortcut(stringResource(Res.string.search_posts_with, query), Icons.Filled.Search) { onEvent(SearchEvent.SearchPosts(query)) }
+        }
+        if (name != null) {
+            @Suppress("DEPRECATION")
+            Shortcut(stringResource(Res.string.search_go_to_subreddit, name), Icons.Filled.List) { onEvent(SearchEvent.Open(name)) }
+            if (canGoToUser) Shortcut(stringResource(Res.string.search_go_to_user, name), Icons.Filled.Person) { onEvent(SearchEvent.OpenUser(name)) }
+        }
+    }
+}
+
+@Composable
+fun RecentHeader(onClear: () -> Unit, modifier: Modifier = Modifier) {
+    // Bottom-aligned so the button's label sits on the header's baseline row.
+    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+        ListHeader(stringResource(Res.string.search_recent), Modifier.weight(1f))
+        OrbitTextButton(
+            onClick = onClear,
+            modifier = Modifier.padding(end = Dimens.space8),
+            content = { Text(stringResource(Res.string.search_clear_recent)) },
+        )
+    }
+}
+
+@Composable
+fun RecentRow(query: String, onClick: () -> Unit, onRemove: () -> Unit, modifier: Modifier = Modifier) {
+    OrbitListItem(
+        headline = query,
+        modifier = modifier,
+        leading = { Icon(Icons.Filled.Search, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
+        trailing = {
+            OrbitIconButton(
+                onClick = onRemove,
+                content = { Icon(Icons.Filled.Close, stringResource(Res.string.search_remove_recent, query)) },
+            )
+        },
+        onClick = onClick,
+    )
+}
+
+@Composable
+fun UserRow(user: UserProfile, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    OrbitListItem(
+        headline = "u/${user.name}",
+        supporting = user.description.takeIf { it.isNotBlank() },
+        supportingMaxLines = 2,
+        leading = {
+            if (user.iconUrl != null) {
+                RemoteImage(user.iconUrl, null, Modifier.size(40.dp).clip(CircleShape))
+            } else {
+                Icon(Icons.Filled.AccountCircle, contentDescription = null, modifier = Modifier.size(40.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        },
+        modifier = modifier,
+        onClick = onClick,
     )
 }
 
