@@ -11,6 +11,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.AwaitPointerEventScope
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerId
+import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
@@ -120,32 +121,36 @@ internal fun Modifier.dragAcrossTabs(tab: HomeTab, drag: TabBarDrag, horizontal:
         .pointerInput(drag, horizontal) {
             awaitEachGesture {
                 val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                if (!awaitSlopAlongBar(down.id, horizontal, viewConfiguration.touchSlop)) return@awaitEachGesture
+                var change = awaitSlopAlongBar(down.id, horizontal, viewConfiguration.touchSlop) ?: return@awaitEachGesture
                 var current = tab
                 while (true) {
-                    val change = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id } ?: break
-                    change.consume()
-                    if (!change.pressed) break
+                    // Every event counts, the lift included: a fast swipe can arrive as a few big moves.
                     val origin = drag.coordinatesOf(tab) ?: break
                     val target = drag.tabAt(origin.localToRoot(change.position), horizontal)
                     if (target != null && target != current) {
                         current = target
                         onDragTo(target)
                     }
+                    if (!change.pressed) break
+                    change = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id } ?: break
+                    change.consume()
                 }
             }
         }
 
-/** True once the pointer moves past [touchSlop] along the bar; false if it lifts or something else takes it. */
-private suspend fun AwaitPointerEventScope.awaitSlopAlongBar(pointerId: PointerId, horizontal: Boolean, touchSlop: Float): Boolean {
+/**
+ * The change that moves the pointer past [touchSlop] along the bar; null if it lifts first or something else
+ * takes it.
+ */
+private suspend fun AwaitPointerEventScope.awaitSlopAlongBar(pointerId: PointerId, horizontal: Boolean, touchSlop: Float): PointerInputChange? {
     var total = Offset.Zero
     while (true) {
-        val change = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == pointerId } ?: return false
-        if (change.changedToUpIgnoreConsumed() || change.isConsumed) return false
+        val change = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == pointerId } ?: return null
+        if (change.changedToUpIgnoreConsumed() || change.isConsumed) return null
         total += change.positionChange()
         if (abs(if (horizontal) total.x else total.y) > touchSlop) {
             change.consume()
-            return true
+            return change
         }
     }
 }

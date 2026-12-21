@@ -1,5 +1,7 @@
 # Apollo's navigation pans: swipe right anywhere on a screen to go back, left to go forward to the screen you
-# just left, and slide along the tab bar to switch tabs. Signed out, no network needed.
+# just left, and slide along the tab bar to switch tabs. Signed out, no network needed. The swipes run over
+# empty parts of the screens, so a swipe that lands as a tap opens nothing. A forward screen is kept mounted but
+# off screen, so it doesn't count as visible.
 appId: com.jassycliq.orbit
 name: Full-width back and forward swipes, tab bar swipe
 tags:
@@ -7,27 +9,28 @@ tags:
 ---
 - launchApp:
     clearState: true
+# Posts opens on the default feed (signed out without a key: an explanation), pushed over the subreddit list.
 - extendedWaitUntil:
-    visible: "Settings"
+    visible: "Reddit needs an API key"
     timeout: 60000
-- tapOn: "Settings"
+# Swipe right across the empty top of the feed: back to the subreddit list.
+- swipe:
+    start: 15%, 30%
+    end: 90%, 30%
+    duration: 500
+- assertVisible: "No subscriptions yet"
+- assertNotVisible: "Reddit needs an API key"
+# Swipe left across the empty bottom of the list: forward to the feed again.
+- swipe:
+    start: 85%, 75%
+    end: 10%, 75%
+    duration: 500
+- assertVisible: "Reddit needs an API key"
+# Slide along the tab bar from Posts (first item) to Settings (last item).
+- swipe:
+    start: 10%, 97%
+    end: 90%, 97%
+    duration: 800
+- assertVisible: "Search settings"
 - tapOn: "Gestures"
 - assertVisible: "Disable navigation gestures"
-# Swipe right across the middle of the page: back to the settings list.
-- swipe:
-    start: 15%, 55%
-    end: 90%, 55%
-    duration: 500
-- assertVisible: "API keys"
-# Swipe left: forward to the page just left.
-- swipe:
-    start: 85%, 55%
-    end: 10%, 55%
-    duration: 500
-- assertVisible: "Disable navigation gestures"
-# Slide along the tab bar from Settings (last item) to Posts (first item).
-- swipe:
-    start: 90%, 97%
-    end: 10%, 97%
-    duration: 800
-- assertVisible: "Home"
