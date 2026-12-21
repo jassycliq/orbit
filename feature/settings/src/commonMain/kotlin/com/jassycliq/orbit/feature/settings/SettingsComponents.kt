@@ -179,7 +179,7 @@ fun FilterListEditor(
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = { add() }),
             trailingIcon = {
-                OrbitIconButton(onClick = add, enabled = cleaned != null) { Icon(Icons.Filled.Add, contentDescription = stringResource(Res.string.filter_add_to, title)) }
+                OrbitIconButton(onClick = add, enabled = cleaned != null, content = { Icon(Icons.Filled.Add, contentDescription = stringResource(Res.string.filter_add_to, title)) })
             },
             modifier = Modifier.fillMaxWidth().padding(top = Dimens.space8),
         )

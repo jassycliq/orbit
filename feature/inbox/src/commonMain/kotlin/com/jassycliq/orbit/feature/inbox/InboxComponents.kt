@@ -355,8 +355,8 @@ fun ReplySheet(target: InboxItem, sending: Boolean, onSend: (String) -> Unit, on
                 modifier = Modifier.fillMaxWidth(),
             )
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-                OrbitTextButton(onClick = onDismiss, enabled = !sending) { Text(stringResource(DsRes.string.action_cancel)) }
-                OrbitButton(onClick = { onSend(text) }, enabled = text.isNotBlank(), loading = sending) { Text(stringResource(DsRes.string.action_send)) }
+                OrbitTextButton(onClick = onDismiss, enabled = !sending, content = { Text(stringResource(DsRes.string.action_cancel)) })
+                OrbitButton(onClick = { onSend(text) }, enabled = text.isNotBlank(), loading = sending, content = { Text(stringResource(DsRes.string.action_send)) })
             }
         }
     }
@@ -378,6 +378,6 @@ fun SignedOutInbox(onSignIn: () -> Unit, modifier: Modifier = Modifier) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
         )
-        OrbitButton(onClick = onSignIn) { Text(stringResource(Res.string.inbox_sign_in)) }
+        OrbitButton(onClick = onSignIn, content = { Text(stringResource(Res.string.inbox_sign_in)) })
     }
 }

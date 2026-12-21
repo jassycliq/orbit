@@ -605,9 +605,10 @@ private fun ProfileDialogs(state: ProfileState) {
                 OrbitTextButton(
                     onClick = { state.eventSink(ProfileEvent.ConfirmBlock) },
                     colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                ) { Text(stringResource(DsRes.string.action_block)) }
+                    content = { Text(stringResource(DsRes.string.action_block)) },
+                )
             },
-            dismissButton = { OrbitTextButton(onClick = { state.eventSink(ProfileEvent.DismissDialog) }) { Text(stringResource(DsRes.string.action_cancel)) } },
+            dismissButton = { OrbitTextButton(onClick = { state.eventSink(ProfileEvent.DismissDialog) }, content = { Text(stringResource(DsRes.string.action_cancel)) }) },
         )
         is ProfileDialog.CategoryPicker ->
             SavedCategoryDialog(
@@ -653,10 +654,11 @@ private fun MessageDialog(username: String, sending: Boolean, onEvent: (ProfileE
                 enabled = subject.isNotBlank() && body.isNotBlank(),
                 loading = sending,
                 onClick = { onEvent(ProfileEvent.SendMessage(subject, body)) },
-            ) { Text(stringResource(DsRes.string.action_send)) }
+                content = { Text(stringResource(DsRes.string.action_send)) },
+            )
         },
         dismissButton = {
-            OrbitTextButton(enabled = !sending, onClick = { onEvent(ProfileEvent.DismissDialog) }) { Text(stringResource(DsRes.string.action_cancel)) }
+            OrbitTextButton(enabled = !sending, onClick = { onEvent(ProfileEvent.DismissDialog) }, content = { Text(stringResource(DsRes.string.action_cancel)) })
         },
     )
 }

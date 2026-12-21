@@ -129,6 +129,6 @@ fun ActionSheetButton(
     actions: @Composable () -> List<SheetAction>,
 ) {
     var open by remember { mutableStateOf(false) }
-    OrbitIconButton(onClick = { open = true }, modifier = modifier) { Icon(icon, contentDescription) }
+    OrbitIconButton(onClick = { open = true }, modifier = modifier, content = { Icon(icon, contentDescription) })
     if (open) ActionSheet(actions = actions(), onDismiss = { open = false }, title = title)
 }

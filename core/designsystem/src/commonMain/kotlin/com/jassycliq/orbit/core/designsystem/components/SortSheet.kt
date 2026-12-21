@@ -37,7 +37,7 @@ fun <S> SortSheetButton(
     var open by remember { mutableStateOf(false) }
     // Boxed so a nullable S still reads as "no pending sort" when the box is null.
     var timeFor by remember { mutableStateOf<Pending<S>?>(null) }
-    OrbitIconButton(onClick = { open = true }, modifier = modifier) { Icon(Icons.Filled.KeyboardArrowDown, stringResource(Res.string.sort)) }
+    OrbitIconButton(onClick = { open = true }, modifier = modifier, content = { Icon(Icons.Filled.KeyboardArrowDown, stringResource(Res.string.sort)) })
     if (open) {
         val chooseTimeRange = stringResource(Res.string.sort_choose_time_range)
         ActionSheet(

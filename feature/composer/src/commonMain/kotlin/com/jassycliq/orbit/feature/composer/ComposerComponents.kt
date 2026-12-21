@@ -343,10 +343,10 @@ fun ImagePostField(
                     Text(status, style = MaterialTheme.typography.bodySmall, color = color)
                 }
                 if (image.status is UploadStatus.Failed) {
-                    OrbitTextButton(onClick = { onEvent(ComposerEvent.RetryImageUpload) }, enabled = enabled) { Text(stringResource(DsRes.string.action_retry)) }
+                    OrbitTextButton(onClick = { onEvent(ComposerEvent.RetryImageUpload) }, enabled = enabled, content = { Text(stringResource(DsRes.string.action_retry)) })
                 }
-                OrbitTextButton(onClick = onPickImage, enabled = enabled) { Text(stringResource(Res.string.composer_change)) }
-                OrbitIconButton(onClick = { onEvent(ComposerEvent.RemoveImage) }, enabled = enabled) { Icon(Icons.Filled.Close, stringResource(Res.string.composer_remove_image)) }
+                OrbitTextButton(onClick = onPickImage, enabled = enabled, content = { Text(stringResource(Res.string.composer_change)) })
+                OrbitIconButton(onClick = { onEvent(ComposerEvent.RemoveImage) }, enabled = enabled, content = { Icon(Icons.Filled.Close, stringResource(Res.string.composer_remove_image)) })
             }
         }
     }
@@ -397,8 +397,8 @@ private fun FlairSheet(picker: FlairPicker, onDismiss: () -> Unit, onSelect: (Po
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    OrbitTextButton(onClick = { editing = null }) { Text(stringResource(DsRes.string.action_back)) }
-                    OrbitButton(onClick = { onSelect(PostFlair(current.id, editText.ifBlank { current.text })) }) { Text(stringResource(Res.string.composer_use_flair)) }
+                    OrbitTextButton(onClick = { editing = null }, content = { Text(stringResource(DsRes.string.action_back)) })
+                    OrbitButton(onClick = { onSelect(PostFlair(current.id, editText.ifBlank { current.text })) }, content = { Text(stringResource(Res.string.composer_use_flair)) })
                 }
             }
         } else {
@@ -530,7 +530,7 @@ fun MarkdownBar(
         if (isUploadingPhoto) {
             LoadingIndicator(Modifier.padding(horizontal = Dimens.space8).size(32.dp))
         } else {
-            OrbitIconButton(onClick = onPhoto, enabled = enabled) { Icon(PhotoIcon, stringResource(Res.string.composer_add_photo)) }
+            OrbitIconButton(onClick = onPhoto, enabled = enabled, content = { Icon(PhotoIcon, stringResource(Res.string.composer_add_photo)) })
         }
         val linkLabel = stringResource(Res.string.markdown_link)
         MarkdownAction.entries.forEach { action ->

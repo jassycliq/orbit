@@ -67,8 +67,8 @@ fun SignedOutCard(working: Boolean, onSignIn: () -> Unit, modifier: Modifier = M
                 style = MaterialTheme.typography.bodyMedium,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(Dimens.space8), verticalAlignment = Alignment.CenterVertically) {
-                OrbitButton(onClick = onSignIn, loading = working) { Text(stringResource(Res.string.account_sign_in)) }
-                OrbitOutlinedButton(onClick = onOpenKeys) { Text(stringResource(Res.string.account_api_keys)) }
+                OrbitButton(onClick = onSignIn, loading = working, content = { Text(stringResource(Res.string.account_sign_in)) })
+                OrbitOutlinedButton(onClick = onOpenKeys, content = { Text(stringResource(Res.string.account_api_keys)) })
             }
         }
     }
@@ -91,7 +91,7 @@ fun SignedInCard(username: String, accountCount: Int, modifier: Modifier = Modif
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            OrbitOutlinedButton(onClick = onOpenSwitcher) { Text(stringResource(DsRes.string.accounts)) }
+            OrbitOutlinedButton(onClick = onOpenSwitcher, content = { Text(stringResource(DsRes.string.accounts)) })
         }
     }
 }
@@ -135,7 +135,7 @@ fun PasteRedirectCard(working: Boolean, modifier: Modifier = Modifier, onSubmit:
                 style = MaterialTheme.typography.bodyMedium,
             )
             OutlinedTextField(url, { url = it }, label = { Text(stringResource(Res.string.account_redirect_url)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            OrbitButton(onClick = { onSubmit(url) }, enabled = url.isNotBlank(), loading = working) { Text(stringResource(Res.string.account_finish)) }
+            OrbitButton(onClick = { onSubmit(url) }, enabled = url.isNotBlank(), loading = working, content = { Text(stringResource(Res.string.account_finish)) })
         }
     }
 }

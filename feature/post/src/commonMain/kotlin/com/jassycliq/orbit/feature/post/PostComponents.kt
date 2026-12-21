@@ -182,7 +182,7 @@ fun PostHeader(
             OrbitIconButton(onClick = { onEvent(PostEvent.ToggleSavePost) }) {
                 Icon(Icons.Filled.Star, stringResource(if (post.isSaved) DsRes.string.action_unsave else DsRes.string.action_save), tint = if (post.isSaved) OrbitColors.Save else MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            OrbitIconButton(onClick = { onEvent(PostEvent.Reply(null)) }) { Icon(Icons.Filled.Edit, stringResource(DsRes.string.action_reply)) }
+            OrbitIconButton(onClick = { onEvent(PostEvent.Reply(null)) }, content = { Icon(Icons.Filled.Edit, stringResource(DsRes.string.action_reply)) })
             PostHeaderMenu(post, isMine, allCollapsed, onEvent, onRequestDelete)
         }
     }
@@ -356,7 +356,7 @@ fun LoadParentsRow(loading: Boolean, modifier: Modifier = Modifier, onClick: () 
         if (loading) {
             LoadingIndicator(Modifier.size(32.dp).align(Alignment.CenterStart))
         } else {
-            OrbitTextButton(onClick = onClick) { Text(stringResource(Res.string.post_load_parents)) }
+            OrbitTextButton(onClick = onClick, content = { Text(stringResource(Res.string.post_load_parents)) })
         }
     }
     HorizontalDivider(color = MaterialTheme.colorScheme.surfaceContainerHigh)
@@ -366,7 +366,7 @@ fun LoadParentsRow(loading: Boolean, modifier: Modifier = Modifier, onClick: () 
 @Composable
 fun ViewAllCommentsRow(commentCount: Int, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Box(modifier.fillMaxWidth().padding(Dimens.space16), contentAlignment = Alignment.Center) {
-        OrbitFilledTonalButton(onClick = onClick) { Text(pluralStringResource(Res.plurals.post_view_all_comments, commentCount, compactCount(commentCount))) }
+        OrbitFilledTonalButton(onClick = onClick, content = { Text(pluralStringResource(Res.plurals.post_view_all_comments, commentCount, compactCount(commentCount))) })
     }
 }
 
@@ -382,7 +382,7 @@ fun JumpButton(newCount: Int, onJump: () -> Unit, onJumpBack: () -> Unit, modifi
         modifier = modifier,
     ) {
         // Tapping through threads quickly is the point of this button, so it sees every tap.
-        CompositionLocalProvider(LocalClickThrottleWindow provides Duration.ZERO) { JumpSurface(onJump, onJumpBack) }
+        CompositionLocalProvider(LocalClickThrottleWindow provides Duration.ZERO, content = { JumpSurface(onJump, onJumpBack) })
     }
 }
 
@@ -431,7 +431,7 @@ private fun ThreadRails(depth: Int) {
 @Composable
 fun CommentSortMenu(current: CommentSort, options: List<CommentSort>, onSelect: (CommentSort) -> Unit) {
     var open by remember { mutableStateOf(false) }
-    OrbitTextButton(onClick = { open = true }) { Text(current.label()) }
+    OrbitTextButton(onClick = { open = true }, content = { Text(current.label()) })
     if (open) {
         ActionSheet(
             title = stringResource(Res.string.sort_comments_by),

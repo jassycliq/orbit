@@ -71,9 +71,9 @@ fun SavedCategoryDialog(
             }
         },
         confirmButton = {
-            OrbitTextButton(enabled = normalized != null, onClick = { onAssign(normalized) }) { Text(stringResource(Res.string.action_add)) }
+            OrbitTextButton(enabled = normalized != null, onClick = { onAssign(normalized) }, content = { Text(stringResource(Res.string.action_add)) })
         },
-        dismissButton = { OrbitTextButton(onClick = onDismiss) { Text(stringResource(Res.string.action_cancel)) } },
+        dismissButton = { OrbitTextButton(onClick = onDismiss, content = { Text(stringResource(Res.string.action_cancel)) }) },
     )
 }
 
@@ -86,7 +86,7 @@ private fun CategoryOption(label: String, selected: Boolean, onDelete: (() -> Un
         RadioButton(selected = selected, onClick = onSelect)
         Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (onDelete != null) {
-            OrbitIconButton(onClick = onDelete) { Icon(Icons.Filled.Delete, stringResource(Res.string.saved_category_delete, label)) }
+            OrbitIconButton(onClick = onDelete, content = { Icon(Icons.Filled.Delete, stringResource(Res.string.saved_category_delete, label)) })
         }
     }
 }

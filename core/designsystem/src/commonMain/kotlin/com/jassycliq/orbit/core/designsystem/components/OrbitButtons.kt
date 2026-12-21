@@ -59,7 +59,8 @@ fun OrbitButton(
         enabled = enabled,
         shapes = ButtonDefaults.shapes(),
         colors = colors,
-    ) { LoadingContent(loading, content) }
+        content = { LoadingContent(loading, content) },
+    )
 }
 
 @Composable
@@ -75,7 +76,8 @@ fun OrbitFilledTonalButton(
         modifier = modifier.loadingSemantics(loading),
         enabled = enabled,
         shapes = ButtonDefaults.shapes(),
-    ) { LoadingContent(loading, content) }
+        content = { LoadingContent(loading, content) },
+    )
 }
 
 @Composable
@@ -91,7 +93,8 @@ fun OrbitOutlinedButton(
         modifier = modifier.loadingSemantics(loading),
         enabled = enabled,
         shapes = ButtonDefaults.shapes(),
-    ) { LoadingContent(loading, content) }
+        content = { LoadingContent(loading, content) },
+    )
 }
 
 @Composable
@@ -109,7 +112,8 @@ fun OrbitTextButton(
         enabled = enabled,
         shapes = ButtonDefaults.shapes(),
         colors = colors,
-    ) { LoadingContent(loading, content) }
+        content = { LoadingContent(loading, content) },
+    )
 }
 
 @Composable
@@ -126,7 +130,8 @@ fun OrbitIconButton(
         modifier = modifier.loadingSemantics(loading),
         enabled = enabled,
         colors = colors,
-    ) { LoadingContent(loading) { content() } }
+        content = { LoadingContent(loading, content = { content() }) },
+    )
 }
 
 @Composable
@@ -141,7 +146,8 @@ fun OrbitFilledTonalIconButton(
         onClick = rememberLoadingClick(loading, onClick),
         modifier = modifier.loadingSemantics(loading),
         enabled = enabled,
-    ) { LoadingContent(loading) { content() } }
+        content = { LoadingContent(loading, content = { content() }) },
+    )
 }
 
 /** Extended FAB; while [loading] the icon slot shows the indicator and the label stays. */
@@ -156,7 +162,7 @@ fun OrbitExtendedFab(
 ) {
     ExtendedFloatingActionButton(
         onClick = rememberLoadingClick(loading, onClick),
-        icon = { LoadingContent(loading) { icon() } },
+        icon = { LoadingContent(loading, content = { icon() }) },
         text = text,
         modifier = modifier.loadingSemantics(loading),
         expanded = expanded,

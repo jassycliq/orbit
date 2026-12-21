@@ -442,7 +442,7 @@ fun BoxScope.ViewerChrome(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        OrbitFilledTonalIconButton(onClick = onClose) { Icon(Icons.Filled.Close, stringResource(DsRes.string.action_close)) }
+        OrbitFilledTonalIconButton(onClick = onClose, content = { Icon(Icons.Filled.Close, stringResource(DsRes.string.action_close)) })
         if (count > 1) {
             Surface(shape = MaterialTheme.shapes.extraLarge, color = Color.Black.copy(alpha = 0.6f)) {
                 Text(stringResource(Res.string.media_page_position, current + 1, count), Modifier.padding(horizontal = Dimens.space12, vertical = Dimens.space4), color = Color.White)
@@ -479,7 +479,7 @@ fun BoxScope.ViewerChrome(
                 Text(it, Modifier.padding(Dimens.space12), color = Color.White)
             }
         }
-        if (hasComments) OrbitFilledTonalButton(onClick = onComments) { Text(stringResource(DsRes.string.comments)) }
+        if (hasComments) OrbitFilledTonalButton(onClick = onComments, content = { Text(stringResource(DsRes.string.comments)) })
     }
 }
 
@@ -533,8 +533,8 @@ fun HostedPlaceholder(state: MediaViewerState, modifier: Modifier = Modifier) {
                         textAlign = TextAlign.Center,
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(Dimens.space8)) {
-                        OrbitOutlinedButton(onClick = { uriHandler.openUri(source.url) }) { Text(stringResource(Res.string.hosted_open_in_browser)) }
-                        OrbitButton(onClick = { state.eventSink(MediaViewerEvent.RetryHosted) }) { Text(stringResource(Res.string.hosted_try_again)) }
+                        OrbitOutlinedButton(onClick = { uriHandler.openUri(source.url) }, content = { Text(stringResource(Res.string.hosted_open_in_browser)) })
+                        OrbitButton(onClick = { state.eventSink(MediaViewerEvent.RetryHosted) }, content = { Text(stringResource(Res.string.hosted_try_again)) })
                     }
                 }
             }

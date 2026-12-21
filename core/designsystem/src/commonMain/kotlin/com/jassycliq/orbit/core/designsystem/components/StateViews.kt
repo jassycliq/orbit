@@ -38,7 +38,7 @@ fun ErrorState(message: String, onRetry: (() -> Unit)?, modifier: Modifier = Mod
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(message, style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
-        if (onRetry != null) OrbitButton(onClick = onRetry) { Text(stringResource(Res.string.action_try_again)) }
+        if (onRetry != null) OrbitButton(onClick = onRetry, content = { Text(stringResource(Res.string.action_try_again)) })
     }
 }
 
@@ -69,7 +69,7 @@ fun EmptyState(
             )
         }
         if (actionLabel != null && onAction != null) {
-            OrbitFilledTonalButton(onClick = onAction, modifier = Modifier.padding(top = Dimens.space8)) { Text(actionLabel) }
+            OrbitFilledTonalButton(onClick = onAction, modifier = Modifier.padding(top = Dimens.space8), content = { Text(actionLabel) })
         }
     }
 }
