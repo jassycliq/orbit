@@ -60,7 +60,7 @@ fun Modifier.videoFlightSource(video: SharedVideo, flying: Boolean): Modifier {
     val layer = rememberGraphicsLayer()
     val flight = remember(layer, video) { VideoFlight(layer, video) }
     // Before this frame draws, so the poster that starts flying in it already has the video.
-    SideEffect { flight.flying = flying }
+    SideEffect { if (flight.flying != flying) players.redrawingPosters { flight.flying = flying } }
     DisposableEffect(flight, players) {
         players.startFlight(video.key, flight)
         onDispose { players.endFlight(video.key, flight) }

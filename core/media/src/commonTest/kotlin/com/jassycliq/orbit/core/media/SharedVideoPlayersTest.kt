@@ -1,6 +1,7 @@
 package com.jassycliq.orbit.core.media
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.ImageBitmapConfig
@@ -192,6 +193,28 @@ class SharedVideoPlayersTest {
         assertSame(FakeFrame, players.still("clip"))
         players.clearStill("clip")
         assertNull(players.still("clip"))
+    }
+
+    // Jose: the thumbnail flashed the original picture. Compose announces a write made while a view goes away only
+    // after that frame has drawn, so the poster drew itself without the frame once.
+    @Test
+    fun postersHearOfAFrameBeforeTheyDraw() {
+        val row = show()
+        built.single().frame = FakeFrame
+        Snapshot.sendApplyNotifications()
+        var heard = 0
+        val observer = Snapshot.registerApplyObserver { _, _ -> heard++ }
+        try {
+            players.captureStill("clip")
+            assertEquals(1, heard, "a move starts")
+            players.clearStill("clip")
+            Snapshot.sendApplyNotifications()
+            heard = 0
+            row.onForgotten()
+            assertEquals(1, heard, "the last view is gone")
+        } finally {
+            observer.dispose()
+        }
     }
 
     @Test
