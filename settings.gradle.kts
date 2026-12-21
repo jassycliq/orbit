@@ -42,6 +42,7 @@ include(":screenshot-tests")
 include(":core:model")
 include(":core:designsystem")
 include(":core:navigation")
+include(":core:media")
 
 include(":data:platform")
 include(":data:settings:api")

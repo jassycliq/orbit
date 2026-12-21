@@ -24,7 +24,11 @@ interface RedditRepository {
     /** [subreddit] null = the front page (subscriptions when signed in, popular otherwise). */
     suspend fun feed(subreddit: String?, sort: FeedSort, time: TimeRange?, after: String?): Page<Post>
 
-    suspend fun postWithComments(postId: String, sort: CommentSort): PostWithComments
+    /**
+     * The post and its comments. With [commentId], only that comment's thread: its replies plus up to
+     * [context] parents above it (Reddit caps this at 8), for permalinks and inbox replies.
+     */
+    suspend fun postWithComments(postId: String, sort: CommentSort, commentId: String? = null, context: Int = 0): PostWithComments
 
     /** Expands a "load more comments" stub into its comments (re-nested under their parents). */
     suspend fun moreComments(postId: String, more: CommentNode.More, sort: CommentSort): List<CommentNode>
@@ -35,6 +39,11 @@ interface RedditRepository {
 
     /** Hides a post from listings (Reddit-side, so it syncs), or unhides it. */
     suspend fun setHidden(fullname: String, hidden: Boolean)
+
+    /** Hides several posts at once: Reddit's /api/hide takes a comma-separated list of fullnames. */
+    suspend fun hideAll(fullnames: List<String>) {
+        fullnames.chunked(HIDE_BATCH).forEach { setHidden(it.joinToString(","), hidden = true) }
+    }
 
     suspend fun user(username: String): UserProfile
 
@@ -82,5 +91,7 @@ interface RedditRepository {
 }
 
 class NotSignedInException : IllegalStateException("Sign in to Reddit to do that.")
+
+private const val HIDE_BATCH = 50
 
 class RedditApiException(val status: Int, message: String) : IllegalStateException(message)

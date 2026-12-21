@@ -3,6 +3,7 @@ package com.jassycliq.orbit.screenshots
 import com.jassycliq.orbit.core.model.FeedSort
 import com.jassycliq.orbit.core.model.Post
 import com.jassycliq.orbit.data.settings.AppearanceSettings
+import com.jassycliq.orbit.data.settings.FeedSettings
 import com.jassycliq.orbit.data.settings.PostLayout
 import com.jassycliq.orbit.feature.feed.FeedState
 import com.jassycliq.orbit.feature.feed.FeedUi
@@ -26,10 +27,20 @@ class FeedScreenshots : ScreenshotTest() {
         endReached = false,
         error = error,
         appearance = AppearanceSettings(postLayout = layout),
+        layout = layout,
+        feedSettings = FeedSettings(),
+        readIds = setOf("a4"),
+        hasReadPosts = true,
+        subreddit = null,
+        canFilterSubreddits = false,
         selectedPost = null,
         canGoBack = false,
         message = null,
         posted = null,
+        savedPrompt = null,
+        categoryPicker = null,
+        categories = emptyList(),
+        categoryOf = emptyMap(),
         eventSink = {},
     )
 

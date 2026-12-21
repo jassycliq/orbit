@@ -2,6 +2,7 @@ package com.jassycliq.orbit.data.reddit
 
 import com.jassycliq.orbit.core.model.CommentNode
 import com.jassycliq.orbit.core.model.CommentSort
+import com.jassycliq.orbit.core.model.CommentTree
 import com.jassycliq.orbit.core.model.FeedSort
 import com.jassycliq.orbit.core.model.Friend
 import com.jassycliq.orbit.core.model.Page
@@ -42,7 +43,16 @@ internal class RedditRepositoryImpl(private val api: RedditApiClient) : RedditRe
         return RedditJson.postListing(root)
     }
 
-    override suspend fun postWithComments(postId: String, sort: CommentSort): PostWithComments {
+    override suspend fun postWithComments(postId: String, sort: CommentSort, commentId: String?, context: Int): PostWithComments {
+        if (commentId != null) {
+            val root = api.get(
+                "/comments/$postId/_/$commentId",
+                mapOf("sort" to sort.apiValue, "context" to context.coerceIn(0, MAX_CONTEXT).toString()),
+            )
+            val (post, comments) = RedditJson.postWithComments(root)
+            val hasMoreParents = RedditJson.firstCommentParentId(root)?.startsWith("t1_") == true
+            return PostWithComments(post, CommentTree.normalizeDepth(comments), hasMoreParents)
+        }
         val root = api.get("/comments/$postId", mapOf("sort" to sort.apiValue, "limit" to "200"))
         val (post, comments) = RedditJson.postWithComments(root)
         return PostWithComments(post, comments)
@@ -216,6 +226,7 @@ internal class RedditRepositoryImpl(private val api: RedditApiClient) : RedditRe
 
     private companion object {
         const val MAX_MORE_CHILDREN = 100
+        const val MAX_CONTEXT = 8
         const val MAX_SUBSCRIPTIONS = 1_000
         const val INFO_BATCH = 100
     }

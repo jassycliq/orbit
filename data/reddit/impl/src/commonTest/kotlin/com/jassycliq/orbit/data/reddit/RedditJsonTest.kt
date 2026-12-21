@@ -9,6 +9,7 @@ import kotlin.test.assertIs
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
 
 class RedditJsonTest {
     private val json = Json { ignoreUnknownKeys = true }
@@ -36,6 +37,21 @@ class RedditJsonTest {
     }
 
     @Test
+    fun offSiteVideoHostsUseRedditsTranscode() {
+        val data = json.parseToJsonElement(
+            """
+            {"url":"https://www.redgifs.com/watch/abc","preview":{"images":[],
+              "reddit_video_preview":{"fallback_url":"https://v.redd.it/t/DASH_480.mp4","hls_url":"https://v.redd.it/t/HLS.m3u8",
+                "width":480,"height":854,"is_gif":true}}}
+            """.trimIndent(),
+        ).jsonObject
+        val video = assertIs<Media.Video>(RedditJson.media(data, "https://www.redgifs.com/watch/abc", isSelf = false))
+        assertEquals("https://v.redd.it/t/DASH_480.mp4", video.url)
+        assertEquals("https://v.redd.it/t/HLS.m3u8", video.hlsUrl)
+        assertTrue(video.isGif)
+    }
+
+    @Test
     fun parsesNestedCommentsAndMoreStubs() {
         val (post, comments) = RedditJson.postWithComments(json.parseToJsonElement(COMMENTS))
         assertEquals("p1", post.id)
@@ -46,6 +62,11 @@ class RedditJsonTest {
         assertEquals(1, reply.depth)
         val more = assertIs<CommentNode.More>(comments[1])
         assertEquals(listOf("x1", "x2"), more.childIds)
+    }
+
+    @Test
+    fun readsFirstCommentParentForContextView() {
+        assertEquals("t1_up", RedditJson.firstCommentParentId(json.parseToJsonElement(COMMENTS)))
     }
 
     @Test
@@ -131,7 +152,7 @@ class RedditJsonTest {
         [{"kind":"Listing","data":{"after":null,"children":[{"kind":"t3","data":{"id":"p1","title":"T","author":"op",
           "subreddit":"s","score":1,"num_comments":3,"created_utc":1,"permalink":"/p","url":"https://x","is_self":true,"selftext":"hi"}}]}},
          {"kind":"Listing","data":{"children":[
-           {"kind":"t1","data":{"id":"c1","author":"op","body":"top","score":3,"created_utc":1,"depth":0,
+           {"kind":"t1","data":{"id":"c1","parent_id":"t1_up","author":"op","body":"top","score":3,"created_utc":1,"depth":0,
              "replies":{"kind":"Listing","data":{"children":[
                {"kind":"t1","data":{"id":"c2","author":"r","body":"reply","score":1,"created_utc":2,"depth":1,"replies":""}}]}}}},
            {"kind":"more","data":{"id":"m1","parent_id":"t3_p1","count":2,"depth":0,"children":["x1","x2"]}}

@@ -6,7 +6,13 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import com.jassycliq.orbit.core.model.ApiCredentials
+import com.jassycliq.orbit.core.model.AutoplayMode
+import com.jassycliq.orbit.core.model.FeedFilters
+import com.jassycliq.orbit.core.model.JumpHorizontal
+import com.jassycliq.orbit.core.model.JumpMode
+import com.jassycliq.orbit.core.model.JumpVertical
 import com.jassycliq.orbit.data.platform.SecretCipher
 import com.jassycliq.orbit.data.platform.encryptLegacySecrets
 import com.jassycliq.orbit.data.platform.open
@@ -45,15 +51,88 @@ internal class DataStoreSettingsRepository(
         )
     }.distinctUntilChanged().flowOn(Dispatchers.Default) // Keystore calls stay off the main thread.
 
-    override val appearance: Flow<AppearanceSettings> = dataStore.data.map { prefs ->
-        val defaults = AppearanceSettings()
-        AppearanceSettings(
-            themeMode = prefs[THEME_MODE]?.let { runCatching { ThemeMode.valueOf(it) }.getOrNull() } ?: defaults.themeMode,
-            postLayout = prefs[POST_LAYOUT]?.let { runCatching { PostLayout.valueOf(it) }.getOrNull() } ?: defaults.postLayout,
-            blurNsfw = prefs[BLUR_NSFW] ?: defaults.blurNsfw,
-            blurSpoilers = prefs[BLUR_SPOILERS] ?: defaults.blurSpoilers,
+    override val appearance: Flow<AppearanceSettings> = dataStore.data.map { it.appearanceSettings() }.distinctUntilChanged()
+
+    private fun Preferences.appearanceSettings(): AppearanceSettings {
+        val d = AppearanceSettings()
+        return AppearanceSettings(
+            themeMode = enumOrNull<ThemeMode>(this[THEME_MODE]) ?: d.themeMode,
+            postLayout = enumOrNull<PostLayout>(this[POST_LAYOUT]) ?: d.postLayout,
+            blurNsfw = this[BLUR_NSFW] ?: d.blurNsfw,
+            blurSpoilers = this[BLUR_SPOILERS] ?: d.blurSpoilers,
+            // Before Wi-Fi Only existed autoplay was an on/off switch; an old "off" reads as Never.
+            autoplayMedia = enumOrNull<AutoplayMode>(this[AUTOPLAY_MODE])
+                ?: this[AUTOPLAY_MEDIA]?.let { if (it) AutoplayMode.Always else AutoplayMode.Never }
+                ?: d.autoplayMedia,
+            showMediaProgress = this[SHOW_MEDIA_PROGRESS] ?: d.showMediaProgress,
         )
-    }.distinctUntilChanged()
+    }
+
+    override val comments: Flow<CommentSettings> = dataStore.data.map { it.commentSettings() }.distinctUntilChanged()
+
+    override suspend fun updateComments(transform: (CommentSettings) -> CommentSettings) {
+        dataStore.edit { prefs ->
+            val next = transform(prefs.commentSettings())
+            prefs[SHOW_JUMP] = next.showJumpButton
+            prefs[JUMP_MODE] = next.jumpMode.name
+            prefs[JUMP_H] = next.jumpHorizontal.name
+            prefs[JUMP_V] = next.jumpVertical.name
+            prefs[HIGHLIGHT_NEW] = next.highlightNewComments
+            prefs[COLLAPSE_AUTOMOD] = next.collapseAutoModerator
+            prefs[COLLAPSE_STICKIED] = next.collapseStickied
+            prefs[AUTO_COLLAPSE_CHILDREN] = next.autoCollapseChildren
+        }
+    }
+
+    override val feed: Flow<FeedSettings> = dataStore.data.map { it.feedSettings() }.distinctUntilChanged()
+
+    override suspend fun updateFeed(transform: (FeedSettings) -> FeedSettings) {
+        dataStore.edit { prefs ->
+            val next = transform(prefs.feedSettings())
+            prefs[MARK_READ_ON_SCROLL] = next.markReadOnScroll
+            prefs[SHOW_HIDE_READ_BUTTON] = next.showHideReadButton
+            prefs[AUTO_HIDE_READ] = next.autoHideRead
+            prefs[HIDE_BARS_ON_SCROLL] = next.hideBarsOnScroll
+            prefs[LAYOUT_BY_FEED] = next.layoutByFeed.mapTo(HashSet()) { (feed, layout) -> "$feed=${layout.name}" }
+            prefs[FILTERED_KEYWORDS] = next.filters.keywords.toSet()
+            prefs[FILTERED_SUBREDDITS] = next.filters.subreddits.toSet()
+        }
+    }
+
+    private fun Preferences.feedSettings(): FeedSettings {
+        val d = FeedSettings()
+        return FeedSettings(
+            markReadOnScroll = this[MARK_READ_ON_SCROLL] ?: d.markReadOnScroll,
+            showHideReadButton = this[SHOW_HIDE_READ_BUTTON] ?: d.showHideReadButton,
+            autoHideRead = this[AUTO_HIDE_READ] ?: d.autoHideRead,
+            hideBarsOnScroll = this[HIDE_BARS_ON_SCROLL] ?: d.hideBarsOnScroll,
+            layoutByFeed = this[LAYOUT_BY_FEED].orEmpty().mapNotNull { entry ->
+                val feed = entry.substringBeforeLast('=', "")
+                enumOrNull<PostLayout>(entry.substringAfterLast('=')).takeIf { feed.isNotEmpty() }?.let { feed to it }
+            }.toMap(),
+            filters = FeedFilters(
+                keywords = this[FILTERED_KEYWORDS].orEmpty().sortedWith(String.CASE_INSENSITIVE_ORDER),
+                subreddits = this[FILTERED_SUBREDDITS].orEmpty().sortedWith(String.CASE_INSENSITIVE_ORDER),
+            ),
+        )
+    }
+
+    private fun Preferences.commentSettings(): CommentSettings {
+        val d = CommentSettings()
+        return CommentSettings(
+            showJumpButton = this[SHOW_JUMP] ?: d.showJumpButton,
+            jumpMode = enumOrNull<JumpMode>(this[JUMP_MODE]) ?: d.jumpMode,
+            jumpHorizontal = enumOrNull<JumpHorizontal>(this[JUMP_H]) ?: d.jumpHorizontal,
+            jumpVertical = enumOrNull<JumpVertical>(this[JUMP_V]) ?: d.jumpVertical,
+            highlightNewComments = this[HIGHLIGHT_NEW] ?: d.highlightNewComments,
+            collapseAutoModerator = this[COLLAPSE_AUTOMOD] ?: d.collapseAutoModerator,
+            collapseStickied = this[COLLAPSE_STICKIED] ?: d.collapseStickied,
+            autoCollapseChildren = this[AUTO_COLLAPSE_CHILDREN] ?: d.autoCollapseChildren,
+        )
+    }
+
+    private inline fun <reified E : Enum<E>> enumOrNull(name: String?): E? =
+        name?.let { n -> enumValues<E>().firstOrNull { it.name == n } }
 
     override suspend fun updateCredentials(credentials: ApiCredentials) {
         dataStore.edit { prefs ->
@@ -66,17 +145,15 @@ internal class DataStoreSettingsRepository(
 
     override suspend fun updateAppearance(transform: (AppearanceSettings) -> AppearanceSettings) {
         dataStore.edit { prefs ->
-            val current = AppearanceSettings(
-                themeMode = prefs[THEME_MODE]?.let { runCatching { ThemeMode.valueOf(it) }.getOrNull() } ?: ThemeMode.Dark,
-                postLayout = prefs[POST_LAYOUT]?.let { runCatching { PostLayout.valueOf(it) }.getOrNull() } ?: PostLayout.Large,
-                blurNsfw = prefs[BLUR_NSFW] ?: true,
-                blurSpoilers = prefs[BLUR_SPOILERS] ?: true,
-            )
+            val current = prefs.appearanceSettings()
             val next = transform(current)
             prefs[THEME_MODE] = next.themeMode.name
             prefs[POST_LAYOUT] = next.postLayout.name
             prefs[BLUR_NSFW] = next.blurNsfw
             prefs[BLUR_SPOILERS] = next.blurSpoilers
+            prefs[AUTOPLAY_MODE] = next.autoplayMedia.name
+            prefs.remove(AUTOPLAY_MEDIA)
+            prefs[SHOW_MEDIA_PROGRESS] = next.showMediaProgress
         }
     }
 
@@ -93,6 +170,26 @@ internal class DataStoreSettingsRepository(
         val POST_LAYOUT = stringPreferencesKey("post_layout")
         val BLUR_NSFW = booleanPreferencesKey("blur_nsfw")
         val BLUR_SPOILERS = booleanPreferencesKey("blur_spoilers")
+        /** Legacy on/off autoplay switch, migrated to [AUTOPLAY_MODE] on the next appearance write. */
+        val AUTOPLAY_MEDIA = booleanPreferencesKey("autoplay_media")
+        val AUTOPLAY_MODE = stringPreferencesKey("autoplay_mode")
+        val SHOW_MEDIA_PROGRESS = booleanPreferencesKey("show_media_progress")
+        val SHOW_JUMP = booleanPreferencesKey("comments_show_jump")
+        val JUMP_MODE = stringPreferencesKey("comments_jump_mode")
+        val JUMP_H = stringPreferencesKey("comments_jump_horizontal")
+        val JUMP_V = stringPreferencesKey("comments_jump_vertical")
+        val HIGHLIGHT_NEW = booleanPreferencesKey("comments_highlight_new")
+        val COLLAPSE_AUTOMOD = booleanPreferencesKey("comments_collapse_automod")
+        val COLLAPSE_STICKIED = booleanPreferencesKey("comments_collapse_stickied")
+        val AUTO_COLLAPSE_CHILDREN = booleanPreferencesKey("comments_auto_collapse_children")
+
+        val MARK_READ_ON_SCROLL = booleanPreferencesKey("feed_mark_read_on_scroll")
+        val SHOW_HIDE_READ_BUTTON = booleanPreferencesKey("feed_show_hide_read_button")
+        val AUTO_HIDE_READ = booleanPreferencesKey("feed_auto_hide_read")
+        val HIDE_BARS_ON_SCROLL = booleanPreferencesKey("feed_hide_bars_on_scroll")
+        val LAYOUT_BY_FEED = stringSetPreferencesKey("feed_layout_by_feed")
+        val FILTERED_KEYWORDS = stringSetPreferencesKey("filters_keywords")
+        val FILTERED_SUBREDDITS = stringSetPreferencesKey("filters_subreddits")
 
         /** Stored encrypted via [SecretCipher]. */
         val SECRET_KEYS = listOf(REDDIT_CLIENT_ID, IMGUR_CLIENT_ID)

@@ -9,14 +9,20 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import com.jassycliq.orbit.core.model.FeedSort
+import com.jassycliq.orbit.core.model.FeedFilters
 import com.jassycliq.orbit.core.model.Post
+import com.jassycliq.orbit.core.model.ReadMarking
 import com.jassycliq.orbit.core.model.TimeRange
 import com.jassycliq.orbit.data.auth.AuthRepository
 import com.jassycliq.orbit.data.reddit.RedditRepository
 import com.jassycliq.orbit.data.settings.AppearanceSettings
+import com.jassycliq.orbit.data.settings.FeedSettings
+import com.jassycliq.orbit.data.settings.ReadHistoryRepository
+import com.jassycliq.orbit.data.settings.SavedCategoryRepository
 import com.jassycliq.orbit.data.settings.SettingsRepository
 import com.jassycliq.orbit.feature.composer.screen.ComposerScreen
 import com.jassycliq.orbit.feature.feed.screen.FeedScreen
@@ -43,6 +49,8 @@ class FeedPresenter(
     private val reddit: RedditRepository,
     private val settings: SettingsRepository,
     private val auth: AuthRepository,
+    private val readHistory: ReadHistoryRepository,
+    private val savedCategories: SavedCategoryRepository,
 ) : Presenter<FeedState> {
 
     @CircuitInject(FeedScreen::class, AppScope::class)
@@ -55,6 +63,13 @@ class FeedPresenter(
     override fun present(): FeedState {
         val scope = rememberCoroutineScope()
         val appearance by settings.appearance.collectAsState(AppearanceSettings())
+        val feedSettings by settings.feed.collectAsState(FeedSettings())
+        val readList by readHistory.readPostIds.collectAsState(emptyList())
+        val readIds = remember(readList) { readList.toHashSet() }
+        // Page loads run in long-lived effects; read the latest history there, not the one they started with.
+        val latestReadIds by rememberUpdatedState(readIds)
+        val categories by savedCategories.categories.collectAsState(emptyList())
+        val categoryOf by savedCategories.assignments.collectAsState(emptyMap())
         // Switching accounts reloads from page 1 (subscriptions, votes and hidden posts are per account).
         val accounts by auth.accounts.collectAsState()
         val activeAccount = accounts.active
@@ -73,12 +88,42 @@ class FeedPresenter(
         // Optimistic vote/save edits layered over the loaded pages.
         val overrides = remember { mutableStateMapOf<String, Post>() }
         var posted by remember { mutableStateOf<PostScreen?>(null) }
+        var savedPrompt by remember { mutableStateOf<String?>(null) }
+        var categoryPicker by remember { mutableStateOf<String?>(null) }
+        // Posts hidden this session (Hide, Hide Posts Above, Hide Read). Signed in, they're hidden on Reddit
+        // too, so they stay gone after a reload.
+        var hiddenIds by remember { mutableStateOf(emptySet<String>()) }
+        val signedIn = activeAccount != null
+
+        fun hide(toHide: List<Post>, announce: Boolean = true) {
+            if (toHide.isEmpty()) return
+            hiddenIds = hiddenIds + toHide.map { it.id }
+            if (announce) message = if (toHide.size == 1) "Post hidden" else "Hid ${toHide.size} posts"
+            if (signedIn) {
+                scope.launch {
+                    try {
+                        reddit.hideAll(toHide.map { it.fullname })
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        message = "Hidden here, but Reddit didn't save it: ${e.message ?: "unknown error"}"
+                    }
+                }
+            }
+        }
+
+        // Auto Hide Read Posts: read posts are dropped whenever a page loads (not while you read, so a post
+        // marked read on scroll doesn't vanish under your thumb).
+        fun autoHide(page: List<Post>) {
+            if (feedSettings.autoHideRead) hide(ReadMarking.readPosts(page, latestReadIds), announce = false)
+        }
 
         LaunchedEffect(sort, timeRange, reloadKey, activeAccount) {
             error = null
             try {
                 val page = reddit.feed(screen.subreddit, sort, timeRange, after = null)
                 posts = page.items
+                autoHide(page.items)
                 after = page.after
                 endReached = page.after == null
                 overrides.clear()
@@ -100,7 +145,9 @@ class FeedPresenter(
                 try {
                     val page = reddit.feed(screen.subreddit, sort, timeRange, after = cursor)
                     val known = posts.mapTo(HashSet()) { it.id }
-                    posts = posts + page.items.filter { it.id !in known }
+                    val fresh = page.items.filter { it.id !in known }
+                    posts = posts + fresh
+                    autoHide(fresh)
                     after = page.after
                     endReached = page.after == null
                 } catch (e: CancellationException) {
@@ -146,7 +193,11 @@ class FeedPresenter(
             }
         }
 
-        val visible = posts.map(::current)
+        val filters = feedSettings.filters
+        val visible = posts.filter { it.id !in hiddenIds && !filters.hides(it, screen.subreddit) }.map(::current)
+        val singleSubreddit = screen.subreddit
+            ?.takeIf { it.isNotBlank() && '+' !in it && !it.equals("all", true) && !it.equals("popular", true) }
+        val feedKey = FeedSettings.feedKey(screen.subreddit)
         val selectedPost = selected?.let { id -> visible.firstOrNull { it.id == id } }?.let { PostScreen(it.id, it.subreddit) }
 
         return FeedState(
@@ -164,10 +215,20 @@ class FeedPresenter(
             endReached = endReached,
             error = error,
             appearance = appearance,
+            layout = feedSettings.layoutFor(feedKey, appearance.postLayout),
+            feedSettings = feedSettings,
+            readIds = readIds,
+            hasReadPosts = ReadMarking.readPosts(visible, readIds).isNotEmpty(),
+            subreddit = singleSubreddit,
+            canFilterSubreddits = FeedFilters.appliesSubredditFilters(screen.subreddit),
             selectedPost = selectedPost,
             canGoBack = !screen.isTabRoot,
             message = message,
             posted = posted,
+            savedPrompt = savedPrompt,
+            categoryPicker = categoryPicker,
+            categories = categories,
+            categoryOf = categoryOf,
         ) { event ->
             when (event) {
                 FeedEvent.Refresh -> {
@@ -197,8 +258,37 @@ class FeedPresenter(
                 is FeedEvent.ToggleSave -> mutate(
                     event.post,
                     change = { it.copy(isSaved = !it.isSaved) },
-                    call = { reddit.setSaved(it.fullname, it.isSaved) },
+                    call = {
+                        reddit.setSaved(it.fullname, it.isSaved)
+                        if (it.isSaved) savedPrompt = it.fullname else savedCategories.assign(it.fullname, null)
+                    },
                 )
+                is FeedEvent.ScrolledPast -> if (feedSettings.markReadOnScroll) {
+                    val passed = ReadMarking.scrolledPast(visible, event.fromIndex, event.toIndex, readIds)
+                    if (passed.isNotEmpty()) scope.launch { passed.forEach { readHistory.markRead(it.id) } }
+                }
+                FeedEvent.HideRead -> hide(ReadMarking.readPosts(visible, readIds))
+                is FeedEvent.Hide -> hide(listOf(event.post))
+                is FeedEvent.HidePostsAbove -> hide(ReadMarking.postsAbove(visible, event.post))
+                is FeedEvent.SetLayout -> scope.launch {
+                    settings.updateFeed { it.copy(layoutByFeed = it.layoutByFeed + (feedKey to event.layout)) }
+                }
+                is FeedEvent.SetSubredditFiltered -> {
+                    scope.launch {
+                        settings.updateFeed {
+                            it.copy(filters = if (event.filtered) it.filters.withSubreddit(event.subreddit) else it.filters.withoutSubreddit(event.subreddit))
+                        }
+                    }
+                    message = if (event.filtered) "r/${event.subreddit} is filtered from All and Popular" else "r/${event.subreddit} is no longer filtered"
+                }
+                is FeedEvent.PickCategory -> categoryPicker = event.fullname
+                is FeedEvent.AssignCategory -> {
+                    categoryPicker = null
+                    scope.launch { savedCategories.assign(event.fullname, event.category) }
+                }
+                is FeedEvent.DeleteCategory -> scope.launch { savedCategories.delete(event.category) }
+                FeedEvent.DismissCategoryPicker -> categoryPicker = null
+                FeedEvent.SavedPromptShown -> savedPrompt = null
                 is FeedEvent.Reply -> {
                     val p = event.post
                     val context = listOf(p.title, p.selfText).filter { it.isNotBlank() }.joinToString("\n\n")

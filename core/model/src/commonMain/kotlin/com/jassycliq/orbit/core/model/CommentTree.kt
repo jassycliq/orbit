@@ -8,14 +8,34 @@ data class CommentRow(
     val isCollapsed: Boolean,
     /** Id of the top-level comment this row belongs to (for "Collapse to Top" + jump to next). */
     val topLevelId: String,
+    /** Posted since your previous visit to this post (Apollo's New Comments Highlightifier). */
+    val isNew: Boolean = false,
+    /** The comment a permalink or inbox reply pointed at, in the isolated context view. */
+    val isFocused: Boolean = false,
 )
+
+/**
+ * What [CommentTree.flatten] should mark: comments newer than [newSinceSeconds] (except [me]'s own), and
+ * the [focusedId] comment.
+ */
+data class CommentMarks(
+    val newSinceSeconds: Long? = null,
+    val me: String? = null,
+    val focusedId: String? = null,
+) {
+    fun isNew(node: CommentNode): Boolean =
+        newSinceSeconds != null &&
+            node is CommentNode.Comment &&
+            node.createdUtcSeconds > newSinceSeconds &&
+            !node.author.equals(me, ignoreCase = true)
+}
 
 object CommentTree {
     /**
      * Flattens [roots] depth-first, skipping the children of any comment whose id is in [collapsed].
      * A collapsed comment stays visible (as a single summary row), matching Apollo's tap-to-collapse.
      */
-    fun flatten(roots: List<CommentNode>, collapsed: Set<String>): List<CommentRow> {
+    fun flatten(roots: List<CommentNode>, collapsed: Set<String>, marks: CommentMarks = CommentMarks()): List<CommentRow> {
         val out = ArrayList<CommentRow>()
         fun visit(node: CommentNode, topLevelId: String) {
             val isCollapsed = node.id in collapsed
@@ -24,6 +44,8 @@ object CommentTree {
                 hiddenCount = if (isCollapsed) descendantCount(node) else 0,
                 isCollapsed = isCollapsed,
                 topLevelId = topLevelId,
+                isNew = marks.isNew(node),
+                isFocused = node.id == marks.focusedId,
             )
             if (!isCollapsed && node is CommentNode.Comment) {
                 node.replies.forEach { visit(it, topLevelId) }
@@ -41,6 +63,59 @@ object CommentTree {
     /** Index of the next top-level comment after [fromIndex] (the floating "jump" button). */
     fun nextTopLevelIndex(rows: List<CommentRow>, fromIndex: Int): Int? =
         rows.withIndex().firstOrNull { (i, row) -> i > fromIndex && row.node.depth == 0 }?.index
+
+    /** Index of the closest top-level comment before [fromIndex] (press and hold the jump button). */
+    fun previousTopLevelIndex(rows: List<CommentRow>, fromIndex: Int): Int? =
+        rows.withIndex().lastOrNull { (i, row) -> i < fromIndex && row.node.depth == 0 }?.index
+
+    /** Index of the next comment posted since your last visit, after [fromIndex]. */
+    fun nextNewIndex(rows: List<CommentRow>, fromIndex: Int): Int? =
+        rows.withIndex().firstOrNull { (i, row) -> i > fromIndex && row.isNew }?.index
+
+    /** Index of the closest new comment before [fromIndex]. */
+    fun previousNewIndex(rows: List<CommentRow>, fromIndex: Int): Int? =
+        rows.withIndex().lastOrNull { (i, row) -> i < fromIndex && row.isNew }?.index
+
+    /**
+     * Where the floating jump button goes from [fromIndex] (the first visible row, -1 above the comments).
+     * In [JumpMode.NewComments] it steps through new comments, and falls back to threads when there are none.
+     */
+    fun jumpTarget(rows: List<CommentRow>, fromIndex: Int, mode: JumpMode, forward: Boolean): Int? {
+        val byNew = mode == JumpMode.NewComments && rows.any { it.isNew }
+        return when {
+            byNew && forward -> nextNewIndex(rows, fromIndex)
+            byNew -> previousNewIndex(rows, fromIndex)
+            forward -> nextTopLevelIndex(rows, fromIndex)
+            else -> previousTopLevelIndex(rows, fromIndex)
+        }
+    }
+
+    /** Top-level comments that have replies: what "Collapse Child Comments" collapses. */
+    fun topLevelParentIds(roots: List<CommentNode>): Set<String> =
+        roots.filter { it is CommentNode.Comment && it.replies.isNotEmpty() }.mapTo(LinkedHashSet()) { it.id }
+
+    /** Comments collapsed when a thread opens: AutoModerator's and stickied ones, per the user's settings. */
+    fun autoCollapsedIds(roots: List<CommentNode>, autoModerator: Boolean, stickied: Boolean): Set<String> {
+        val out = LinkedHashSet<String>()
+        fun visit(node: CommentNode) {
+            if (node !is CommentNode.Comment) return
+            if (autoModerator && node.author.equals(AUTOMODERATOR, ignoreCase = true) || stickied && node.isStickied) out += node.id
+            node.replies.forEach(::visit)
+        }
+        roots.forEach(::visit)
+        return out
+    }
+
+    /** Shifts depths so the shallowest root sits at 0 (context responses can start mid-thread). */
+    fun normalizeDepth(roots: List<CommentNode>): List<CommentNode> {
+        val base = roots.minOfOrNull { it.depth } ?: return roots
+        if (base == 0) return roots
+        fun CommentNode.shift(): CommentNode = when (this) {
+            is CommentNode.More -> copy(depth = depth - base)
+            is CommentNode.Comment -> copy(depth = depth - base, replies = replies.map { it.shift() })
+        }
+        return roots.map { it.shift() }
+    }
 
     /** Replaces a "load more" stub with the comments it expanded to. */
     fun replaceMore(roots: List<CommentNode>, moreId: String, loaded: List<CommentNode>): List<CommentNode> =
@@ -105,4 +180,5 @@ object CommentTree {
     }
 
     const val DELETED = "[deleted]"
+    const val AUTOMODERATOR = "AutoModerator"
 }

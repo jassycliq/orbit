@@ -115,7 +115,7 @@ class InboxPresenter(
 
         fun detailFor(item: InboxItem): Screen? =
             item.threadId?.let { MessageThreadScreen(it, item.subject) }
-                ?: item.target?.let { PostScreen(it.postId, it.subreddit) }
+                ?: item.target?.let { PostScreen(it.postId, it.subreddit, commentId = it.commentId) }
 
         val selected = selectedId?.let { id -> items.firstOrNull { it.fullname == id } }?.let(::detailFor)
 

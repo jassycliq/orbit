@@ -3,6 +3,8 @@ package com.jassycliq.orbit.data.imgur
 import com.jassycliq.orbit.core.model.ApiCredentials
 import com.jassycliq.orbit.core.model.PickedImage
 import com.jassycliq.orbit.data.settings.AppearanceSettings
+import com.jassycliq.orbit.data.settings.CommentSettings
+import com.jassycliq.orbit.data.settings.FeedSettings
 import com.jassycliq.orbit.data.settings.SettingsRepository
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
@@ -65,6 +67,10 @@ class ImgurUploaderTest {
         override val credentials: Flow<ApiCredentials> = MutableStateFlow(ApiCredentials(imgurClientId = imgur))
         override val appearance: Flow<AppearanceSettings> = flowOf(AppearanceSettings())
         override suspend fun updateCredentials(credentials: ApiCredentials) = Unit
+        override val comments: Flow<CommentSettings> = flowOf(CommentSettings())
         override suspend fun updateAppearance(transform: (AppearanceSettings) -> AppearanceSettings) = Unit
+        override suspend fun updateComments(transform: (CommentSettings) -> CommentSettings) = Unit
+        override val feed: Flow<FeedSettings> = flowOf(FeedSettings())
+        override suspend fun updateFeed(transform: (FeedSettings) -> FeedSettings) = Unit
     }
 }

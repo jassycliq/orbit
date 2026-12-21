@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -16,6 +17,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import com.jassycliq.orbit.core.designsystem.theme.Dimens
+import com.jassycliq.orbit.core.model.AutoplayMode
+import com.jassycliq.orbit.core.model.JumpHorizontal
+import com.jassycliq.orbit.core.model.JumpMode
+import com.jassycliq.orbit.core.model.JumpVertical
+import com.jassycliq.orbit.core.model.FeedFilters
+import com.jassycliq.orbit.data.settings.CommentSettings
+import com.jassycliq.orbit.data.settings.FeedSettings
 import com.jassycliq.orbit.data.settings.PostLayout
 import com.jassycliq.orbit.data.settings.ThemeMode
 import com.jassycliq.orbit.feature.settings.screen.SettingsScreen
@@ -59,6 +67,21 @@ fun SettingsUi(state: SettingsState, modifier: Modifier = Modifier) {
                         onSelect = { state.eventSink(SettingsEvent.SetPostLayout(it)) },
                     )
                 }
+                feedSettings(state.feed) { state.eventSink(SettingsEvent.UpdateFeed(it)) }
+                item { SectionHeader("Media") }
+                item {
+                    ChoiceRow(
+                        title = "Autoplay GIFs & videos",
+                        options = AutoplayMode.entries,
+                        selected = state.appearance.autoplayMedia,
+                        label = { it.label },
+                        onSelect = { state.eventSink(SettingsEvent.SetAutoplayMedia(it)) },
+                    )
+                }
+                item {
+                    SwitchRow("Show GIF progress", state.appearance.showMediaProgress) { state.eventSink(SettingsEvent.SetShowMediaProgress(it)) }
+                }
+                commentSettings(state.comments) { state.eventSink(SettingsEvent.UpdateComments(it)) }
                 item { SectionHeader("Filters") }
                 item {
                     SwitchRow("Blur NSFW previews", state.appearance.blurNsfw) { state.eventSink(SettingsEvent.SetBlurNsfw(it)) }
@@ -66,7 +89,79 @@ fun SettingsUi(state: SettingsState, modifier: Modifier = Modifier) {
                 item {
                     SwitchRow("Blur spoiler previews", state.appearance.blurSpoilers) { state.eventSink(SettingsEvent.SetBlurSpoilers(it)) }
                 }
+                filterSettings(state.feed.filters) { transform -> state.eventSink(SettingsEvent.UpdateFeed { it.copy(filters = transform(it.filters)) }) }
             }
         }
     }
+}
+
+/** Apollo's Mark Read / Hiding Posts and Hide Bars on Scroll, plus the per-subreddit post sizes you've set. */
+private fun LazyListScope.feedSettings(feed: FeedSettings, update: ((FeedSettings) -> FeedSettings) -> Unit) {
+    item { SectionHeader("Posts") }
+    item { SwitchRow("Hide bars on scroll", feed.hideBarsOnScroll) { on -> update { it.copy(hideBarsOnScroll = on) } } }
+    item { SwitchRow("Mark read on scroll", feed.markReadOnScroll) { on -> update { it.copy(markReadOnScroll = on) } } }
+    item { SwitchRow("Show hide read button", feed.showHideReadButton) { on -> update { it.copy(showHideReadButton = on) } } }
+    item { SwitchRow("Auto hide read posts", feed.autoHideRead) { on -> update { it.copy(autoHideRead = on) } } }
+    if (feed.layoutByFeed.isNotEmpty()) {
+        item {
+            NavigationRow(
+                title = "Reset post size per subreddit",
+                subtitle = feed.layoutByFeed.entries.sortedBy { it.key }
+                    .joinToString { (key, layout) -> "${if (key == "home") "Home" else "r/$key"}: ${layout.name}" },
+                onClick = { update { it.copy(layoutByFeed = emptyMap()) } },
+            )
+        }
+    }
+}
+
+/** Apollo's Filters & Blocks: keywords hide matching posts everywhere; subreddits drop out of All and Popular. */
+private fun LazyListScope.filterSettings(filters: FeedFilters, update: ((FeedFilters) -> FeedFilters) -> Unit) {
+    item {
+        FilterListEditor(
+            title = "Filtered keywords",
+            hint = "Hides posts with this in the title, link or flair",
+            items = filters.keywords,
+            normalize = FeedFilters::normalizeKeyword,
+            onAdd = { word -> update { it.withKeyword(word) } },
+            onRemove = { word -> update { it.withoutKeyword(word) } },
+        )
+    }
+    item {
+        FilterListEditor(
+            title = "Filtered subreddits",
+            hint = "Left out of r/all and r/popular",
+            items = filters.subreddits,
+            normalize = FeedFilters::normalizeSubreddit,
+            label = { "r/$it" },
+            onAdd = { name -> update { it.withSubreddit(name) } },
+            onRemove = { name -> update { it.withoutSubreddit(name) } },
+        )
+    }
+}
+
+/** Apollo's General › Comments: the jump button, new-comment highlighting and auto-collapse. */
+private fun LazyListScope.commentSettings(comments: CommentSettings, update: ((CommentSettings) -> CommentSettings) -> Unit) {
+    item { SectionHeader("Comments") }
+    item { SwitchRow("Show jump button", comments.showJumpButton) { on -> update { it.copy(showJumpButton = on) } } }
+    if (comments.showJumpButton) {
+        item {
+            ChoiceRow("Jump button goes to", JumpMode.entries, comments.jumpMode, { it.label }) { mode ->
+                update { it.copy(jumpMode = mode) }
+            }
+        }
+        item {
+            ChoiceRow("Jump button side", JumpHorizontal.entries, comments.jumpHorizontal, { it.name }) { side ->
+                update { it.copy(jumpHorizontal = side) }
+            }
+        }
+        item {
+            ChoiceRow("Jump button height", JumpVertical.entries, comments.jumpVertical, { it.name }) { height ->
+                update { it.copy(jumpVertical = height) }
+            }
+        }
+    }
+    item { SwitchRow("Highlight new comments", comments.highlightNewComments) { on -> update { it.copy(highlightNewComments = on) } } }
+    item { SwitchRow("Collapse child comments on open", comments.autoCollapseChildren) { on -> update { it.copy(autoCollapseChildren = on) } } }
+    item { SwitchRow("Collapse AutoModerator", comments.collapseAutoModerator) { on -> update { it.copy(collapseAutoModerator = on) } } }
+    item { SwitchRow("Collapse pinned comments", comments.collapseStickied) { on -> update { it.copy(collapseStickied = on) } } }
 }

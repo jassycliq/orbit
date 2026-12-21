@@ -2,6 +2,8 @@ package com.jassycliq.orbit.screenshots
 
 import com.jassycliq.orbit.core.model.CommentSort
 import com.jassycliq.orbit.core.model.CommentTree
+import com.jassycliq.orbit.data.settings.AppearanceSettings
+import com.jassycliq.orbit.data.settings.CommentSettings
 import com.jassycliq.orbit.feature.post.PostState
 import com.jassycliq.orbit.feature.post.PostUi
 import org.junit.Test
@@ -18,6 +20,18 @@ class PostScreenshots : ScreenshotTest() {
         message = null,
         username = "compose_fan",
         externalUrl = null,
+        isContextView = false,
+        hasMoreParents = false,
+        isLoadingParents = false,
+        focusedIndex = null,
+        allCollapsed = false,
+        newCount = 0,
+        commentSettings = CommentSettings(),
+        savedPrompt = null,
+        categoryPicker = null,
+        categories = emptyList(),
+        categoryOf = emptyMap(),
+        appearance = AppearanceSettings(),
         eventSink = {},
     )
 

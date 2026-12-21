@@ -127,6 +127,12 @@ internal object RedditJson {
         return post to comments
     }
 
+    /** `parent_id` of the first comment in a `/comments/{id}/_/{commentId}` response (`t1_` = not top-level). */
+    fun firstCommentParentId(root: JsonElement): String? =
+        root.jsonArray.getOrNull(1)?.obj("data")?.arr("children")
+            ?.firstOrNull { (it as? JsonObject)?.str("kind") == "t1" }
+            ?.let { (it as JsonObject).obj("data")?.str("parent_id") }
+
     /** `/api/morechildren` returns a flat list; rebuild the tree by parent id. */
     fun moreChildren(root: JsonElement, baseDepth: Int, opAuthor: String): List<CommentNode> {
         val things = root.obj("json")?.obj("data")?.arr("things").orEmpty().mapNotNull { it as? JsonObject }
@@ -298,6 +304,21 @@ internal object RedditJson {
         }
         if (url.contains("imgur.com") && url.endsWith(".gifv")) {
             return Media.Video(url.removeSuffix(".gifv") + ".mp4", null, 0, 0, previewUrl, isGif = true)
+        }
+        // Off-site video hosts (RedGIFs, Gfycat, Streamable, Imgur...) come with Reddit's own transcode,
+        // so they play natively like v.redd.it instead of falling back to a link card.
+        data.obj("preview")?.obj("reddit_video_preview")?.let { transcode ->
+            val fallback = transcode.str("fallback_url")
+            if (!fallback.isNullOrBlank()) {
+                return Media.Video(
+                    url = fallback,
+                    hlsUrl = transcode.str("hls_url"),
+                    width = transcode.int("width") ?: 0,
+                    height = transcode.int("height") ?: 0,
+                    posterUrl = previewUrl,
+                    isGif = transcode.bool("is_gif") ?: false,
+                )
+            }
         }
         if (data.str("post_hint") == "image" || IMAGE_EXT.any { url.substringBefore('?').endsWith(it, ignoreCase = true) }) {
             return Media.Image(

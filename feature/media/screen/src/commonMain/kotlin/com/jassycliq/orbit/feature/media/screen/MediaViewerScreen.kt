@@ -22,6 +22,10 @@ data class MediaItem(
     val height: Int,
     val caption: String? = null,
     val posterUrl: String? = null,
+    /** HLS playlist for videos; v.redd.it's progressive [url] has no audio track. */
+    val hlsUrl: String? = null,
+    /** GIFs (served as mp4) loop silently and have no volume control. */
+    val isGif: Boolean = false,
 ) : CommonParcelable
 
 /** Builds the viewer arguments for a post's media; null when there's nothing to view. */
@@ -30,6 +34,6 @@ fun Media.toViewerItems(): List<MediaItem>? = when (this) {
     is Media.Gallery -> images.mapIndexed { i, img ->
         MediaItem(img.url, false, img.width, img.height, captions.getOrNull(i))
     }
-    is Media.Video -> listOf(MediaItem(url, true, width, height, posterUrl = posterUrl))
+    is Media.Video -> listOf(MediaItem(url, true, width, height, posterUrl = posterUrl, hlsUrl = hlsUrl, isGif = isGif))
     is Media.Link, Media.None -> null
 }

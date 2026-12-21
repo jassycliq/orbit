@@ -1,6 +1,11 @@
 package com.jassycliq.orbit.data.settings
 
 import com.jassycliq.orbit.core.model.ApiCredentials
+import com.jassycliq.orbit.core.model.AutoplayMode
+import com.jassycliq.orbit.core.model.FeedFilters
+import com.jassycliq.orbit.core.model.JumpHorizontal
+import com.jassycliq.orbit.core.model.JumpMode
+import com.jassycliq.orbit.core.model.JumpVertical
 import kotlinx.coroutines.flow.Flow
 
 enum class ThemeMode { System, Light, Dark }
@@ -13,12 +18,65 @@ data class AppearanceSettings(
     val postLayout: PostLayout = PostLayout.Large,
     val blurNsfw: Boolean = true,
     val blurSpoilers: Boolean = true,
+    /**
+     * Apollo's "Autoplay GIFs/Videos" (default Always): the most visible feed video and the comments-page
+     * header video play inline, muted. Wi-Fi Only autoplays on unmetered networks only.
+     */
+    val autoplayMedia: AutoplayMode = AutoplayMode.Always,
+    /** Apollo's "Show GIF Progress": a thin progress line along inline videos and GIFs. */
+    val showMediaProgress: Boolean = true,
+)
+
+/** Apollo's Mark Read / Hiding Posts and General › Other feed options, plus per-subreddit post size and filters. */
+data class FeedSettings(
+    /** "Mark Read on Scroll": a post is marked read when its row leaves through the top of the feed. */
+    val markReadOnScroll: Boolean = false,
+    /** "Show Hide Read Button": a floating button that hides the read posts in the feed. */
+    val showHideReadButton: Boolean = false,
+    /** "Auto Hide Read Posts": read posts are left out whenever a feed loads or refreshes. */
+    val autoHideRead: Boolean = false,
+    /** "Hide Bars on Scroll": the top bar and the tab bar slide away while scrolling down. */
+    val hideBarsOnScroll: Boolean = true,
+    /** "Post Size Per Subreddit": feed key (lowercase subreddit, or "home") to its post size. */
+    val layoutByFeed: Map<String, PostLayout> = emptyMap(),
+    val filters: FeedFilters = FeedFilters(),
+) {
+    /** The post size for a feed: its own override, else the app-wide default. */
+    fun layoutFor(feedKey: String, default: PostLayout): PostLayout = layoutByFeed[feedKey] ?: default
+
+    companion object {
+        /** The key a feed's per-subreddit settings are stored under. */
+        fun feedKey(subreddit: String?): String = subreddit?.lowercase() ?: "home"
+    }
+}
+
+/** Apollo's General › Comments options. */
+data class CommentSettings(
+    val showJumpButton: Boolean = true,
+    val jumpMode: JumpMode = JumpMode.Threads,
+    val jumpHorizontal: JumpHorizontal = JumpHorizontal.Right,
+    val jumpVertical: JumpVertical = JumpVertical.Bottom,
+    val highlightNewComments: Boolean = true,
+    val collapseAutoModerator: Boolean = true,
+    val collapseStickied: Boolean = false,
+    /** Collapse every top-level thread when a post opens ("Auto Collapse Child Comments"). */
+    val autoCollapseChildren: Boolean = false,
 )
 
 interface SettingsRepository {
     val credentials: Flow<ApiCredentials>
     val appearance: Flow<AppearanceSettings>
+    val comments: Flow<CommentSettings>
+    val feed: Flow<FeedSettings>
 
     suspend fun updateCredentials(credentials: ApiCredentials)
     suspend fun updateAppearance(transform: (AppearanceSettings) -> AppearanceSettings)
+    suspend fun updateComments(transform: (CommentSettings) -> CommentSettings)
+    suspend fun updateFeed(transform: (FeedSettings) -> FeedSettings)
+}
+
+/** Remembers when you last opened each post's comments, for highlighting what's new since then. */
+interface PostVisitRepository {
+    /** Records a visit to [postId] at [nowSeconds] and returns the previous one (null on a first visit). */
+    suspend fun recordVisit(postId: String, nowSeconds: Long): Long?
 }

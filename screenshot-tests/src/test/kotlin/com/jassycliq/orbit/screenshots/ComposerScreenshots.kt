@@ -28,6 +28,7 @@ class ComposerScreenshots : ScreenshotTest() {
                 canSubmit = true,
                 error = null,
                 confirmDiscard = false,
+                guardsBack = true,
                 mentions = null,
                 isUploadingPhoto = false,
                 uploadError = null,

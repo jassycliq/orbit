@@ -2,6 +2,8 @@ package com.jassycliq.orbit.screenshots
 
 import com.jassycliq.orbit.core.model.ApiCredentials
 import com.jassycliq.orbit.data.settings.AppearanceSettings
+import com.jassycliq.orbit.data.settings.CommentSettings
+import com.jassycliq.orbit.data.settings.FeedSettings
 import com.jassycliq.orbit.feature.settings.ApiKeysState
 import com.jassycliq.orbit.feature.settings.ApiKeysUi
 import com.jassycliq.orbit.feature.settings.SettingsState
@@ -11,12 +13,12 @@ import org.junit.Test
 class SettingsScreenshots : ScreenshotTest() {
     @Test
     fun settings() = snapshot("settings") {
-        SettingsUi(SettingsState(appearance = AppearanceSettings(), redditKeyConfigured = false, eventSink = {}))
+        SettingsUi(SettingsState(appearance = AppearanceSettings(), redditKeyConfigured = false, comments = CommentSettings(), feed = FeedSettings(), eventSink = {}))
     }
 
     @Test
     fun settingsDark() = snapshot("settings_dark", dark = true) {
-        SettingsUi(SettingsState(appearance = AppearanceSettings(), redditKeyConfigured = true, eventSink = {}))
+        SettingsUi(SettingsState(appearance = AppearanceSettings(), redditKeyConfigured = true, comments = CommentSettings(), feed = FeedSettings(), eventSink = {}))
     }
 
     @Test
