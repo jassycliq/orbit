@@ -5,3 +5,11 @@ flows:
   - "network/*"
 executionOrder:
   continueOnFailure: true
+# Animations off for every flow: Compose follows the device's animator scale, so sheets, page slides and flings land
+# in their final place at once. Otherwise the runner finds an element mid-slide and taps where it was, which hits the
+# row next to it (the flaky comment sort and settings steps). Flows stay free of waitForAnimationToEnd; animations
+# are covered by the screenshot and Robolectric tests instead. maestro-runner ignores this key on droidsim, so CI also
+# passes --disable-animations.
+platform:
+  android:
+    disableAnimations: true

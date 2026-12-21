@@ -11,9 +11,10 @@ tags:
     timeout: 60000
 - tapOn: "Settings"
 - tapOn: "Media"
-- scrollUntilVisible:
-    element: "Smart rotation lock"
-    direction: DOWN
+- runFlow:
+    file: common/scroll_to.yaml
+    env:
+      TARGET: "Smart rotation lock"
 - assertVisible: "Open videos in YouTube app"
 - assertVisible: "Keeps phones in portrait, except in the media viewer"
 # Turning the lock on keeps the app running in portrait.

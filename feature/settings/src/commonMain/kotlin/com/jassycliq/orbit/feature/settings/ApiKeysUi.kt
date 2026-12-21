@@ -90,8 +90,12 @@ fun ApiKeysUi(state: ApiKeysState, modifier: Modifier = Modifier) {
                     .imePadding()
                     .padding(Dimens.pagePadding),
                 verticalArrangement = Arrangement.spacedBy(Dimens.space16),
-                content = { ApiKeysForm(draft = state.draft, onChange = { state.eventSink(ApiKeysEvent.Edit(it)) }) },
-            )
+            ) {
+                // The stored keys load in a few milliseconds; until then there's nothing to edit.
+                if (state.isLoaded) {
+                    ApiKeysForm(draft = state.draft, onChange = { state.eventSink(ApiKeysEvent.Edit(it)) })
+                }
+            }
         }
     }
 }

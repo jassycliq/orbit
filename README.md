@@ -125,7 +125,7 @@ record profiles.
 ./gradlew :feature:feed:verifyRoborazziAndroidHostTest   # just one module's screenshots
 ./gradlew :feature:feed:recordRoborazziAndroidHostTest   # accept a UI change: rewrite that module's goldens, then commit them
 maestro test .maestro                              # e2e flows on an emulator/phone with the debug APK installed
-maestro-runner --start-droidsim --app-file androidApp/build/outputs/apk/debug/androidApp-debug.apk \
+maestro-runner --start-droidsim --disable-animations --app-file androidApp/build/outputs/apk/debug/androidApp-debug.apk \
   test .maestro --exclude-tags network             # what CI runs: same flows in apksim, no emulator (see below)
 ANDROID_CLI_APKSIM=1 android apksim -- androidApp/build/outputs/apk/debug/androidApp-debug.apk --headless --fresh --timeout 20
                                                    # launch smoke test in apksim (no emulator); exit 124 = no crash
@@ -140,4 +140,8 @@ CI's `e2e` job runs the Maestro flows in apksim (droidsim, the in-process simula
 with `ANDROID_CLI_APKSIM=1`): about 10 seconds, no emulator or KVM. Stock Maestro can't drive apksim yet, so it
 uses the unofficial [maestro-runner-droidsim](https://github.com/tajchert/maestro-runner-droidsim), built from the
 commit pinned in `ci.yml` (`go build`, Go 1.26). Flows tagged `network` (reddit.com) are skipped there. Results
-land in `maestro-results`.
+land in `maestro-results`. Flows run with the device's animations off (`.maestro/config.yaml`, plus
+`--disable-animations` for maestro-runner): the runner taps where it last saw an element, so a tap while a sheet or
+page was still sliding used to hit the wrong row. Flings still run, so flows scroll with the shared
+`common/scroll_to.yaml` subflow (scroll, then wait for the list to stop) rather than a bare `scrollUntilVisible`.
+Don't add `waitForAnimationToEnd` to single flows; if a step still races, fix it in the shared setup or in the app.

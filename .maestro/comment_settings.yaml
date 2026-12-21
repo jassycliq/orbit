@@ -12,16 +12,18 @@ tags:
 - tapOn: "Settings"
 - tapOn: "Jump button, new comments, auto-collapse"
 # Top is Apollo's default; the sheet offers the rest.
-- scrollUntilVisible:
-    element: "Default comment sort"
-    direction: DOWN
+- runFlow:
+    file: common/scroll_to.yaml
+    env:
+      TARGET: "Default comment sort"
 - assertVisible: "Top"
 - tapOn: "Default comment sort"
 - tapOn: "New"
 - assertVisible: "New"
-- scrollUntilVisible:
-    element: "Tap to collapse"
-    direction: DOWN
+- runFlow:
+    file: common/scroll_to.yaml
+    env:
+      TARGET: "Tap to collapse"
 - assertVisible: "Ignore suggested sort"
 - assertVisible: "Per subreddit"
 - tapOn: "Per post"
