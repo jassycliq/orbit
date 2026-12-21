@@ -1,0 +1,58 @@
+package com.jassycliq.orbit.data.reddit
+
+import com.jassycliq.orbit.core.model.InboxBox
+import com.jassycliq.orbit.core.model.InboxItem
+import com.jassycliq.orbit.core.model.MessageThread
+import com.jassycliq.orbit.core.model.Page
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+
+@Inject
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
+internal class InboxRepositoryImpl(private val api: RedditApiClient) : InboxRepository {
+
+    private val count = MutableStateFlow(0)
+    override val unreadCount: StateFlow<Int> = count.asStateFlow()
+
+    override suspend fun refreshUnreadCount() {
+        count.value = if (api.isSignedIn()) InboxJson.inboxCount(api.get("/api/v1/me")) else 0
+    }
+
+    override suspend fun inbox(box: InboxBox, after: String?): Page<InboxItem> {
+        requireSignedIn()
+        val root = api.get("/message/${box.path}", mapOf("after" to after, "limit" to "50", "mark" to "false"))
+        return InboxJson.listing(root)
+    }
+
+    override suspend fun thread(threadId: String): MessageThread {
+        requireSignedIn()
+        return InboxJson.thread(api.get("/message/messages/$threadId"), threadId)
+    }
+
+    override suspend fun setRead(fullnames: Collection<String>, read: Boolean, unreadDelta: Int) {
+        if (fullnames.isEmpty()) return
+        api.post(if (read) "/api/read_message" else "/api/unread_message", mapOf("id" to fullnames.joinToString(",")))
+        count.update { (it + unreadDelta).coerceAtLeast(0) }
+    }
+
+    override suspend fun markAllRead() {
+        api.post("/api/read_all_messages", emptyMap())
+        count.value = 0
+    }
+
+    override suspend fun reply(parentFullname: String, text: String): InboxItem? {
+        val root = api.post("/api/comment", mapOf("api_type" to "json", "thing_id" to parentFullname, "text" to text))
+        return InboxJson.postedReply(root)
+    }
+
+    private suspend fun requireSignedIn() {
+        if (!api.isSignedIn()) throw NotSignedInException()
+    }
+}
