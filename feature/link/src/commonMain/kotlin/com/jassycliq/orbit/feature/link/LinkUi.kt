@@ -9,9 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -22,6 +20,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
 import com.jassycliq.orbit.core.designsystem.components.ErrorState
 import com.jassycliq.orbit.core.designsystem.components.LoadingState
+import com.jassycliq.orbit.core.designsystem.components.OrbitIconButton
+import com.jassycliq.orbit.core.designsystem.components.OrbitOutlinedButton
 import com.jassycliq.orbit.core.designsystem.theme.Dimens
 import com.jassycliq.orbit.feature.link.resources.Res
 import com.jassycliq.orbit.feature.link.resources.link_back
@@ -50,7 +50,7 @@ fun LinkUi(state: LinkState, modifier: Modifier = Modifier) {
             TopAppBar(
                 title = { Text(stringResource(Res.string.link_title)) },
                 navigationIcon = {
-                    IconButton(onClick = { state.eventSink(LinkEvent.Back) }) {
+                    OrbitIconButton(onClick = { state.eventSink(LinkEvent.Back) }) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.link_back))
                     }
                 },
@@ -69,7 +69,7 @@ fun LinkUi(state: LinkState, modifier: Modifier = Modifier) {
                     // Sized to its content so the browser button sits right under it.
                     modifier = Modifier.height(IntrinsicSize.Min),
                 )
-                OutlinedButton(onClick = { state.eventSink(LinkEvent.OpenInBrowser) }) {
+                OrbitOutlinedButton(onClick = { state.eventSink(LinkEvent.OpenInBrowser) }) {
                     Text(stringResource(Res.string.link_open_in_browser))
                 }
             }

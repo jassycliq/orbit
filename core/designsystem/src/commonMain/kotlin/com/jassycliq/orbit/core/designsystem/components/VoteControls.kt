@@ -119,9 +119,11 @@ private fun VoteArrow(
     scale: () -> Float,
     onToggle: () -> Unit,
 ) {
+    // throttleFirst: a quick double tap votes once instead of voting and undoing.
+    val toggle = rememberThrottleFirst(onToggle)
     IconToggleButton(
         checked = checked,
-        onCheckedChange = { onToggle() },
+        onCheckedChange = { toggle() },
         shapes = IconButtonDefaults.toggleableShapes(),
     ) {
         Icon(

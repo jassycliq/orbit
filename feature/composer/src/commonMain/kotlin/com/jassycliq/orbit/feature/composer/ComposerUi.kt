@@ -7,29 +7,26 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.backhandler.BackHandler
-import androidx.compose.ui.unit.dp
+import com.jassycliq.orbit.core.designsystem.components.OrbitButton
+import com.jassycliq.orbit.core.designsystem.components.OrbitIconButton
+import com.jassycliq.orbit.core.designsystem.components.OrbitTextButton
 import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
 import com.jassycliq.orbit.core.designsystem.resources.action_cancel
 import com.jassycliq.orbit.core.designsystem.resources.action_close
@@ -68,18 +65,15 @@ fun ComposerUi(state: ComposerState, modifier: Modifier = Modifier) {
             TopAppBar(
                 title = { Text(state.title, maxLines = 1) },
                 navigationIcon = {
-                    IconButton(onClick = { state.eventSink(ComposerEvent.Close) }) { Icon(Icons.Filled.Close, stringResource(DsRes.string.action_close)) }
+                    OrbitIconButton(onClick = { state.eventSink(ComposerEvent.Close) }) { Icon(Icons.Filled.Close, stringResource(DsRes.string.action_close)) }
                 },
                 actions = {
-                    if (state.isSubmitting) {
-                        LoadingIndicator(Modifier.padding(end = Dimens.space12).size(36.dp))
-                    } else {
-                        Button(
-                            onClick = { state.eventSink(ComposerEvent.Submit) },
-                            enabled = state.canSubmit,
-                            modifier = Modifier.padding(end = Dimens.space8),
-                        ) { Text(state.submitLabel) }
-                    }
+                    OrbitButton(
+                        onClick = { state.eventSink(ComposerEvent.Submit) },
+                        enabled = state.canSubmit || state.isSubmitting,
+                        loading = state.isSubmitting,
+                        modifier = Modifier.padding(end = Dimens.space8),
+                    ) { Text(state.submitLabel) }
                 },
             )
         },
@@ -128,8 +122,8 @@ fun ComposerUi(state: ComposerState, modifier: Modifier = Modifier) {
             onDismissRequest = { state.eventSink(ComposerEvent.DismissError) },
             title = { Text(stringResource(Res.string.composer_send_failed)) },
             text = { Text(message) },
-            confirmButton = { TextButton(onClick = { state.eventSink(ComposerEvent.Submit) }) { Text(stringResource(DsRes.string.action_retry)) } },
-            dismissButton = { TextButton(onClick = { state.eventSink(ComposerEvent.DismissError) }) { Text(stringResource(DsRes.string.action_cancel)) } },
+            confirmButton = { OrbitTextButton(onClick = { state.eventSink(ComposerEvent.Submit) }) { Text(stringResource(DsRes.string.action_retry)) } },
+            dismissButton = { OrbitTextButton(onClick = { state.eventSink(ComposerEvent.DismissError) }) { Text(stringResource(DsRes.string.action_cancel)) } },
         )
     }
     state.uploadError?.let { message ->
@@ -137,15 +131,15 @@ fun ComposerUi(state: ComposerState, modifier: Modifier = Modifier) {
             onDismissRequest = { state.eventSink(ComposerEvent.DismissUploadError) },
             title = { Text(stringResource(Res.string.composer_upload_failed_title)) },
             text = { Text(message) },
-            confirmButton = { TextButton(onClick = { state.eventSink(ComposerEvent.DismissUploadError) }) { Text(stringResource(DsRes.string.action_ok)) } },
+            confirmButton = { OrbitTextButton(onClick = { state.eventSink(ComposerEvent.DismissUploadError) }) { Text(stringResource(DsRes.string.action_ok)) } },
         )
     }
     if (state.confirmDiscard) {
         AlertDialog(
             onDismissRequest = { state.eventSink(ComposerEvent.KeepEditing) },
             title = { Text(stringResource(Res.string.composer_discard_title)) },
-            confirmButton = { TextButton(onClick = { state.eventSink(ComposerEvent.ConfirmDiscard) }) { Text(stringResource(DsRes.string.action_discard)) } },
-            dismissButton = { TextButton(onClick = { state.eventSink(ComposerEvent.KeepEditing) }) { Text(stringResource(Res.string.composer_keep_editing)) } },
+            confirmButton = { OrbitTextButton(onClick = { state.eventSink(ComposerEvent.ConfirmDiscard) }) { Text(stringResource(DsRes.string.action_discard)) } },
+            dismissButton = { OrbitTextButton(onClick = { state.eventSink(ComposerEvent.KeepEditing) }) { Text(stringResource(Res.string.composer_keep_editing)) } },
         )
     }
 }

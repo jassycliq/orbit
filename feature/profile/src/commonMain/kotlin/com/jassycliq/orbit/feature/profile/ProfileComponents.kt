@@ -1,6 +1,5 @@
 package com.jassycliq.orbit.feature.profile
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -39,7 +38,6 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.LoadingIndicator
@@ -54,7 +52,6 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
@@ -78,6 +75,8 @@ import androidx.compose.ui.unit.dp
 import com.jassycliq.orbit.core.designsystem.components.ActionSheetButton
 import com.jassycliq.orbit.core.designsystem.components.EmptyState
 import com.jassycliq.orbit.core.designsystem.components.ErrorState
+import com.jassycliq.orbit.core.designsystem.components.OrbitIconButton
+import com.jassycliq.orbit.core.designsystem.components.OrbitTextButton
 import com.jassycliq.orbit.core.designsystem.components.PeekableMedia
 import com.jassycliq.orbit.core.designsystem.components.RemoteImage
 import com.jassycliq.orbit.core.designsystem.components.SavedCategoryDialog
@@ -87,7 +86,9 @@ import com.jassycliq.orbit.core.designsystem.components.SwipeAction
 import com.jassycliq.orbit.core.designsystem.components.SwipeActions
 import com.jassycliq.orbit.core.designsystem.components.label
 import com.jassycliq.orbit.core.designsystem.components.rememberShareText
+import com.jassycliq.orbit.core.designsystem.components.throttledClickable
 import com.jassycliq.orbit.core.designsystem.components.tint
+import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
 import com.jassycliq.orbit.core.designsystem.resources.action_back
 import com.jassycliq.orbit.core.designsystem.resources.action_block
 import com.jassycliq.orbit.core.designsystem.resources.action_cancel
@@ -119,9 +120,9 @@ import com.jassycliq.orbit.core.model.Post
 import com.jassycliq.orbit.core.model.ProfileItem
 import com.jassycliq.orbit.core.model.ProfileSection
 import com.jassycliq.orbit.core.model.ProfileSort
+import com.jassycliq.orbit.core.model.SourceFeature
 import com.jassycliq.orbit.core.model.TimeRange
 import com.jassycliq.orbit.core.model.UserProfile
-import com.jassycliq.orbit.core.model.SourceFeature
 import com.jassycliq.orbit.core.model.VoteDirection
 import com.jassycliq.orbit.core.model.compactCount
 import com.jassycliq.orbit.core.model.peekImageUrl
@@ -167,7 +168,6 @@ import kotlin.time.ExperimentalTime
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
-import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
 
 @Composable
 fun ProfileListPane(state: ProfileState, listState: LazyListState, twoPane: Boolean, modifier: Modifier = Modifier) {
@@ -207,7 +207,7 @@ fun ProfileListPane(state: ProfileState, listState: LazyListState, twoPane: Bool
                 title = { Text("u/${state.username}", maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 subtitle = { Text(sortLabel(state)) },
                 navigationIcon = {
-                    IconButton(onClick = { state.eventSink(ProfileEvent.Back) }) {
+                    OrbitIconButton(onClick = { state.eventSink(ProfileEvent.Back) }) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(DsRes.string.action_back))
                     }
                 },
@@ -386,7 +386,7 @@ fun ProfilePostRow(
     ) {
         Surface(
             color = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface,
-            modifier = Modifier.fillMaxWidth().clickable { onEvent(ProfileEvent.OpenPost(post, inline = twoPane)) },
+            modifier = Modifier.fillMaxWidth().throttledClickable { onEvent(ProfileEvent.OpenPost(post, inline = twoPane)) },
         ) {
             Row(
                 Modifier.padding(start = Dimens.pagePadding, top = Dimens.space12, bottom = Dimens.space12),
@@ -443,7 +443,7 @@ fun ProfileCommentRow(
     ) {
         Surface(
             color = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface,
-            modifier = Modifier.fillMaxWidth().clickable { onEvent(ProfileEvent.OpenComment(comment, inline = twoPane)) },
+            modifier = Modifier.fillMaxWidth().throttledClickable { onEvent(ProfileEvent.OpenComment(comment, inline = twoPane)) },
         ) {
             Row(Modifier.padding(start = Dimens.pagePadding, top = Dimens.space12, bottom = Dimens.space12)) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Dimens.space4)) {
@@ -476,7 +476,7 @@ private fun ItemMeta(subreddit: String, author: String, createdUtcSeconds: Long,
             "r/$subreddit",
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.clickable(onClick = onSubredditClick),
+            modifier = Modifier.throttledClickable(onClick = onSubredditClick),
         )
         Text(
             "· u/$author · ${relativeAge(createdUtcSeconds, now)}",
@@ -602,12 +602,12 @@ private fun ProfileDialogs(state: ProfileState) {
             title = { Text(stringResource(Res.string.profile_block_title, state.profile?.name ?: state.username)) },
             text = { Text(stringResource(Res.string.profile_block_message)) },
             confirmButton = {
-                TextButton(
+                OrbitTextButton(
                     onClick = { state.eventSink(ProfileEvent.ConfirmBlock) },
                     colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
                 ) { Text(stringResource(DsRes.string.action_block)) }
             },
-            dismissButton = { TextButton(onClick = { state.eventSink(ProfileEvent.DismissDialog) }) { Text(stringResource(DsRes.string.action_cancel)) } },
+            dismissButton = { OrbitTextButton(onClick = { state.eventSink(ProfileEvent.DismissDialog) }) { Text(stringResource(DsRes.string.action_cancel)) } },
         )
         is ProfileDialog.CategoryPicker ->
             SavedCategoryDialog(
@@ -649,17 +649,14 @@ private fun MessageDialog(username: String, sending: Boolean, onEvent: (ProfileE
             }
         },
         confirmButton = {
-            if (sending) {
-                LoadingIndicator(Modifier.size(40.dp))
-            } else {
-                TextButton(
-                    enabled = subject.isNotBlank() && body.isNotBlank(),
-                    onClick = { onEvent(ProfileEvent.SendMessage(subject, body)) },
-                ) { Text(stringResource(DsRes.string.action_send)) }
-            }
+            OrbitTextButton(
+                enabled = subject.isNotBlank() && body.isNotBlank(),
+                loading = sending,
+                onClick = { onEvent(ProfileEvent.SendMessage(subject, body)) },
+            ) { Text(stringResource(DsRes.string.action_send)) }
         },
         dismissButton = {
-            TextButton(enabled = !sending, onClick = { onEvent(ProfileEvent.DismissDialog) }) { Text(stringResource(DsRes.string.action_cancel)) }
+            OrbitTextButton(enabled = !sending, onClick = { onEvent(ProfileEvent.DismissDialog) }) { Text(stringResource(DsRes.string.action_cancel)) }
         },
     )
 }
@@ -695,11 +692,11 @@ private fun FriendRow(friend: Friend, onEvent: (ProfileEvent) -> Unit) {
         },
         leadingContent = { Icon(Icons.Filled.Face, null, tint = MaterialTheme.colorScheme.primary) },
         trailingContent = {
-            IconButton(onClick = { onEvent(ProfileEvent.RemoveFriend(friend.name)) }) {
+            OrbitIconButton(onClick = { onEvent(ProfileEvent.RemoveFriend(friend.name)) }) {
                 Icon(Icons.Filled.Close, stringResource(Res.string.profile_remove_friend_named, friend.name))
             }
         },
-        modifier = Modifier.clickable { onEvent(ProfileEvent.OpenUser(friend.name)) },
+        modifier = Modifier.throttledClickable { onEvent(ProfileEvent.OpenUser(friend.name)) },
     )
 }
 

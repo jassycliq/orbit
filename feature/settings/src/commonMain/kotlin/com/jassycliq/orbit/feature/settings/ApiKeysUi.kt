@@ -14,9 +14,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -32,6 +30,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import com.jassycliq.orbit.core.designsystem.components.OrbitExtendedFab
+import com.jassycliq.orbit.core.designsystem.components.OrbitIconButton
 import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
 import com.jassycliq.orbit.core.designsystem.resources.action_back
 import com.jassycliq.orbit.core.designsystem.resources.action_save
@@ -62,7 +62,7 @@ fun ApiKeysUi(state: ApiKeysState, modifier: Modifier = Modifier) {
                 title = { Text(stringResource(Res.string.api_keys)) },
                 subtitle = { Text(stringResource(Res.string.api_keys_stored_locally)) },
                 navigationIcon = {
-                    IconButton(onClick = { state.eventSink(ApiKeysEvent.Back) }) {
+                    OrbitIconButton(onClick = { state.eventSink(ApiKeysEvent.Back) }) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(DsRes.string.action_back))
                     }
                 },
@@ -72,7 +72,7 @@ fun ApiKeysUi(state: ApiKeysState, modifier: Modifier = Modifier) {
         floatingActionButton = {
             if (state.isDirty) {
                 val saveLabel = stringResource(DsRes.string.action_save)
-                ExtendedFloatingActionButton(
+                OrbitExtendedFab(
                     onClick = { state.eventSink(ApiKeysEvent.Save) },
                     icon = { Icon(Icons.Filled.Check, null) },
                     text = { Text(saveLabel) },

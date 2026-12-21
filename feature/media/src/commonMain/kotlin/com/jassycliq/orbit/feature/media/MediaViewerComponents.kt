@@ -32,15 +32,10 @@ import androidx.compose.material.icons.filled.Done
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Share
-import androidx.compose.material3.Button
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -67,6 +62,11 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import coil3.compose.rememberAsyncImagePainter
 import com.jassycliq.orbit.core.designsystem.components.ActionSheet
+import com.jassycliq.orbit.core.designsystem.components.OrbitButton
+import com.jassycliq.orbit.core.designsystem.components.OrbitFilledTonalButton
+import com.jassycliq.orbit.core.designsystem.components.OrbitFilledTonalIconButton
+import com.jassycliq.orbit.core.designsystem.components.OrbitIconButton
+import com.jassycliq.orbit.core.designsystem.components.OrbitOutlinedButton
 import com.jassycliq.orbit.core.designsystem.components.RemoteImage
 import com.jassycliq.orbit.core.designsystem.components.SheetAction
 import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
@@ -273,7 +273,7 @@ fun MediaPage(
             item.isVideo -> {
                 RemoteImage(item.posterUrl, null, contentModifier, contentScale = ContentScale.Fit)
                 // No inline player on this platform (desktop): hand the stream to the system.
-                FilledTonalButton(onClick = { uriHandler.openUri(item.url) }) {
+                OrbitFilledTonalButton(onClick = { uriHandler.openUri(item.url) }) {
                     Icon(Icons.Filled.PlayArrow, null)
                     Text(stringResource(Res.string.media_play_video))
                 }
@@ -348,7 +348,7 @@ private fun VideoControls(player: VideoPlayer, hasAudio: Boolean, onToggleMute: 
         modifier = modifier.fillMaxWidth().widthIn(max = 640.dp),
     ) {
         Row(Modifier.padding(horizontal = Dimens.space4), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = { player.togglePlay() }) {
+            OrbitIconButton(onClick = { player.togglePlay() }) {
                 Icon(if (player.isPlaying) MediaIcons.Pause else Icons.Filled.PlayArrow, stringResource(if (player.isPlaying) Res.string.media_pause else Res.string.media_play))
             }
             Text(formatPlaybackTime(player.positionMs), style = MaterialTheme.typography.labelMedium)
@@ -360,7 +360,7 @@ private fun VideoControls(player: VideoPlayer, hasAudio: Boolean, onToggleMute: 
             )
             Text(formatPlaybackTime(player.durationMs), style = MaterialTheme.typography.labelMedium)
             if (hasAudio) {
-                IconButton(onClick = onToggleMute) {
+                OrbitIconButton(onClick = onToggleMute) {
                     Icon(if (player.isMuted) MediaIcons.VolumeOff else MediaIcons.VolumeUp, stringResource(if (player.isMuted) DsRes.string.unmute else DsRes.string.mute))
                 }
             } else {
@@ -442,14 +442,14 @@ fun BoxScope.ViewerChrome(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        FilledTonalIconButton(onClick = onClose) { Icon(Icons.Filled.Close, stringResource(DsRes.string.action_close)) }
+        OrbitFilledTonalIconButton(onClick = onClose) { Icon(Icons.Filled.Close, stringResource(DsRes.string.action_close)) }
         if (count > 1) {
             Surface(shape = MaterialTheme.shapes.extraLarge, color = Color.Black.copy(alpha = 0.6f)) {
                 Text(stringResource(Res.string.media_page_position, current + 1, count), Modifier.padding(horizontal = Dimens.space12, vertical = Dimens.space4), color = Color.White)
             }
         }
         Box {
-            FilledTonalIconButton(onClick = { menuOpen = true }) {
+            OrbitFilledTonalIconButton(onClick = { menuOpen = true }) {
                 if (isSaving) LoadingIndicator(Modifier.size(24.dp)) else Icon(Icons.Filled.MoreVert, stringResource(DsRes.string.action_more))
             }
             if (menuOpen && item != null) {
@@ -479,7 +479,7 @@ fun BoxScope.ViewerChrome(
                 Text(it, Modifier.padding(Dimens.space12), color = Color.White)
             }
         }
-        if (hasComments) FilledTonalButton(onClick = onComments) { Text(stringResource(DsRes.string.comments)) }
+        if (hasComments) OrbitFilledTonalButton(onClick = onComments) { Text(stringResource(DsRes.string.comments)) }
     }
 }
 
@@ -533,8 +533,8 @@ fun HostedPlaceholder(state: MediaViewerState, modifier: Modifier = Modifier) {
                         textAlign = TextAlign.Center,
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(Dimens.space8)) {
-                        OutlinedButton(onClick = { uriHandler.openUri(source.url) }) { Text(stringResource(Res.string.hosted_open_in_browser)) }
-                        Button(onClick = { state.eventSink(MediaViewerEvent.RetryHosted) }) { Text(stringResource(Res.string.hosted_try_again)) }
+                        OrbitOutlinedButton(onClick = { uriHandler.openUri(source.url) }) { Text(stringResource(Res.string.hosted_open_in_browser)) }
+                        OrbitButton(onClick = { state.eventSink(MediaViewerEvent.RetryHosted) }) { Text(stringResource(Res.string.hosted_try_again)) }
                     }
                 }
             }

@@ -6,8 +6,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Button
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -40,7 +38,7 @@ fun ErrorState(message: String, onRetry: (() -> Unit)?, modifier: Modifier = Mod
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(message, style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
-        if (onRetry != null) Button(onClick = onRetry) { Text(stringResource(Res.string.action_try_again)) }
+        if (onRetry != null) OrbitButton(onClick = onRetry) { Text(stringResource(Res.string.action_try_again)) }
     }
 }
 
@@ -71,7 +69,7 @@ fun EmptyState(
             )
         }
         if (actionLabel != null && onAction != null) {
-            FilledTonalButton(onClick = onAction, modifier = Modifier.padding(top = Dimens.space8)) { Text(actionLabel) }
+            OrbitFilledTonalButton(onClick = onAction, modifier = Modifier.padding(top = Dimens.space8)) { Text(actionLabel) }
         }
     }
 }

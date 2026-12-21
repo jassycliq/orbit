@@ -1,6 +1,5 @@
 package com.jassycliq.orbit.feature.search
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -25,6 +24,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.jassycliq.orbit.core.designsystem.components.RemoteImage
+import com.jassycliq.orbit.core.designsystem.components.throttledClickable
 import com.jassycliq.orbit.core.designsystem.theme.Dimens
 import com.jassycliq.orbit.core.model.Subreddit
 import com.jassycliq.orbit.feature.search.resources.Res
@@ -69,7 +69,7 @@ private fun Shortcut(label: String, icon: ImageVector, onClick: () -> Unit) {
     ListItem(
         headlineContent = { Text(label) },
         leadingContent = { Icon(icon, null, tint = MaterialTheme.colorScheme.primary) },
-        modifier = Modifier.clickable(onClick = onClick),
+        modifier = Modifier.throttledClickable(onClick = onClick),
     )
 }
 
@@ -91,6 +91,6 @@ fun SubredditRow(subreddit: Subreddit, modifier: Modifier = Modifier, onClick: (
         leadingContent = {
             RemoteImage(subreddit.iconUrl, null, Modifier.size(40.dp).clip(CircleShape))
         },
-        modifier = modifier.clickable(onClick = onClick),
+        modifier = modifier.throttledClickable(onClick = onClick),
     )
 }

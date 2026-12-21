@@ -23,6 +23,8 @@ object Dimens {
     val iconInline = OrbitTokens.Size.iconInline
     val threadRail = OrbitTokens.Size.rail
     val loadingIndicator = OrbitTokens.Size.loadingIndicator
+    /** Indicator inside a busy button: the size of the icon or one line of label it covers. */
+    val buttonIndicator = OrbitTokens.Size.icon
 
     /** Readable line length for single-pane content on wide windows. */
     val contentMaxWidth = OrbitTokens.Size.contentMaxWidth

@@ -1,6 +1,5 @@
 package com.jassycliq.orbit.core.designsystem.components
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -11,12 +10,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -74,22 +71,22 @@ fun SavedCategoryDialog(
             }
         },
         confirmButton = {
-            TextButton(enabled = normalized != null, onClick = { onAssign(normalized) }) { Text(stringResource(Res.string.action_add)) }
+            OrbitTextButton(enabled = normalized != null, onClick = { onAssign(normalized) }) { Text(stringResource(Res.string.action_add)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.action_cancel)) } },
+        dismissButton = { OrbitTextButton(onClick = onDismiss) { Text(stringResource(Res.string.action_cancel)) } },
     )
 }
 
 @Composable
 private fun CategoryOption(label: String, selected: Boolean, onDelete: (() -> Unit)? = null, onSelect: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).clickable(onClick = onSelect),
+        Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).throttledClickable(onClick = onSelect),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         RadioButton(selected = selected, onClick = onSelect)
         Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (onDelete != null) {
-            IconButton(onClick = onDelete) { Icon(Icons.Filled.Delete, stringResource(Res.string.saved_category_delete, label)) }
+            OrbitIconButton(onClick = onDelete) { Icon(Icons.Filled.Delete, stringResource(Res.string.saved_category_delete, label)) }
         }
     }
 }

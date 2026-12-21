@@ -1,6 +1,5 @@
 package com.jassycliq.orbit.core.designsystem.components
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -18,13 +17,11 @@ import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -92,14 +89,14 @@ fun AccountSwitcherSheet(
                         )
                     },
                     colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                    modifier = Modifier.clickable { onSwitch(name) },
+                    modifier = Modifier.throttledClickable { onSwitch(name) },
                 )
             }
             ListItem(
                 headlineContent = { Text(stringResource(Res.string.account_add)) },
                 leadingContent = { Icon(Icons.Filled.Add, null) },
                 colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                modifier = Modifier.clickable(onClick = onAdd),
+                modifier = Modifier.throttledClickable(onClick = onAdd),
             )
         }
     }
@@ -109,9 +106,9 @@ fun AccountSwitcherSheet(
             title = { Text(stringResource(Res.string.account_sign_out_title, name)) },
             text = { Text(stringResource(Res.string.account_sign_out_message)) },
             confirmButton = {
-                TextButton(onClick = { confirmRemove = null; onRemove(name) }) { Text(stringResource(Res.string.account_sign_out)) }
+                OrbitTextButton(onClick = { confirmRemove = null; onRemove(name) }) { Text(stringResource(Res.string.account_sign_out)) }
             },
-            dismissButton = { TextButton(onClick = { confirmRemove = null }) { Text(stringResource(Res.string.action_cancel)) } },
+            dismissButton = { OrbitTextButton(onClick = { confirmRemove = null }) { Text(stringResource(Res.string.action_cancel)) } },
         )
     }
 }

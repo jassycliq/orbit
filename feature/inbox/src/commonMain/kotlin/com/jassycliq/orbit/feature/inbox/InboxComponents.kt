@@ -1,7 +1,6 @@
 package com.jassycliq.orbit.feature.inbox
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,11 +24,9 @@ import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
@@ -40,7 +37,6 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
@@ -63,9 +59,14 @@ import androidx.compose.ui.unit.dp
 import com.jassycliq.orbit.core.designsystem.components.EmptyState
 import com.jassycliq.orbit.core.designsystem.components.ErrorState
 import com.jassycliq.orbit.core.designsystem.components.LoadingState
+import com.jassycliq.orbit.core.designsystem.components.OrbitButton
+import com.jassycliq.orbit.core.designsystem.components.OrbitIconButton
+import com.jassycliq.orbit.core.designsystem.components.OrbitTextButton
 import com.jassycliq.orbit.core.designsystem.components.SwipeAction
 import com.jassycliq.orbit.core.designsystem.components.SwipeActions
+import com.jassycliq.orbit.core.designsystem.components.throttledClickable
 import com.jassycliq.orbit.core.designsystem.components.tint
+import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
 import com.jassycliq.orbit.core.designsystem.resources.action_cancel
 import com.jassycliq.orbit.core.designsystem.resources.action_downvote
 import com.jassycliq.orbit.core.designsystem.resources.action_mark_read
@@ -104,7 +105,6 @@ import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
-import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
 
 @Composable
 fun InboxListPane(state: InboxState, listState: LazyListState, twoPane: Boolean, modifier: Modifier = Modifier) {
@@ -134,10 +134,10 @@ fun InboxListPane(state: InboxState, listState: LazyListState, twoPane: Boolean,
                 title = { Text(state.box.label()) },
                 subtitle = { Text(if (state.unreadCount > 0) stringResource(Res.string.inbox_unread_count, state.unreadCount) else stringResource(Res.string.inbox_all_caught_up)) },
                 actions = {
-                    IconButton(onClick = { state.eventSink(InboxEvent.Refresh) }) {
+                    OrbitIconButton(onClick = { state.eventSink(InboxEvent.Refresh) }) {
                         Icon(Icons.Filled.Refresh, stringResource(DsRes.string.action_refresh))
                     }
-                    IconButton(
+                    OrbitIconButton(
                         onClick = { state.eventSink(InboxEvent.MarkAllRead) },
                         enabled = state.unreadCount > 0 || state.items.any { it.isUnread },
                     ) {
@@ -255,7 +255,7 @@ fun InboxRow(
                 item.isUnread -> MaterialTheme.colorScheme.surfaceContainerHigh
                 else -> MaterialTheme.colorScheme.surface
             },
-            modifier = Modifier.fillMaxWidth().clickable { onEvent(InboxEvent.Open(item, inline = twoPane)) },
+            modifier = Modifier.fillMaxWidth().throttledClickable { onEvent(InboxEvent.Open(item, inline = twoPane)) },
         ) {
             InboxRowContent(item, sent)
         }
@@ -355,9 +355,8 @@ fun ReplySheet(target: InboxItem, sending: Boolean, onSend: (String) -> Unit, on
                 modifier = Modifier.fillMaxWidth(),
             )
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-                if (sending) LoadingIndicator(Modifier.size(40.dp))
-                TextButton(onClick = onDismiss, enabled = !sending) { Text(stringResource(DsRes.string.action_cancel)) }
-                Button(onClick = { onSend(text) }, enabled = text.isNotBlank() && !sending) { Text(stringResource(DsRes.string.action_send)) }
+                OrbitTextButton(onClick = onDismiss, enabled = !sending) { Text(stringResource(DsRes.string.action_cancel)) }
+                OrbitButton(onClick = { onSend(text) }, enabled = text.isNotBlank(), loading = sending) { Text(stringResource(DsRes.string.action_send)) }
             }
         }
     }
@@ -379,6 +378,6 @@ fun SignedOutInbox(onSignIn: () -> Unit, modifier: Modifier = Modifier) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
         )
-        Button(onClick = onSignIn) { Text(stringResource(Res.string.inbox_sign_in)) }
+        OrbitButton(onClick = onSignIn) { Text(stringResource(Res.string.inbox_sign_in)) }
     }
 }

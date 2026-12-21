@@ -14,7 +14,6 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
@@ -22,7 +21,6 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -41,7 +39,10 @@ import androidx.compose.ui.platform.LocalUriHandler
 import com.jassycliq.orbit.core.designsystem.components.ActionSheet
 import com.jassycliq.orbit.core.designsystem.components.ErrorState
 import com.jassycliq.orbit.core.designsystem.components.LoadingState
+import com.jassycliq.orbit.core.designsystem.components.OrbitIconButton
+import com.jassycliq.orbit.core.designsystem.components.OrbitTextButton
 import com.jassycliq.orbit.core.designsystem.components.SavedCategoryDialog
+import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
 import com.jassycliq.orbit.core.designsystem.resources.action_back
 import com.jassycliq.orbit.core.designsystem.resources.action_cancel
 import com.jassycliq.orbit.core.designsystem.resources.action_category
@@ -71,7 +72,6 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
-import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
 
 @CircuitInject(PostScreen::class, AppScope::class)
 @Composable
@@ -150,7 +150,7 @@ fun PostUi(state: PostState, modifier: Modifier = Modifier) {
                     )
                 },
                 navigationIcon = {
-                    IconButton(onClick = { state.eventSink(PostEvent.Back) }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(DsRes.string.action_back)) }
+                    OrbitIconButton(onClick = { state.eventSink(PostEvent.Back) }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(DsRes.string.action_back)) }
                 },
                 actions = { CommentSortMenu(state.sort, state.capabilities.commentSorts) { state.eventSink(PostEvent.ChangeSort(it)) } },
                 scrollBehavior = scrollBehavior,
@@ -276,7 +276,7 @@ private fun DeleteDialog(title: String, onConfirm: () -> Unit, onDismiss: () -> 
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = { Text(stringResource(Res.string.post_delete_message)) },
-        confirmButton = { TextButton(onClick = onConfirm) { Text(stringResource(DsRes.string.action_delete)) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(DsRes.string.action_cancel)) } },
+        confirmButton = { OrbitTextButton(onClick = onConfirm) { Text(stringResource(DsRes.string.action_delete)) } },
+        dismissButton = { OrbitTextButton(onClick = onDismiss) { Text(stringResource(DsRes.string.action_cancel)) } },
     )
 }

@@ -1,14 +1,12 @@
 package com.jassycliq.orbit.feature.inbox
 
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
@@ -16,8 +14,6 @@ import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -32,7 +28,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.jassycliq.orbit.core.designsystem.components.ActionSheet
+import com.jassycliq.orbit.core.designsystem.components.OrbitIconButton
 import com.jassycliq.orbit.core.designsystem.components.SheetAction
+import com.jassycliq.orbit.core.designsystem.components.throttledCombinedClickable
 import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
 import com.jassycliq.orbit.core.designsystem.resources.action_send
 import com.jassycliq.orbit.core.designsystem.theme.Dimens
@@ -65,7 +63,7 @@ fun MessageBubble(message: InboxItem, mine: Boolean, onMarkUnread: () -> Unit, m
                 color = if (mine) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
                 modifier = Modifier
                     .widthIn(max = 480.dp)
-                    .combinedClickable(onClick = { selecting = false }, onLongClick = { menuOpen = true }),
+                    .throttledCombinedClickable(onClick = { selecting = false }, onLongClick = { menuOpen = true }),
             ) {
                 val body = @Composable {
                     Text(
@@ -115,12 +113,8 @@ fun MessageReplyBar(sending: Boolean, onSend: (text: String, onSent: () -> Unit)
                 enabled = !sending,
                 modifier = Modifier.weight(1f),
             )
-            if (sending) {
-                LoadingIndicator(Modifier.size(48.dp))
-            } else {
-                IconButton(onClick = { onSend(text) { text = "" } }, enabled = text.isNotBlank()) {
-                    Icon(Icons.AutoMirrored.Filled.Send, stringResource(DsRes.string.action_send))
-                }
+            OrbitIconButton(onClick = { onSend(text) { text = "" } }, enabled = text.isNotBlank(), loading = sending) {
+                Icon(Icons.AutoMirrored.Filled.Send, stringResource(DsRes.string.action_send))
             }
         }
     }

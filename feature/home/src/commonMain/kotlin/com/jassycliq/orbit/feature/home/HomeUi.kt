@@ -1,6 +1,5 @@
 package com.jassycliq.orbit.feature.home
 
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountCircle
@@ -29,6 +28,8 @@ import com.jassycliq.orbit.core.designsystem.components.AccountSwitcherSheet
 import com.jassycliq.orbit.core.designsystem.components.BarsVisibility
 import com.jassycliq.orbit.core.designsystem.components.LocalBarsVisibility
 import com.jassycliq.orbit.core.designsystem.components.LocalWindowAdaptiveInfo
+import com.jassycliq.orbit.core.designsystem.components.rememberThrottleFirst
+import com.jassycliq.orbit.core.designsystem.components.throttledCombinedClickable
 import com.jassycliq.orbit.feature.home.resources.Res
 import com.jassycliq.orbit.feature.home.resources.switch_account
 import com.jassycliq.orbit.feature.home.screen.HomeScreen
@@ -61,10 +62,12 @@ fun HomeUi(state: HomeState, modifier: Modifier = Modifier) {
         modifier = modifier.fillMaxSize(),
         navigationItems = {
             HomeTab.entries.forEach { tab ->
-                val select = { state.eventSink(HomeEvent.SelectTab(tab)) }
+                // throttleFirst: a double tap on a tab switches once instead of switching and then popping
+                // the tab to its root.
+                val select = rememberThrottleFirst { state.eventSink(HomeEvent.SelectTab(tab)) }
                 // Apollo: long-press the Profile tab to switch accounts. The tab shows your username.
                 val gestures = if (tab == HomeTab.Account) {
-                    Modifier.combinedClickable(
+                    Modifier.throttledCombinedClickable(
                         interactionSource = null,
                         indication = null,
                         onLongClickLabel = stringResource(Res.string.switch_account),
