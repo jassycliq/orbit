@@ -21,4 +21,6 @@ tags:
 - extendedWaitUntil:
     visible: "Sort"
     timeout: 20000
+# New post lives in the feed options sheet (not the top bar), first row.
+- tapOn: "Feed options"
 - assertVisible: "New post"

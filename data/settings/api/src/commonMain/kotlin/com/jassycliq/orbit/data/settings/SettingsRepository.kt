@@ -6,6 +6,7 @@ import com.jassycliq.orbit.core.model.FeedFilters
 import com.jassycliq.orbit.core.model.JumpHorizontal
 import com.jassycliq.orbit.core.model.JumpMode
 import com.jassycliq.orbit.core.model.JumpVertical
+import com.jassycliq.orbit.core.model.LongSwipeTrigger
 import kotlinx.coroutines.flow.Flow
 
 enum class ThemeMode { System, Light, Dark }
@@ -15,6 +16,13 @@ enum class PostLayout { Large, Compact }
 
 data class AppearanceSettings(
     val themeMode: ThemeMode = ThemeMode.Dark,
+    /**
+     * Material You colors from the wallpaper (Android 12+). Off by default so the Orbit palette shows;
+     * votes, swipe actions and thread rails keep Orbit's colors either way.
+     */
+    val dynamicColor: Boolean = false,
+    /** Apollo's "Pure Black" dark mode: true black surfaces for OLED screens. */
+    val pureBlack: Boolean = false,
     val postLayout: PostLayout = PostLayout.Large,
     val blurNsfw: Boolean = true,
     val blurSpoilers: Boolean = true,
@@ -25,6 +33,8 @@ data class AppearanceSettings(
     val autoplayMedia: AutoplayMode = AutoplayMode.Always,
     /** Apollo's "Show GIF Progress": a thin progress line along inline videos and GIFs. */
     val showMediaProgress: Boolean = true,
+    /** Apollo's Gestures › "Long Swipe Trigger Point". */
+    val longSwipeTrigger: LongSwipeTrigger = LongSwipeTrigger.Normal,
 )
 
 /** Apollo's Mark Read / Hiding Posts and General › Other feed options, plus per-subreddit post size and filters. */

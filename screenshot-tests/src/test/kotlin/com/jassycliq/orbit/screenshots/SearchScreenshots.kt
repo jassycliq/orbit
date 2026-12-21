@@ -11,6 +11,11 @@ class SearchScreenshots : ScreenshotTest() {
     }
 
     @Test
+    fun noMatches() = snapshot("search_no_matches") {
+        SearchUi(SearchState(query = "zzqx", results = emptyList(), subscriptions = emptyList(), isLoading = false, error = null, eventSink = {}))
+    }
+
+    @Test
     fun results() = snapshot("search_results") {
         SearchUi(SearchState(query = "android", results = Fixtures.subreddits.take(2), subscriptions = emptyList(), isLoading = false, error = null, eventSink = {}))
     }

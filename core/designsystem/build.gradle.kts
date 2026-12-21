@@ -12,3 +12,8 @@ kotlin {
         api(libs.coil.compose)
     }
 }
+
+// Shared action labels (Upvote, Save, Open in browser…) are used by every feature's sheets.
+compose.resources {
+    publicResClass = true
+}

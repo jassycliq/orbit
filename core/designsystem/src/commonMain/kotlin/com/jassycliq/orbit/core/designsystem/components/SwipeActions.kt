@@ -17,6 +17,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -29,16 +30,23 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import com.jassycliq.orbit.core.designsystem.theme.Dimens
 import com.jassycliq.orbit.core.designsystem.theme.OrbitColors
+import com.jassycliq.orbit.core.model.LongSwipeTrigger
 import kotlinx.coroutines.launch
 
 /** Drag distance that arms the short action: 1.5 touch targets, reachable without re-gripping the phone. */
 private val ShortSwipe = 72.dp
+
+/** The user's "Long Swipe Trigger Point", provided at the app root so every swipeable row follows it. */
+val LocalLongSwipeTrigger = staticCompositionLocalOf { LongSwipeTrigger.Normal }
 
 /**
  * Icon color on a swipe [fill]: the paired `on*` color for Orbit and Material fills, otherwise whichever
@@ -58,8 +66,12 @@ data class SwipeAction(val icon: ImageVector, val label: String, val color: Colo
 
 /**
  * Apollo's four-slot swipe gesture: dragging the row reveals a colored background + icon. Releasing past
- * the short threshold fires the short action; past the long threshold, the long action. Haptics tick
- * when crossing each threshold. [leading] slots trigger on a rightward drag (from the left edge).
+ * the short threshold fires the short action; past the long threshold ([LocalLongSwipeTrigger], capped so
+ * tablets don't need a half-screen drag), the long action. Haptics tick when crossing each threshold.
+ * [leading] slots trigger on a rightward drag (from the left edge).
+ *
+ * The same actions are exposed as accessibility custom actions, so TalkBack, Switch Access and keyboard
+ * users reach them without the gesture.
  */
 @Composable
 fun SwipeActions(
@@ -77,7 +89,8 @@ fun SwipeActions(
     val density = LocalDensity.current
     val shortPx = with(density) { ShortSwipe.toPx() }
     val widthPx = remember { floatArrayOf(1f) }
-    val longPx = maxOf(shortPx * 2, widthPx[0] * 0.5f)
+    val trigger = LocalLongSwipeTrigger.current
+    val longPx = with(density) { trigger.distanceDp(widthPx[0] / density.density, ShortSwipe.value).dp.toPx() }
     val lastStage = remember { intArrayOf(0) }
 
     val x = offset.value
@@ -95,7 +108,22 @@ fun SwipeActions(
     }
     val background by animateColorAsState(action?.color ?: MaterialTheme.colorScheme.surfaceContainerHighest)
 
-    Box(modifier.clipToBounds().onSizeChanged { widthPx[0] = it.width.toFloat() }) {
+    val swipeActions = listOfNotNull(leadingShort, leadingLong, trailingShort, trailingLong).distinctBy { it.label }
+    Box(
+        modifier
+            .clipToBounds()
+            .onSizeChanged { widthPx[0] = it.width.toFloat() }
+            .semantics {
+                if (enabled && swipeActions.isNotEmpty()) {
+                    customActions = swipeActions.map { action ->
+                        CustomAccessibilityAction(action.label) {
+                            action.onTrigger()
+                            true
+                        }
+                    }
+                }
+            },
+    ) {
         Box(Modifier.matchParentSize().background(background)) {
             val icon = action ?: if (x > 0) leadingShort else trailingShort
             if (icon != null && x != 0f) {
