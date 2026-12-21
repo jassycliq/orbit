@@ -359,10 +359,12 @@ internal class LemmyJson(private val baseUrl: String) {
 
         private fun creatorIdOf(item: JsonObject): Long? = item.long("creator_id") ?: item.long("user_id")
 
-        /** PieFed says what a post links to (`post_type`) instead of the link's content type. */
+        /**
+         * PieFed says what a post links to (`post_type`) instead of the link's content type. "Video" isn't one: it
+         * mostly marks pages (YouTube, PeerTube), which no player can open, and video files show by their extension.
+         */
         private fun contentTypeOf(postType: String?): String? = when (postType) {
             "Image" -> "image/*"
-            "Video" -> "video/*"
             else -> null
         }
 

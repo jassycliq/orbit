@@ -3,9 +3,12 @@ package com.jassycliq.orbit.data.lemmy
 import com.jassycliq.orbit.core.model.FeedSort
 import com.jassycliq.orbit.core.model.InboxItem
 import com.jassycliq.orbit.core.model.LinkTarget
+import com.jassycliq.orbit.core.model.HostedMedia
 import com.jassycliq.orbit.core.model.Media
+import com.jassycliq.orbit.core.model.MediaHost
+import com.jassycliq.orbit.core.model.MediaStill
 import com.jassycliq.orbit.core.model.ProfileSort
-import com.jassycliq.orbit.core.model.posterlessVideoUrl
+import com.jassycliq.orbit.core.model.posterlessStill
 import com.jassycliq.orbit.core.model.previewImageUrl
 import com.jassycliq.orbit.core.model.rowThumbnailUrl
 import com.jassycliq.orbit.core.model.SourceFeature
@@ -161,7 +164,26 @@ class PieFedTest {
         val media = assertIs<Media.Video>(post.media)
         assertNull(post.thumbnailUrl)
         assertNull(media.previewImageUrl())
-        assertEquals("https://media.redgifs.com/DrearyIdenticalBighornsheep.mp4", media.posterlessVideoUrl())
+        assertEquals(MediaStill.VideoFrame("https://media.redgifs.com/DrearyIdenticalBighornsheep.mp4"), media.posterlessStill())
+    }
+
+    private fun videoPost(url: String) = mapper.post(
+        obj("""{"post": {"id": 1046850, "user_id": 48619, "title": "A video", "nsfw": true, "post_type": "Video", "url": "$url"}}"""),
+    )
+
+    @Test
+    fun aHostPageWithNoThumbnailOffersItsHostsCover() {
+        val post = videoPost("https://www.redgifs.com/watch/someexampleanimal")
+        assertNull(post.thumbnailUrl)
+        assertNull(post.media.previewImageUrl())
+        assertEquals(MediaStill.HostedCover(HostedMedia(MediaHost.RedGifs, "someexampleanimal")), post.media.posterlessStill())
+    }
+
+    @Test
+    fun aVideoPostLinkingAPageIsALinkNotAFileToPlay() {
+        // PieFed marks YouTube and PeerTube pages as Video posts too.
+        assertIs<Media.Link>(videoPost("https://www.youtube.com/watch?v=dQw4w9WgXcQ").media)
+        assertIs<Media.Link>(videoPost("https://tilvids.com/w/abc").media)
     }
 
     @Test

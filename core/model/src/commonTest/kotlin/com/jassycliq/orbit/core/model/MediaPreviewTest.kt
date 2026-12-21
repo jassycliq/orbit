@@ -21,10 +21,13 @@ class MediaPreviewTest {
     @Test
     fun posterlessVideosOfferTheirFileForAFrame() {
         val video = Media.Video("https://media.example/v.mp4", null, 0, 0, posterUrl = null, isGif = false)
-        assertEquals("https://media.example/v.mp4", video.posterlessVideoUrl())
-        assertNull(video.copy(posterUrl = "poster.jpg").posterlessVideoUrl())
-        assertNull(image.posterlessVideoUrl())
-        assertNull(Media.None.posterlessVideoUrl())
+        assertEquals(MediaStill.VideoFrame("https://media.example/v.mp4"), video.posterlessStill())
+        assertNull(video.copy(posterUrl = "poster.jpg").posterlessStill())
+        assertNull(image.posterlessStill())
+        val hosted = Media.Hosted("https://redgifs.com/watch/cat", MediaHost.RedGifs, "cat", previewUrl = null, width = 0, height = 0)
+        assertEquals(MediaStill.HostedCover(HostedMedia(MediaHost.RedGifs, "cat")), hosted.posterlessStill())
+        assertNull(hosted.copy(previewUrl = "cover.jpg").posterlessStill())
+        assertNull(Media.None.posterlessStill())
     }
 
     @Test

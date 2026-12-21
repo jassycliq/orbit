@@ -107,7 +107,9 @@ import com.jassycliq.orbit.core.media.inlineVideoSupported
 import com.jassycliq.orbit.core.media.rememberSharedVideoPlayer
 import com.jassycliq.orbit.core.media.scrubTarget
 import com.jassycliq.orbit.core.media.speedLabel
+import com.jassycliq.orbit.core.model.HostedMedia
 import com.jassycliq.orbit.core.model.MediaHost
+import com.jassycliq.orbit.core.model.MediaStill
 import com.jassycliq.orbit.core.model.ZoomLimits
 import com.jassycliq.orbit.data.media.MediaError
 import com.jassycliq.orbit.data.media.MediaFailure
@@ -324,7 +326,7 @@ fun MediaPage(
                             Modifier.fillMaxSize().background(Color.Black),
                             contentScale = ContentScale.Fit,
                             // No poster: a frame from the video stands in until it plays.
-                            videoFrameUrl = item.url.takeIf { item.posterUrl == null },
+                            still = MediaStill.VideoFrame(item.url),
                         )
                         // Where the feed or post page was in the video, until it draws here.
                         Box(Modifier.fillMaxSize().videoStill(item.videoSource(), ContentScale.Fit))
@@ -697,18 +699,16 @@ private fun ViewerImage(item: MediaItem, modifier: Modifier) {
 }
 
 /**
- * What hosted media (an Imgur album, RedGIFs, Streamable) shows before its files arrive: Reddit's cover
- * preview under a loading indicator, or why it couldn't load (no Imgur client ID, a removed video) with
- * Try again and Open in browser.
+ * What hosted media (an Imgur album, RedGIFs, Streamable) shows before its files arrive: its cover
+ * under a loading indicator, or why it couldn't load (no Imgur client ID, a removed video) with Try again and
+ * Open in browser.
  */
 @Composable
 fun HostedPlaceholder(state: MediaViewerState, modifier: Modifier = Modifier) {
     val source = state.hosted ?: return
     val uriHandler = LocalUriHandler.current
     Box(modifier, contentAlignment = Alignment.Center) {
-        if (source.coverUrl != null) {
-            AsyncImage(source.coverUrl, null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit, alpha = if (state.hostedFailure != null) 0.3f else 1f)
-        }
+        AsyncImage(source.coverUrl ?: source.cover, null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit, alpha = if (state.hostedFailure != null) 0.3f else 1f)
         when {
             state.hostedFailure != null -> Surface(
                 shape = MaterialTheme.shapes.large,
@@ -746,6 +746,9 @@ fun HostedPlaceholder(state: MediaViewerState, modifier: Modifier = Modifier) {
         }
     }
 }
+
+/** The host's own cover, for a page that came without one. */
+private val HostedSource.cover get() = MediaStill.HostedCover(HostedMedia(host, id))
 
 /** What the user is told about a failed lookup. */
 @Composable
@@ -808,8 +811,8 @@ fun FlightImage(key: Any, item: MediaItem?, hosted: HostedSource?, visible: Bool
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize().videoInFlight(source),
-                    // No poster: the same frame from the video the thumbnail shows.
-                    videoFrameUrl = source?.url.takeIf { url == null },
+                    // No poster: the same frame or host's cover the thumbnail shows.
+                    still = source?.let { MediaStill.VideoFrame(it.url) } ?: hosted?.cover,
                     onLoaded = { loaded = it },
                 )
             },

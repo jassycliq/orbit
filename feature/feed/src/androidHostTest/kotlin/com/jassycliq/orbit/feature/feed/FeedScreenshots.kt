@@ -3,6 +3,7 @@ package com.jassycliq.orbit.feature.feed
 import com.jassycliq.orbit.core.model.CommunityInfo
 import com.jassycliq.orbit.core.model.FeedSort
 import com.jassycliq.orbit.core.model.Media
+import com.jassycliq.orbit.core.model.MediaHost
 import com.jassycliq.orbit.core.model.Post
 import com.jassycliq.orbit.core.model.SearchSort
 import com.jassycliq.orbit.core.model.TimeRange
@@ -61,6 +62,22 @@ class FeedScreenshots : ScreenshotTest() {
 
     @Test
     fun large() = snapshot("feed_large", content = { FeedUi(feed()) })
+
+    // A RedGIFs post whose source sent no thumbnail (PieFed) still gets a tile to show its host's cover and to tap.
+    private val hostedWithoutThumbnail = Fixtures.posts.map {
+        if (it.id == "a3") it.copy(media = Media.Hosted("https://www.redgifs.com/watch/cat", MediaHost.RedGifs, "cat", previewUrl = null, width = 0, height = 0)) else it
+    }
+
+    @Test
+    fun compactHostedWithoutThumbnail() = snapshot("feed_compact_hosted", content = { FeedUi(feed(hostedWithoutThumbnail, PostLayout.Compact)) })
+
+    @Test
+    @Config(qualifiers = Devices.FOLDABLE)
+    fun compactHostedWithoutThumbnailFoldable() = snapshot("feed_compact_hosted_foldable", content = { FeedUi(feed(hostedWithoutThumbnail, PostLayout.Compact)) })
+
+    @Test
+    @Config(qualifiers = Devices.TABLET)
+    fun compactHostedWithoutThumbnailTablet() = snapshot("feed_compact_hosted_tablet", content = { FeedUi(feed(hostedWithoutThumbnail, PostLayout.Compact)) })
 
     /** In-feed search: the field under the bar, results in the list and the search sort in the subtitle. */
     @Test
