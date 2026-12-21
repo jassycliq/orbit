@@ -26,11 +26,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
-import com.jassycliq.orbit.core.designsystem.components.LeavingScreenGuard
 import com.jassycliq.orbit.core.designsystem.components.LocalNavigationGesture
 import com.jassycliq.orbit.core.designsystem.components.OverlayUnderlay
-import com.jassycliq.orbit.core.designsystem.components.shareInputWithScreenBelow
 import com.jassycliq.orbit.core.designsystem.theme.OrbitMotion
+import com.jassycliq.orbit.core.keyboard.KeyCommandsEnabled
+import com.jassycliq.orbit.core.navigation.BackHandlersEnabled
 import com.jassycliq.orbit.core.navigation.OverlayScreen
 import com.slack.circuit.foundation.NavDecoration
 import com.slack.circuit.foundation.internal.PredictiveBackEventHandler
@@ -93,9 +93,15 @@ internal class OverlayNavDecoration(private val base: NavDecoration) : NavDecora
         val currentNavigator by rememberUpdatedState(navigator)
         CompositionLocalProvider(LocalNavigationGesture provides gesture) {
             Box(modifier.fillMaxSize()) {
-                OverlayUnderlay(covered, content = { base.DecoratedContent(stack, navigator, Modifier.fillMaxSize(), content) })
-                // After the stack's own back handling, so it wins while an overlay is up; the overlay's own
-                // handlers (the viewer's comments sheet) are composed later and still go first.
+                // The overlay owns back and the keyboard for as long as it's on the stack (opening, open, under a
+                // back swipe): the screen underneath gets neither, even from a handler it registers after the
+                // overlay's or one that sits deeper (a tab's screens).
+                OverlayUnderlay(
+                    covered,
+                    content = { WithoutBackOrKeys(overlay != null, content = { base.DecoratedContent(stack, navigator, Modifier.fillMaxSize(), content) }) },
+                )
+                // The stack underneath has its back handlers off while an overlay is up (above), so this one
+                // wins; the overlay's own handlers (the viewer's comments sheet) are composed later and go first.
                 PredictiveBackEventHandler(
                     isEnabled = overlay != null,
                     onBackProgress = { progress, _ ->
@@ -110,10 +116,8 @@ internal class OverlayNavDecoration(private val base: NavDecoration) : NavDecora
                     },
                     onBackCompleted = { currentNavigator.pop() },
                 )
-                // While the overlay flies home, touches go through it to the screen it lands on, so a back
-                // swipe (or a tap) there isn't lost to the leaving viewer.
                 transition.AnimatedContent(
-                    modifier = Modifier.fillMaxSize().shareInputWithScreenBelow(enabled = transition.targetState.record == null),
+                    modifier = Modifier.fillMaxSize(),
                     transitionSpec = { overlay(if (gesture.value) OverlayFades.Linked else fades) },
                     contentKey = { it.record?.key },
                 ) { state ->
@@ -123,13 +127,19 @@ internal class OverlayNavDecoration(private val base: NavDecoration) : NavDecora
                         ProvideAnimatedTransitionScope(
                             Navigation,
                             overlay,
-                            content = { LeavingScreenGuard(overlay, content = { content(record) }) },
+                            content = { content(record) },
                         )
                     }
                 }
             }
         }
     }
+}
+
+/** While [off], back handlers and key commands composed in [content] don't take anything. */
+@Composable
+private fun WithoutBackOrKeys(off: Boolean, content: @Composable () -> Unit) {
+    BackHandlersEnabled(!off, content = { KeyCommandsEnabled(!off, content = content) })
 }
 
 /** The overlay on top, or null; equal when it's the same record. */

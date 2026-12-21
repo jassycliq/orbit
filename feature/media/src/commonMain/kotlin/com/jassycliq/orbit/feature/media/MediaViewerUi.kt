@@ -44,7 +44,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import com.jassycliq.orbit.core.designsystem.components.InputBlocker
+import com.jassycliq.orbit.core.designsystem.components.isScreenSettled
 import com.jassycliq.orbit.core.designsystem.components.OrbitSnackbarHost
 import com.jassycliq.orbit.core.designsystem.components.isScreenTransitionRunning
 import com.jassycliq.orbit.core.designsystem.components.rememberShareText
@@ -119,20 +119,23 @@ fun MediaViewerUi(state: MediaViewerState, modifier: Modifier = Modifier) {
     // Hardware keyboard: ←/→ (and ↓/↑) page through an album; back on the first page closes, as does Escape.
     // Return opens the comments.
     val pageSpec = OrbitMotion.defaultSpatial<Float>()
-    // Once a dismiss starts the viewer takes no more input, or a quick swipe up right after a dismiss opens the
-    // comments. The nav decorations guard every screen once it pops (LeavingScreenGuard); this covers the
-    // stretch before that, while the media flies off on its own, and a double send of Dismiss.
+    // The viewer keeps taking input while its media flies in or out; only the comments sheet waits until the
+    // viewer has settled (Jose saw a quick swipe up right after a dismiss open comments over the closing viewer).
+    // `dismissing` also covers the stretch before the pop, while the media flies off on its own, and stops a
+    // second Dismiss.
     var dismissing by remember { mutableStateOf(false) }
+    val settled = isScreenSettled
+    val canOpenComments = state.commentsPostId != null && settled && !dismissing
     fun dismiss() {
         if (dismissing) return
         dismissing = true
         state.eventSink(MediaViewerEvent.Dismiss)
     }
-    KeyCommandHandler(enabled = !dismissing) { command ->
+    KeyCommandHandler { command ->
         val target = when (command) {
             KeyCommand.Forward, KeyCommand.NextItem -> pager.currentPage + 1
             KeyCommand.Back, KeyCommand.PreviousItem -> pager.currentPage - 1
-            KeyCommand.Open -> return@KeyCommandHandler (state.commentsPostId != null).also { if (it) commentsOpen = true }
+            KeyCommand.Open -> return@KeyCommandHandler canOpenComments.also { if (it) commentsOpen = true }
             else -> return@KeyCommandHandler false
         }
         (target in 0 until pager.pageCount).also { if (it) scope.launch { pager.animateScrollToPage(target, animationSpec = pageSpec) } }
@@ -191,7 +194,8 @@ fun MediaViewerUi(state: MediaViewerState, modifier: Modifier = Modifier) {
                     val flicked = abs(dismissOffset.value) > heightPx * DISMISS_FRACTION || abs(velocity) > DISMISS_VELOCITY
                     val upward = velocity < 0f || (velocity == 0f && dismissOffset.value < 0f)
                     if (flicked && upward && state.commentsPostId != null) {
-                        commentsOpen = true
+                        // Mid-flight the flick just springs back: the sheet opens once the viewer has settled.
+                        if (canOpenComments) commentsOpen = true
                         scope.launch { dismissOffset.animateTo(0f, settle, initialVelocity = velocity) }
                     } else if (flicked) {
                         dismissWithFling(velocity)
@@ -273,8 +277,6 @@ fun MediaViewerUi(state: MediaViewerState, modifier: Modifier = Modifier) {
                 )
             }
         }
-        // The pages (zoom, hold for 2×, hold menu, taps) and the chrome can't act on it mid-exit either.
-        if (dismissing) InputBlocker(Modifier.fillMaxSize())
         if (commentsOpen) {
             state.commentsPostId?.let { postId ->
                 CommentsSheet(
