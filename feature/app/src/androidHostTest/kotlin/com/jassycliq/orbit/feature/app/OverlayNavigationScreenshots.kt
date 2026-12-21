@@ -4,6 +4,7 @@ import androidx.activity.BackEventCompat
 import androidx.activity.ComponentActivity
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.aspectRatio
@@ -19,6 +20,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -46,6 +50,7 @@ import com.slack.circuit.runtime.Navigator
 import com.slack.circuit.runtime.presenter.presenterOf
 import com.jassycliq.orbit.core.designsystem.components.OrbitSharedElementLayout
 import kotlin.math.roundToInt
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 
@@ -63,6 +68,9 @@ class OverlayNavigationScreenshots : ScreenshotTest() {
 
     /** How far the viewer's media has been dragged down, as a fraction of the screen. */
     private val drag = mutableFloatStateOf(0f)
+
+    private var listSwipes = 0
+    private var viewerSwipes = 0
 
     @Test
     fun screenStaysUnderViewer() {
@@ -125,6 +133,39 @@ class OverlayNavigationScreenshots : ScreenshotTest() {
         compose.onNodeWithText(LIST_TITLE).assertExists()
     }
 
+    /**
+     * Back swipe held half way, the media on its way home: a swipe on the screen underneath (a tab's back
+     * swipe) reaches it instead of dying on the leaving viewer.
+     */
+    @Test
+    fun screenUnderneathTakesSwipeWhileViewerCloses() {
+        start()
+        open()
+        val back = compose.activity.onBackPressedDispatcher
+        compose.runOnIdle {
+            back.dispatchOnBackStarted(BackEventCompat(0f, 1_000f, 0f, BackEventCompat.EDGE_LEFT))
+            back.dispatchOnBackProgressed(BackEventCompat(10f, 1_000f, 0.05f, BackEventCompat.EDGE_LEFT))
+            back.dispatchOnBackProgressed(BackEventCompat(200f, 1_000f, 0.5f, BackEventCompat.EDGE_LEFT))
+        }
+        compose.mainClock.advanceTimeBy(FRAMES_MS)
+        compose.waitForIdle()
+        compose.mainClock.autoAdvance = true
+        compose.onRoot().performTouchInput { swipeRight() }
+        assertEquals(1, listSwipes)
+        assertEquals(0, viewerSwipes)
+    }
+
+    /** While the viewer shows, it keeps its touches from the screen underneath. */
+    @Test
+    fun viewerCoversScreenUnderneath() {
+        start()
+        open()
+        compose.mainClock.autoAdvance = true
+        compose.onRoot().performTouchInput { swipeRight() }
+        assertEquals(0, listSwipes)
+        assertEquals(1, viewerSwipes)
+    }
+
     private fun open() {
         compose.runOnIdle { navigator.goTo(VIEWER) }
         compose.mainClock.advanceTimeByFrame()
@@ -163,7 +204,9 @@ class OverlayNavigationScreenshots : ScreenshotTest() {
 
     @Composable
     private fun ListScreen(modifier: Modifier) {
-        Column(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(16.dp)) {
+        // The drag stands in for a tab's back swipe.
+        val swipe = Modifier.pointerInput(Unit) { detectHorizontalDragGestures(onDragEnd = { listSwipes++ }) { _, _ -> } }
+        Column(modifier.fillMaxSize().then(swipe).background(MaterialTheme.colorScheme.background).padding(16.dp)) {
             Text(LIST_TITLE, style = MaterialTheme.typography.displaySmall)
             Box(
                 Modifier
@@ -181,7 +224,7 @@ class OverlayNavigationScreenshots : ScreenshotTest() {
     @Composable
     private fun ViewerScreen(modifier: Modifier) {
         Box(
-            modifier.fillMaxSize().drawBehind { drawRect(Color.Black, alpha = 1f - drag.floatValue * 1.5f) },
+            modifier.fillMaxSize().pointerInput(Unit) { detectHorizontalDragGestures(onDragEnd = { viewerSwipes++ }) { _, _ -> } }.drawBehind { drawRect(Color.Black, alpha = 1f - drag.floatValue * 1.5f) },
             contentAlignment = Alignment.Center,
         ) {
             Box(
