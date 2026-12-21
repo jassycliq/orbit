@@ -100,7 +100,6 @@ internal class DataStoreSettingsRepository(
             mediaCacheSize = enumOrNull<MediaCacheSize>(this[MEDIA_CACHE_SIZE]) ?: d.mediaCacheSize,
             viewerMuted = this[VIEWER_MUTED] ?: d.viewerMuted,
             loopVideosWithAudio = this[LOOP_VIDEOS_WITH_AUDIO] ?: d.loopVideosWithAudio,
-            sharedVideoSurface = this[SHARED_VIDEO_SURFACE] ?: d.sharedVideoSurface,
             hapticFeedback = this[HAPTIC_FEEDBACK] ?: d.hapticFeedback,
             swipes = SwipeLayouts.decode(SwipeList.entries.associateWith { this[swipesKey(it)] }),
             openLinksIn = enumOrNull<LinkOpener>(this[OPEN_LINKS_IN]) ?: d.openLinksIn,
@@ -236,7 +235,6 @@ internal class DataStoreSettingsRepository(
             prefs[MEDIA_CACHE_SIZE] = next.mediaCacheSize.name
             prefs[VIEWER_MUTED] = next.viewerMuted
             prefs[LOOP_VIDEOS_WITH_AUDIO] = next.loopVideosWithAudio
-            prefs[SHARED_VIDEO_SURFACE] = next.sharedVideoSurface
             prefs[HAPTIC_FEEDBACK] = next.hapticFeedback
             val swipes = next.swipes.encode()
             SwipeList.entries.forEach { list -> swipes[list]?.let { prefs[swipesKey(list)] = it } ?: prefs.remove(swipesKey(list)) }
@@ -284,7 +282,6 @@ internal class DataStoreSettingsRepository(
         val MEDIA_CACHE_SIZE = stringPreferencesKey("media_cache_size")
         val VIEWER_MUTED = booleanPreferencesKey("viewer_muted")
         val LOOP_VIDEOS_WITH_AUDIO = booleanPreferencesKey("loop_videos_with_audio")
-        val SHARED_VIDEO_SURFACE = booleanPreferencesKey("shared_video_surface")
         val HAPTIC_FEEDBACK = booleanPreferencesKey("haptic_feedback")
         val OPEN_LINKS_IN = stringPreferencesKey("open_links_in")
 

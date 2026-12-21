@@ -24,7 +24,6 @@ import java.io.IOException
 internal class AndroidVideoEngine(
     private val context: Application,
     private val streams: VideoStreams,
-    private val sharedSurface: SharedSurface,
 ) : VideoEngine {
     private val queue = PreloadQueue()
     private val running = HashMap<String, Running>()
@@ -52,7 +51,7 @@ internal class AndroidVideoEngine(
     }
 
     override fun createPlayer(source: VideoSource, loop: Boolean, muted: Boolean, startPositionMs: Long): VideoPlayer =
-        ExoVideoPlayer(context, streams.newMediaSources(), source, loop, muted, startPositionMs, sharedSurface = sharedSurface.enabled.value)
+        ExoVideoPlayer(context, streams.newMediaSources(), source, loop, muted, startPositionMs)
 
     override fun preload(source: VideoSource, startPositionMs: Long): VideoPreload =
         queue.enqueue(source.key) { finished ->

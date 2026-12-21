@@ -8,15 +8,12 @@ import com.jassycliq.orbit.core.designsystem.components.VideoFrame
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 
-/**
- * With the shared surface on, a posterless video's [VideoFrame] loads as a Media3 [VideoStill] through the players'
- * cache; off, it's left to the designsystem's own fetcher.
- */
+/** A posterless video's [VideoFrame] loads as a Media3 [VideoStill], through the players' cache. */
 @ContributesBinding(AppScope::class)
-internal class AndroidVideoStills(private val streams: VideoStreams, private val sharedSurface: SharedSurface) : VideoStillComponents {
+internal class AndroidVideoStills(private val streams: VideoStreams) : VideoStillComponents {
     override fun addTo(components: ComponentRegistry.Builder) {
         components
-            .add(Mapper<VideoFrame, VideoStill> { data, _ -> if (sharedSurface.enabled.value) VideoStill(data.url) else null })
+            .add(Mapper<VideoFrame, VideoStill> { data, _ -> VideoStill(data.url) })
             .videoStills(streams::newMediaSources)
     }
 }

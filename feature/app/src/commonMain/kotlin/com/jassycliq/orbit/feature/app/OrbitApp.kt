@@ -25,7 +25,6 @@ import com.jassycliq.orbit.core.coroutines.LocalOrbitDispatchers
 import com.jassycliq.orbit.core.coroutines.OrbitDispatchers
 import com.jassycliq.orbit.core.designsystem.components.LocalLongSwipeTrigger
 import com.jassycliq.orbit.core.designsystem.components.animatedImages
-import com.jassycliq.orbit.core.designsystem.components.videoFrames
 import com.jassycliq.orbit.core.designsystem.components.LocalSwipeSides
 import com.jassycliq.orbit.core.designsystem.components.SwipeSides
 import com.jassycliq.orbit.core.navigation.LocalNavigationGestures
@@ -82,7 +81,6 @@ class OrbitApp(
                 .diskCache(imageDiskCache)
                 .components {
                     animatedImages()
-                    videoFrames()
                     videoStills.addTo(this)
                 }
                 .build()
