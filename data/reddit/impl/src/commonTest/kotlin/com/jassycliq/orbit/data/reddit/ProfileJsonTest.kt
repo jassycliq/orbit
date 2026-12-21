@@ -26,6 +26,13 @@ class ProfileJsonTest {
     }
 
     @Test
+    fun parsesUserSearch() {
+        val users = RedditJson.userListing(json.parseToJsonElement(USER_SEARCH))
+        assertEquals(listOf("spez", "kn0thing"), users.map { it.name })
+        assertEquals(1500, users.first().totalKarma)
+    }
+
+    @Test
     fun parsesFriendsList() {
         val friends = RedditJson.friends(json.parseToJsonElement(FRIENDS))
         assertEquals(listOf("alice", "Bob"), friends.map { it.name })
@@ -71,6 +78,16 @@ class ProfileJsonTest {
           "snoovatar_img": "https://styles.redditmedia.com/avatar.png",
           "is_friend": true, "subreddit": {"public_description": "CEO", "user_is_subscriber": true}
         }}
+        """
+
+        // A suspended account comes back with only its name; anything without a name is skipped.
+        const val USER_SEARCH = """
+        {"kind": "Listing", "data": {"after": null, "children": [
+          $ABOUT,
+          {"kind": "t2", "data": {"name": "kn0thing", "is_suspended": true}},
+          {"kind": "t2", "data": {}},
+          {"kind": "t5", "data": {"display_name": "pics"}}
+        ]}}
         """
 
         const val FRIENDS = """

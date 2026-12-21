@@ -17,7 +17,7 @@ tags:
 - assertVisible: "Search"
 # Switching tabs and back keeps the Settings stack.
 - tapOn: "Search"
-- assertVisible: "Search or go to a subreddit"
+- assertVisible: "Search posts, subreddits and users"
 # The Settings tab was tapped moments ago and tabs throttle repeat taps (throttleFirst, 400 ms), so this tap can
 # land inside that window on a fast run: retry it, tapping the bar item by position (Settings is the last item).
 - retry:
@@ -35,9 +35,9 @@ tags:
 - assertNotVisible: "Add your Reddit client ID to sign in"
 - assertVisible: "Home"
 - tapOn: "Search"
-- assertVisible: "Search or go to a subreddit"
+- assertVisible: "Search posts, subreddits and users"
 - back
-- assertNotVisible: "Search or go to a subreddit"
+- assertNotVisible: "Search posts, subreddits and users"
 - assertVisible: "Home"
 # Tapping the tab you're on goes back to its first screen. Under a pushed screen the tab's first screen
 # stays composed (for the swipe-back preview), so its own "Settings" title would match a text tap: tap the

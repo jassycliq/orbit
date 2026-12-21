@@ -16,6 +16,7 @@ import com.jassycliq.orbit.core.model.PostWithComments
 import com.jassycliq.orbit.core.model.ProfileItem
 import com.jassycliq.orbit.core.model.ProfileSection
 import com.jassycliq.orbit.core.model.ProfileSort
+import com.jassycliq.orbit.core.model.SearchSort
 import com.jassycliq.orbit.core.model.SourceCapabilities
 import com.jassycliq.orbit.core.model.SourceKind
 import com.jassycliq.orbit.core.model.SourceRequirement
@@ -274,6 +275,40 @@ internal class LemmyContentRepository(
         return root.arr("communities").map(mapper::community)
     }
 
+    // Search pages by number on both Lemmy and PieFed. Home, Popular, All and Local search the whole instance's view.
+    override suspend fun searchPosts(query: String, community: String?, sort: SearchSort, time: TimeRange?, after: String?): Page<Post> {
+        val page = LemmyPaging.pageOf(after)
+        val scoped = community?.takeUnless { it.isBlank() || it.lowercase() in SITE_WIDE }
+        val root = api.get(
+            "/search",
+            buildMap<String, Any?> {
+                put("q", query)
+                put("type_", "Posts")
+                put("sort", sortType(sort, time.takeIf { sort.supportsTimeRange }))
+                put("listing_type", if (community?.lowercase() == "local") "Local" else "All")
+                put("limit", LemmyPaging.LIMIT)
+                put("page", page)
+                scoped?.let { put("community_name", it) }
+            },
+        )
+        val posts = root.arr("posts")
+        val mapper = api.mapper()
+        return Page(posts.map(mapper::post), LemmyPaging.nextPage(page, posts.size))
+    }
+
+    override suspend fun searchUsers(query: String): List<UserProfile> {
+        if (query.isBlank()) return emptyList()
+        val root = api.get("/search", mapOf("q" to query, "type_" to "Users", "listing_type" to "All", "sort" to "TopAll", "limit" to LemmyPaging.LIMIT))
+        val mapper = api.mapper()
+        return root.arr("users").map(mapper::profile)
+    }
+
+    override suspend fun trendingCommunities(): List<Subreddit> {
+        val root = api.get("/community/list", mapOf("type_" to "All", "sort" to "Hot", "limit" to TRENDING_LIMIT))
+        val mapper = api.mapper()
+        return root.arr("communities").map(mapper::community)
+    }
+
     // Lemmy and PieFed keep "Blur NSFW" on the signed-in user's local settings, returned with the site. Every
     // feed asks, so the answer is kept for the account's token.
     private var nsfwBlur: Pair<String, Boolean?>? = null
@@ -405,6 +440,8 @@ internal class LemmyContentRepository(
         const val PARALLEL_LOOKUPS = 10
         const val SUBSCRIPTION_PAGE = 50
         const val MAX_SUBSCRIPTIONS = 1_000
+        const val TRENDING_LIMIT = 10
+        val SITE_WIDE = setOf("all", "popular", "local")
     }
 }
 

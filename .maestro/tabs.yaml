@@ -13,7 +13,7 @@ tags:
 - assertVisible: "Your inbox"
 - assertVisible: "Sign In with Reddit"
 - tapOn: "Search"
-- assertVisible: "Search or go to a subreddit"
+- assertVisible: "Search posts, subreddits and users"
 - tapOn: "Profile"
 - assertVisible: "Sign in to Reddit"
 - tapOn: "Settings"

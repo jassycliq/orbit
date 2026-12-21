@@ -16,6 +16,7 @@ import com.jassycliq.orbit.core.model.PostWithComments
 import com.jassycliq.orbit.core.model.ProfileItem
 import com.jassycliq.orbit.core.model.ProfileSection
 import com.jassycliq.orbit.core.model.ProfileSort
+import com.jassycliq.orbit.core.model.SearchSort
 import com.jassycliq.orbit.core.model.SourceCapabilities
 import com.jassycliq.orbit.core.model.SourceKind
 import com.jassycliq.orbit.core.model.SourceSetup
@@ -97,6 +98,13 @@ internal class ActiveContentRepository(private val sessions: SourceSessions) : C
     override suspend fun friends(): List<Friend> = source().friends()
 
     override suspend fun searchCommunities(query: String): List<Subreddit> = source().searchCommunities(query)
+
+    override suspend fun searchPosts(query: String, community: String?, sort: SearchSort, time: TimeRange?, after: String?): Page<Post> =
+        source().searchPosts(query, community, sort, time, after)
+
+    override suspend fun searchUsers(query: String): List<UserProfile> = source().searchUsers(query)
+
+    override suspend fun trendingCommunities(): List<Subreddit> = source().trendingCommunities()
 
     override suspend fun subscriptions(): List<Subreddit> = source().subscriptions()
 

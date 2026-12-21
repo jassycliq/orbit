@@ -6,6 +6,7 @@ import com.jassycliq.orbit.data.settings.CommunityPrefsRepository
 import com.jassycliq.orbit.data.settings.PostVisitRepository
 import com.jassycliq.orbit.data.settings.ReadHistoryRepository
 import com.jassycliq.orbit.data.settings.SavedCategoryRepository
+import com.jassycliq.orbit.data.settings.SearchHistoryRepository
 import com.jassycliq.orbit.data.source.ContentRepository
 import com.jassycliq.orbit.data.source.InboxRepository
 import com.jassycliq.orbit.data.source.SessionCoroutineScope
@@ -45,6 +46,8 @@ interface SourceSessionGraph : CloseableGraph {
     @SessionScoped val communityPrefs: CommunityPrefsRepository
 
     @SessionScoped val commentSorts: CommentSortMemoryRepository
+
+    @SessionScoped val searchHistory: SearchHistoryRepository
 
     @SessionScoped val content: ContentRepository
 

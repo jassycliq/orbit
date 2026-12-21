@@ -8,6 +8,7 @@ import com.jassycliq.orbit.data.settings.DefaultFeed
 import com.jassycliq.orbit.data.settings.PostVisitRepository
 import com.jassycliq.orbit.data.settings.ReadHistoryRepository
 import com.jassycliq.orbit.data.settings.SavedCategoryRepository
+import com.jassycliq.orbit.data.settings.SearchHistoryRepository
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -70,4 +71,16 @@ internal class ActiveCommentSortMemoryRepository(private val sessions: SourceSes
     override suspend fun rememberForSubreddit(name: String, sort: CommentSort) = sessions.active().commentSorts.rememberForSubreddit(name, sort)
 
     override suspend fun rememberForPost(postId: String, sort: CommentSort) = sessions.active().commentSorts.rememberForPost(postId, sort)
+}
+
+@OptIn(ExperimentalCoroutinesApi::class)
+@ContributesBinding(AppScope::class)
+internal class ActiveSearchHistoryRepository(private val sessions: SourceSessions) : SearchHistoryRepository {
+    override val recent: Flow<List<String>> = sessions.current.flatMapLatest { it.searchHistory.recent }
+
+    override suspend fun add(query: String) = sessions.active().searchHistory.add(query)
+
+    override suspend fun remove(query: String) = sessions.active().searchHistory.remove(query)
+
+    override suspend fun clear() = sessions.active().searchHistory.clear()
 }
