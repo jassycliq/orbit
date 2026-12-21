@@ -4,6 +4,7 @@
 plugins {
     id("orbit.kmp.library")
     id("dev.zacsweers.metro")
+    id("org.jetbrains.kotlin.plugin.serialization")
 }
 
 kotlin {
@@ -13,6 +14,8 @@ kotlin {
         implementation(project(":data:auth:api"))
         implementation(project(":data:settings:api"))
         implementation(project(":core:coroutines"))
+        implementation(project(":data:platform"))
+        implementation(libs.kotlinx.serializationJson)
     }
     sourceSets.commonTest.dependencies {
         implementation(project(":data:settings:testing"))

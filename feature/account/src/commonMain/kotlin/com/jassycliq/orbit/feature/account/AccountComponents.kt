@@ -47,7 +47,6 @@ import com.jassycliq.orbit.core.designsystem.theme.Dimens
 import com.jassycliq.orbit.core.model.ProfileSection
 import com.jassycliq.orbit.feature.account.resources.Res
 import com.jassycliq.orbit.feature.account.resources.account_api_keys
-import com.jassycliq.orbit.feature.account.resources.account_cancel
 import com.jassycliq.orbit.feature.account.resources.account_finish
 import com.jassycliq.orbit.feature.account.resources.account_finish_message
 import com.jassycliq.orbit.feature.account.resources.account_finish_title
@@ -65,7 +64,14 @@ import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
-fun SignedOutCard(sourceName: String, working: Boolean, onSignIn: () -> Unit, modifier: Modifier = Modifier, onOpenKeys: () -> Unit) {
+fun SignedOutCard(
+    sourceName: String,
+    working: Boolean,
+    onSignIn: () -> Unit,
+    modifier: Modifier = Modifier,
+    canSignIn: Boolean = true,
+    onOpenKeys: () -> Unit,
+) {
     OrbitCard(modifier, tone = OrbitCardTone.Accent) {
         Column(Modifier.padding(Dimens.space24), verticalArrangement = Arrangement.spacedBy(Dimens.space12)) {
             Text(stringResource(Res.string.account_sign_in_title, sourceName), style = MaterialTheme.typography.headlineSmall)
@@ -74,7 +80,7 @@ fun SignedOutCard(sourceName: String, working: Boolean, onSignIn: () -> Unit, mo
                 style = MaterialTheme.typography.bodyMedium,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(Dimens.space8), verticalAlignment = Alignment.CenterVertically) {
-                OrbitButton(onClick = onSignIn, loading = working, content = { Text(stringResource(Res.string.account_sign_in)) })
+                OrbitButton(onClick = onSignIn, enabled = canSignIn, loading = working, content = { Text(stringResource(Res.string.account_sign_in)) })
                 OrbitOutlinedButton(onClick = onOpenKeys, content = { Text(stringResource(Res.string.account_api_keys)) })
             }
         }
@@ -159,22 +165,23 @@ fun PasteRedirectCard(working: Boolean, modifier: Modifier = Modifier, onSubmit:
 }
 
 /**
- * Sign-in for sources that take a username and password (Lemmy). [onCancel] is set when adding another
- * account, so the form can be closed.
+ * Sign-in for sources that take a username and password (Lemmy). [fieldsAbove] adds what else it takes (the
+ * server), with [ready] once that's filled in; [onOpenKeys] shows a button to the settings that hold it instead.
  */
 @Composable
 fun PasswordSignInCard(
     sourceName: String,
     working: Boolean,
     modifier: Modifier = Modifier,
-    onCancel: (() -> Unit)? = null,
-    onOpenKeys: () -> Unit,
+    ready: Boolean = true,
+    fieldsAbove: @Composable () -> Unit = {},
+    onOpenKeys: (() -> Unit)? = null,
     onSubmit: (username: String, password: String, twoFactorCode: String) -> Unit,
 ) {
     var username by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var code by remember { mutableStateOf("") }
-    val canSubmit = username.isNotBlank() && password.isNotEmpty() && !working
+    val canSubmit = ready && username.isNotBlank() && password.isNotEmpty() && !working
     OrbitCard(modifier.fillMaxWidth()) {
         Column(Modifier.padding(Dimens.space16), verticalArrangement = Arrangement.spacedBy(Dimens.space12)) {
             Text(stringResource(Res.string.account_sign_in_title, sourceName), style = MaterialTheme.typography.headlineSmall)
@@ -183,6 +190,7 @@ fun PasswordSignInCard(
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            fieldsAbove()
             OrbitTextField(
                 value = username,
                 onValueChange = { username = it },
@@ -216,9 +224,7 @@ fun PasswordSignInCard(
                     loading = working,
                     content = { Text(stringResource(Res.string.account_sign_in)) },
                 )
-                if (onCancel != null) {
-                    OrbitOutlinedButton(onClick = onCancel, content = { Text(stringResource(Res.string.account_cancel)) })
-                } else {
+                if (onOpenKeys != null) {
                     OrbitOutlinedButton(onClick = onOpenKeys, content = { Text(stringResource(Res.string.account_api_keys)) })
                 }
             }

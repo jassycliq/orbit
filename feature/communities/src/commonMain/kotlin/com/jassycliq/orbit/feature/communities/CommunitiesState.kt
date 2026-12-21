@@ -1,5 +1,6 @@
 package com.jassycliq.orbit.feature.communities
 
+import com.jassycliq.orbit.core.model.AccountList
 import com.jassycliq.orbit.core.model.Multireddit
 import com.jassycliq.orbit.core.model.SourceCapabilities
 import com.jassycliq.orbit.core.model.Subreddit
@@ -10,6 +11,8 @@ data class CommunitiesState(
     /** True on Reddit (titles say "Subreddits"); other sources say "Communities". */
     val isReddit: Boolean,
     val query: String,
+    /** Every signed-in account on every service, and the one in use. */
+    val accounts: AccountList = AccountList(),
     /** Favorites in your order, filled in from subscriptions where they match. */
     val favorites: List<Subreddit>,
     val favoriteNames: Set<String>,

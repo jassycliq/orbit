@@ -1,6 +1,6 @@
 package com.jassycliq.orbit.feature.account
 
-import com.jassycliq.orbit.core.model.Accounts
+import com.jassycliq.orbit.core.model.AccountList
 import com.jassycliq.orbit.core.model.AuthState
 import com.jassycliq.orbit.core.model.ProfileSection
 import com.jassycliq.orbit.core.model.SignInMethod
@@ -9,7 +9,8 @@ import com.slack.circuit.runtime.CircuitUiState
 
 data class AccountState(
     val auth: AuthState,
-    val accounts: Accounts,
+    /** Every signed-in account on every service, for the switcher. */
+    val allAccounts: AccountList,
     val isWorking: Boolean,
     /** True after the consent page opened in an external browser: the user pastes the final URL back. */
     val awaitingPastedUrl: Boolean,
@@ -21,7 +22,7 @@ data class AccountState(
     val source: SourceKind = SourceKind.Reddit,
     /** How that source signs in: a consent page (Reddit) or username and password (Lemmy). */
     val signInMethod: SignInMethod = SignInMethod.OAuth,
-    /** Password sources: show the sign-in form (signed out, or adding another account). */
+    /** Password sources: show the sign-in form (while signed out). */
     val showPasswordForm: Boolean = false,
     val eventSink: (AccountEvent) -> Unit,
 ) : CircuitUiState

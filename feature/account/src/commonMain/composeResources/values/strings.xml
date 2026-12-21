@@ -20,5 +20,8 @@
     <string name="account_username">Username or email</string>
     <string name="account_password">Password</string>
     <string name="account_two_factor">2FA code (if you use one)</string>
-    <string name="account_cancel">Cancel</string>
+    <string name="account_instance">Server</string>
+    <string name="account_instance_example_lemmy">lemmy.world</string>
+    <string name="account_instance_example_piefed">piefed.social</string>
+    <string name="account_browse_signed_out">Browse %1$s without an account</string>
 </resources>

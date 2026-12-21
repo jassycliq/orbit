@@ -15,11 +15,13 @@ import com.jassycliq.orbit.core.model.Multireddit
 import com.jassycliq.orbit.core.model.SourceKind
 import com.jassycliq.orbit.core.model.Subreddit
 import com.jassycliq.orbit.core.model.missingApiKeyService
+import com.jassycliq.orbit.data.auth.AccountDirectory
 import com.jassycliq.orbit.data.auth.AuthRepository
 import com.jassycliq.orbit.data.settings.CommunityPrefsRepository
 import com.jassycliq.orbit.data.settings.DefaultFeed
 import com.jassycliq.orbit.data.settings.SettingsRepository
 import com.jassycliq.orbit.data.source.ContentRepository
+import com.jassycliq.orbit.feature.account.screen.AddAccountScreen
 import com.jassycliq.orbit.feature.communities.resources.Res
 import com.jassycliq.orbit.feature.communities.resources.communities_default_set
 import com.jassycliq.orbit.feature.communities.resources.communities_load_failed
@@ -46,6 +48,7 @@ class CommunitiesPresenter(
     private val prefs: CommunityPrefsRepository,
     private val settings: SettingsRepository,
     private val auth: AuthRepository,
+    private val directory: AccountDirectory,
     private val scopes: PresenterScopes,
 ) : Presenter<CommunitiesState> {
     @Composable
@@ -53,6 +56,7 @@ class CommunitiesPresenter(
         val capabilities by source.capabilities.collectAsState()
         val status by source.status.collectAsState()
         val accounts by auth.accounts.collectAsState()
+        val allAccounts by directory.accounts.collectAsState()
         // Adding keys in Settings › API keys reloads the list.
         val credentials by settings.credentials.collectAsRetainedState(null)
         val favoriteNames by prefs.favorites.collectAsRetainedState(emptyList())
@@ -99,6 +103,7 @@ class CommunitiesPresenter(
         return CommunitiesState(
             isReddit = status.kind == SourceKind.Reddit,
             query = query,
+            accounts = allAccounts,
             favorites = favorites,
             favoriteNames = favoriteNames.mapTo(HashSet()) { it.lowercase() },
             multireddits = shownMultis,
@@ -152,6 +157,8 @@ class CommunitiesPresenter(
                     prefs.setDefaultFeed(event.feed)
                     message = getString(Res.string.communities_default_set, event.label)
                 }
+                is CommunitiesEvent.ChangeAccount -> scope.launch { directory.apply(event.change) }
+                CommunitiesEvent.AddAccount -> navigator.goTo(AddAccountScreen)
                 CommunitiesEvent.ToggleEditing -> editing = !editing
                 CommunitiesEvent.Refresh -> {
                     loading = true

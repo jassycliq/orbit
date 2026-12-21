@@ -45,6 +45,7 @@ import com.jassycliq.orbit.core.keyboard.NestedKeyCommands
 import com.jassycliq.orbit.core.navigation.FullWindowScreen
 import com.jassycliq.orbit.core.navigation.LocalTabRouter
 import com.jassycliq.orbit.core.navigation.OrbitBackHandler
+import com.jassycliq.orbit.feature.account.screen.AddAccountScreen
 import com.jassycliq.orbit.feature.home.resources.Res
 import com.jassycliq.orbit.feature.home.resources.switch_account
 import com.jassycliq.orbit.feature.home.screen.HomeScreen
@@ -182,10 +183,11 @@ fun HomeUi(state: HomeState, modifier: Modifier = Modifier) {
             AccountSwitcherSheet(
                 accounts = state.accounts,
                 onDismiss = { state.eventSink(HomeEvent.DismissAccountSwitcher) },
-                onSwitch = { state.eventSink(HomeEvent.SwitchAccount(it)) },
-                onAdd = { state.eventSink(HomeEvent.AddAccount) },
-                onMove = { from, to -> state.eventSink(HomeEvent.MoveAccount(from, to)) },
-                onRemove = { state.eventSink(HomeEvent.RemoveAccount(it)) },
+                onChange = { state.eventSink(HomeEvent.ChangeAccount(it)) },
+                onAdd = {
+                    state.eventSink(HomeEvent.DismissAccountSwitcher)
+                    navigator.goTo(AddAccountScreen)
+                },
             )
         }
         if (state.showFeedSwitcher) {
