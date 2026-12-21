@@ -40,18 +40,29 @@ class BaselineProfileGenerator {
         uiAutomator {
             waitForTab(POSTS)
             // Settings has a "Posts" section header too, so leave it through Inbox before tapping Posts.
-            for (tab in listOf(INBOX, SEARCH, PROFILE, SETTINGS, INBOX, POSTS)) {
-                onElement { textAsString() == tab }.click()
-                waitForStableInActiveWindow()
-            }
+            for (tab in listOf(INBOX, SEARCH, PROFILE, SETTINGS, INBOX, POSTS)) tap(tab)
             useLemmy()
             browseFeed()
         }
     }
 
+    /** Taps the view labelled [label] once it shows, closing the update dialog first if it's in the way. */
+    private fun UiAutomatorTestScope.tap(label: String) {
+        while (true) {
+            waitForTab(label)
+            try {
+                onElement { textAsString() == label }.click()
+                break
+            } catch (_: StaleObjectException) {
+                // Recomposed between finding and tapping it: look it up again.
+            }
+        }
+        waitForStableInActiveWindow()
+    }
+
     private fun UiAutomatorTestScope.waitForTab(label: String) {
-        // Release builds can open with a dialog offering a newer published APK. It's its own window, so the tabs
-        // under it can't be found until "Later" closes it (which hides it for good).
+        // Release builds check for a newer published APK at launch and offer it in a dialog, which can open a few
+        // seconds in. It's its own window, so nothing under it can be found until "Later" closes it (for good).
         val deadline = System.currentTimeMillis() + LAUNCH_TIMEOUT_MS
         while (onElementOrNull(timeoutMs = POLL_MS) { textAsString() == label } == null) {
             check(System.currentTimeMillis() < deadline) { "\"$label\" never showed" }
@@ -70,8 +81,8 @@ class BaselineProfileGenerator {
         val openKeys = onElementOrNull(timeoutMs = SHORT_TIMEOUT_MS) { textAsString() == "Open API keys" } ?: return
         openKeys.click()
         waitForStableInActiveWindow()
-        onElement { textAsString() == "Lemmy" }.click()
-        onElement { textAsString() == "Lemmy instance" }.click()
+        tap("Lemmy")
+        tap("Lemmy instance")
         onElement { className == EDIT_TEXT && isFocused }.setText(LEMMY_INSTANCE)
         onElementOrNull(timeoutMs = SHORT_TIMEOUT_MS) { textAsString() == "Save" }?.click()
         onElementOrNull(timeoutMs = SHORT_TIMEOUT_MS) { textAsString()?.startsWith("Saved") == true }
