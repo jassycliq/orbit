@@ -13,6 +13,10 @@ tags:
 - tapOn: "Open API keys"
 - tapOn: "Lemmy"
 - tapOn: "Save"
+# Leaving the screen cancels its work, so wait for the save to finish first.
+- extendedWaitUntil:
+    visible: "Saved\\..*"
+    timeout: 10000
 - back
 - extendedWaitUntil:
     visible: "Pick a Lemmy instance"
