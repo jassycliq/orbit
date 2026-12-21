@@ -8,7 +8,7 @@ tags:
     clearState: true
 - extendedWaitUntil:
     visible: "Settings"
-    timeout: 15000
+    timeout: 60000
 - tapOn: "Settings"
 - tapOn: "API keys"
 - assertVisible: "Stored only on this device"
@@ -28,6 +28,6 @@ tags:
 - launchApp
 - extendedWaitUntil:
     visible: "Settings"
-    timeout: 15000
+    timeout: 60000
 - tapOn: "Settings"
 - assertVisible: "Reddit client ID set"

@@ -121,7 +121,8 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: |
             adb install -r apk/*.apk
-            maestro test .maestro --exclude-tags=network --format junit --output maestro-report.xml --debug-output maestro-debug
+            adb logcat -c
+            maestro test .maestro --exclude-tags=network --format junit --output maestro-report.xml --test-output-dir maestro-out --debug-output maestro-debug || (adb logcat -d > maestro-out-logcat.txt; adb exec-out screencap -p > maestro-out-screen.png; exit 1)
 
       - name: Upload Maestro results
         if: always()
@@ -130,5 +131,8 @@ jobs:
           name: maestro-results
           path: |
             maestro-report.xml
+            maestro-out/
+            maestro-out-logcat.txt
+            maestro-out-screen.png
             maestro-debug/
           retention-days: 7

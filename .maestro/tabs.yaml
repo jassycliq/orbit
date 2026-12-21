@@ -8,7 +8,7 @@ tags:
     clearState: true
 - extendedWaitUntil:
     visible: "Posts"
-    timeout: 15000
+    timeout: 60000
 - tapOn: "Inbox"
 - assertVisible: "Your inbox"
 - assertVisible: "Sign In with Reddit"

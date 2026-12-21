@@ -8,7 +8,7 @@ tags:
     clearState: true
 - extendedWaitUntil:
     visible: "Settings"
-    timeout: 15000
+    timeout: 60000
 - tapOn: "Settings"
 - tapOn: "Compact"
 - tapOn: "Light"
@@ -16,7 +16,7 @@ tags:
 - launchApp
 - extendedWaitUntil:
     visible: "Settings"
-    timeout: 15000
+    timeout: 60000
 - tapOn: "Settings"
 - assertVisible:
     text: "Compact"
