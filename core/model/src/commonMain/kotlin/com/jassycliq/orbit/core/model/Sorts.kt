@@ -30,6 +30,12 @@ enum class CommentSort {
     Controversial,
     Old,
     QA,
+
+    /**
+     * Apollo's Live Update: loads as [New], then Orbit polls the newest comments every few seconds and adds
+     * them at the top. Sources read it as [New]; any source that offers New can offer Live.
+     */
+    Live,
 }
 
 /** A feed sort and, for [FeedSort.supportsTimeRange] sorts, its time range (null = the source's default). */

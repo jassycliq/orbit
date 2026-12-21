@@ -2,6 +2,9 @@ package com.jassycliq.orbit.data.settings
 
 import com.jassycliq.orbit.core.model.ApiCredentials
 import com.jassycliq.orbit.core.model.AutoplayMode
+import com.jassycliq.orbit.core.model.CollapseTapTarget
+import com.jassycliq.orbit.core.model.CommentSort
+import com.jassycliq.orbit.core.model.CommentSortMemory
 import com.jassycliq.orbit.core.model.CommentsTheme
 import com.jassycliq.orbit.core.model.FeedFilters
 import com.jassycliq.orbit.core.model.FeedSortChoice
@@ -115,6 +118,14 @@ data class CommentSettings(
     val collapseStickied: Boolean = false,
     /** Collapse every top-level thread when a post opens ("Auto Collapse Child Comments"). */
     val autoCollapseChildren: Boolean = false,
+    /** The sort a post opens with when nothing else applies (Apollo: Top). Never Live. */
+    val defaultSort: CommentSort = CommentSort.Top,
+    /** Skip the subreddit's suggested sort ("Ignore Suggested Sort"). */
+    val ignoreSuggestedSort: Boolean = false,
+    /** Remember the sort you pick per subreddit (Apollo) or per post. */
+    val sortMemory: CommentSortMemory = CommentSortMemory.Subreddit,
+    /** Which part of a comment a tap collapses ("Tap to Collapse…"). */
+    val collapseTapTarget: CollapseTapTarget = CollapseTapTarget.Both,
 )
 
 interface SettingsRepository {
@@ -127,6 +138,20 @@ interface SettingsRepository {
     suspend fun updateAppearance(transform: (AppearanceSettings) -> AppearanceSettings)
     suspend fun updateComments(transform: (CommentSettings) -> CommentSettings)
     suspend fun updateFeed(transform: (FeedSettings) -> FeedSettings)
+}
+
+/**
+ * The comment sorts you picked, per subreddit and per post (see [CommentSettings.sortMemory]). Kept per source
+ * session, like read history, since community names and post ids only mean something on their own source.
+ */
+interface CommentSortMemoryRepository {
+    suspend fun forSubreddit(name: String): CommentSort?
+
+    suspend fun forPost(postId: String): CommentSort?
+
+    suspend fun rememberForSubreddit(name: String, sort: CommentSort)
+
+    suspend fun rememberForPost(postId: String, sort: CommentSort)
 }
 
 /** Remembers when you last opened each post's comments, for highlighting what's new since then. */

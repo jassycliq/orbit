@@ -16,6 +16,9 @@ import com.jassycliq.orbit.core.model.FeedSortChoice
 import com.jassycliq.orbit.core.model.JumpHorizontal
 import com.jassycliq.orbit.core.model.JumpMode
 import com.jassycliq.orbit.core.model.JumpVertical
+import com.jassycliq.orbit.core.model.CollapseTapTarget
+import com.jassycliq.orbit.core.model.CommentSort
+import com.jassycliq.orbit.core.model.CommentSortMemory
 import com.jassycliq.orbit.core.model.CommentsTheme
 import com.jassycliq.orbit.core.model.LongSwipeTrigger
 import com.jassycliq.orbit.core.model.SourceKind
@@ -102,6 +105,10 @@ internal class DataStoreSettingsRepository(
             prefs[COLLAPSE_AUTOMOD] = next.collapseAutoModerator
             prefs[COLLAPSE_STICKIED] = next.collapseStickied
             prefs[AUTO_COLLAPSE_CHILDREN] = next.autoCollapseChildren
+            prefs[DEFAULT_COMMENT_SORT] = next.defaultSort.name
+            prefs[IGNORE_SUGGESTED_SORT] = next.ignoreSuggestedSort
+            prefs[COMMENT_SORT_MEMORY] = next.sortMemory.name
+            prefs[COLLAPSE_TAP_TARGET] = next.collapseTapTarget.name
         }
     }
 
@@ -159,6 +166,10 @@ internal class DataStoreSettingsRepository(
             collapseAutoModerator = this[COLLAPSE_AUTOMOD] ?: d.collapseAutoModerator,
             collapseStickied = this[COLLAPSE_STICKIED] ?: d.collapseStickied,
             autoCollapseChildren = this[AUTO_COLLAPSE_CHILDREN] ?: d.autoCollapseChildren,
+            defaultSort = enumOrNull<CommentSort>(this[DEFAULT_COMMENT_SORT])?.takeUnless { it == CommentSort.Live } ?: d.defaultSort,
+            ignoreSuggestedSort = this[IGNORE_SUGGESTED_SORT] ?: d.ignoreSuggestedSort,
+            sortMemory = enumOrNull<CommentSortMemory>(this[COMMENT_SORT_MEMORY]) ?: d.sortMemory,
+            collapseTapTarget = enumOrNull<CollapseTapTarget>(this[COLLAPSE_TAP_TARGET]) ?: d.collapseTapTarget,
         )
     }
 
@@ -245,6 +256,10 @@ internal class DataStoreSettingsRepository(
         val COLLAPSE_AUTOMOD = booleanPreferencesKey("comments_collapse_automod")
         val COLLAPSE_STICKIED = booleanPreferencesKey("comments_collapse_stickied")
         val AUTO_COLLAPSE_CHILDREN = booleanPreferencesKey("comments_auto_collapse_children")
+        val DEFAULT_COMMENT_SORT = stringPreferencesKey("comments_default_sort")
+        val IGNORE_SUGGESTED_SORT = booleanPreferencesKey("comments_ignore_suggested_sort")
+        val COMMENT_SORT_MEMORY = stringPreferencesKey("comments_sort_memory")
+        val COLLAPSE_TAP_TARGET = stringPreferencesKey("comments_collapse_tap_target")
 
         val MARK_READ_ON_SCROLL = booleanPreferencesKey("feed_mark_read_on_scroll")
         val SHOW_HIDE_READ_BUTTON = booleanPreferencesKey("feed_show_hide_read_button")

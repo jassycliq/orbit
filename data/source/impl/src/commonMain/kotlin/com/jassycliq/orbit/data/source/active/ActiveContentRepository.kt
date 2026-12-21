@@ -61,6 +61,8 @@ internal class ActiveContentRepository(private val sessions: SourceSessions) : C
 
     override suspend fun resolveShareLink(url: String): String = source().resolveShareLink(url)
 
+    override suspend fun newestComments(postId: String, limit: Int): PostWithComments = source().newestComments(postId, limit)
+
     override suspend fun moreComments(postId: String, more: CommentNode.More, sort: CommentSort): List<CommentNode> =
         source().moreComments(postId, more, sort)
 

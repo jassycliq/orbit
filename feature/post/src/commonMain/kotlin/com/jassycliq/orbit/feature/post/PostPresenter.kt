@@ -10,6 +10,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import com.jassycliq.orbit.core.coroutines.PresenterScopes
+import com.jassycliq.orbit.core.coroutines.runSuspendCatching
 import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
 import com.jassycliq.orbit.core.designsystem.resources.share_image_failed
 import com.jassycliq.orbit.core.designsystem.resources.toast_copied
@@ -17,9 +18,12 @@ import com.jassycliq.orbit.core.designsystem.resources.toast_reply_posted
 import com.jassycliq.orbit.core.designsystem.resources.toast_reported
 import com.jassycliq.orbit.core.designsystem.userMessage
 import com.jassycliq.orbit.core.model.AuthState
+import com.jassycliq.orbit.core.model.CommentFind
 import com.jassycliq.orbit.core.model.CommentMarks
 import com.jassycliq.orbit.core.model.CommentNode
 import com.jassycliq.orbit.core.model.CommentSort
+import com.jassycliq.orbit.core.model.CommentSortChoice
+import com.jassycliq.orbit.core.model.CommentSortMemory
 import com.jassycliq.orbit.core.model.CommentTree
 import com.jassycliq.orbit.core.model.ContentRef
 import com.jassycliq.orbit.core.model.LinkTarget
@@ -30,6 +34,7 @@ import kotlinx.coroutines.flow.map
 import com.jassycliq.orbit.data.auth.AuthRepository
 import com.jassycliq.orbit.data.settings.AppearanceSettings
 import com.jassycliq.orbit.data.settings.CommentSettings
+import com.jassycliq.orbit.data.settings.CommentSortMemoryRepository
 import com.jassycliq.orbit.data.settings.PostVisitRepository
 import com.jassycliq.orbit.data.settings.ReadHistoryRepository
 import com.jassycliq.orbit.data.settings.SavedCategoryRepository
@@ -56,6 +61,8 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.getString
 
 @CircuitInject(PostScreen::class, AppScope::class)
@@ -69,13 +76,22 @@ class PostPresenter(
     private val visits: PostVisitRepository,
     private val readHistory: ReadHistoryRepository,
     private val savedCategories: SavedCategoryRepository,
+    private val sortMemory: CommentSortMemoryRepository,
     private val scopes: PresenterScopes,
 ) : Presenter<PostState> {
     @OptIn(ExperimentalTime::class)
     @Composable
     override fun present(): PostState {
         val capabilities by source.capabilities.collectAsState()
-        var sort by rememberSaveable { mutableStateOf(CommentSort.Confidence) }
+        // Null until the opening sort is worked out (remembered, suggested or default; see CommentSortChoice).
+        var chosenSort by rememberSaveable { mutableStateOf<CommentSort?>(null) }
+        // You picked a sort here, so a suggested sort that arrives with the thread doesn't override it.
+        var sortPicked by rememberSaveable { mutableStateOf(false) }
+        var suggestionChecked by rememberSaveable { mutableStateOf(false) }
+        // Find in Comments (null = closed) and the Live sort's additions.
+        var find by rememberRetained { mutableStateOf<CommentFind?>(null) }
+        var liveIds by rememberRetained { mutableStateOf(emptySet<String>()) }
+        var liveArrivals by rememberRetained { mutableIntStateOf(0) }
         val categories by savedCategories.categories.collectAsState(emptyList())
         val categoryOf by savedCategories.assignments.collectAsState(emptyMap())
         // "Saved!" toast with its Category button, and the category picker it opens.
@@ -107,6 +123,22 @@ class PostPresenter(
         val upvoteOnSave by remember { settings.feed.map { it.upvoteOnSave } }.collectAsState(false)
         val isContextView = screen.commentId != null
 
+        // The opening sort, from what's known before the thread loads: per-post or per-subreddit memory, else
+        // the default. Once the thread arrives, its suggested sort (and its subreddit, for links) may change it.
+        suspend fun openingSort(cs: CommentSettings, subreddit: String, suggested: CommentSort?): CommentSort = CommentSortChoice.resolve(
+            default = cs.defaultSort,
+            offered = capabilities.commentSorts,
+            suggested = suggested,
+            ignoreSuggested = cs.ignoreSuggestedSort,
+            rememberedForPost = if (cs.sortMemory == CommentSortMemory.Post) sortMemory.forPost(screen.postId) else null,
+            rememberedForSubreddit = if (cs.sortMemory == CommentSortMemory.Subreddit && subreddit.isNotBlank()) sortMemory.forSubreddit(subreddit) else null,
+        )
+        // A failed lookup just means nothing was remembered.
+        scope.LaunchedEffect(commentSettings, onError = { if (chosenSort == null) chosenSort = (commentSettings ?: CommentSettings()).defaultSort }) {
+            val cs = commentSettings ?: return@LaunchedEffect
+            if (chosenSort == null) chosenSort = openingSort(cs, screen.subreddit, suggested = null)
+        }
+
         // New Comments Highlightifier: snapshot the previous visit once per screen, then record this one.
         // The context view doesn't count as a visit, so opening the full thread afterwards still highlights.
         var previousVisit by rememberRetained { mutableStateOf<Long?>(null) }
@@ -131,7 +163,7 @@ class PostPresenter(
         }
 
         scope.LaunchedEffect(
-            sort,
+            chosenSort,
             reloadKey,
             anchor,
             onError = {
@@ -139,16 +171,58 @@ class PostPresenter(
                 loaded()
             },
         ) {
+            val sort = chosenSort ?: return@LaunchedEffect
             val key = LoadKey(sort, reloadKey, anchor)
             if (loadedKey == key) return@LaunchedEffect
             val at = anchor
             val result = source.postWithComments(screen.postId, sort, at?.commentId, at?.context ?: 0)
+            // First load: the thread's suggested sort, or its subreddit's remembered one (links don't name the
+            // subreddit up front), may beat the sort it opened with. Then it loads again in that sort before
+            // showing anything, so the comments don't reorder under you.
+            val cs = commentSettings
+            if (!suggestionChecked && !sortPicked && cs != null) {
+                suggestionChecked = true
+                val better = runSuspendCatching { openingSort(cs, result.post.subreddit, result.suggestedSort) }.getOrNull()
+                if (better != null && better != sort) {
+                    chosenSort = better
+                    return@LaunchedEffect
+                }
+            }
             post = result.post
             tree = result.comments
             hasMoreParents = result.hasMoreParents
             loadedKey = key
             error = null
+            liveIds = emptySet()
             loaded()
+        }
+
+        // Live Update: every 10 s, add the newest top-level comments above the rest. The list keeps your place, and
+        // they count as new for the jump button and the "N new" pill. A failed poll waits for the next one.
+        scope.LaunchedEffect(chosenSort, loadedKey, onError = {}) {
+            if (chosenSort != CommentSort.Live || loadedKey == null || isContextView) return@LaunchedEffect
+            while (true) {
+                delay(LIVE_INTERVAL)
+                val newest = runSuspendCatching { source.newestComments(screen.postId, LIVE_BATCH) }.getOrNull() ?: continue
+                val (merged, added) = CommentTree.mergeNewest(tree, newest.comments)
+                post = post?.copy(commentCount = maxOf(newest.post.commentCount, post?.commentCount ?: 0))
+                if (added.isNotEmpty()) {
+                    tree = merged
+                    liveIds = liveIds + added
+                    liveArrivals += added.size
+                }
+            }
+        }
+
+        // Find in Comments follows the thread as it changes (more replies loaded, Live additions).
+        LaunchedEffect(tree) {
+            find = find?.let { it.search(tree, it.query) }
+        }
+
+        // Selecting a match opens the threads hiding it.
+        fun select(next: CommentFind) {
+            find = next
+            next.currentId?.let { id -> collapsed = collapsed - CommentTree.revealIds(tree, id) }
         }
 
         // Apollo's auto-collapse settings apply once, when the full thread first loads.
@@ -216,14 +290,19 @@ class PostPresenter(
             newSinceSeconds = previousVisit.takeIf { cs.highlightNewComments },
             me = username,
             focusedId = screen.commentId,
+            alsoNew = liveIds,
         )
         val rows = remember(tree, collapsed, marks) { CommentTree.flatten(tree, collapsed, marks) }
         val newCount = remember(tree, marks) { CommentTree.flatten(tree, emptySet(), marks).count { it.isNew } }
         val parentIds = remember(tree) { CommentTree.topLevelParentIds(tree) }
         val allCollapsed = parentIds.isNotEmpty() && collapsed.containsAll(parentIds)
 
+        val sort = chosenSort ?: cs.defaultSort
         return PostState(
             capabilities = capabilities,
+            find = find,
+            findIndex = find?.currentId?.let { id -> rows.indexOfFirst { it.node.id == id }.takeIf { it >= 0 } },
+            liveArrivals = liveArrivals,
             post = post,
             rows = rows,
             comments = tree,
@@ -253,10 +332,25 @@ class PostPresenter(
                     refreshing = true
                     reloadKey++
                 }
-                is PostEvent.ChangeSort -> {
+                is PostEvent.ChangeSort -> if (event.sort != chosenSort) {
                     loading = true
-                    sort = event.sort
+                    sortPicked = true
+                    chosenSort = event.sort
+                    val subreddit = post?.subreddit ?: screen.subreddit
+                    scope.launch(onError = {}) {
+                        when (cs.sortMemory) {
+                            CommentSortMemory.Off -> Unit
+                            CommentSortMemory.Post -> sortMemory.rememberForPost(screen.postId, event.sort)
+                            // Live everywhere would poll every thread in the subreddit, so it isn't remembered there.
+                            CommentSortMemory.Subreddit -> if (event.sort != CommentSort.Live) sortMemory.rememberForSubreddit(subreddit, event.sort)
+                        }
+                    }
                 }
+                PostEvent.OpenFind -> if (find == null) find = CommentFind()
+                is PostEvent.FindQuery -> select((find ?: CommentFind()).search(tree, event.query))
+                PostEvent.FindNext -> find?.let { select(it.next()) }
+                PostEvent.FindPrevious -> find?.let { select(it.previous()) }
+                PostEvent.CloseFind -> find = null
                 is PostEvent.ToggleCollapse ->
                     collapsed = if (event.commentId in collapsed) collapsed - event.commentId else collapsed + event.commentId
                 is PostEvent.CollapseToTop -> collapsed = collapsed + event.topLevelId
@@ -397,6 +491,10 @@ class PostPresenter(
 private data class Anchor(val commentId: String, val context: Int)
 
 private data class LoadKey(val sort: CommentSort, val reload: Int, val anchor: Anchor?)
+
+/** How often the Live sort looks for new comments, and how many it asks for (Apollo: 10 s, 20). */
+private val LIVE_INTERVAL = 10.seconds
+private const val LIVE_BATCH = 20
 
 /** Reddit's cap on `context`. */
 private const val MAX_CONTEXT = 8

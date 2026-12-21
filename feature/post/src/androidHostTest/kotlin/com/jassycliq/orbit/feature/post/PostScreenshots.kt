@@ -14,11 +14,20 @@ import com.jassycliq.orbit.core.designsystem.components.ShareImageParts
 import com.jassycliq.orbit.data.settings.AppearanceSettings
 import com.jassycliq.orbit.data.settings.CommentSettings
 import org.junit.Test
+import org.robolectric.annotation.Config
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.Modifier
+import com.jassycliq.orbit.core.designsystem.theme.Dimens
+import com.jassycliq.orbit.core.model.CommentFind
+import com.jassycliq.orbit.core.screenshots.Devices
 
 class PostScreenshots : ScreenshotTest() {
-    private fun post(collapsed: Set<String> = emptySet()) = PostState(
+    private fun post(collapsed: Set<String> = emptySet(), find: CommentFind? = null) = PostState(
         post = Fixtures.posts[1],
         rows = CommentTree.flatten(Fixtures.comments, collapsed),
+        find = find,
+        findIndex = find?.currentId?.let { id -> CommentTree.flatten(Fixtures.comments, collapsed).indexOfFirst { it.node.id == id } },
         sort = CommentSort.Confidence,
         isLoading = false,
         isRefreshing = false,
@@ -61,6 +70,21 @@ class PostScreenshots : ScreenshotTest() {
     /** 200% font size: the header links, comment metadata and bodies wrap instead of clipping. */
     @Test
     fun commentsLargestFont() = snapshot("post_comments_font_200", fontScale = LARGEST_FONT_SCALE, content = { PostUi(post()) })
+
+    /** Find in Comments: the bar above the keyboard with its n/m count, matches tinted, the selected one strongest. */
+    @Test
+    fun findInComments() = snapshot("post_find_in_comments", content = { PostUi(post(find = CommentFind().search(Fixtures.comments, "the").next())) })
+
+    @Test
+    fun findInCommentsDark() = snapshot("post_find_in_comments_dark", dark = true, content = { PostUi(post(find = CommentFind().search(Fixtures.comments, "zzz"))) })
+
+    @Test
+    @Config(qualifiers = Devices.TABLET)
+    fun findInCommentsTablet() = snapshot("post_find_in_comments_tablet", content = { PostUi(post(find = CommentFind().search(Fixtures.comments, "the"))) })
+
+    /** The Live sort's "N new comments" pill, shown while you're scrolled away from the top. */
+    @Test
+    fun liveNewPill() = snapshot("post_live_new_pill", content = { Box(Modifier.padding(Dimens.space16), content = { LiveNewPill(count = 3, onClick = {}) }) })
 
     /** Share as Image of a reply with its parent and one level of replies, the post and reply-level stepper offered. */
     @Test

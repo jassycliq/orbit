@@ -89,7 +89,14 @@ internal class RedditRepositoryImpl(
         }
         val root = api.get("/comments/$postId", mapOf("sort" to sort.apiValue, "limit" to "200"))
         val (post, comments) = RedditJson.postWithComments(root)
-        return PostWithComments(post, comments)
+        return PostWithComments(post, comments, suggestedSort = RedditJson.suggestedSort(root))
+    }
+
+    // Top-level only (depth 1): the Live sort adds new threads at the top every few seconds.
+    override suspend fun newestComments(postId: String, limit: Int): PostWithComments {
+        val root = api.get("/comments/$postId", mapOf("sort" to CommentSort.New.apiValue, "limit" to limit.toString(), "depth" to "1"))
+        val (post, comments) = RedditJson.postWithComments(root)
+        return PostWithComments(post, comments.filterIsInstance<CommentNode.Comment>().map { it.copy(replies = emptyList()) })
     }
 
     override suspend fun moreComments(postId: String, more: CommentNode.More, sort: CommentSort): List<CommentNode> {
