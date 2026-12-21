@@ -38,7 +38,7 @@ android {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }
     }
-    // CI signs releases with the key in the ORBIT_KEYSTORE_* secrets (decoded to a file by release.yml), so every
+    // CI signs releases with the key in the ORBIT_KEYSTORE_* secrets (decoded to a file by ci.yml), so every
     // published APK installs over the last one. Without it (local builds) release falls back to the debug key.
     val releaseKeystore = providers.environmentVariable("ORBIT_KEYSTORE_FILE").orNull
     val releaseKeyPassword = providers.environmentVariable("ORBIT_KEYSTORE_PASSWORD").orNull

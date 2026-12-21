@@ -5,6 +5,16 @@
 #   smoke    20-second launch of that APK in apksim (needs android)                     ┘
 #   e2e      Maestro flows against that APK in apksim (needs android)
 #
+# On main two more jobs publish the build as a GitHub Release that the app updates itself from:
+#
+#   release-apk  signed, minified release APK + its own launch test; runs beside the jobs above, not after them
+#   publish      uploads that APK once every job above has passed
+#
+#   https://github.com/jassycliq/orbit/releases/latest/download/orbit.apk     the newest APK (stable link)
+#   https://github.com/jassycliq/orbit/releases/latest/download/latest.json   its manifest (data/update reads it)
+#
+# versionCode is this workflow's run number, so it always rises. To publish main by hand, run this workflow on main.
+#
 # Each job makes one Gradle call, so the build is configured once per job. Unchanged modules come back FROM-CACHE
 # (their compiles and tests are skipped), and PR branches keep their own cache between pushes.
 name: CI
@@ -19,8 +29,9 @@ permissions:
   contents: read
 
 concurrency:
-  group: "ci-${{ github.ref }}"
-  # Superseded PR pushes are cancelled; main runs always finish so they save the cache PRs start from.
+  # Superseded PR pushes are cancelled. Each push to main gets its own group, so it never waits for the previous
+  # merge's run, and always finishes (it saves the cache PRs start from, and publishes a release).
+  group: "ci-${{ github.event_name == 'push' && github.sha || github.ref }}"
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
@@ -246,3 +257,159 @@ jobs:
           name: maestro-results
           path: maestro-out/
           retention-days: 7
+
+  # Signed with the key in the ORBIT_KEYSTORE_BASE64 / ORBIT_KEYSTORE_PASSWORD secrets (alias "orbit", one password),
+  # so each release installs over the last. The launch test guards against R8 breaking the release build.
+  release-apk:
+    name: Release APK
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      VERSION_CODE: ${{ github.run_number }}
+      VERSION_NAME: 0.1.${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Accept Android SDK licenses
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          # Reads main's cache; release builds don't need to save their own.
+          cache-read-only: true
+          cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
+
+      - name: Decode signing key
+        env:
+          ORBIT_KEYSTORE_BASE64: ${{ secrets.ORBIT_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$ORBIT_KEYSTORE_BASE64" ]; then
+            echo "::error::ORBIT_KEYSTORE_BASE64 is not set; refusing to publish a debug-signed release."
+            exit 1
+          fi
+          echo "$ORBIT_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/orbit-release.jks"
+          echo "ORBIT_KEYSTORE_FILE=$RUNNER_TEMP/orbit-release.jks" >> "$GITHUB_ENV"
+
+      - name: Release APK
+        env:
+          ORBIT_KEYSTORE_PASSWORD: ${{ secrets.ORBIT_KEYSTORE_PASSWORD }}
+        run: |
+          ./gradlew :androidApp:assembleRelease \
+            -Porbit.versionCode="$VERSION_CODE" -Porbit.versionName="$VERSION_NAME"
+          cp androidApp/build/outputs/apk/release/androidApp-release.apk orbit.apk
+          # R8's mapping turns an in-app crash report's obfuscated trace back into real names (`retrace`).
+          cp androidApp/build/outputs/mapping/release/mapping.txt mapping.txt
+          rm -f "$ORBIT_KEYSTORE_FILE"
+
+      - name: Cache android CLI
+        id: clt
+        uses: actions/cache@v4
+        with:
+          path: ~/tools/clt
+          key: android-cli-${{ env.ANDROID_CLI_ZIP }}
+
+      - name: Install android CLI
+        if: steps.clt.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/tools
+          curl -fsSL -o /tmp/clt.zip "https://dl.google.com/android/repository/$ANDROID_CLI_ZIP"
+          unzip -q -o /tmp/clt.zip -d ~/tools/clt
+
+      # Same check as CI's smoke job, on the minified release APK. Exit 124 = still running at the timeout.
+      - name: Launch release APK for 20 seconds
+        env:
+          ANDROID_CLI_APKSIM: '1'
+        run: |
+          set +e
+          ~/tools/clt/cmdline-tools/bin/android --sdk="$ANDROID_HOME" --no-metrics apksim -- \
+            orbit.apk --headless --fresh --timeout 20 > apksim.log 2>&1
+          code=$?
+          set -e
+          grep -E "AndroidRuntime|ComposeInternal|FATAL" -A20 apksim.log | head -80 || true
+          if [ "$code" != "124" ]; then echo "apksim exited $code (1 = crash, 3 = ANR)"; exit 1; fi
+
+      - name: Upload release APK
+        uses: actions/upload-artifact@v5
+        with:
+          name: orbit-release-apk
+          path: |
+            orbit.apk
+            mapping.txt
+          if-no-files-found: error
+          retention-days: 1
+
+      - name: Upload apksim log on failure
+        if: failure()
+        uses: actions/upload-artifact@v5
+        with:
+          name: release-apksim-log
+          path: apksim.log
+          retention-days: 7
+
+  publish:
+    name: Publish release
+    needs: [build, e2e, release-apk]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      VERSION_CODE: ${{ github.run_number }}
+      VERSION_NAME: 0.1.${{ github.run_number }}
+      KEEP_RELEASES: '10'
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Download release APK
+        uses: actions/download-artifact@v5
+        with:
+          name: orbit-release-apk
+
+      - name: Write manifest
+        run: |
+          sha=$(git rev-parse HEAD)
+          jq -n \
+            --argjson versionCode "$VERSION_CODE" \
+            --arg versionName "$VERSION_NAME" \
+            --arg apkUrl "https://github.com/${{ github.repository }}/releases/download/v$VERSION_NAME/orbit.apk" \
+            --arg sha256 "$(sha256sum orbit.apk | cut -d' ' -f1)" \
+            --arg commit "$sha" \
+            --arg publishedAt "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+            --arg notes "$(git log -1 --format=%s)" \
+            '$ARGS.named' > latest.json
+          cat latest.json
+
+      # Runs of back-to-back merges can finish out of order, so "latest" goes to the highest version rather than to
+      # whichever run published last. Checked again after each change, in case another run published in between.
+      - name: Publish release
+        run: |
+          gh release create "v$VERSION_NAME" orbit.apk latest.json mapping.txt \
+            --target "$(git rev-parse HEAD)" \
+            --title "Orbit $VERSION_NAME" \
+            --notes "$(git log -1 --format=%B)" \
+            --latest=false
+          newest() {
+            { echo "v$VERSION_NAME"; gh release list --limit 100 --json tagName --jq '.[].tagName'; } \
+              | grep '^v' | sort -V | tail -n 1
+          }
+          marked=""
+          while [ "$(newest)" != "$marked" ]; do
+            marked=$(newest)
+            gh release edit "$marked" --latest
+          done
+
+      # Keep the newest few; older APKs aren't needed once the app has updated past them.
+      - name: Prune old releases
+        run: |
+          gh release list --limit 100 --json tagName,createdAt --jq 'sort_by(.createdAt) | reverse | .[].tagName' \
+            | grep '^v' | tail -n +$((KEEP_RELEASES + 1)) \
+            | while read -r tag; do gh release delete "$tag" --yes --cleanup-tag || echo "$tag is already gone"; done

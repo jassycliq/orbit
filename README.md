@@ -79,7 +79,8 @@ CI builds the debug APK on every push; grab it from the workflow run's artifacts
 
 ## Install and updates
 
-Every green push to main is published as a signed release build (`.github/workflows/release.yml`):
+Every green push to main is published as a signed release build (the `release-apk` and `publish` jobs of
+`.github/workflows/ci.yml`; the APK builds beside the tests and is published once they all pass):
 
 - APK: https://github.com/jassycliq/orbit/releases/latest/download/orbit.apk
 - Manifest: https://github.com/jassycliq/orbit/releases/latest/download/latest.json
@@ -87,7 +88,7 @@ Every green push to main is published as a signed release build (`.github/workfl
 Orbit checks the manifest on launch and offers newer builds in an Update dialog, which downloads the APK and
 hands it to Android's installer. The release job signs with the `ORBIT_KEYSTORE_BASE64` and
 `ORBIT_KEYSTORE_PASSWORD` repository secrets (a PKCS12 keystore, alias `orbit`, one password for store and key);
-versionCode is the release workflow's run number. Debug builds, local builds and desktop never offer updates.
+versionCode is the CI workflow's run number. Debug builds, local builds and desktop never offer updates.
 
 Build speed: the Gradle build cache, configuration cache (stored and loaded in parallel), parallel project
 execution and Kotlin incremental compilation (common sources included) are all on in `gradle.properties`.
