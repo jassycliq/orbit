@@ -202,6 +202,7 @@ import com.jassycliq.orbit.core.model.albumLink
 import com.jassycliq.orbit.core.model.mediaLink
 import com.jassycliq.orbit.core.model.saveKind
 import com.jassycliq.orbit.core.media.VideoSource
+import com.jassycliq.orbit.core.media.PreloadVideo
 import com.jassycliq.orbit.core.media.rememberOnUnmeteredNetwork
 import com.jassycliq.orbit.core.media.settledAutoplay
 import com.jassycliq.orbit.core.model.FeedSort
@@ -335,11 +336,13 @@ fun FeedListPane(state: FeedState, listState: LazyListState, twoPane: Boolean, m
     }
     // Apollo autoplays feed videos muted; Orbit plays only the one nearest the middle of the list, and at
     // most one is audible (unmuting another, or scrolling the audible one out of focus, mutes it).
-    val activeVideoId by rememberActiveVideoId(state, listState)
+    // Wi-Fi only autoplay on a metered network turns preloading off with it: neither spends the user's data.
+    val autoplay = state.appearance.autoplayMedia.allows(rememberOnUnmeteredNetwork()) && state.layout == PostLayout.Large
+    val activeVideoId by rememberActiveVideoId(state.posts, autoplay, listState)
     var unmutedVideoId by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(activeVideoId) { if (activeVideoId != unmutedVideoId) unmutedVideoId = null }
     val onToggleMute = remember { { id: String -> unmutedVideoId = if (unmutedVideoId == id) null else id } }
-    val playback = FeedPlayback(activeVideoId, unmutedVideoId, state.appearance.showMediaProgress, onToggleMute)
+    val playback = FeedPlayback(activeVideoId, unmutedVideoId, state.appearance.showMediaProgress, autoplay, onToggleMute)
     // Hardware keyboard: ↓/↑ walk the posts, Return opens one (in the detail pane on wide windows), M its media.
     val postRows = state.leadingRows()
     val keyboard = rememberKeyboardList(
@@ -841,6 +844,9 @@ private fun PostMediaPreview(
             val blurred = blur.blurred
             // Blurred (NSFW/spoiler) media never autoplays: it stays hidden until revealed.
             val playing = media.playsInline() && playback.activeId == post.id && !blurred
+            // Like the poster image, the video starts loading as soon as the list composes the row (just before
+            // it scrolls in), so it plays at once when it reaches the middle instead of buffering then.
+            if (media is Media.Video && playback.autoplay && !blurred) PreloadVideo(media.toVideoSource())
             val poster = @Composable { posterModifier: Modifier ->
                 RemoteImage(
                     url = media.previewImageUrl(),
@@ -1258,6 +1264,8 @@ data class FeedPlayback(
     val activeId: String?,
     val unmutedId: String?,
     val showProgress: Boolean,
+    /** Autoplay is on (and allowed on this network): rows preload their video so it starts as soon as it plays. */
+    val autoplay: Boolean,
     val onToggleMute: (postId: String) -> Unit,
 )
 
@@ -1268,9 +1276,8 @@ data class FeedPlayback(
  * rows (thumbnails only). Blurred posts are skipped by the row itself.
  */
 @Composable
-private fun rememberActiveVideoId(state: FeedState, listState: LazyListState): State<String?> {
-    val videoIds = remember(state.posts) { state.posts.filter { it.media.playsInline() }.mapTo(HashSet<Any>()) { it.id } }
-    val enabled = state.appearance.autoplayMedia.allows(rememberOnUnmeteredNetwork()) && state.layout == PostLayout.Large
+private fun rememberActiveVideoId(posts: List<Post>, enabled: Boolean, listState: LazyListState): State<String?> {
+    val videoIds = remember(posts) { posts.filter { it.media.playsInline() }.mapTo(HashSet<Any>()) { it.id } }
     val nearestMiddle = remember(videoIds, enabled) {
         derivedStateOf {
             if (!enabled || videoIds.isEmpty()) return@derivedStateOf null
