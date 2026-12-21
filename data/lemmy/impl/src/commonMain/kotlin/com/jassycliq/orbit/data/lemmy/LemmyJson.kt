@@ -63,7 +63,8 @@ internal class LemmyJson(private val baseUrl: String) {
             vote = vote(view),
             isSaved = view.bool("saved") == true,
             thumbnailUrl = thumbnail,
-            media = media(url, post.str("url_content_type") ?: contentTypeOf(post.str("post_type")), thumbnail, post.obj("image_details")),
+            media = gallery(post, thumbnail)
+                ?: media(url, post.str("url_content_type") ?: contentTypeOf(post.str("post_type")), thumbnail, post.obj("image_details")),
             upvoteRatio = upvoteRatio(counts?.long("upvotes"), counts?.long("downvotes")),
             editedUtcSeconds = post.str("updated")?.let(::epochSeconds)?.takeIf { it > 0 },
         )
@@ -292,8 +293,35 @@ internal class LemmyJson(private val baseUrl: String) {
     }
 
     /**
+     * PieFed's gallery posts (`post_type: "Gallery"`) list their images in `gallery` and link to their own
+     * page, so without this they'd be a link to the browser. Entries are image URLs; objects with a `url`
+     * (and an optional caption) are read too. The cover's thumbnail stands in as the first image's preview.
+     */
+    private fun gallery(post: JsonObject, thumbnail: String?): Media? {
+        val entries = (post["gallery"] as? JsonArray).orEmpty().mapNotNull { entry ->
+            when (entry) {
+                is JsonPrimitive -> entry.contentOrNull?.let { it to null }
+                is JsonObject -> entry.str("url")?.let { it to (entry.str("caption") ?: entry.str("alt_text")) }
+                else -> null
+            }
+        }.filter { it.first.isNotBlank() }
+        if (entries.isEmpty()) return null
+        val images = entries.mapIndexed { index, (url, _) ->
+            Media.Image(
+                url = url,
+                width = 0,
+                height = 0,
+                previewUrl = thumbnail.takeIf { index == 0 },
+                animated = MediaLinks.isAnimatedImage(url, null),
+            )
+        }
+        val captions = entries.map { it.second }
+        return Media.Gallery(images, if (captions.any { it != null }) captions else emptyList())
+    }
+
+    /**
      * Lemmy gives a link, its content type when the server fetched it, and a thumbnail; there are no
-     * galleries or transcodes, so a GIF stays a GIF file and plays as an animated image. Hosts Orbit's viewer
+     * transcodes (PieFed's galleries go through [gallery]), so a GIF stays a GIF file and plays as an animated image. Hosts Orbit's viewer
      * knows (Imgur, RedGIFs, Streamable, Giphy) go through [MediaLinks] like on Reddit.
      */
     private fun media(url: String?, contentType: String?, thumbnail: String?, size: JsonObject?): Media {
