@@ -20,12 +20,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.Modifier
 import com.jassycliq.orbit.core.designsystem.theme.Dimens
 import com.jassycliq.orbit.core.model.CommentFind
+import com.jassycliq.orbit.core.model.CommentNode
 import com.jassycliq.orbit.core.screenshots.Devices
 
 class PostScreenshots : ScreenshotTest() {
-    private fun post(collapsed: Set<String> = emptySet(), find: CommentFind? = null) = PostState(
-        post = Fixtures.posts[1],
-        rows = CommentTree.flatten(Fixtures.comments, collapsed),
+    private fun post(collapsed: Set<String> = emptySet(), find: CommentFind? = null, edited: Boolean = false) = PostState(
+        post = if (edited) Fixtures.posts[1].copy(upvoteRatio = 0.94f, editedUtcSeconds = Fixtures.posts[1].createdUtcSeconds + 600) else Fixtures.posts[1],
+        rows = CommentTree.flatten(if (edited) editedComments() else Fixtures.comments, collapsed),
         find = find,
         findIndex = find?.currentId?.let { id -> CommentTree.flatten(Fixtures.comments, collapsed).indexOfFirst { it.node.id == id } },
         sort = CommentSort.Confidence,
@@ -51,8 +52,21 @@ class PostScreenshots : ScreenshotTest() {
         eventSink = {},
     )
 
+    /** The first comment, edited: its header shows the edited pencil. */
+    private fun editedComments() = Fixtures.comments.mapIndexed { index, node ->
+        if (index == 0 && node is CommentNode.Comment) node.copy(editedUtcSeconds = node.createdUtcSeconds + 300) else node
+    }
+
     @Test
     fun comments() = snapshot("post_comments", content = { PostUi(post()) })
+
+    /** Apollo's edited pencil and % upvoted on the post page header and an edited comment. */
+    @Test
+    fun editedAndRatio() = snapshot("post_edited_ratio", content = { PostUi(post(edited = true)) })
+
+    @Test
+    @Config(qualifiers = Devices.TABLET)
+    fun editedAndRatioTablet() = snapshot("post_edited_ratio_tablet", content = { PostUi(post(edited = true)) })
 
     @Test
     fun commentsDark() = snapshot("post_comments_dark", dark = true, content = { PostUi(post()) })

@@ -1,3 +1,5 @@
+@file:OptIn(kotlin.time.ExperimentalTime::class)
+
 package com.jassycliq.orbit.feature.profile
 
 import androidx.compose.runtime.Composable
@@ -14,6 +16,12 @@ import com.jassycliq.orbit.core.coroutines.PresenterScopes
 import com.jassycliq.orbit.core.designsystem.components.labelRes
 import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
 import com.jassycliq.orbit.core.designsystem.resources.error_load_more
+import com.jassycliq.orbit.core.designsystem.resources.toast_comment_deleted
+import com.jassycliq.orbit.core.designsystem.resources.toast_marked_nsfw
+import com.jassycliq.orbit.core.designsystem.resources.toast_marked_spoiler
+import com.jassycliq.orbit.core.designsystem.resources.toast_post_deleted
+import com.jassycliq.orbit.core.designsystem.resources.toast_unmarked_nsfw
+import com.jassycliq.orbit.core.designsystem.resources.toast_unmarked_spoiler
 import com.jassycliq.orbit.core.designsystem.userMessage
 import com.jassycliq.orbit.core.model.ContentRef
 import com.jassycliq.orbit.core.model.Friend
@@ -32,6 +40,7 @@ import com.jassycliq.orbit.data.settings.SavedCategoryRepository
 import com.jassycliq.orbit.data.settings.SettingsRepository
 import com.jassycliq.orbit.data.source.ContentRepository
 import com.jassycliq.orbit.data.source.InboxRepository
+import com.jassycliq.orbit.feature.composer.screen.ComposerScreen
 import com.jassycliq.orbit.feature.feed.screen.FeedScreen
 import com.jassycliq.orbit.feature.media.screen.toViewerScreen
 import com.jassycliq.orbit.feature.post.screen.PostScreen
@@ -55,11 +64,13 @@ import com.slack.circuit.foundation.NavEvent
 import com.slack.circuit.foundation.onNavEvent
 import com.slack.circuit.runtime.Navigator
 import com.slack.circuit.runtime.presenter.Presenter
+import com.slack.circuit.runtime.rememberAnsweringNavigator
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.flow.first
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
+import kotlin.time.Clock
 
 @CircuitInject(ProfileScreen::class, AppScope::class)
 @Inject
@@ -223,10 +234,21 @@ class ProfilePresenter(
         }
         val selectedPost = selected?.let { PostScreen(it, commentId = selectedComment) }
 
+        // Edits from a row's menu: show the new text (and the edited pencil) in place.
+        val composer = rememberAnsweringNavigator<ComposerScreen.Result>(navigator) { result ->
+            if (result !is ComposerScreen.Edited) return@rememberAnsweringNavigator
+            val target = items.firstOrNull { it.ref.key == result.key } ?: return@rememberAnsweringNavigator
+            overrides[target.ref] = when (val item = current(target)) {
+                is ProfileItem.PostItem -> item.copy(post = item.post.copy(selfText = result.body, editedUtcSeconds = Clock.System.now().epochSeconds))
+                is ProfileItem.CommentItem -> item.copy(comment = item.comment.copy(body = result.body))
+            }
+        }
+
         return ProfileState(
             capabilities = capabilities,
             webUrl = source.userWebUrl(profile?.name ?: screen.username),
             username = screen.username,
+            me = activeAccount,
             profile = profile,
             isSelf = isSelf,
             sections = sections,
@@ -316,6 +338,42 @@ class ProfilePresenter(
                         call = { source.setHidden((it as ProfileItem.PostItem).post.ref, hide) },
                     )
                 }
+                is ProfileEvent.EditItem -> when (val item = current(event.item)) {
+                    is ProfileItem.PostItem -> composer.goTo(ComposerScreen(ComposerScreen.Edit(item.post.ref.key, item.post.selfText)))
+                    is ProfileItem.CommentItem -> composer.goTo(ComposerScreen(ComposerScreen.Edit(item.comment.ref.key, item.comment.body)))
+                }
+                is ProfileEvent.RequestDelete -> dialog = ProfileDialog.ConfirmDelete(event.item)
+                // Gone from the list at once; back if the source refuses.
+                is ProfileEvent.DeleteItem -> {
+                    dialog = null
+                    val ref = event.item.ref
+                    removed[ref] = true
+                    scope.launch(
+                        onError = {
+                            removed.remove(ref)
+                            message = it.userMessage()
+                        },
+                    ) {
+                        source.delete(ref)
+                        message = getString(if (event.item is ProfileItem.PostItem) DsRes.string.toast_post_deleted else DsRes.string.toast_comment_deleted)
+                    }
+                }
+                is ProfileEvent.SetNsfw -> mutate(
+                    event.item,
+                    change = { (it as ProfileItem.PostItem).let { p -> p.copy(post = p.post.copy(isNsfw = event.nsfw)) } },
+                    call = {
+                        source.setNsfw(event.item.post.ref, event.nsfw)
+                        message = getString(if (event.nsfw) DsRes.string.toast_marked_nsfw else DsRes.string.toast_unmarked_nsfw)
+                    },
+                )
+                is ProfileEvent.SetSpoiler -> mutate(
+                    event.item,
+                    change = { (it as ProfileItem.PostItem).let { p -> p.copy(post = p.post.copy(isSpoiler = event.spoiler)) } },
+                    call = {
+                        source.setSpoiler(event.item.post.ref, event.spoiler)
+                        message = getString(if (event.spoiler) DsRes.string.toast_marked_spoiler else DsRes.string.toast_unmarked_spoiler)
+                    },
+                )
                 // The embedded post's "back" closes the pane instead of popping the profile.
                 is ProfileEvent.PaneNavigation ->
                     if (event.event is NavEvent.Pop) selected = null else navigator.onNavEvent(event.event)

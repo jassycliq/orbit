@@ -2,6 +2,7 @@ package com.jassycliq.orbit.feature.post
 
 import com.jassycliq.orbit.core.model.CommentNode
 import com.jassycliq.orbit.core.model.CommentSort
+import com.jassycliq.orbit.core.model.FlairTemplate
 import com.jassycliq.orbit.core.model.VoteDirection
 import com.slack.circuit.runtime.CircuitUiEvent
 
@@ -43,6 +44,15 @@ sealed interface PostEvent : CircuitUiEvent {
     data class DeleteComment(val comment: CommentNode.Comment) : PostEvent
     data object EditPost : PostEvent
     data object DeletePost : PostEvent
+
+    /** Your own post's Mark/Unmark NSFW and Spoiler. */
+    data class SetNsfw(val nsfw: Boolean) : PostEvent
+    data class SetSpoiler(val spoiler: Boolean) : PostEvent
+
+    /** Set Flair on your own post: load the community's templates, then pick one. */
+    data object OpenFlairPicker : PostEvent
+    data class PickFlair(val template: FlairTemplate) : PostEvent
+    data object DismissFlairPicker : PostEvent
 
     /** A link tapped in rendered markdown; [fromSelfText] when it's in the post's own text. */
     data class OpenLink(val url: String, val fromSelfText: Boolean = false) : PostEvent

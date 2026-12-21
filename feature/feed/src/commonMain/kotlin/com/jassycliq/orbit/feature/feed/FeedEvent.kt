@@ -2,6 +2,7 @@ package com.jassycliq.orbit.feature.feed
 
 import com.jassycliq.orbit.core.model.FeedSort
 import com.jassycliq.orbit.core.model.Multireddit
+import com.jassycliq.orbit.core.model.FlairTemplate
 import com.jassycliq.orbit.core.model.Post
 import com.jassycliq.orbit.core.model.SearchSort
 import com.jassycliq.orbit.core.model.TimeRange
@@ -36,6 +37,17 @@ sealed interface FeedEvent : CircuitUiEvent {
     data class Vote(val post: Post, val direction: VoteDirection) : FeedEvent
     data class ToggleSave(val post: Post) : FeedEvent
     data class Reply(val post: Post) : FeedEvent
+
+    // Your own post's ••• rows: Edit (text posts), Mark NSFW / Spoiler, and Delete (after its dialog).
+    data class EditPost(val post: Post) : FeedEvent
+    data class DeletePost(val post: Post) : FeedEvent
+    data class SetNsfw(val post: Post, val nsfw: Boolean) : FeedEvent
+    data class SetSpoiler(val post: Post, val spoiler: Boolean) : FeedEvent
+
+    /** Set Flair on your own post, or Set User Flair (post null) in this community: load the templates. */
+    data class OpenFlairPicker(val post: Post?) : FeedEvent
+    data class PickFlair(val template: FlairTemplate) : FeedEvent
+    data object DismissFlairPicker : FeedEvent
 
     /** Author in a post's menu: open their profile. */
     data class OpenUser(val username: String) : FeedEvent

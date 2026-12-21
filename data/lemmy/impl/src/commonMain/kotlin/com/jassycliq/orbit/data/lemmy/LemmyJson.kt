@@ -90,6 +90,7 @@ internal class LemmyJson(private val baseUrl: String) {
             replies = replies,
             permalink = "$baseUrl/comment/${comment.long("id") ?: 0}",
             authorBlocked = view.bool("creator_blocked") == true,
+            editedUtcSeconds = comment.str("updated")?.let(::epochSeconds)?.takeIf { it > 0 },
         )
     }
 
@@ -257,6 +258,14 @@ internal class LemmyJson(private val baseUrl: String) {
 
     /** `name` for people and communities on this instance, `name@host` for the rest. */
     /** `/site`'s `my_user.person_blocks` (`{person, target}`, the target being who you blocked). */
+    /** `GetSiteResponse.my_user.moderates`: `{ community, moderator }` pairs, A-Z by community. */
+    fun moderatedCommunities(site: JsonObject): List<Subreddit> =
+        site.obj("my_user")?.arr("moderates").orEmpty()
+            .mapNotNull { it as? JsonObject }
+            .map(::community)
+            .filter { it.name.isNotBlank() }
+            .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name })
+
     fun blockedUsers(site: JsonObject): List<BlockedUser> =
         site.obj("my_user")?.arr("person_blocks").orEmpty()
             .mapNotNull { (it as? JsonObject)?.obj("target") }

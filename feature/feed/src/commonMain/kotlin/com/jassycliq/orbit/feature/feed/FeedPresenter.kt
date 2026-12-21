@@ -1,3 +1,5 @@
+@file:OptIn(kotlin.time.ExperimentalTime::class)
+
 package com.jassycliq.orbit.feature.feed
 
 import androidx.compose.runtime.Composable
@@ -14,9 +16,17 @@ import com.jassycliq.orbit.core.coroutines.PresenterScopes
 import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
 import com.jassycliq.orbit.core.designsystem.resources.share_image_failed
 import com.jassycliq.orbit.core.designsystem.resources.toast_copied
+import com.jassycliq.orbit.core.designsystem.resources.toast_flair_set
+import com.jassycliq.orbit.core.designsystem.resources.toast_no_flair
+import com.jassycliq.orbit.core.designsystem.resources.toast_marked_nsfw
+import com.jassycliq.orbit.core.designsystem.resources.toast_marked_spoiler
+import com.jassycliq.orbit.core.designsystem.resources.toast_post_deleted
+import com.jassycliq.orbit.core.designsystem.resources.toast_unmarked_nsfw
+import com.jassycliq.orbit.core.designsystem.resources.toast_unmarked_spoiler
 import com.jassycliq.orbit.core.designsystem.resources.toast_reply_posted
 import com.jassycliq.orbit.core.designsystem.resources.toast_reported
 import com.jassycliq.orbit.core.designsystem.userMessage
+import com.jassycliq.orbit.core.designsystem.components.FlairPicker
 import com.jassycliq.orbit.core.model.ApiCredentials
 import com.jassycliq.orbit.core.model.CommunityInfo
 import com.jassycliq.orbit.core.model.CommunityList
@@ -85,6 +95,7 @@ import dev.zacsweers.metro.Inject
 import org.jetbrains.compose.resources.getPluralString
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
+import kotlin.time.Clock
 
 @CircuitInject(FeedScreen::class, AppScope::class)
 @Inject
@@ -164,6 +175,7 @@ class FeedPresenter(
         var posted by remember { mutableStateOf<PostScreen?>(null) }
         var savedPrompt by remember { mutableStateOf<String?>(null) }
         var categoryPicker by remember { mutableStateOf<String?>(null) }
+        var flairPicker by remember { mutableStateOf<FlairPicker?>(null) }
         // Posts hidden this session (Hide, Hide Posts Above, Hide Read). Signed in, they're hidden on Reddit
         // too, so they stay gone after a reload.
         var hiddenIds by rememberRetained { mutableStateOf(emptySet<String>()) }
@@ -307,7 +319,13 @@ class FeedPresenter(
                     scope.launch { message = getString(DsRes.string.toast_reply_posted) }
                 }
                 is ComposerScreen.Submitted -> posted = PostScreen(result.postId, result.subreddit)
-                is ComposerScreen.Edited -> Unit
+                // An edit from a post's menu: show the new text (and the edited pencil) without a reload.
+                is ComposerScreen.Edited -> {
+                    val edited = ContentRef.parse(result.key)
+                    posts.firstOrNull { it.ref == edited }?.let { p ->
+                        overrides[p.id] = current(p).copy(selfText = result.body, editedUtcSeconds = Clock.System.now().epochSeconds)
+                    }
+                }
             }
         }
 
@@ -350,6 +368,8 @@ class FeedPresenter(
             isFavorite = singleCommunity != null && CommunityList.isFavorite(favorites, singleCommunity),
             subscribing = subscribing,
             signedIn = signedIn,
+            username = activeAccount,
+            flairPicker = flairPicker,
             isAggregate = isAggregate,
             multiredditPicker = multiPicker,
             showSwitcher = showSwitcher,
@@ -482,6 +502,70 @@ class FeedPresenter(
                     val context = listOf(p.title, p.selfText).filter { it.isNotBlank() }.joinToString("\n\n")
                     composer.goTo(ComposerScreen(ComposerScreen.Reply(p.ref.key, p.author, context)))
                 }
+                is FeedEvent.EditPost -> composer.goTo(ComposerScreen(ComposerScreen.Edit(event.post.ref.key, current(event.post).selfText)))
+                // Gone from the feed at once; back in place if the source refuses.
+                is FeedEvent.DeletePost -> {
+                    val id = event.post.id
+                    hiddenIds = hiddenIds + id
+                    scope.launch(
+                        onError = {
+                            hiddenIds = hiddenIds - id
+                            message = it.userMessage()
+                        },
+                    ) {
+                        source.delete(event.post.ref)
+                        message = getString(DsRes.string.toast_post_deleted)
+                    }
+                }
+                is FeedEvent.SetNsfw -> mutate(
+                    event.post,
+                    change = { it.copy(isNsfw = event.nsfw) },
+                    call = {
+                        source.setNsfw(it.ref, event.nsfw)
+                        message = getString(if (event.nsfw) DsRes.string.toast_marked_nsfw else DsRes.string.toast_unmarked_nsfw)
+                    },
+                )
+                is FeedEvent.SetSpoiler -> mutate(
+                    event.post,
+                    change = { it.copy(isSpoiler = event.spoiler) },
+                    call = {
+                        source.setSpoiler(it.ref, event.spoiler)
+                        message = getString(if (event.spoiler) DsRes.string.toast_marked_spoiler else DsRes.string.toast_unmarked_spoiler)
+                    },
+                )
+                is FeedEvent.OpenFlairPicker -> {
+                    val community = event.post?.subreddit ?: singleCommunity
+                    if (community != null) {
+                        scope.launch {
+                            val templates = source.flairTemplates(community, forUser = event.post == null)
+                            if (templates.isEmpty()) {
+                                message = getString(DsRes.string.toast_no_flair)
+                            } else {
+                                flairPicker = FlairPicker(community, templates, event.post?.id)
+                            }
+                        }
+                    }
+                }
+                is FeedEvent.PickFlair -> flairPicker?.let { picker ->
+                    flairPicker = null
+                    val target = picker.postId?.let { id -> posts.firstOrNull { it.id == id } }
+                    if (target != null) {
+                        mutate(
+                            target,
+                            change = { it.copy(flair = event.template.text) },
+                            call = {
+                                source.setPostFlair(it.ref, picker.community, event.template)
+                                message = getString(DsRes.string.toast_flair_set)
+                            },
+                        )
+                    } else if (picker.postId == null && activeAccount != null) {
+                        scope.launch {
+                            source.setUserFlair(picker.community, activeAccount, event.template)
+                            message = getString(DsRes.string.toast_flair_set)
+                        }
+                    }
+                }
+                FeedEvent.DismissFlairPicker -> flairPicker = null
                 is FeedEvent.Crosspost -> {
                     val p = event.post
                     composer.goTo(ComposerScreen(ComposerScreen.Crosspost(p.id, p.title, p.subreddit, p.author, p.isNsfw)))

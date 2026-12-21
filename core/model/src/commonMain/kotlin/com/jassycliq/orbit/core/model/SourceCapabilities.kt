@@ -39,6 +39,16 @@ data class SourceCapabilities(
     val canCrosspost: Boolean get() = canSubmit && SourceFeature.Crosspost in features
     val canReport: Boolean get() = SourceFeature.Report in features
 
+    /** Marking your own post NSFW / a spoiler from its ••• menu. */
+    val canMarkNsfw: Boolean get() = canEditOwn && SourceFeature.MarkNsfw in features
+    val canMarkSpoiler: Boolean get() = canEditOwn && SourceFeature.MarkSpoiler in features
+
+    /** Set Flair on your own post, from the community's flair templates. */
+    val canSetPostFlair: Boolean get() = canEditOwn && SourceFeature.PostFlair in features
+
+    /** Set User Flair in a community's ••• menu. */
+    val canSetUserFlair: Boolean get() = SourceFeature.Communities in features && SourceFeature.UserFlair in features
+
     /** Settings › Filters & Blocks lists the people you blocked and can unblock them. */
     val hasBlockedUsersList: Boolean get() = SourceFeature.BlockUsers in features && SourceFeature.BlockedUsersList in features
 
@@ -48,6 +58,9 @@ data class SourceCapabilities(
     val hasCommunityRules: Boolean get() = hasCommunityInfo && SourceFeature.CommunityRules in features
     val hasModerators: Boolean get() = hasCommunityInfo && SourceFeature.CommunityModerators in features
     val hasMultireddits: Boolean get() = SourceFeature.Communities in features && SourceFeature.Multireddits in features
+
+    /** The subreddit list's Moderator section: the communities you moderate. */
+    val hasModeratedCommunities: Boolean get() = SourceFeature.Communities in features && SourceFeature.ModeratedCommunities in features
 
     // The Search tab and in-feed search. Community search is always there.
     val canSearchPosts: Boolean get() = SourceFeature.SearchPosts in features && searchSorts.isNotEmpty()
@@ -151,6 +164,18 @@ enum class SourceFeature {
 
     /** A short list of communities that are busy right now, for the Search tab. */
     TrendingCommunities,
+
+    /** Marking your own posts NSFW after posting (with [EditOwn]). */
+    MarkNsfw,
+
+    /** Marking your own posts as spoilers after posting (with [EditOwn]). */
+    MarkSpoiler,
+
+    /** The communities the signed-in account moderates. */
+    ModeratedCommunities,
+
+    /** Picking your own user flair in a community. */
+    UserFlair,
     ;
 
     companion object {
@@ -158,6 +183,7 @@ enum class SourceFeature {
         val NeedsAccount: Set<SourceFeature> = setOf(
             SignIn, MultipleAccounts, Vote, Downvote, Save, Hide, Comment, EditOwn, Submit, ImagePosts, Crosspost,
             PostFlair, Inbox, PrivateMessages, Friends, FollowUsers, BlockUsers, BlockedUsersList, Report, Subscribe, Multireddits,
+            MarkNsfw, MarkSpoiler, ModeratedCommunities, UserFlair,
         )
     }
 }

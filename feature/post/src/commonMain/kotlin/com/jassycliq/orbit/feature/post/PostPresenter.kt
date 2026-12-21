@@ -11,11 +11,18 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import com.jassycliq.orbit.core.coroutines.PresenterScopes
 import com.jassycliq.orbit.core.coroutines.runSuspendCatching
+import com.jassycliq.orbit.core.designsystem.components.FlairPicker
 import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
 import com.jassycliq.orbit.core.designsystem.resources.share_image_failed
 import com.jassycliq.orbit.core.designsystem.resources.toast_copied
+import com.jassycliq.orbit.core.designsystem.resources.toast_flair_set
+import com.jassycliq.orbit.core.designsystem.resources.toast_no_flair
+import com.jassycliq.orbit.core.designsystem.resources.toast_marked_nsfw
+import com.jassycliq.orbit.core.designsystem.resources.toast_marked_spoiler
 import com.jassycliq.orbit.core.designsystem.resources.toast_reply_posted
 import com.jassycliq.orbit.core.designsystem.resources.toast_reported
+import com.jassycliq.orbit.core.designsystem.resources.toast_unmarked_nsfw
+import com.jassycliq.orbit.core.designsystem.resources.toast_unmarked_spoiler
 import com.jassycliq.orbit.core.designsystem.userMessage
 import com.jassycliq.orbit.core.model.AuthState
 import com.jassycliq.orbit.core.model.CommentFind
@@ -103,6 +110,7 @@ class PostPresenter(
         // "Saved!" toast with its Category button, and the category picker it opens.
         var savedPrompt by remember { mutableStateOf<String?>(null) }
         var categoryPicker by remember { mutableStateOf<String?>(null) }
+        var flairPicker by remember { mutableStateOf<FlairPicker?>(null) }
         // Retained so returning from the composer or media viewer keeps the thread (and the reply we
         // just inserted) instead of refetching it.
         var reloadKey by rememberRetained { mutableIntStateOf(0) }
@@ -269,8 +277,11 @@ class PostPresenter(
                 }
                 is ComposerScreen.Edited ->
                     when (val edited = ContentRef.parse(result.key)) {
-                        is ContentRef.Post -> post = post?.copy(selfText = result.body)
-                        is ContentRef.Comment -> tree = CommentTree.update(tree, edited.id) { it.copy(body = result.body) }
+                        // The edited pencil shows right away, as it will on the next load.
+                        is ContentRef.Post -> post = post?.copy(selfText = result.body, editedUtcSeconds = Clock.System.now().epochSeconds)
+                        is ContentRef.Comment -> tree = CommentTree.update(tree, edited.id) {
+                            it.copy(body = result.body, editedUtcSeconds = Clock.System.now().epochSeconds)
+                        }
                         else -> Unit
                     }
                 // A crosspost from this post's menu: open the new post.
@@ -330,6 +341,7 @@ class PostPresenter(
             newCount = newCount,
             savedPrompt = savedPrompt,
             categoryPicker = categoryPicker,
+            flairPicker = flairPicker,
             categories = categories,
             categoryOf = categoryOf,
             commentSettings = cs,
@@ -459,6 +471,37 @@ class PostPresenter(
                 PostEvent.Crosspost -> post?.let {
                     composer.goTo(ComposerScreen(ComposerScreen.Crosspost(it.id, it.title, it.subreddit, it.author, it.isNsfw)))
                 }
+                is PostEvent.SetNsfw -> post?.let { before ->
+                    post = before.copy(isNsfw = event.nsfw)
+                    guarded({ post = before }) {
+                        source.setNsfw(before.ref, event.nsfw)
+                        message = getString(if (event.nsfw) DsRes.string.toast_marked_nsfw else DsRes.string.toast_unmarked_nsfw)
+                    }
+                }
+                is PostEvent.SetSpoiler -> post?.let { before ->
+                    post = before.copy(isSpoiler = event.spoiler)
+                    guarded({ post = before }) {
+                        source.setSpoiler(before.ref, event.spoiler)
+                        message = getString(if (event.spoiler) DsRes.string.toast_marked_spoiler else DsRes.string.toast_unmarked_spoiler)
+                    }
+                }
+                PostEvent.OpenFlairPicker -> post?.let { p ->
+                    scope.launch {
+                        val templates = source.flairTemplates(p.subreddit, forUser = false)
+                        if (templates.isEmpty()) message = getString(DsRes.string.toast_no_flair) else flairPicker = FlairPicker(p.subreddit, templates, p.id)
+                    }
+                }
+                is PostEvent.PickFlair -> flairPicker?.let { picker ->
+                    flairPicker = null
+                    post?.let { before ->
+                        post = before.copy(flair = event.template.text)
+                        guarded({ post = before }) {
+                            source.setPostFlair(before.ref, picker.community, event.template)
+                            message = getString(DsRes.string.toast_flair_set)
+                        }
+                    }
+                }
+                PostEvent.DismissFlairPicker -> flairPicker = null
                 PostEvent.DeletePost -> post?.let { p ->
                     guarded({}) {
                         source.delete(p.ref)

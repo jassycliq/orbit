@@ -1,5 +1,6 @@
 package com.jassycliq.orbit.data.reddit
 
+import com.jassycliq.orbit.core.coroutines.runSuspendCatching
 import com.jassycliq.orbit.core.model.BlockedUser
 import com.jassycliq.orbit.core.model.ApiCredentials
 import com.jassycliq.orbit.core.model.CommentNode
@@ -9,6 +10,7 @@ import com.jassycliq.orbit.core.model.CommunityInfo
 import com.jassycliq.orbit.core.model.CommunityRule
 import com.jassycliq.orbit.core.model.ContentRef
 import com.jassycliq.orbit.core.model.FeedSort
+import com.jassycliq.orbit.core.model.FlairTemplate
 import com.jassycliq.orbit.core.model.Friend
 import com.jassycliq.orbit.core.model.Multireddit
 import com.jassycliq.orbit.core.model.Page
@@ -319,6 +321,46 @@ internal class RedditRepositoryImpl(
 
     override suspend fun delete(target: ContentRef) {
         api.post("/api/del", mapOf("id" to target.fullname))
+    }
+
+    override suspend fun setNsfw(target: ContentRef.Post, nsfw: Boolean) {
+        api.post(if (nsfw) "/api/marknsfw" else "/api/unmarknsfw", mapOf("id" to target.fullname))
+    }
+
+    override suspend fun setSpoiler(target: ContentRef.Post, spoiler: Boolean) {
+        api.post(if (spoiler) "/api/spoiler" else "/api/unspoiler", mapOf("id" to target.fullname))
+    }
+
+    // link_flair_v2 / user_flair_v2 share one shape; both 403 where a subreddit hides flair, which reads as "none".
+    override suspend fun flairTemplates(community: String, forUser: Boolean): List<FlairTemplate> {
+        val sr = PostSubmission.normalizeSubreddit(community)
+        val path = if (forUser) "/r/$sr/api/user_flair_v2" else "/r/$sr/api/link_flair_v2"
+        return runSuspendCatching { SubmitJson.flairTemplates(api.get(path)) }.getOrDefault(emptyList())
+    }
+
+    override suspend fun setPostFlair(target: ContentRef.Post, community: String, template: FlairTemplate) {
+        selectFlair(community, "link" to target.fullname, template)
+    }
+
+    override suspend fun setUserFlair(community: String, username: String, template: FlairTemplate) {
+        selectFlair(community, "name" to username, template)
+    }
+
+    private suspend fun selectFlair(community: String, target: Pair<String, String>, template: FlairTemplate) {
+        val sr = PostSubmission.normalizeSubreddit(community)
+        api.post("/r/$sr/api/selectflair", mapOf("api_type" to "json", target, "flair_template_id" to template.id, "text" to template.text))
+    }
+
+    override suspend fun moderatedCommunities(): List<Subreddit> {
+        if (!api.isSignedIn()) return emptyList()
+        val all = ArrayList<Subreddit>()
+        var after: String? = null
+        do {
+            val page = RedditJson.subredditListing(api.get("/subreddits/mine/moderator", mapOf("limit" to "100", "after" to after)))
+            all += page.items
+            after = page.after
+        } while (after != null && all.size < MAX_SUBSCRIPTIONS)
+        return all.sortedBy { it.name.lowercase() }
     }
 
     override suspend fun submitPost(submission: PostSubmission): String {

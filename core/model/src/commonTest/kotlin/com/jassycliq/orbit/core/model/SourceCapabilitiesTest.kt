@@ -31,6 +31,19 @@ class SourceCapabilitiesTest {
     }
 
     @Test
+    fun markingOwnPostsNeedsEditingToo() {
+        assertTrue(SourceCapabilities.All.canMarkNsfw)
+        assertTrue(SourceCapabilities.All.canMarkSpoiler)
+        val noEdits = SourceCapabilities.All.without(listOf(SourceFeature.EditOwn))
+        assertFalse(noEdits.canMarkNsfw)
+        assertFalse(noEdits.canMarkSpoiler)
+        val readOnly = SourceCapabilities.All.without(SourceFeature.NeedsAccount)
+        assertFalse(readOnly.canMarkNsfw)
+        assertFalse(readOnly.hasModeratedCommunities)
+        assertFalse(SourceCapabilities.All.without(listOf(SourceFeature.Communities)).hasModeratedCommunities)
+    }
+
+    @Test
     fun readOnlyDropsEverythingThatNeedsAnAccount() {
         val readOnly = SourceCapabilities.All.without(SourceFeature.NeedsAccount)
         assertFalse(SourceFeature.Vote in readOnly)

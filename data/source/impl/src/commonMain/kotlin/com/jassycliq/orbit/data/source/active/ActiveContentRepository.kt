@@ -9,6 +9,7 @@ import com.jassycliq.orbit.core.model.ContentRef
 import com.jassycliq.orbit.core.model.FeedSort
 import com.jassycliq.orbit.core.model.LinkTarget
 import com.jassycliq.orbit.core.model.Multireddit
+import com.jassycliq.orbit.core.model.FlairTemplate
 import com.jassycliq.orbit.core.model.Friend
 import com.jassycliq.orbit.core.model.Page
 import com.jassycliq.orbit.core.model.Post
@@ -133,6 +134,20 @@ internal class ActiveContentRepository(private val sessions: SourceSessions) : C
     override suspend fun editText(target: ContentRef, markdown: String): String = source().editText(target, markdown)
 
     override suspend fun delete(target: ContentRef) = source().delete(target)
+
+    override suspend fun setNsfw(target: ContentRef.Post, nsfw: Boolean) = source().setNsfw(target, nsfw)
+
+    override suspend fun setSpoiler(target: ContentRef.Post, spoiler: Boolean) = source().setSpoiler(target, spoiler)
+
+    override suspend fun moderatedCommunities(): List<Subreddit> = source().moderatedCommunities()
+
+    override suspend fun flairTemplates(community: String, forUser: Boolean): List<FlairTemplate> = source().flairTemplates(community, forUser)
+
+    override suspend fun setPostFlair(target: ContentRef.Post, community: String, template: FlairTemplate) =
+        source().setPostFlair(target, community, template)
+
+    override suspend fun setUserFlair(community: String, username: String, template: FlairTemplate) =
+        source().setUserFlair(community, username, template)
 
     override suspend fun submitPost(submission: PostSubmission): String = source().submitPost(submission)
 }
