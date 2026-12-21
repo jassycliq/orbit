@@ -16,6 +16,7 @@ class FeedScreenshots : ScreenshotTest() {
         layout: PostLayout = PostLayout.Large,
         isLoading: Boolean = false,
         error: String? = null,
+        missingKeyFor: String? = null,
     ) = FeedState(
         title = "Home",
         sort = FeedSort.Best,
@@ -26,6 +27,7 @@ class FeedScreenshots : ScreenshotTest() {
         isAppending = false,
         endReached = false,
         error = error,
+        missingKeyFor = missingKeyFor,
         appearance = AppearanceSettings(postLayout = layout),
         layout = layout,
         feedSettings = FeedSettings(),
@@ -52,6 +54,12 @@ class FeedScreenshots : ScreenshotTest() {
 
     @Test
     fun largePureBlack() = snapshot("feed_large_pure_black", dark = true, pureBlack = true) { FeedUi(feed()) }
+
+    /** No Reddit client ID yet: the shared "needs an API key" state, pointing to Settings › API keys. */
+    @Test
+    fun missingKey() = snapshot("feed_missing_key") {
+        FeedUi(feed(posts = emptyList(), missingKeyFor = "Reddit", error = "Add a Reddit client ID in Settings › API keys to use Reddit."))
+    }
 
     /** Everything hidden or filtered: the shared empty state, with Refresh. */
     @Test

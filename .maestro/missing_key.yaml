@@ -1,0 +1,14 @@
+# Without a Reddit client ID the Posts tab says so (Reddit has no keyless access anymore) and its button
+# opens Settings › API keys. Needs no network: the app fails fast before any request.
+appId: com.jassycliq.orbit
+name: Missing Reddit key points to API keys
+tags:
+  - smoke
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "Reddit needs an API key"
+    timeout: 60000
+- tapOn: "Open API keys"
+- assertVisible: "Stored only on this device"

@@ -17,6 +17,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import com.jassycliq.orbit.core.designsystem.resources.Res
 import com.jassycliq.orbit.core.designsystem.resources.action_try_again
+import com.jassycliq.orbit.core.designsystem.resources.missing_key_action
+import com.jassycliq.orbit.core.designsystem.resources.missing_key_message
+import com.jassycliq.orbit.core.designsystem.resources.missing_key_title
 import com.jassycliq.orbit.core.designsystem.theme.Dimens
 import org.jetbrains.compose.resources.stringResource
 
@@ -71,4 +74,19 @@ fun EmptyState(
             FilledTonalButton(onClick = onAction, modifier = Modifier.padding(top = Dimens.space8)) { Text(actionLabel) }
         }
     }
+}
+
+/**
+ * Full-area state for a data source that can't be used until the user adds its keys (an
+ * `ApiKeyMissingException` from any source): names [serviceName] and opens Settings › API keys.
+ */
+@Composable
+fun MissingApiKeyState(serviceName: String, onOpenApiKeys: () -> Unit, modifier: Modifier = Modifier) {
+    EmptyState(
+        title = stringResource(Res.string.missing_key_title, serviceName),
+        message = stringResource(Res.string.missing_key_message, serviceName),
+        actionLabel = stringResource(Res.string.missing_key_action),
+        onAction = onOpenApiKeys,
+        modifier = modifier,
+    )
 }
