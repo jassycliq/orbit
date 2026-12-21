@@ -7,6 +7,7 @@ import com.jassycliq.orbit.core.model.Media
 import com.jassycliq.orbit.core.model.ProfileSort
 import com.jassycliq.orbit.core.model.posterlessVideoUrl
 import com.jassycliq.orbit.core.model.previewImageUrl
+import com.jassycliq.orbit.core.model.rowThumbnailUrl
 import com.jassycliq.orbit.core.model.SourceFeature
 import com.jassycliq.orbit.core.model.SourceKind
 import kotlin.test.Test
@@ -190,10 +191,9 @@ class PieFedTest {
             ),
             gallery.images.map { it.url },
         )
-        // The thumbnail is a stitched collage: neither the row's thumbnail nor the viewer's first frame uses it.
+        // The thumbnail is a stitched collage: it is no image's preview, so neither the row nor the viewer opens on it.
         assertTrue(gallery.images.all { it.previewUrl == null })
-        assertEquals("https://media.piefed.example/posts/wp/96/one.jpg", gallery.previewImageUrl())
-        assertEquals("https://media.piefed.example/posts/wp/96/one.jpg", post.thumbnailUrl)
+        assertEquals("https://media.piefed.example/posts/wp/96/one.jpg", gallery.rowThumbnailUrl(post.thumbnailUrl))
         assertTrue(gallery.images.last().animated)
         assertTrue(gallery.captions.isEmpty())
     }

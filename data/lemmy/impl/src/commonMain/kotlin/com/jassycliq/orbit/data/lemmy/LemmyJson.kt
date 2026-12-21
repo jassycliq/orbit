@@ -64,8 +64,7 @@ internal class LemmyJson(private val baseUrl: String) {
             flair = null,
             vote = vote(view),
             isSaved = view.bool("saved") == true,
-            // A gallery's thumbnail is PieFed's stitched collage; the first image is what opens in the viewer.
-            thumbnailUrl = if (media is Media.Gallery) media.images.first().url else thumbnail,
+            thumbnailUrl = thumbnail,
             media = media,
             upvoteRatio = upvoteRatio(counts?.long("upvotes"), counts?.long("downvotes")),
             editedUtcSeconds = post.str("updated")?.let(::epochSeconds)?.takeIf { it > 0 },

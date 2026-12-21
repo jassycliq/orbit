@@ -136,7 +136,7 @@ import com.jassycliq.orbit.core.model.VoteDirection
 import com.jassycliq.orbit.core.model.compactCount
 import com.jassycliq.orbit.core.model.peekImageUrl
 import com.jassycliq.orbit.core.model.posterlessVideoUrl
-import com.jassycliq.orbit.core.model.previewImageUrl
+import com.jassycliq.orbit.core.model.rowThumbnailUrl
 import com.jassycliq.orbit.core.model.relativeAge
 import com.jassycliq.orbit.core.model.webUrlOf
 import com.jassycliq.orbit.core.navigation.PostMediaKey
@@ -449,7 +449,7 @@ fun ProfilePostRow(
                         if (item.isHidden) Text(stringResource(Res.string.profile_hidden), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
-                val thumb = post.thumbnailUrl ?: post.media.previewImageUrl()
+                val thumb = post.media.rowThumbnailUrl(post.thumbnailUrl)
                 // A video with no poster shows a frame from the video.
                 val frame = post.media.posterlessVideoUrl()
                 if (thumb != null || frame != null) {
