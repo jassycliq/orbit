@@ -3,7 +3,7 @@ package com.jassycliq.orbit.data.update
 import kotlinx.serialization.Serializable
 
 /**
- * `latest.json`, written by the release workflow (.github/workflows/release.yml) next to the APK on each
+ * `latest.json`, written by CI's publish job (.github/workflows/ci.yml) next to the APK on each
  * GitHub Release. Fields added later must stay optional so older app builds keep parsing it.
  */
 @Serializable
