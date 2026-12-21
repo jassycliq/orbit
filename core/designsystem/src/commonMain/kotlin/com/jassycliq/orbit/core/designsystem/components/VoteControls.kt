@@ -96,9 +96,8 @@ fun VoteControls(
                     .togetherWith(slideOutVertically(roll) { -sign * it } + fadeOut(fadeIn))
                     .using(SizeTransform(clip = true))
             },
-        ) { value ->
-            Text(compactCount(value), style = MaterialTheme.typography.labelLarge, color = vote.tint(neutral))
-        }
+            content = { value -> Text(compactCount(value), style = MaterialTheme.typography.labelLarge, color = vote.tint(neutral)) },
+        )
         VoteArrow(
             checked = vote == VoteDirection.Down,
             icon = Icons.Filled.KeyboardArrowDown,
@@ -119,9 +118,11 @@ private fun VoteArrow(
     scale: () -> Float,
     onToggle: () -> Unit,
 ) {
+    // throttleFirst: a quick double tap votes once instead of voting and undoing.
+    val toggle = rememberThrottleFirst(onToggle)
     IconToggleButton(
         checked = checked,
-        onCheckedChange = { onToggle() },
+        onCheckedChange = { toggle() },
         shapes = IconButtonDefaults.toggleableShapes(),
     ) {
         Icon(

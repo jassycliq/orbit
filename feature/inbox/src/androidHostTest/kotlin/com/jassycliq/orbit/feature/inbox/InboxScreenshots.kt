@@ -26,8 +26,8 @@ class InboxScreenshots : ScreenshotTest() {
     )
 
     @Test
-    fun signedIn() = snapshot("inbox") { InboxUi(inbox()) }
+    fun signedIn() = snapshot("inbox", content = { InboxUi(inbox()) })
 
     @Test
-    fun signedOut() = snapshot("inbox_signed_out") { InboxUi(inbox(signedIn = false)) }
+    fun signedOut() = snapshot("inbox_signed_out", content = { InboxUi(inbox(signedIn = false)) })
 }

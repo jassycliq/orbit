@@ -1,6 +1,5 @@
 package com.jassycliq.orbit.feature.composer
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -25,16 +24,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -42,7 +38,6 @@ import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
@@ -75,7 +70,12 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.jassycliq.orbit.core.designsystem.components.MarkdownText
+import com.jassycliq.orbit.core.designsystem.components.OrbitButton
+import com.jassycliq.orbit.core.designsystem.components.OrbitIconButton
+import com.jassycliq.orbit.core.designsystem.components.OrbitOutlinedButton
+import com.jassycliq.orbit.core.designsystem.components.OrbitTextButton
 import com.jassycliq.orbit.core.designsystem.components.label
+import com.jassycliq.orbit.core.designsystem.components.throttledClickable
 import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
 import com.jassycliq.orbit.core.designsystem.resources.action_back
 import com.jassycliq.orbit.core.designsystem.resources.action_retry
@@ -178,7 +178,8 @@ fun PostFieldsEditor(
                         onClick = { onEvent(ComposerEvent.KindChanged(kind)) },
                         shape = SegmentedButtonDefaults.itemShape(index, PostKind.selectable.size),
                         enabled = enabled,
-                    ) { Text(kind.name) }
+                        label = { Text(kind.name) },
+                    )
                 }
             }
         }
@@ -246,7 +247,7 @@ fun SubredditSuggestions(items: List<Suggestion>, modifier: Modifier = Modifier,
                     },
                     leadingContent = { SuggestionIcon(item, MentionKind.Subreddit) },
                     colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                    modifier = Modifier.clickable { onPick(item.name) },
+                    modifier = Modifier.throttledClickable { onPick(item.name) },
                 )
             }
         }
@@ -303,7 +304,7 @@ fun ImagePostField(
     modifier: Modifier = Modifier,
 ) {
     if (image == null) {
-        OutlinedButton(onClick = onPickImage, enabled = enabled, modifier = modifier.fillMaxWidth().heightIn(min = 120.dp)) {
+        OrbitOutlinedButton(onClick = onPickImage, enabled = enabled, modifier = modifier.fillMaxWidth().heightIn(min = 120.dp)) {
             Icon(PhotoIcon, null)
             Spacer(Modifier.width(Dimens.space8))
             Text(stringResource(Res.string.composer_choose_image))
@@ -324,9 +325,11 @@ fun ImagePostField(
                     modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(MaterialTheme.shapes.large),
                 )
                 if (image.status == UploadStatus.Uploading) {
-                    Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.85f)) {
-                        LoadingIndicator(Modifier.padding(Dimens.space8).size(48.dp))
-                    }
+                    Surface(
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.85f),
+                        content = { LoadingIndicator(Modifier.padding(Dimens.space8).size(48.dp)) },
+                    )
                 }
             }
             Row(
@@ -343,10 +346,18 @@ fun ImagePostField(
                     Text(status, style = MaterialTheme.typography.bodySmall, color = color)
                 }
                 if (image.status is UploadStatus.Failed) {
-                    TextButton(onClick = { onEvent(ComposerEvent.RetryImageUpload) }, enabled = enabled) { Text(stringResource(DsRes.string.action_retry)) }
+                    OrbitTextButton(
+                        onClick = { onEvent(ComposerEvent.RetryImageUpload) },
+                        enabled = enabled,
+                        content = { Text(stringResource(DsRes.string.action_retry)) },
+                    )
                 }
-                TextButton(onClick = onPickImage, enabled = enabled) { Text(stringResource(Res.string.composer_change)) }
-                IconButton(onClick = { onEvent(ComposerEvent.RemoveImage) }, enabled = enabled) { Icon(Icons.Filled.Close, stringResource(Res.string.composer_remove_image)) }
+                OrbitTextButton(onClick = onPickImage, enabled = enabled, content = { Text(stringResource(Res.string.composer_change)) })
+                OrbitIconButton(
+                    onClick = { onEvent(ComposerEvent.RemoveImage) },
+                    enabled = enabled,
+                    content = { Icon(Icons.Filled.Close, stringResource(Res.string.composer_remove_image)) },
+                )
             }
         }
     }
@@ -397,8 +408,11 @@ private fun FlairSheet(picker: FlairPicker, onDismiss: () -> Unit, onSelect: (Po
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    TextButton(onClick = { editing = null }) { Text(stringResource(DsRes.string.action_back)) }
-                    Button(onClick = { onSelect(PostFlair(current.id, editText.ifBlank { current.text })) }) { Text(stringResource(Res.string.composer_use_flair)) }
+                    OrbitTextButton(onClick = { editing = null }, content = { Text(stringResource(DsRes.string.action_back)) })
+                    OrbitButton(
+                        onClick = { onSelect(PostFlair(current.id, editText.ifBlank { current.text })) },
+                        content = { Text(stringResource(Res.string.composer_use_flair)) },
+                    )
                 }
             }
         } else {
@@ -408,7 +422,7 @@ private fun FlairSheet(picker: FlairPicker, onDismiss: () -> Unit, onSelect: (Po
                         ListItem(
                             headlineContent = { Text(stringResource(Res.string.composer_no_flair)) },
                             trailingContent = if (picker.selected == null) ({ Icon(Icons.Filled.Check, stringResource(DsRes.string.selected)) }) else null,
-                            modifier = Modifier.clickable { onSelect(null) },
+                            modifier = Modifier.throttledClickable { onSelect(null) },
                         )
                     }
                 }
@@ -418,7 +432,7 @@ private fun FlairSheet(picker: FlairPicker, onDismiss: () -> Unit, onSelect: (Po
                         headlineContent = { FlairLabel(template, if (selected) picker.selected!!.text else template.text) },
                         supportingContent = if (template.isEditable) ({ Text(stringResource(Res.string.composer_flair_editable)) }) else null,
                         trailingContent = if (selected) ({ Icon(Icons.Filled.Check, stringResource(DsRes.string.selected)) }) else null,
-                        modifier = Modifier.clickable {
+                        modifier = Modifier.throttledClickable {
                             if (template.isEditable) {
                                 editText = if (selected) picker.selected!!.text else template.text
                                 editing = template
@@ -470,7 +484,8 @@ fun BodyEditor(state: ComposerState, modifier: Modifier = Modifier) {
                     selected = state.showPreview == preview,
                     onClick = { state.eventSink(ComposerEvent.ShowPreview(preview)) },
                     shape = SegmentedButtonDefaults.itemShape(index, 2),
-                ) { Text(label) }
+                    label = { Text(label) },
+                )
             }
         }
         if (state.showPreview) {
@@ -530,18 +545,17 @@ fun MarkdownBar(
         if (isUploadingPhoto) {
             LoadingIndicator(Modifier.padding(horizontal = Dimens.space8).size(32.dp))
         } else {
-            IconButton(onClick = onPhoto, enabled = enabled) { Icon(PhotoIcon, stringResource(Res.string.composer_add_photo)) }
+            OrbitIconButton(onClick = onPhoto, enabled = enabled, content = { Icon(PhotoIcon, stringResource(Res.string.composer_add_photo)) })
         }
         val linkLabel = stringResource(Res.string.markdown_link)
         MarkdownAction.entries.forEach { action ->
             val label = action.label()
-            TextButton(
+            OrbitTextButton(
                 onClick = { onAction(action) },
                 enabled = enabled,
                 modifier = Modifier.semantics { contentDescription = label },
-            ) {
-                Text(barLabel(action, linkLabel), style = MaterialTheme.typography.titleSmall)
-            }
+                content = { Text(barLabel(action, linkLabel), style = MaterialTheme.typography.titleSmall) },
+            )
         }
     }
 }

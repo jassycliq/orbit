@@ -1,6 +1,5 @@
 package com.jassycliq.orbit.feature.search
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -19,6 +18,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -27,16 +27,16 @@ import androidx.compose.ui.unit.dp
 import com.jassycliq.orbit.core.designsystem.components.RemoteImage
 import com.jassycliq.orbit.core.designsystem.components.SharedElementSources
 import com.jassycliq.orbit.core.designsystem.components.orbitSharedBounds
-import com.jassycliq.orbit.core.navigation.SubredditNameKey
-import androidx.compose.runtime.saveable.rememberSaveable
-import kotlin.random.Random
+import com.jassycliq.orbit.core.designsystem.components.throttledClickable
 import com.jassycliq.orbit.core.designsystem.theme.Dimens
 import com.jassycliq.orbit.core.model.Subreddit
+import com.jassycliq.orbit.core.navigation.SubredditNameKey
 import com.jassycliq.orbit.feature.search.resources.Res
 import com.jassycliq.orbit.feature.search.resources.search_all
 import com.jassycliq.orbit.feature.search.resources.search_front_page
 import com.jassycliq.orbit.feature.search.resources.search_hint
 import com.jassycliq.orbit.feature.search.resources.search_popular
+import kotlin.random.Random
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -74,7 +74,7 @@ private fun Shortcut(label: String, icon: ImageVector, onClick: () -> Unit) {
     ListItem(
         headlineContent = { Text(label) },
         leadingContent = { Icon(icon, null, tint = MaterialTheme.colorScheme.primary) },
-        modifier = Modifier.clickable(onClick = onClick),
+        modifier = Modifier.throttledClickable(onClick = onClick),
     )
 }
 
@@ -99,7 +99,7 @@ fun SubredditRow(subreddit: Subreddit, modifier: Modifier = Modifier, onClick: (
         leadingContent = {
             RemoteImage(subreddit.iconUrl, null, Modifier.size(40.dp).clip(CircleShape))
         },
-        modifier = modifier.clickable {
+        modifier = modifier.throttledClickable {
             SharedElementSources.claim(key, source)
             onClick()
         },

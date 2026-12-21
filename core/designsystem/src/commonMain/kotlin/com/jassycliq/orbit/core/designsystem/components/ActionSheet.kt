@@ -1,6 +1,5 @@
 package com.jassycliq.orbit.core.designsystem.components
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -11,7 +10,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
@@ -114,7 +112,7 @@ private fun ActionSheetRow(action: SheetAction, onClick: () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .semantics { selected = action.selected }
-            .clickable(role = Role.Button, onClick = onClick),
+            .throttledClickable(role = Role.Button, onClick = onClick),
     )
 }
 
@@ -131,6 +129,6 @@ fun ActionSheetButton(
     actions: @Composable () -> List<SheetAction>,
 ) {
     var open by remember { mutableStateOf(false) }
-    IconButton(onClick = { open = true }, modifier = modifier) { Icon(icon, contentDescription) }
+    OrbitIconButton(onClick = { open = true }, modifier = modifier, content = { Icon(icon, contentDescription) })
     if (open) ActionSheet(actions = actions(), onDismiss = { open = false }, title = title)
 }

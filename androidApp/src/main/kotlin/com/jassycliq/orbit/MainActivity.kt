@@ -13,10 +13,6 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         val graph = (application as OrbitApplication).graph
-        setContent {
-            CompositionLocalProvider(LocalUriHandler provides ExternalUriHandler(this)) {
-                graph.app()
-            }
-        }
+        setContent(content = { CompositionLocalProvider(LocalUriHandler provides ExternalUriHandler(this), content = { graph.app() }) })
     }
 }

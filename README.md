@@ -26,7 +26,8 @@ sign in from the Profile tab with your username and password. Each source keeps 
 
 | Module | What it holds |
 | --- | --- |
-| `build-logic` | Convention plugins: `orbit.kmp.library`, `orbit.compose`, `orbit.metro`, `orbit.feature`, `orbit.screen`, `orbit.app-root`, `orbit.design-tokens` (token lint + codegen) |
+| `build-logic` | Convention plugins: `orbit.kmp.library`, `orbit.compose`, `orbit.metro`, `orbit.feature`, `orbit.screen`, `orbit.app-root`, `orbit.design-tokens` (token lint + codegen), `orbit.compile-checks` (adds the compile-checks compiler plugin) |
+| `build-logic/compile-checks` | Kotlin compiler plugin (FIR checkers) that fails the compile on rule breaks: `checks-core` (plugin, on every module) + rule-set modules (`checks-compose`, added by `orbit.compose`) |
 | `:core:model` | Pure domain types + logic (posts, comment tree flattening, formatting). Unit tested. |
 | `design/` | `DESIGN.md` (design spec), `orbit.tokens.json` (W3C DTCG tokens, the source of truth), `AUDIT.md` |
 | `:core:designsystem` | M3 Expressive theme generated from the design tokens, swipe actions, vote controls, state views, peek-able media, window-size local |
@@ -66,6 +67,15 @@ default" page: Add link, select all).
 ```
 
 CI builds the debug APK on every push; grab it from the workflow run's artifacts.
+
+Build speed: the Gradle build cache, configuration cache (stored and loaded in parallel), parallel project
+execution and Kotlin incremental compilation (common sources included) are all on in `gradle.properties`.
+A module whose sources and dependencies didn't change gets its compile and `jvmTest` results from the cache, so
+only the tests of changed modules (and modules that depend on them) run, locally and in CI. CI runs the JVM and
+Android work as parallel jobs (`jvm`, `android`, then `smoke` and `e2e` on the APK), each with a single Gradle
+call; the `build` job is the required check and passes when `jvm`, `android` and `smoke` do. PR branches save
+their own Gradle cache, and with the `GRADLE_ENCRYPTION_KEY` repository secret set, CI also reuses the
+configuration cache between runs.
 
 ## Tests
 

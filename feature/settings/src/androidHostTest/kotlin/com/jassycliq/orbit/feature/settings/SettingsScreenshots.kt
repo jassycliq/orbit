@@ -25,9 +25,11 @@ class SettingsScreenshots : ScreenshotTest() {
     }
 
     @Test
-    fun settingsDark() = snapshot("settings_dark", dark = true) {
-        SettingsUi(SettingsState(appearance = AppearanceSettings(), redditKeyConfigured = true, comments = CommentSettings(), feed = FeedSettings(), eventSink = {}))
-    }
+    fun settingsDark() = snapshot(
+        "settings_dark",
+        dark = true,
+        content = { SettingsUi(SettingsState(appearance = AppearanceSettings(), redditKeyConfigured = true, comments = CommentSettings(), feed = FeedSettings(), eventSink = {})) },
+    )
 
     @Test
     fun apiKeysEditing() = snapshot("api_keys_editing") {

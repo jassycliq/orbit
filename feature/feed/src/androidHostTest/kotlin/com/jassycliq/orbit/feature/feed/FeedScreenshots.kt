@@ -52,40 +52,43 @@ class FeedScreenshots : ScreenshotTest() {
     )
 
     @Test
-    fun large() = snapshot("feed_large") { FeedUi(feed()) }
+    fun large() = snapshot("feed_large", content = { FeedUi(feed()) })
 
     @Test
-    fun largeDark() = snapshot("feed_large_dark", dark = true) { FeedUi(feed()) }
+    fun largeDark() = snapshot("feed_large_dark", dark = true, content = { FeedUi(feed()) })
 
     @Test
-    fun largePureBlack() = snapshot("feed_large_pure_black", dark = true, pureBlack = true) { FeedUi(feed()) }
+    fun largePureBlack() = snapshot("feed_large_pure_black", dark = true, pureBlack = true, content = { FeedUi(feed()) })
 
     /** No Reddit client ID yet: the shared "needs an API key" state, pointing to Settings › API keys. */
     @Test
-    fun missingKey() = snapshot("feed_missing_key") {
-        FeedUi(feed(posts = emptyList(), missingKeyFor = "Reddit", error = "Add a Reddit client ID in Settings › API keys to use Reddit."))
-    }
+    fun missingKey() = snapshot(
+        "feed_missing_key",
+        content = { FeedUi(feed(posts = emptyList(), missingKeyFor = "Reddit", error = "Add a Reddit client ID in Settings › API keys to use Reddit.")) },
+    )
 
     /** Lemmy picked but no instance entered yet: the same shared state, asking which server to use. */
     @Test
-    fun missingInstance() = snapshot("feed_missing_instance") {
-        FeedUi(feed(posts = emptyList(), missingKeyFor = "Lemmy", missingRequirement = SourceRequirement.InstanceUrl, error = "Pick a Lemmy instance."))
-    }
+    fun missingInstance() = snapshot(
+        "feed_missing_instance",
+        content = { FeedUi(feed(posts = emptyList(), missingKeyFor = "Lemmy", missingRequirement = SourceRequirement.InstanceUrl, error = "Pick a Lemmy instance.")) },
+    )
 
     /** Everything hidden or filtered: the shared empty state, with Refresh. */
     @Test
-    fun empty() = snapshot("feed_empty") { FeedUi(feed(posts = emptyList())) }
+    fun empty() = snapshot("feed_empty", content = { FeedUi(feed(posts = emptyList())) })
 
     @Test
-    fun compact() = snapshot("feed_compact") { FeedUi(feed(layout = PostLayout.Compact)) }
+    fun compact() = snapshot("feed_compact", content = { FeedUi(feed(layout = PostLayout.Compact)) })
 
     @Test
-    fun error() = snapshot("feed_error") {
-        FeedUi(feed(posts = emptyList(), error = "Couldn't reach Reddit. Check your connection."))
-    }
+    fun error() = snapshot(
+        "feed_error",
+        content = { FeedUi(feed(posts = emptyList(), error = "Couldn't reach Reddit. Check your connection.")) },
+    )
 
     /** Expanded width: list beside the empty detail pane, like Apollo's iPad split view. */
     @Test
     @Config(qualifiers = Devices.TABLET)
-    fun tablet() = snapshot("feed_tablet") { FeedUi(feed()) }
+    fun tablet() = snapshot("feed_tablet", content = { FeedUi(feed()) })
 }

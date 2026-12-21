@@ -85,9 +85,8 @@ fun ApiKeysForm(draft: ApiCredentials, modifier: Modifier = Modifier, onChange: 
         ServiceCard(
             title = stringResource(Res.string.api_keys_imgur),
             help = stringResource(Res.string.api_keys_imgur_help),
-        ) {
-            KeyField(stringResource(Res.string.api_keys_client_id), draft.imgurClientId) { onChange(draft.copy(imgurClientId = it)) }
-        }
+            content = { KeyField(stringResource(Res.string.api_keys_client_id), draft.imgurClientId) { onChange(draft.copy(imgurClientId = it)) } },
+        )
     }
 }
 

@@ -23,9 +23,9 @@ class AccountScreenshots : ScreenshotTest() {
     )
 
     @Test
-    fun signedOutReddit() = snapshot("account_signed_out_reddit") { AccountUi(account(SourceKind.Reddit, SignInMethod.OAuth)) }
+    fun signedOutReddit() = snapshot("account_signed_out_reddit", content = { AccountUi(account(SourceKind.Reddit, SignInMethod.OAuth)) })
 
     /** Lemmy signs in with a username and password, so the form shows right away. */
     @Test
-    fun signInLemmy() = snapshot("account_sign_in_lemmy") { AccountUi(account(SourceKind.Lemmy, SignInMethod.Password)) }
+    fun signInLemmy() = snapshot("account_sign_in_lemmy", content = { AccountUi(account(SourceKind.Lemmy, SignInMethod.Password)) })
 }

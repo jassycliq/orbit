@@ -4,7 +4,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -38,7 +37,11 @@ fun <S> SortSheetButton(
     var open by remember { mutableStateOf(false) }
     // Boxed so a nullable S still reads as "no pending sort" when the box is null.
     var timeFor by remember { mutableStateOf<Pending<S>?>(null) }
-    IconButton(onClick = { open = true }, modifier = modifier) { Icon(Icons.Filled.KeyboardArrowDown, stringResource(Res.string.sort)) }
+    OrbitIconButton(
+        onClick = { open = true },
+        modifier = modifier,
+        content = { Icon(Icons.Filled.KeyboardArrowDown, stringResource(Res.string.sort)) },
+    )
     if (open) {
         val chooseTimeRange = stringResource(Res.string.sort_choose_time_range)
         ActionSheet(

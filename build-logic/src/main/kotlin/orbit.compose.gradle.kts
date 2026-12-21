@@ -47,3 +47,18 @@ val checkUiStrings = tasks.register<com.jassycliq.orbit.buildlogic.CheckUserFaci
     report.set(layout.buildDirectory.file("reports/checkUiStrings.txt"))
 }
 tasks.matching { it.name == "jvmTest" || it.name == "check" }.configureEach { dependsOn(checkUiStrings) }
+
+// Components with a :core:designsystem wrapper (buttons and clickables today: throttleFirst + loading) must be
+// used through it; the banned list is DesignSystemImports.BANNED. Runs with jvmTest like checkUiStrings.
+val checkDesignSystemImports = tasks.register<com.jassycliq.orbit.buildlogic.CheckDesignSystemImportsTask>("checkDesignSystemImports") {
+    group = "verification"
+    description = "Fails on raw Material/foundation components that have a design-system wrapper."
+    sources.from(fileTree("src") { include("*Main/kotlin/**/*.kt") })
+    projectDir.set(layout.projectDirectory)
+    report.set(layout.buildDirectory.file("reports/checkDesignSystemImports.txt"))
+}
+tasks.matching { it.name == "jvmTest" || it.name == "check" }.configureEach { dependsOn(checkDesignSystemImports) }
+
+// Compose rules from build-logic/compile-checks (e.g. one-line slot lambdas go in as named arguments).
+apply(plugin = "orbit.compile-checks")
+extensions.configure<com.jassycliq.orbit.buildlogic.CompileChecksExtension> { ruleSet("compose") }

@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Shared action labels: post, comment and profile sheets in every feature use these. -->
+    <string name="state_loading">Loading</string>
     <string name="action_more">More</string>
     <string name="action_upvote">Upvote</string>
     <string name="action_undo_upvote">Undo upvote</string>
