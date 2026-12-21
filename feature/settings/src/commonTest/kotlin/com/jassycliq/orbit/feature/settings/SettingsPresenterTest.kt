@@ -1,26 +1,13 @@
 package com.jassycliq.orbit.feature.settings
 
+import com.slack.circuit.runtime.presenter.Presenter
 import com.jassycliq.orbit.data.applock.UnlockResult
 import com.jassycliq.orbit.core.model.SwipeList
 import com.jassycliq.orbit.core.model.SwipeSlot
 import com.jassycliq.orbit.core.model.SwipeCommand
 import com.jassycliq.orbit.core.model.SwipeLayouts
-import com.jassycliq.orbit.core.model.FeedSortChoice
-import com.jassycliq.orbit.core.coroutines.OrbitDispatchers
-import com.jassycliq.orbit.core.coroutines.PresenterScopes
-import com.jassycliq.orbit.core.mediacache.MediaCache
-import com.jassycliq.orbit.core.mediacache.MediaStore
 import com.jassycliq.orbit.core.model.MediaCacheSize
-import com.jassycliq.orbit.core.model.ApiCredentials
-import com.jassycliq.orbit.data.settings.AppearanceSettings
-import com.jassycliq.orbit.data.settings.CommentSettings
-import com.jassycliq.orbit.data.settings.CommunityPrefsRepository
-import com.jassycliq.orbit.data.settings.DefaultFeed
-import com.jassycliq.orbit.data.settings.FeedSettings
-import com.jassycliq.orbit.data.settings.SettingsRepository
-import com.jassycliq.orbit.data.update.AppUpdater
 import com.jassycliq.orbit.data.update.UpdateCheck
-import com.jassycliq.orbit.data.update.UpdateState
 import com.jassycliq.orbit.feature.settings.screen.SettingsCategory
 import com.jassycliq.orbit.feature.settings.screen.SettingsCategoryScreen
 import com.jassycliq.orbit.feature.settings.screen.SettingsScreen
@@ -30,34 +17,13 @@ import com.slack.circuit.test.test
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
-import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.test.StandardTestDispatcher
-import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 
 class SettingsPresenterTest {
-    private fun TestScope.presenter(
-        navigator: FakeNavigator,
-        settings: SettingsRepository = FakeSettings(),
-        updater: AppUpdater = FakeUpdater(version = null),
-        appLock: FakeAppLock = FakeAppLock(),
-        mediaStore: FakeMediaStore = FakeMediaStore(),
-    ) = SettingsPresenter(
-        navigator,
-        settings,
-        FakeCommunityPrefs(),
-        updater,
-        appLock,
-        FakeContent(),
-        PresenterScopes.forTest(OrbitDispatchers.single(StandardTestDispatcher(testScheduler))),
-        MediaCache(setOf(mediaStore), OrbitDispatchers.single(StandardTestDispatcher(testScheduler))),
-    )
-
     @Test
     fun phonesPushTheCategoryPage() = runTest {
         val navigator = FakeNavigator(SettingsScreen)
-        presenter(navigator).test {
+        settingsGraph().presenter(navigator).test {
             awaitItem().eventSink(SettingsEvent.OpenCategory(SettingsCategory.Media, inline = false))
             assertEquals(SettingsCategoryScreen(SettingsCategory.Media), navigator.awaitNextScreen())
             cancelAndIgnoreRemainingEvents()
@@ -67,7 +33,7 @@ class SettingsPresenterTest {
     @Test
     fun wideWindowsShowItInThePaneAndAPopClosesIt() = runTest {
         val navigator = FakeNavigator(SettingsScreen)
-        presenter(navigator).test {
+        settingsGraph().presenter(navigator).test {
             awaitItem().eventSink(SettingsEvent.OpenCategory(SettingsCategory.Comments, inline = true))
             val open = awaitItem()
             assertEquals(SettingsCategoryScreen(SettingsCategory.Comments, inPane = true), open.selected)
@@ -80,22 +46,24 @@ class SettingsPresenterTest {
 
     @Test
     fun searchResultsChangeTheSetting() = runTest {
-        val settings = FakeSettings()
-        presenter(FakeNavigator(SettingsScreen), settings).test {
+        val graph = settingsGraph()
+        graph.presenter().test {
             awaitItem().eventSink(SettingsEvent.Search("rotation"))
             val searching = awaitItem()
             assertEquals("rotation", searching.query)
             searching.eventSink(SettingsEvent.Change(SettingsChange.Appearance { it.copy(smartRotationLock = true) }))
             testScheduler.advanceUntilIdle()
-            assertEquals(true, settings.appearance.value.smartRotationLock)
+            assertEquals(true, graph.settings.appearance.value.smartRotationLock)
             cancelAndIgnoreRemainingEvents()
         }
     }
 
     @Test
     fun checkForUpdatesShowsProgressThenResult() = runTest {
-        val updater = FakeUpdater(version = "0.1.41")
-        presenter(FakeNavigator(SettingsScreen), updater = updater).test {
+        val graph = settingsGraph()
+        val updater = graph.updater
+        updater.installedVersion = "0.1.41"
+        graph.presenter().test {
             assertEquals(UpdateCheckStatus("0.1.41"), awaitItem().values.updates)
             // Let the page's first media cache measurement land, so the next states are the check's.
             testScheduler.advanceUntilIdle()
@@ -110,7 +78,7 @@ class SettingsPresenterTest {
 
     @Test
     fun buildsThatCantUpdateHideTheRow() = runTest {
-        presenter(FakeNavigator(SettingsScreen)).test {
+        settingsGraph().presenter().test {
             assertNull(awaitItem().values.updates)
             cancelAndIgnoreRemainingEvents()
         }
@@ -118,8 +86,10 @@ class SettingsPresenterTest {
 
     @Test
     fun appLockTurnsOnOnlyAfterAnUnlock() = runTest {
-        val lock = FakeAppLock(result = UnlockResult.Cancelled)
-        presenter(FakeNavigator(SettingsScreen), appLock = lock).test {
+        val graph = settingsGraph()
+        val lock = graph.appLock
+        lock.result = UnlockResult.Cancelled
+        graph.presenter().test {
             val first = awaitItem()
             first.eventSink(SettingsEvent.Change(SettingsChange.AppLockEnabled(true)))
             testScheduler.advanceUntilIdle()
@@ -135,23 +105,25 @@ class SettingsPresenterTest {
 
     @Test
     fun swipeSlotsChangeAndRestore() = runTest {
-        val settings = FakeSettings()
-        presenter(FakeNavigator(SettingsScreen), settings).test {
+        val graph = settingsGraph()
+        graph.presenter().test {
             val first = awaitItem()
             first.eventSink(SettingsEvent.Change(SettingsChange.Appearance { it.copy(swipes = it.swipes.with(SwipeList.Posts, SwipeSlot.TrailingShort, SwipeCommand.Hide)) }))
             testScheduler.advanceUntilIdle()
-            assertEquals(SwipeCommand.Hide, settings.appearance.value.swipes[SwipeList.Posts].trailingShort)
+            assertEquals(SwipeCommand.Hide, graph.settings.appearance.value.swipes[SwipeList.Posts].trailingShort)
             first.eventSink(SettingsEvent.Change(SettingsChange.Appearance { it.copy(swipes = SwipeLayouts.Default) }))
             testScheduler.advanceUntilIdle()
-            assertEquals(true, settings.appearance.value.swipes.isDefault)
+            assertEquals(true, graph.settings.appearance.value.swipes.isDefault)
             cancelAndIgnoreRemainingEvents()
         }
     }
 
     @Test
     fun mediaCacheShowsWhatItHoldsAndClears() = runTest {
-        val store = FakeMediaStore(used = 300L * 1024 * 1024)
-        presenter(FakeNavigator(SettingsScreen), mediaStore = store).test {
+        val graph = settingsGraph()
+        val store = graph.mediaStore
+        store.used = 300L * 1024 * 1024
+        graph.presenter().test {
             testScheduler.advanceUntilIdle()
             val measured = expectMostRecentItem()
             assertEquals(300L * 1024 * 1024, measured.values.mediaCacheUsedBytes)
@@ -164,60 +136,18 @@ class SettingsPresenterTest {
 
     @Test
     fun mediaCacheSizeDefaultsToOneGigabyteAndChanges() = runTest {
-        val settings = FakeSettings()
-        presenter(FakeNavigator(SettingsScreen), settings).test {
+        val graph = settingsGraph()
+        graph.presenter().test {
             val first = awaitItem()
             assertEquals(MediaCacheSize.GB1, first.values.appearance.mediaCacheSize)
             first.eventSink(SettingsEvent.Change(SettingsChange.Appearance { it.copy(mediaCacheSize = MediaCacheSize.GB4) }))
             testScheduler.advanceUntilIdle()
-            assertEquals(MediaCacheSize.GB4, settings.appearance.value.mediaCacheSize)
+            assertEquals(MediaCacheSize.GB4, graph.settings.appearance.value.mediaCacheSize)
             cancelAndIgnoreRemainingEvents()
         }
     }
-
-    private class FakeMediaStore(var used: Long = 0) : MediaStore {
-        var clears = 0
-        override fun usedBytes(): Long = used
-        override fun clear() {
-            clears++
-            used = 0
-        }
-    }
-
-    private class FakeUpdater(version: String?) : AppUpdater {
-        val result = CompletableDeferred<UpdateCheck>()
-        var checks = 0
-        override val state = MutableStateFlow<UpdateState>(UpdateState.Idle)
-        override val installedVersion = version
-        override fun checkOnLaunch() = Unit
-        override suspend fun checkNow(): UpdateCheck {
-            checks++
-            return result.await()
-        }
-        override fun install() = Unit
-        override fun dismiss() = Unit
-    }
-
-    private class FakeCommunityPrefs : CommunityPrefsRepository {
-        override val favorites = MutableStateFlow(emptyList<String>())
-        override val defaultFeed = MutableStateFlow(DefaultFeed())
-        override val sorts = MutableStateFlow(emptyMap<String, FeedSortChoice>())
-        override suspend fun rememberSort(feedKey: String, choice: FeedSortChoice) {
-            sorts.value = sorts.value + (feedKey to choice)
-        }
-        override suspend fun setFavorite(name: String, favorite: Boolean) = Unit
-        override suspend fun moveFavorite(from: Int, to: Int) = Unit
-        override suspend fun setDefaultFeed(feed: DefaultFeed) { defaultFeed.value = feed }
-    }
-
-    private class FakeSettings : SettingsRepository {
-        override val credentials = MutableStateFlow(ApiCredentials())
-        override val appearance = MutableStateFlow(AppearanceSettings())
-        override val comments = MutableStateFlow(CommentSettings())
-        override val feed = MutableStateFlow(FeedSettings())
-        override suspend fun updateCredentials(credentials: ApiCredentials) { this.credentials.value = credentials }
-        override suspend fun updateAppearance(transform: (AppearanceSettings) -> AppearanceSettings) { appearance.value = transform(appearance.value) }
-        override suspend fun updateComments(transform: (CommentSettings) -> CommentSettings) { comments.value = transform(comments.value) }
-        override suspend fun updateFeed(transform: (FeedSettings) -> FeedSettings) { feed.value = transform(feed.value) }
-    }
 }
+
+@Suppress("UNCHECKED_CAST")
+private fun SettingsTestGraph.presenter(navigator: FakeNavigator = FakeNavigator(SettingsScreen)): Presenter<SettingsState> =
+    presenter(SettingsScreen, navigator) as Presenter<SettingsState>

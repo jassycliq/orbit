@@ -20,5 +20,6 @@ kotlin {
     }
     sourceSets.commonTest.dependencies {
         implementation(project(":data:settings:testing"))
+        implementation(project(":data:source:testing"))
     }
 }

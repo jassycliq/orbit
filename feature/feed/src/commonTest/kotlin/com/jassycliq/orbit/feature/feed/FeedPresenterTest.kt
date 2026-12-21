@@ -1,37 +1,24 @@
 package com.jassycliq.orbit.feature.feed
 
+import com.jassycliq.orbit.data.source.testing.InMemoryContentRepository
 import com.jassycliq.orbit.core.model.FeedSortChoice
 import app.cash.turbine.ReceiveTurbine
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import com.jassycliq.orbit.core.coroutines.OrbitDispatchers
 import com.jassycliq.orbit.core.model.Accounts
-import com.jassycliq.orbit.core.model.CommentNode
-import com.jassycliq.orbit.core.model.CommentSort
 import com.jassycliq.orbit.core.model.ContentRef
 import com.jassycliq.orbit.core.model.FeedSort
-import com.jassycliq.orbit.core.model.Friend
 import com.jassycliq.orbit.core.model.Media
 import com.jassycliq.orbit.core.model.Page
 import com.jassycliq.orbit.core.model.Post
-import com.jassycliq.orbit.core.model.PostSubmission
-import com.jassycliq.orbit.core.model.PostWithComments
-import com.jassycliq.orbit.core.model.ProfileItem
-import com.jassycliq.orbit.core.model.ProfileSection
-import com.jassycliq.orbit.core.model.ProfileSort
 import com.jassycliq.orbit.core.model.SearchSort
-import com.jassycliq.orbit.core.model.SourceCapabilities
-import com.jassycliq.orbit.core.model.SourceKind
-import com.jassycliq.orbit.core.model.SourceSetup
-import com.jassycliq.orbit.core.model.SourceStatus
 import com.jassycliq.orbit.core.model.Subreddit
 import com.jassycliq.orbit.core.model.TimeRange
-import com.jassycliq.orbit.core.model.UserProfile
 import com.jassycliq.orbit.core.model.VoteDirection
 import com.jassycliq.orbit.data.settings.AppearanceSettings
 import com.jassycliq.orbit.data.settings.FeedSettings
 import com.jassycliq.orbit.data.settings.PostLayout
-import com.jassycliq.orbit.data.source.ContentRepository
 import com.jassycliq.orbit.feature.feed.screen.FeedScreen
 import com.slack.circuit.retained.LocalRetainedStateRegistry
 import com.slack.circuit.retained.RetainedStateRegistry
@@ -41,7 +28,6 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
@@ -55,8 +41,8 @@ import kotlinx.coroutines.test.runTest
 class FeedPresenterTest {
     @Test
     fun comingBackToTheFeedKeepsWhatItLoaded() = runTest {
-        val source = FakeContent()
-        val graph = graph(source)
+        val graph = graph()
+        val source = graph.content
         val registry = RetainedStateRegistry()
         graph.presenter().test(LocalRetainedStateRegistry provides registry, LocalDensity provides Density(1f)) {
             assertEquals(listOf("a", "b"), awaitLoaded().posts.map { it.id })
@@ -73,7 +59,7 @@ class FeedPresenterTest {
             testScheduler.advanceUntilIdle()
             cancelAndIgnoreRemainingEvents()
         }
-        assertEquals(1, source.feedRequests)
+        assertEquals(1, source.feedRequests.size)
     }
 
     @Test
@@ -81,8 +67,7 @@ class FeedPresenterTest {
         // Closing the media viewer brings the feed back while the media flies home to its row. If the first
         // frame fell back to the default Large layout until settings loaded again, the rows sat elsewhere and
         // the flight headed for another post before the compact rows snapped in.
-        val source = FakeContent()
-        val graph = graph(source)
+        val graph = graph()
         graph.settings.appearance.value = AppearanceSettings(postLayout = PostLayout.Compact)
         val registry = RetainedStateRegistry()
         graph.presenter().test(LocalRetainedStateRegistry provides registry, LocalDensity provides Density(1f)) {
@@ -100,27 +85,27 @@ class FeedPresenterTest {
     @Test
     fun withoutRetainedStateItLoadsAgain() = runTest {
         // The control for the test above: with nothing retained (the old behavior) coming back loads page 1 again.
-        val source = FakeContent()
-        val graph = graph(source)
+        val graph = graph()
+        val source = graph.content
         repeat(2) {
             graph.presenter().test(LocalDensity provides Density(1f)) {
                 awaitLoaded()
                 cancelAndIgnoreRemainingEvents()
             }
         }
-        assertEquals(2, source.feedRequests)
+        assertEquals(2, source.feedRequests.size)
     }
 
     @Test
     fun refreshStillLoadsAgain() = runTest {
-        val source = FakeContent()
-        val graph = graph(source)
+        val graph = graph()
+        val source = graph.content
         graph.presenter().test(LocalDensity provides Density(1f)) {
             awaitLoaded().eventSink(FeedEvent.Refresh)
             testScheduler.advanceUntilIdle()
             cancelAndIgnoreRemainingEvents()
         }
-        assertEquals(2, source.feedRequests)
+        assertEquals(2, source.feedRequests.size)
     }
 
     /** The first state that has finished loading page 1. */
@@ -132,8 +117,8 @@ class FeedPresenterTest {
 
     @Test
     fun opensOnTheDefaultPostsSort() = runTest {
-        val source = FakeContent()
-        val graph = graph(source)
+        val graph = graph()
+        val source = graph.content
         graph.settings.feed.value = FeedSettings(defaultSort = FeedSortChoice(FeedSort.Top, TimeRange.Week))
         graph.presenter().test(LocalDensity provides Density(1f)) {
             val loaded = awaitLoaded()
@@ -142,13 +127,12 @@ class FeedPresenterTest {
             cancelAndIgnoreRemainingEvents()
         }
         // One load, with the setting: never a first pass on a placeholder sort.
-        assertEquals(listOf(FeedSortChoice(FeedSort.Top, TimeRange.Week)), source.sorts)
+        assertEquals(listOf(FeedSortChoice(FeedSort.Top, TimeRange.Week)), source.feedRequests.map { FeedSortChoice(it.sort, it.time) })
     }
 
     @Test
     fun rememberSubredditSortReopensOnThePickedSort() = runTest {
-        val source = FakeContent()
-        val graph = graph(source)
+        val graph = graph()
         graph.settings.feed.value = FeedSettings(rememberSubredditSort = true)
         val pics = FeedScreen("pics")
         graph.presenter(pics).test(LocalDensity provides Density(1f)) {
@@ -171,8 +155,7 @@ class FeedPresenterTest {
 
     @Test
     fun autoHideReadCanBeTurnedOffInSubreddits() = runTest {
-        val source = FakeContent()
-        val graph = graph(source)
+        val graph = graph()
         graph.readHistory.readPostIds.value = listOf("a")
         graph.settings.feed.value = FeedSettings(autoHideRead = true, autoHideReadOffInSubreddits = true)
         graph.presenter(FeedScreen("pics")).test(LocalDensity provides Density(1f)) {
@@ -190,8 +173,8 @@ class FeedPresenterTest {
 
     @Test
     fun inFeedSearchShowsResultsThenTheFeedAgain() = runTest {
-        val source = FakeContent()
-        val graph = graph(source)
+        val graph = graph()
+        val source = graph.content
         graph.presenter(FeedScreen("pics")).test(LocalDensity provides Density(1f)) {
             val feed = awaitLoaded()
             feed.eventSink(FeedEvent.OpenSearch)
@@ -207,27 +190,27 @@ class FeedPresenterTest {
             cancelAndIgnoreRemainingEvents()
         }
         // Searched inside the feed's own community, with the source's first search sort.
-        assertEquals(listOf<Triple<String, String?, SearchSort>>(Triple("cats", "pics", SearchSort.Relevance)), source.searches)
+        assertEquals(listOf(InMemoryContentRepository.SearchRequest("cats", "pics", SearchSort.Relevance, time = null, after = null)), source.searches)
     }
 
     @Test
     fun searchScreenOpensOnItsQuery() = runTest {
-        val source = FakeContent()
-        val graph = graph(source)
+        val graph = graph()
+        val source = graph.content
         graph.presenter(FeedScreen(query = "kotlin")).test(LocalDensity provides Density(1f)) {
             val loaded = awaitLoaded()
             assertEquals(listOf("s"), loaded.posts.map { it.id })
             assertEquals(false, loaded.search?.canClose)
             cancelAndIgnoreRemainingEvents()
         }
-        assertEquals(0, source.feedRequests)
-        assertEquals(listOf<Triple<String, String?, SearchSort>>(Triple("kotlin", null, SearchSort.Relevance)), source.searches)
+        assertEquals(0, source.feedRequests.size)
+        assertEquals(listOf(InMemoryContentRepository.SearchRequest("kotlin", null, SearchSort.Relevance, time = null, after = null)), source.searches)
     }
 
     @Test
     fun deletingYourPostTakesItOffTheFeed() = runTest {
-        val source = FakeContent()
-        val graph = graph(source)
+        val graph = graph()
+        val source = graph.content
         graph.presenter().test(LocalDensity provides Density(1f)) {
             val loaded = awaitLoaded()
             loaded.eventSink(FeedEvent.DeletePost(loaded.posts.first()))
@@ -242,8 +225,8 @@ class FeedPresenterTest {
 
     @Test
     fun markingNsfwShowsAtOnceAndReachesTheSource() = runTest {
-        val source = FakeContent()
-        val graph = graph(source)
+        val graph = graph()
+        val source = graph.content
         graph.presenter().test(LocalDensity provides Density(1f)) {
             val loaded = awaitLoaded()
             loaded.eventSink(FeedEvent.SetNsfw(loaded.posts.first(), nsfw = true))
@@ -252,13 +235,13 @@ class FeedPresenterTest {
             testScheduler.advanceUntilIdle()
             cancelAndIgnoreRemainingEvents()
         }
-        assertEquals(listOf(ContentRef.Post("a") to true), source.nsfw)
+        assertEquals(listOf(ContentRef.Post("a") to true), source.nsfwMarks)
     }
 
     @Test
     fun predictionsPostsNeverShow() = runTest {
-        val source = FakeContent(extra = listOf(post("p").copy(url = "https://www.reddit.com/r/pics/predictions?tournament=1")))
-        val graph = graph(source)
+        val graph = graph()
+        graph.content.posts += post("p").copy(url = "https://www.reddit.com/r/pics/predictions?tournament=1")
         graph.presenter().test(LocalDensity provides Density(1f)) {
             assertEquals(listOf("a", "b"), awaitLoaded().posts.map { it.id })
             cancelAndIgnoreRemainingEvents()
@@ -268,8 +251,9 @@ class FeedPresenterTest {
     @Test
     fun homeWithNoSubscriptionsShowsAllAndSaysSo() = runTest {
         // Lemmy and PieFed: a signed-in Home lists only subscriptions, so a new account's Home comes back empty.
-        val source = FakeContent(pages = { feed, _ -> if (feed == "all") Page(listOf(post("x")), after = null) else Page(emptyList(), after = null) })
-        val graph = graph(source)
+        val graph = graph()
+        val source = graph.content
+        source.feedPage = { feed, _ -> if (feed == "all") Page(listOf(post("x")), after = null) else Page(emptyList(), after = null) }
         graph.auth.accounts.value = Accounts(listOf("jose"), active = "jose")
         graph.presenter().test(LocalDensity provides Density(1f)) {
             var state = awaitLoaded()
@@ -278,13 +262,15 @@ class FeedPresenterTest {
             assertTrue(state.homeShowsAll)
             cancelAndIgnoreRemainingEvents()
         }
-        assertEquals(listOf(null, "all"), source.feeds)
+        assertEquals(listOf(null, "all"), source.feedRequests.map { it.community })
     }
 
     @Test
     fun anEmptyHomeWithSubscriptionsSaysThereAreNoPosts() = runTest {
-        val source = FakeContent(pages = { _, _ -> Page(emptyList(), after = null) }, subscribed = listOf("pics"))
-        val graph = graph(source)
+        val graph = graph()
+        val source = graph.content
+        source.feedPage = { _, _ -> Page(emptyList(), after = null) }
+        source.subscriptions = listOf(Subreddit("pics", title = "pics", subscribers = 0, iconUrl = null, isNsfw = false, publicDescription = ""))
         graph.auth.accounts.value = Accounts(listOf("jose"), active = "jose")
         graph.presenter().test(LocalDensity provides Density(1f)) {
             val state = awaitLoaded()
@@ -292,16 +278,16 @@ class FeedPresenterTest {
             assertFalse(state.homeShowsAll)
             cancelAndIgnoreRemainingEvents()
         }
-        assertEquals(listOf<String?>(null), source.feeds)
+        assertEquals(listOf<String?>(null), source.feedRequests.map { it.community })
     }
 
     @Test
     fun aPageThatIsAllFilteredLoadsTheNextOne() = runTest {
         // Page 1 is only read posts, which Auto Hide Read drops; the list must not stop on "Nothing left to read".
-        val source = FakeContent(pages = { _, after ->
+        val graph = graph()
+        graph.content.feedPage = { _, after ->
             if (after == null) Page(listOf(post("a"), post("b")), after = "2") else Page(listOf(post("c")), after = null)
-        })
-        val graph = graph(source)
+        }
         graph.readHistory.readPostIds.value = listOf("a", "b")
         graph.settings.feed.value = FeedSettings(autoHideRead = true)
         graph.presenter().test(LocalDensity provides Density(1f)) {
@@ -314,8 +300,7 @@ class FeedPresenterTest {
 
     @Test
     fun aFeedThatIsAllFilteredSaysSo() = runTest {
-        val source = FakeContent()
-        val graph = graph(source)
+        val graph = graph()
         graph.readHistory.readPostIds.value = listOf("a", "b")
         graph.settings.feed.value = FeedSettings(autoHideRead = true)
         graph.presenter().test(LocalDensity provides Density(1f)) {
@@ -326,8 +311,12 @@ class FeedPresenterTest {
         }
     }
 
-    private fun TestScope.graph(source: ContentRepository): FeedTestGraph =
-        createGraphFactory<FeedTestGraph.Factory>().create(source, OrbitDispatchers.single(UnconfinedTestDispatcher(testScheduler)))
+    /** Every feed starts with posts a and b, and every search finds s. */
+    private fun TestScope.graph(): FeedTestGraph =
+        createGraphFactory<FeedTestGraph.Factory>().create(OrbitDispatchers.single(UnconfinedTestDispatcher(testScheduler))).apply {
+            content.posts = listOf(post("a"), post("b"))
+            content.searchResults = listOf(post("s"))
+        }
 
     private fun post(id: String) = Post(
         id = id,
@@ -351,56 +340,4 @@ class FeedPresenterTest {
         thumbnailUrl = null,
         media = Media.None,
     )
-
-    private inner class FakeContent(
-        private val extra: List<Post> = emptyList(),
-        /** The page for a feed and cursor; by default every feed is posts a and b, then [extra]. */
-        private val pages: ((feed: String?, after: String?) -> Page<Post>)? = null,
-        private val subscribed: List<String> = emptyList(),
-    ) : ContentRepository {
-        var feedRequests = 0
-        val sorts = mutableListOf<FeedSortChoice>()
-        val feeds = mutableListOf<String?>()
-        override val status = MutableStateFlow(SourceStatus(SourceKind.Reddit, SourceSetup.Ready))
-        override val capabilities = MutableStateFlow(SourceCapabilities.All)
-        override suspend fun feed(community: String?, sort: FeedSort, time: TimeRange?, after: String?): Page<Post> {
-            feedRequests++
-            sorts += FeedSortChoice(sort, time)
-            if (after == null) feeds += community
-            return pages?.invoke(community, after) ?: Page(listOf(post("a"), post("b")) + extra, after = null)
-        }
-        override suspend fun postWithComments(postId: String, sort: CommentSort, commentId: String?, context: Int): PostWithComments = unused()
-        override fun userWebUrl(username: String): String = unused()
-        override suspend fun resolveShareLink(url: String): String = unused()
-        override suspend fun moreComments(postId: String, more: CommentNode.More, sort: CommentSort): List<CommentNode> = unused()
-        override suspend fun vote(target: ContentRef, direction: VoteDirection) = unused()
-        override suspend fun setSaved(target: ContentRef, saved: Boolean) = unused()
-        override suspend fun report(target: ContentRef, reason: String) = unused()
-        override suspend fun setHidden(target: ContentRef.Post, hidden: Boolean) = unused()
-        override suspend fun user(username: String): UserProfile = unused()
-        override suspend fun userListing(username: String, section: ProfileSection, sort: ProfileSort, time: TimeRange?, after: String?): Page<ProfileItem> = unused()
-        override suspend fun postsByIds(ids: List<String>): List<Post> = unused()
-        override suspend fun setFollowing(username: String, following: Boolean) = unused()
-        override suspend fun setFriend(username: String, friend: Boolean) = unused()
-        override suspend fun setBlocked(username: String, blocked: Boolean) = unused()
-        override suspend fun friends(): List<Friend> = unused()
-        override suspend fun searchCommunities(query: String): List<Subreddit> = unused()
-        val searches = mutableListOf<Triple<String, String?, SearchSort>>()
-        override suspend fun searchPosts(query: String, community: String?, sort: SearchSort, time: TimeRange?, after: String?): Page<Post> {
-            searches += Triple(query, community, sort)
-            return Page(listOf(post("s")), after = null)
-        }
-        override suspend fun subscriptions(): List<Subreddit> = subscribed.map { Subreddit(it, title = it, subscribers = 0, iconUrl = null, isNsfw = false, publicDescription = "") }
-        override suspend fun reply(parent: ContentRef, markdown: String): CommentNode.Comment = unused()
-        override suspend fun editText(target: ContentRef, markdown: String): String = unused()
-        val deleted = mutableListOf<ContentRef>()
-        val nsfw = mutableListOf<Pair<ContentRef.Post, Boolean>>()
-        override suspend fun delete(target: ContentRef) {
-            deleted += target
-        }
-        override suspend fun setNsfw(target: ContentRef.Post, nsfw: Boolean) {
-            this.nsfw += target to nsfw
-        }
-        override suspend fun submitPost(submission: PostSubmission): String = unused()
-    }
 }

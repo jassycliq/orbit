@@ -1,13 +1,13 @@
 package com.jassycliq.orbit.data.source.session
 
+import com.jassycliq.orbit.data.settings.testing.InMemoryReadHistoryRepository
+import com.jassycliq.orbit.data.settings.testing.InMemorySavedCategoryRepository
 import com.jassycliq.orbit.core.coroutines.childScope
 import com.jassycliq.orbit.core.model.SourceKind
 import com.jassycliq.orbit.data.auth.AuthRepository
 import com.jassycliq.orbit.data.settings.CommentSortMemoryRepository
 import com.jassycliq.orbit.data.settings.CommunityPrefsRepository
 import com.jassycliq.orbit.data.settings.PostVisitRepository
-import com.jassycliq.orbit.data.settings.ReadHistoryRepository
-import com.jassycliq.orbit.data.settings.SavedCategoryRepository
 import com.jassycliq.orbit.data.settings.SearchHistoryRepository
 import com.jassycliq.orbit.data.source.ContentRepository
 import com.jassycliq.orbit.data.source.InboxRepository
@@ -21,9 +21,7 @@ import kotlin.test.assertTrue
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runCurrent
@@ -43,7 +41,7 @@ class SourceSessionsTest {
         active.value = world
         runCurrent()
         history.markRead("b")
-        assertEquals(listOf("b"), (sessions.active() as FakeGraph).read.value)
+        assertEquals(listOf("b"), (sessions.active() as FakeGraph).readHistory.readPostIds.value)
     }
 
     @Test
@@ -84,18 +82,8 @@ class SourceSessionsTest {
             coroutineScope.cancel()
         }
 
-        val read = MutableStateFlow(emptyList<String>())
-        override val readHistory = object : ReadHistoryRepository {
-            override val readPostIds: Flow<List<String>> = read
-            override suspend fun markRead(postId: String) { read.value += postId }
-            override suspend fun clear() { read.value = emptyList() }
-        }
-        override val savedCategories = object : SavedCategoryRepository {
-            override val categories: Flow<List<String>> = read.map { emptyList() }
-            override val assignments: Flow<Map<String, String>> = read.map { emptyMap() }
-            override suspend fun assign(key: String, category: String?) = Unit
-            override suspend fun delete(category: String) = Unit
-        }
+        override val readHistory = InMemoryReadHistoryRepository()
+        override val savedCategories = InMemorySavedCategoryRepository()
         override val postVisits = object : PostVisitRepository {
             override suspend fun recordVisit(postId: String, nowSeconds: Long): Long? = null
         }
