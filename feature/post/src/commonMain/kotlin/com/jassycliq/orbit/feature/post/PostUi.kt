@@ -42,8 +42,12 @@ import com.jassycliq.orbit.core.designsystem.resources.action_delete
 import com.jassycliq.orbit.core.designsystem.resources.comment_count
 import com.jassycliq.orbit.core.designsystem.resources.comments
 import com.jassycliq.orbit.core.designsystem.resources.toast_saved
+import com.jassycliq.orbit.core.designsystem.theme.BodyPhase
 import com.jassycliq.orbit.core.designsystem.theme.Dimens
+import com.jassycliq.orbit.core.designsystem.theme.OrbitCrossfade
 import com.jassycliq.orbit.core.designsystem.theme.animateListItem
+import com.jassycliq.orbit.core.designsystem.theme.jumpToItem
+import com.jassycliq.orbit.core.designsystem.theme.rememberInsertOrder
 import com.jassycliq.orbit.core.model.CommentNode
 import com.jassycliq.orbit.core.model.CommentRow
 import com.jassycliq.orbit.core.model.CommentTree
@@ -123,8 +127,9 @@ fun PostUi(state: PostState, modifier: Modifier = Modifier) {
         val current = (listState.firstVisibleItemIndex - headerItems).coerceAtLeast(-1)
         val target = CommentTree.jumpTarget(state.rows, current, state.commentSettings.jumpMode, forward)
         when {
-            target != null -> scope.launch { listState.animateScrollToItem(target + headerItems) }
-            !forward -> scope.launch { listState.animateScrollToItem(0) }
+            // Long jumps snap most of the way and animate the last rows, so every jump lands quickly.
+            target != null -> scope.launch { listState.jumpToItem(target + headerItems) }
+            !forward -> scope.launch { listState.jumpToItem(0) }
         }
     }
 
@@ -147,44 +152,54 @@ fun PostUi(state: PostState, modifier: Modifier = Modifier) {
     ) { padding ->
         Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(padding), contentAlignment = Alignment.TopCenter) {
             val post = state.post
-            when {
-                state.isLoading && post == null -> LoadingState()
-                post == null -> ErrorState(state.error ?: stringResource(Res.string.post_not_found), onRetry = { state.eventSink(PostEvent.Refresh) })
-                else -> OrbitPullToRefresh(isRefreshing = state.isRefreshing, onRefresh = { state.eventSink(PostEvent.Refresh) }) {
-                    LazyColumn(state = listState, modifier = Modifier.widthIn(max = Dimens.contentMaxWidth).fillMaxWidth().align(Alignment.TopCenter)) {
-                        item(key = "header") {
-                            PostHeader(
-                                post = post,
-                                isMine = state.isMine(post.author),
-                                allCollapsed = state.allCollapsed,
-                                appearance = state.appearance,
-                                onEvent = state.eventSink,
-                                onRequestDelete = { confirmDeletePost = true },
-                            )
-                            OrbitDivider()
-                            if (state.isContextView && state.hasMoreParents) {
-                                LoadParentsRow(loading = state.isLoadingParents) { state.eventSink(PostEvent.LoadParents) }
-                            }
-                        }
-                        items(state.rows, key = { it.node.id }) { row ->
-                            when (val node = row.node) {
-                                is CommentNode.Comment -> CommentItem(
-                                    row = row,
-                                    comment = node,
+            val phase = when {
+                state.isLoading && post == null -> BodyPhase.Loading
+                post == null -> BodyPhase.Error
+                else -> BodyPhase.Content
+            }
+            // Replies that a "load more" brings in cascade in, a few tens of milliseconds apart.
+            val insertOrder = rememberInsertOrder(state.rows.map { it.node.id })
+            OrbitCrossfade(phase, Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) { shown ->
+                when {
+                    shown == BodyPhase.Loading -> LoadingState()
+                    shown == BodyPhase.Error || post == null ->
+                        ErrorState(state.error ?: stringResource(Res.string.post_not_found), onRetry = { state.eventSink(PostEvent.Refresh) })
+                    else -> OrbitPullToRefresh(isRefreshing = state.isRefreshing, onRefresh = { state.eventSink(PostEvent.Refresh) }) {
+                        LazyColumn(state = listState, modifier = Modifier.widthIn(max = Dimens.contentMaxWidth).fillMaxWidth().align(Alignment.TopCenter)) {
+                            item(key = "header") {
+                                PostHeader(
+                                    post = post,
+                                    isMine = state.isMine(post.author),
+                                    allCollapsed = state.allCollapsed,
+                                    appearance = state.appearance,
                                     onEvent = state.eventSink,
-                                    onLongPress = { actionsFor = row },
-                                    modifier = animateListItem(),
+                                    onRequestDelete = { confirmDeletePost = true },
                                 )
-                                is CommentNode.More -> MoreItem(node, loading = node.id in state.loadingMoreIds, animateListItem()) {
-                                    state.eventSink(PostEvent.LoadMore(node))
+                                OrbitDivider()
+                                if (state.isContextView && state.hasMoreParents) {
+                                    LoadParentsRow(loading = state.isLoadingParents) { state.eventSink(PostEvent.LoadParents) }
                                 }
                             }
-                        }
-                        if (state.isContextView) {
-                            item(
-                                key = "view-all",
-                                content = { ViewAllCommentsRow(post.commentCount) { state.eventSink(PostEvent.ViewAllComments) } },
-                            )
+                            items(state.rows, key = { it.node.id }) { row ->
+                                when (val node = row.node) {
+                                    is CommentNode.Comment -> CommentItem(
+                                        row = row,
+                                        comment = node,
+                                        onEvent = state.eventSink,
+                                        onLongPress = { actionsFor = row },
+                                        modifier = animateListItem(insertOrder[node.id]),
+                                    )
+                                    is CommentNode.More -> MoreItem(node, loading = node.id in state.loadingMoreIds, animateListItem(insertOrder[node.id])) {
+                                        state.eventSink(PostEvent.LoadMore(node))
+                                    }
+                                }
+                            }
+                            if (state.isContextView) {
+                                item(
+                                    key = "view-all",
+                                    content = { ViewAllCommentsRow(post.commentCount) { state.eventSink(PostEvent.ViewAllComments) } },
+                                )
+                            }
                         }
                     }
                 }

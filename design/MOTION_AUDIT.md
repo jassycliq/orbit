@@ -25,6 +25,24 @@ the window with a post open showed the panes already in their final place one fr
 `animateBounds` on the panes or not, so fold, unfold, rotation and resize keep the instant relayout. The
 avatar part of M32 has no source (posts don't show avatars).
 
+Done (polish PR): the remaining P2/P3s, on new helpers in designsystem `OrbitTransitions.kt` (`OrbitCrossfade`,
+`OrbitPopVisibility`, `Modifier.pressScale`, `LazyListState.jumpToItem`, `animateListItem(insertOrder)` with
+`rememberInsertOrder`, `BodyPhase`) and pure math in `:core:model` `MotionMath.kt` (`rubberBand`, `ZoomLimits`,
+`jumpSnapIndex`, unit tested). M5 (swipe toward a side with no action gives up to 24dp with friction, then
+springs back), M9 (Hide Read FAB scales in from its bottom-end corner, folds to its icon while the bars are
+hidden), M10 (loading, error and content fade into each other on feed, post, inbox and message thread), M12
+(jumps more than 5 rows away snap to 2 rows short, then animate), M13 (jump button shrinks to 95% on press),
+M14 (collapsed "+N" badge pops in on the fast spec), M15 (replies from "load more" cascade in 40ms apart, first
+four rows), M18 (pinch to ~0.8x and ~5.5x with friction, springs back to 1x/5x on release), M19 (viewer chrome
+fades with the video controls, top bar slides 8dp), M20 (scrub time label fades), M21 (message thread opens at
+the newest message, animates only when one is added), M22 (every Orbit button's loading indicator pops in over
+its content, the composer's Post button included), M23 (inbox rows already had `animateListItem()`; the Profile
+tab's username crossfades on account switch), M25 (`NoMotion` + `snapshotFramesAfter` in `:core:screenshots`;
+`FeedReducedMotionScreenshots` and `MediaViewerReducedMotionScreenshots` check that with animator duration
+scale 0 the Hide Read button, the loaded feed and the hidden chrome are in their end state two frames later.
+Hand-driven motion (swipes, pinch, dismiss drag) snaps to the finger and isn't scaled, so it still follows it).
+Open: M38 stays instant (see above); the vote shape morph belongs to the design leftovers work.
+
 ## How the rules translate to Compose
 
 The skill is written for the web. In Orbit the same ideas map like this:
