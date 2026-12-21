@@ -12,6 +12,9 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalUriHandler
 import coil3.ImageLoader
 import coil3.compose.setSingletonImageLoaderFactory
@@ -77,7 +80,10 @@ class OrbitApp(
                         val info = WindowAdaptiveInfo(windowSizeClassFor(maxWidth, maxHeight), currentWindowAdaptiveInfoV2().windowPosture)
                         // YouTube links honor "Open videos in YouTube app" wherever a screen opens a link.
                         val links = rememberLinkHandoff(appearance.openYouTubeInApp, LocalUriHandler.current)
+                        // Haptic Feedback off: every vote, swipe tick and long-press buzz goes through this local.
+                        val haptics = if (appearance.hapticFeedback) LocalHapticFeedback.current else NoHaptics
                         CompositionLocalProvider(
+                            LocalHapticFeedback provides haptics,
                             LocalWindowAdaptiveInfo provides info,
                             LocalLongSwipeTrigger provides appearance.longSwipeTrigger,
                             LocalUriHandler provides links,
@@ -89,4 +95,9 @@ class OrbitApp(
             }
         }
     }
+}
+
+/** Haptic Feedback turned off in Settings. */
+private object NoHaptics : HapticFeedback {
+    override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) = Unit
 }

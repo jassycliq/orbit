@@ -77,6 +77,12 @@ interface ContentRepository {
 
     suspend fun setSaved(target: ContentRef, saved: Boolean)
 
+    /**
+     * Reports a post or comment to its community's moderators with a free-text [reason]. Only sources with
+     * [com.jassycliq.orbit.core.model.SourceFeature.Report].
+     */
+    suspend fun report(target: ContentRef, reason: String)
+
     /** Hides a post from listings (on the source, so it syncs), or unhides it. */
     suspend fun setHidden(target: ContentRef.Post, hidden: Boolean)
 

@@ -6,7 +6,11 @@ import com.jassycliq.orbit.core.model.CommentsTheme
 import com.jassycliq.orbit.core.screenshots.Fixtures
 import com.jassycliq.orbit.core.screenshots.LARGEST_FONT_SCALE
 import com.jassycliq.orbit.core.screenshots.ScreenshotTest
+import com.jassycliq.orbit.core.screenshots.screenSnapshot
 import com.jassycliq.orbit.core.screenshots.snapshot
+import com.jassycliq.orbit.core.designsystem.components.ShareAsImageSheet
+import com.jassycliq.orbit.core.designsystem.components.ShareCommentCard
+import com.jassycliq.orbit.core.designsystem.components.ShareImageParts
 import com.jassycliq.orbit.data.settings.AppearanceSettings
 import com.jassycliq.orbit.data.settings.CommentSettings
 import org.junit.Test
@@ -57,4 +61,16 @@ class PostScreenshots : ScreenshotTest() {
     /** 200% font size: the header links, comment metadata and bodies wrap instead of clipping. */
     @Test
     fun commentsLargestFont() = snapshot("post_comments_font_200", fontScale = LARGEST_FONT_SCALE, content = { PostUi(post()) })
+
+    /** Share as Image of a reply with its parent and one level of replies, the post and reply-level stepper offered. */
+    @Test
+    fun shareCommentImage() = screenSnapshot("post_share_comment_image") {
+        ShareAsImageSheet(
+            onDismiss = {},
+            onCopied = {},
+            onFailed = {},
+            offerParts = ShareImageParts(post = true, parents = true, replyDepth = 1),
+            card = { ShareCommentCard(CommentTree.shareThread(Fixtures.comments, "c2", parents = true, replyDepth = 1), focusedId = "c2", post = null) },
+        )
+    }
 }

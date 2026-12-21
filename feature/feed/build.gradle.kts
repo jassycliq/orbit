@@ -9,6 +9,7 @@ kotlin {
         implementation(project(":feature:feed:screen"))
         implementation(project(":feature:communities:screen"))
         implementation(project(":feature:post:screen"))
+        implementation(project(":feature:profile:screen"))
         implementation(project(":feature:media:screen"))
         implementation(project(":feature:composer:screen"))
         implementation(project(":feature:settings:screen"))

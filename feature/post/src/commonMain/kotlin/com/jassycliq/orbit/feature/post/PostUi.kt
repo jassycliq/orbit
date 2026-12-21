@@ -1,5 +1,12 @@
 package com.jassycliq.orbit.feature.post
 
+import com.jassycliq.orbit.core.designsystem.components.ReportDialog
+import com.jassycliq.orbit.core.designsystem.components.SelectTextSheet
+import com.jassycliq.orbit.core.designsystem.components.ShareAsImageSheet
+import com.jassycliq.orbit.core.designsystem.components.ShareCommentCard
+import com.jassycliq.orbit.core.designsystem.components.ShareImageParts
+import com.jassycliq.orbit.core.designsystem.components.SharePostCard
+import com.jassycliq.orbit.core.designsystem.components.ShareSheet
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -109,6 +116,7 @@ fun PostUi(state: PostState, modifier: Modifier = Modifier) {
     var actionsFor by remember { mutableStateOf<CommentRow?>(null) }
     var confirmDeleteComment by remember { mutableStateOf<CommentNode.Comment?>(null) }
     var confirmDeletePost by remember { mutableStateOf(false) }
+    var followUp by remember { mutableStateOf<PostFollowUp?>(null) }
 
     // The post header occupies list index 0; comment rows start at 1.
     val headerItems = 1
@@ -175,6 +183,7 @@ fun PostUi(state: PostState, modifier: Modifier = Modifier) {
                                     capabilities = state.capabilities,
                                     onEvent = state.eventSink,
                                     onRequestDelete = { confirmDeletePost = true },
+                                    onFollowUp = { followUp = it },
                                 )
                                 OrbitDivider()
                                 if (state.isContextView && state.hasMoreParents) {
@@ -247,10 +256,17 @@ fun PostUi(state: PostState, modifier: Modifier = Modifier) {
                     capabilities = state.capabilities,
                     onEvent = state.eventSink,
                     onRequestDelete = { confirmDeleteComment = comment },
+                    onFollowUp = { followUp = it },
+                    onParent = CommentTree.parentIndex(state.rows, state.rows.indexOf(row))?.let { parent ->
+                        { scope.launch { listState.jumpToItem(parent + headerItems) } }
+                    },
+                    // Not on the comment this context view is already about.
+                    canViewReplies = comment.replies.any { it is CommentNode.Comment } && !row.isFocused,
                 ),
             )
         }
     }
+    PostFollowUpSheet(state, followUp, onDismiss = { followUp = null })
     confirmDeleteComment?.let { comment ->
         DeleteDialog(
             title = stringResource(Res.string.post_delete_comment_title),
@@ -284,4 +300,41 @@ private fun DeleteDialog(title: String, onConfirm: () -> Unit, onDismiss: () -> 
         onDismiss = onDismiss,
         destructive = true,
     )
+}
+
+@Composable
+private fun PostFollowUpSheet(state: PostState, followUp: PostFollowUp?, onDismiss: () -> Unit) {
+    val onCopied = { state.eventSink(PostEvent.Copied) }
+    val onFailed = { state.eventSink(PostEvent.ShareImageFailed) }
+    when (followUp) {
+        null -> Unit
+        is PostFollowUp.Share -> ShareSheet(followUp.content, onDismiss = onDismiss, onCopied = onCopied, title = followUp.title)
+        is PostFollowUp.SelectText -> SelectTextSheet(followUp.text, onDismiss = onDismiss)
+        is PostFollowUp.Report -> ReportDialog(
+            onReport = { reason ->
+                onDismiss()
+                state.eventSink(PostEvent.Report(followUp.key, reason))
+            },
+            onDismiss = onDismiss,
+        )
+        PostFollowUp.PostImage -> state.post?.let { post ->
+            ShareAsImageSheet(onDismiss = onDismiss, onCopied = onCopied, onFailed = onFailed, card = { SharePostCard(post) })
+        }
+        is PostFollowUp.CommentImage -> {
+            val id = followUp.comment.id
+            ShareAsImageSheet(
+                onDismiss = onDismiss,
+                onCopied = onCopied,
+                onFailed = onFailed,
+                offerParts = ShareImageParts(
+                    post = state.post != null,
+                    parents = followUp.comment.depth > 0,
+                    replyDepth = CommentTree.replyLevels(state.comments, id),
+                ),
+            ) { parts ->
+                val comments = CommentTree.shareThread(state.comments, id, parts.parents, parts.replyDepth).ifEmpty { listOf(followUp.comment) }
+                ShareCommentCard(comments, focusedId = id, post = state.post.takeIf { parts.post })
+            }
+        }
+    }
 }

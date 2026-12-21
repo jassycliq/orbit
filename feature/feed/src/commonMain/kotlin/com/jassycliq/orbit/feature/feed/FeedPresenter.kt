@@ -12,7 +12,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import com.jassycliq.orbit.core.coroutines.PresenterScopes
 import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
+import com.jassycliq.orbit.core.designsystem.resources.share_image_failed
+import com.jassycliq.orbit.core.designsystem.resources.toast_copied
 import com.jassycliq.orbit.core.designsystem.resources.toast_reply_posted
+import com.jassycliq.orbit.core.designsystem.resources.toast_reported
 import com.jassycliq.orbit.core.designsystem.userMessage
 import com.jassycliq.orbit.core.model.CommunityInfo
 import com.jassycliq.orbit.core.model.CommunityList
@@ -25,6 +28,8 @@ import com.jassycliq.orbit.core.model.Post
 import com.jassycliq.orbit.core.model.ReadMarking
 import com.jassycliq.orbit.core.model.SourceRequirement
 import com.jassycliq.orbit.core.model.TimeRange
+import com.jassycliq.orbit.core.model.UpvoteOnSave
+import com.jassycliq.orbit.core.model.VoteDirection
 import com.jassycliq.orbit.core.model.missingApiKeyService
 import com.jassycliq.orbit.core.model.missingSourceRequirement
 import com.jassycliq.orbit.data.auth.AuthRepository
@@ -55,6 +60,7 @@ import com.jassycliq.orbit.feature.feed.resources.feed_unknown_error
 import com.jassycliq.orbit.feature.feed.screen.FeedScreen
 import com.jassycliq.orbit.feature.media.screen.toViewerScreen
 import com.jassycliq.orbit.feature.post.screen.PostScreen
+import com.jassycliq.orbit.feature.profile.screen.ProfileScreen
 import com.jassycliq.orbit.feature.settings.screen.ApiKeysScreen
 import com.slack.circuit.codegen.annotations.CircuitInject
 import com.slack.circuit.foundation.NavEvent
@@ -321,14 +327,29 @@ class FeedPresenter(
                     change = { it.copy(vote = event.direction, score = it.score + it.vote.scoreDeltaTo(event.direction)) },
                     call = { source.vote(it.ref, event.direction) },
                 )
-                is FeedEvent.ToggleSave -> mutate(
-                    event.post,
-                    change = { it.copy(isSaved = !it.isSaved) },
-                    call = {
-                        source.setSaved(it.ref, it.isSaved)
-                        if (it.isSaved) savedPrompt = it.ref.key else savedCategories.assign(it.ref.key, null)
-                    },
-                )
+                is FeedEvent.ToggleSave -> {
+                    val now = current(event.post)
+                    val upvote = UpvoteOnSave.applies(saving = !now.isSaved, enabled = feedSettings.upvoteOnSave, canVote = capabilities.canVote, current = now.vote)
+                    mutate(
+                        event.post,
+                        change = { p ->
+                            val saved = p.copy(isSaved = !p.isSaved)
+                            if (upvote) saved.copy(vote = VoteDirection.Up, score = saved.score + saved.vote.scoreDeltaTo(VoteDirection.Up)) else saved
+                        },
+                        call = {
+                            if (upvote) source.vote(it.ref, VoteDirection.Up)
+                            source.setSaved(it.ref, it.isSaved)
+                            if (it.isSaved) savedPrompt = it.ref.key else savedCategories.assign(it.ref.key, null)
+                        },
+                    )
+                }
+                is FeedEvent.OpenUser -> if (event.username != "[deleted]") navigator.goTo(ProfileScreen(event.username))
+                is FeedEvent.Report -> scope.launch {
+                    source.report(event.post.ref, event.reason)
+                    message = getString(DsRes.string.toast_reported)
+                }
+                FeedEvent.Copied -> scope.launch { message = getString(DsRes.string.toast_copied) }
+                FeedEvent.ShareImageFailed -> scope.launch { message = getString(DsRes.string.share_image_failed) }
                 is FeedEvent.ScrolledPast -> if (feedSettings.markReadOnScroll) {
                     val passed = ReadMarking.scrolledPast(visible, event.fromIndex, event.toIndex, readIds)
                     if (passed.isNotEmpty()) scope.launch { passed.forEach { readHistory.markRead(it.id) } }

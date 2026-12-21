@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- Share as Image: serves the rendered PNG to the app it's shared with (see SharedImageProvider). -->
+        <provider
+            android:name="com.jassycliq.orbit.core.designsystem.components.SharedImageProvider"
+            android:authorities="${applicationId}.orbit.sharedimages"
+            android:exported="false"
+            android:grantUriPermissions="true" />
+    </application>
+</manifest>

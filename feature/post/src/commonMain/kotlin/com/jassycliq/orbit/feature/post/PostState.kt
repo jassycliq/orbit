@@ -1,5 +1,6 @@
 package com.jassycliq.orbit.feature.post
 
+import com.jassycliq.orbit.core.model.CommentNode
 import com.jassycliq.orbit.core.model.CommentRow
 import com.jassycliq.orbit.core.model.CommentSort
 import com.jassycliq.orbit.core.model.Post
@@ -11,6 +12,8 @@ import com.slack.circuit.runtime.CircuitUiState
 data class PostState(
     val post: Post?,
     val rows: List<CommentRow>,
+    /** The loaded comment tree, for Share as Image's parents and replies. */
+    val comments: List<CommentNode> = emptyList(),
     val sort: CommentSort,
     val isLoading: Boolean,
     val isRefreshing: Boolean,

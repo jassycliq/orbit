@@ -9,6 +9,8 @@ plugins {
 kotlin {
     sourceSets.commonMain.dependencies {
         implementation(project(":core:model"))
+        // Share as Image encodes off the main thread with the app's IO dispatcher.
+        implementation(project(":core:coroutines"))
         api(libs.material3.adaptive)
         api(libs.coil.compose)
         // Shared element transitions: the root layout and the Navigation scope come from Circuit.

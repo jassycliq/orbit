@@ -85,6 +85,7 @@ internal class LemmyJson(private val baseUrl: String) {
             isSaved = view.bool("saved") == true,
             flair = null,
             replies = replies,
+            permalink = "$baseUrl/comment/${comment.long("id") ?: 0}",
         )
     }
 

@@ -77,6 +77,44 @@ object CommentTree {
         rows.withIndex().lastOrNull { (i, row) -> i < fromIndex && row.isNew }?.index
 
     /**
+     * The comments a Share as Image of [id] shows, top to bottom: with [parents] its ancestor chain first,
+     * then the comment, then its loaded replies down to [replyDepth] levels (Apollo's − / + count), in thread
+     * order. Empty when [id] isn't loaded.
+     */
+    fun shareThread(tree: List<CommentNode>, id: String, parents: Boolean, replyDepth: Int): List<CommentNode.Comment> {
+        val path = pathTo(tree, id) ?: return emptyList()
+        val target = path.last()
+        val above = if (parents) path.dropLast(1) else emptyList()
+        return above + target + descendants(target.replies, replyDepth)
+    }
+
+    /** How many reply levels sit under [id] (what the Share as Image reply count can go up to). */
+    fun replyLevels(tree: List<CommentNode>, id: String): Int {
+        fun levels(nodes: List<CommentNode>): Int =
+            nodes.filterIsInstance<CommentNode.Comment>().maxOfOrNull { 1 + levels(it.replies) } ?: 0
+        return pathTo(tree, id)?.last()?.let { levels(it.replies) } ?: 0
+    }
+
+    private fun pathTo(nodes: List<CommentNode>, id: String): List<CommentNode.Comment>? {
+        for (node in nodes) {
+            if (node !is CommentNode.Comment) continue
+            if (node.id == id) return listOf(node)
+            pathTo(node.replies, id)?.let { return listOf(node) + it }
+        }
+        return null
+    }
+
+    private fun descendants(nodes: List<CommentNode>, depth: Int): List<CommentNode.Comment> =
+        if (depth <= 0) emptyList() else nodes.filterIsInstance<CommentNode.Comment>().flatMap { listOf(it) + descendants(it.replies, depth - 1) }
+
+    /** Row index of the comment directly above [index]'s comment in its thread (Parent Comment), or null at the top level. */
+    fun parentIndex(rows: List<CommentRow>, index: Int): Int? {
+        val depth = rows.getOrNull(index)?.node?.depth ?: return null
+        if (depth == 0) return null
+        return (index - 1 downTo 0).firstOrNull { rows[it].node.depth == depth - 1 }
+    }
+
+    /**
      * Where the floating jump button goes from [fromIndex] (the first visible row, -1 above the comments).
      * In [JumpMode.NewComments] it steps through new comments, and falls back to threads when there are none.
      */

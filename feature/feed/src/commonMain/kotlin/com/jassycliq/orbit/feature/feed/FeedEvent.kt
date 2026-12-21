@@ -27,6 +27,18 @@ sealed interface FeedEvent : CircuitUiEvent {
     data class ToggleSave(val post: Post) : FeedEvent
     data class Reply(val post: Post) : FeedEvent
 
+    /** Author in a post's menu: open their profile. */
+    data class OpenUser(val username: String) : FeedEvent
+
+    /** Sent after the report dialog: report [post] to its community's moderators. */
+    data class Report(val post: Post, val reason: String) : FeedEvent
+
+    /** A link or text went to the clipboard (Copy, or a desktop share): confirm it. */
+    data object Copied : FeedEvent
+
+    /** Share as Image couldn't render or hand off the image. */
+    data object ShareImageFailed : FeedEvent
+
     /** Mark Read on Scroll: the first visible row moved from [fromIndex] to [toIndex]. */
     data class ScrolledPast(val fromIndex: Int, val toIndex: Int) : FeedEvent
 

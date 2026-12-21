@@ -35,6 +35,7 @@ data class SourceCapabilities(
     val canEditOwn: Boolean get() = SourceFeature.EditOwn in features
     val canSubmit: Boolean get() = SourceFeature.Submit in features
     val canCrosspost: Boolean get() = canSubmit && SourceFeature.Crosspost in features
+    val canReport: Boolean get() = SourceFeature.Report in features
 
     // The subreddit list, Jump Bar and community ••• menu.
     val canSubscribe: Boolean get() = SourceFeature.Communities in features && SourceFeature.Subscribe in features
@@ -123,6 +124,9 @@ enum class SourceFeature {
     FollowUsers,
     BlockUsers,
 
+    /** Reporting posts and comments to the community's moderators. */
+    Report,
+
     /** Short links that need a network lookup before they can be routed (Reddit's `/s/` share links). */
     ShareLinks,
     ;
@@ -131,7 +135,7 @@ enum class SourceFeature {
         /** Everything that needs a signed-in account: what a read-only source drops. */
         val NeedsAccount: Set<SourceFeature> = setOf(
             SignIn, MultipleAccounts, Vote, Downvote, Save, Hide, Comment, EditOwn, Submit, ImagePosts, Crosspost,
-            PostFlair, Inbox, PrivateMessages, Friends, FollowUsers, BlockUsers, Subscribe, Multireddits,
+            PostFlair, Inbox, PrivateMessages, Friends, FollowUsers, BlockUsers, Report, Subscribe, Multireddits,
         )
     }
 }
