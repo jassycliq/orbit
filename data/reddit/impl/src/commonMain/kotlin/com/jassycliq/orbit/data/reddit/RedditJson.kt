@@ -223,6 +223,7 @@ internal object RedditJson {
             isSaved = data.bool("saved") ?: false,
             flair = data.str("author_flair_text")?.takeIf { it.isNotBlank() },
             replies = replies,
+            permalink = data.str("permalink").orEmpty(),
         )
 
     private fun more(data: JsonObject, depth: Int) = CommentNode.More(
