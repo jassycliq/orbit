@@ -1,62 +1,83 @@
 # Orbit component and ergonomics audit
 
-Audit of the shared components and the feature screens against [`DESIGN.md`](DESIGN.md), done on
-2026-12-20 by reading the code on `main` (after PR 5). It covers component states (loading, empty, error,
-pressed, disabled), contrast, touch targets and thumb reach. "Fixed" items changed in the design-system PR;
-"Follow-up" items live in feature modules that other work was touching, so they are listed for later.
+An audit of the shared components and the feature screens against [`DESIGN.md`](DESIGN.md) and the
+project's Apollo behavior checklist. It was done on 2026-12-20 by reading the code on `main` after PR 12
+(feed polish), not on a device, so the touch and reach findings are risks to confirm by hand. It covers
+contrast, component states (loading, empty, error, pressed, disabled), touch targets and thumb reach.
+
+"Fixed" items changed in the design-system PR. "Follow-up" items live in feature modules, which that PR
+left alone.
 
 ## Contrast
 
+Ratios are WCAG 2.x. Text needs 4.5:1; icons and other non-text UI need 3:1. "Before" is measured on the
+light surface the app shipped with (`#FEF7FF`) unless noted.
+
 | # | Finding | Before | Status |
 | --- | --- | --- | --- |
-| C1 | Upvote orange `#FF8B60` as the score text and icon tint on a light surface | 2.2:1 (needs 4.5:1) | Fixed. `upvote` is now tone 45 in light (`#B94504`, 5.1:1) and tone 80 in dark. |
-| C2 | Downvote `#9494FF`, save `#4CAF50`, reply `#42A5F5` on a light surface | 2.5:1, 2.6:1, 2.5:1 | Fixed the same way; all are at least 4.5:1 on `surface` in both themes. |
-| C3 | White icon on swipe fills (upvote, save, reply) | 2.3:1 to 2.8:1 (needs 3:1) | Fixed. `SwipeActions` uses the matching `on*` color (4.5:1 or better). |
-| C4 | Thread rails: the yellow rail `#FFF176` on a light surface | 1.1:1 | Fixed. Rails are tone 55 in light and 70 in dark, at least 3:1 on `surface`. |
-| C5 | One hard-coded dark palette, no light palette (light fell back to Material's baseline purple) | n/a | Fixed. Light, dark and pure-black schemes all come from tokens. |
-| C6 | Media viewer overlays use black at 60 to 70% with white text | passes on any photo | Keep. Documented as the one allowed use of literal colors. |
+| C1 | Upvote orange `#FF8B60` as the score text and icon tint | 2.2:1 | Fixed. `upvote` is tone 45 in light (`#B94504`, 5.1:1) and tone 80 in dark. |
+| C2 | Downvote `#9494FF`, save `#4CAF50`, reply `#42A5F5` as tints | 2.5:1, 2.6:1, 2.5:1 | Fixed the same way; all are at least 4.5:1 on `surface` in both themes. |
+| C3 | White icon on the upvote, downvote, save and reply swipe fills | 2.3:1 to 2.8:1 | Fixed. `SwipeActions` uses the matching `on*` color (4.5:1 or better). |
+| C4 | Thread rails: the yellow rail `#FFF176` | 1.1:1 | Fixed. Rails are tone 55 in light and 70 in dark, at least 3:1 on `surface`. |
+| C5 | One hard-coded dark palette and no light palette (light fell back to Material's baseline purple) | n/a | Fixed. Light, dark and pure-black schemes all come from tokens. |
+| C6 | Read post titles are `onSurface` at 50% alpha (`titleColor` in the feed) | 3.3:1 light, 4.4:1 dark | Token added: `OrbitColors.OnSurfaceRead` (5.1:1 light, 6.9:1 dark). Follow-up: use it in the feed instead of alpha. |
+| C7 | Media viewer overlays use black at 60 to 70% with white text | passes on any photo | Keep. This is the one allowed use of literal colors. |
 
-The build now fails if any of these pairs regress (see the `contrast` entries in `orbit.tokens.json`).
+The build now fails if any checked pair regresses (the `contrast` entries in `orbit.tokens.json`, and
+`OrbitTokenContrastTest`).
 
 ## Component states
 
 | # | Component or screen | Finding | Status |
 | --- | --- | --- | --- |
-| S1 | Shared state views | `LoadingState` and `ErrorState` existed; there was no shared empty state, so screens wrote their own or showed nothing | Fixed. Added `EmptyState(title, message, action)`. |
-| S2 | Feed | A subreddit with no posts (or everything filtered out) shows a blank list | Follow-up: show `EmptyState` ("No posts here", "Pull to refresh or change the sort"). |
-| S3 | Inbox, Profile, Search, Message thread | Each has its own inline empty text | Follow-up: switch to `EmptyState` for one look. |
-| S4 | Feed, Inbox, Profile | Error with content already on screen is a snackbar, error with no content is `ErrorState` | Good. Keep this rule everywhere. |
-| S5 | Vote buttons | `IconToggleButton` gives pressed, focused and disabled states; the M3E shape morph on toggle is not enabled | Follow-up: pass `IconButtonDefaults.toggleableShapes()` so the press and checked states morph. |
-| S6 | Swipe actions | Armed and long-armed states have color, icon scale and haptics. No keyboard or TalkBack alternative for the four actions | Follow-up: add `customActions` semantics on rows so each swipe action is reachable without a gesture. |
-| S7 | Buttons while a request runs (composer Post, sign in) | Disabled with a `LoadingIndicator` next to them | Good. |
-| S8 | Loading | Every screen uses the M3E `LoadingIndicator`; no legacy spinners found | Good. |
+| S1 | Shared state views | `LoadingState` and `ErrorState` existed; there was no shared empty state | Fixed. Added `EmptyState(title, message, action)`. |
+| S2 | Feed | No posts and no error draws a blank list. Hide Read, filters and empty subreddits all lead here | Follow-up: show `EmptyState` ("Nothing left to read", with Refresh). |
+| S3 | Search | A query with no matches shows nothing under the field | Follow-up: `EmptyState` ("No subreddits match"). |
+| S4 | Inbox, Profile | Each draws its own centered empty text | Follow-up: switch to `EmptyState` so they match. |
+| S5 | Feed, Inbox, Profile | An error with content on screen is a snackbar; an error with nothing to show is `ErrorState` | Good. Keep this rule everywhere. |
+| S6 | Vote buttons | `IconToggleButton` gives pressed, focused and disabled states. The M3 Expressive shape morph on toggle is not used | Follow-up: try `IconButtonDefaults.toggleableShapes()` and judge it on screenshots. |
+| S7 | Swipe actions | Armed and long-armed states have color, icon scale and haptics. Nothing exposes the four actions to TalkBack or a keyboard (no `customActions` anywhere) | Follow-up: add custom accessibility actions on swipeable rows. The ••• sheet covers the same actions meanwhile. |
+| S8 | Composer | While a post is submitting, the Post button is replaced by a `LoadingIndicator`, so it can't be sent twice | Good. |
+| S9 | Loading | Screens use the M3 Expressive `LoadingIndicator` and search the wavy progress bar; no legacy spinners | Good. |
+
+## Menus and reach
+
+The checklist's action menus are bottom sheets of icon rows (section 3), and Submit Post is the first row
+of the feed's ••• menu (section 1).
+
+| # | Where | Finding | Status |
+| --- | --- | --- | --- |
+| R1 | Menus | Comment actions, the flair picker and the account switcher are bottom sheets. The post ••• menus (feed, profile and post page), feed options, the three sort pickers, the profile ••• menu, the message thread menu and the media viewer menus are `DropdownMenu`s, most of them anchored to the top bar | Follow-up: one shared action sheet (icon rows, follow-up sheet for time ranges and confirmations) and move these to it. Same look everywhere, and the choices land in thumb reach. |
+| R2 | Feed top bar | Three actions (New post, Sort, Feed options) plus Back. `DESIGN.md` allows two | Follow-up: make New post the first row of the feed options sheet, as in the checklist. |
+| R3 | Floating buttons | Hide Read (feed) and the jump button (comments) are at the bottom, and the jump button's position is a setting | Good. |
+| R4 | Swipe thresholds | Short action at 72dp; long at the larger of 144dp and half the row. A single-pane tablet row can be 840dp wide, so a long swipe needs a 420dp drag | Follow-up: cap the long threshold and tie it to the checklist's Long Swipe Trigger Point setting. |
+| R5 | Inbox top bar | Refresh and Mark all read. Refresh duplicates pull to refresh | Fine. |
+| R6 | Navigation | Five destinations in `NavigationSuiteScaffold`: a bottom bar on phones, a rail on wider windows, hidden on scroll when that setting is on | Good. |
 
 ## Touch targets
 
-| # | Where | Finding | Status |
-| --- | --- | --- | --- |
-| T1 | Post page header: `r/subreddit` and `u/author` | `Text` with `clickable`, about 20dp tall and adjacent to each other | Follow-up: give each `minimumInteractiveComponentSize()` or make them chips. |
-| T2 | Comment author name | Same pattern, about 16dp tall, inside a row that is itself tappable | Follow-up: same fix; mis-taps here collapse the comment instead. |
-| T3 | Inline video mute button | 36dp visible surface | Follow-up in `:core:media`: keep the 36dp look, add `minimumInteractiveComponentSize()` for a 48dp target. |
-| T4 | Vote buttons, app bar actions, overflow menus | Material `IconButton`s, 48dp | Good. |
-| T5 | Flair and autocomplete rows in the composer | `clickable` rows with padding; height depends on text | Follow-up: enforce `heightIn(min = Dimens.touchTarget)`. |
-
-## Thumb reach
+Compose widens the tap area of any `clickable` smaller than 48dp, without reserving the space. So small
+targets do respond, but their invisible tap areas overlap neighbors and the row they sit in.
 
 | # | Where | Finding | Status |
 | --- | --- | --- | --- |
-| R1 | Feed: New post | A `+` icon in the top app bar, the hardest corner to reach one-handed | Follow-up: make it the screen's FAB (bottom end), hidden on scroll down. Composer extras already use an extended FAB elsewhere. |
-| R2 | Feed and profile: Sort | Top-bar dropdown with a nested time-range step | Follow-up: move to a bottom sheet or an M3E floating toolbar; one tap for sort, a second row for time range. |
-| R3 | Per-post overflow | Top-anchored `DropdownMenu` on a `MoreVert` button | Acceptable, since the four swipe actions cover the frequent ones. Consider a bottom sheet on compact windows. |
-| R4 | Swipe thresholds | Short action at 72dp, long at half the row width | Good on phones. On tablets half the row is a long drag; cap the long threshold (for example 240dp). Follow-up in `SwipeActions` once the feed gestures thread lands. |
-| R5 | Inbox: Refresh | Top-bar icon in addition to pull to refresh | Fine as a secondary path. |
-| R6 | Navigation | `NavigationSuiteScaffold`: bottom bar on compact, rail on wider windows | Good. |
+| T1 | Post header: `r/subreddit` and `u/author` | Two text links about 20dp tall and 4dp apart. Their widened tap areas overlap, so a tap between them goes to the nearer one | Follow-up: give each its own slot (two chips, or `minimumInteractiveComponentSize()` with spacing). |
+| T2 | `r/subreddit` in feed and profile rows, the author's name in a comment | A text link 16dp tall inside a row that is itself tappable. The link's widened tap area takes taps aimed at the row around it | Follow-up: check on a device. If opening a subreddit or profile by accident is common, shrink the link's reach or move it to the ••• sheet. |
+| T3 | Inline video mute button | 36dp circle; the widened tap area has no competing neighbor | Fine. |
+| T4 | Vote buttons, app bar actions, ••• buttons, list rows, composer pickers | Material `IconButton`s and `ListItem`s, 48dp or taller | Good. |
 
 ## Type and scaling
 
-- Sizes come from `MaterialTheme.typography` nearly everywhere. The post page title sets
-  `fontWeight = SemiBold` inline on `headlineSmall`; prefer `headlineSmallEmphasized`. Follow-up.
-- Inline status glyphs (saved star in comment metadata) are 14dp and not tappable, which is fine; the size
-  is now the `iconInline` token.
-- Not yet verified on a device: 200% font scale and TalkBack order. Add a large-font Roborazzi variant
-  once the screenshot tests land.
+- Sizes come from `MaterialTheme.typography` everywhere; no screen sets a font size. A few set a weight
+  inline (the post page title and unread feed titles are `SemiBold`). Prefer the `*Emphasized` styles
+  where one fits.
+- Inline status glyphs (the saved star in comment metadata) are 14dp and not tappable, which is fine. The
+  size is now the `iconInline` token.
+- Not verified: 200% font scale and TalkBack reading order. A large-font screenshot test would cover
+  the first.
+
+## Theme settings still to build
+
+The checklist's theme manager (section 7) needs Light, Dark and System, pure black, and a comments theme.
+The tokens and `OrbitTheme(darkTheme, dynamicColor, pureBlack)` support the first two today. Settings has
+no switches for them yet, and there is one set of rails.

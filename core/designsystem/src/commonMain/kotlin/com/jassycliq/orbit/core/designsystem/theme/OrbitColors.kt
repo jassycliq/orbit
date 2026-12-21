@@ -9,9 +9,9 @@ import com.jassycliq.orbit.core.designsystem.tokens.OrbitColorSchemeTokens
 import com.jassycliq.orbit.core.designsystem.tokens.OrbitTokens
 
 /**
- * Orbit's semantic colors that Material's scheme doesn't have: vote states, swipe actions and comment
- * thread rails. Each action color is legible as a tint on surfaces (4.5:1) and as a fill under its `on*`
- * color; the token lint enforces both. Values differ between light and dark.
+ * Orbit's semantic colors that Material's scheme doesn't have: vote states, swipe actions, comment thread
+ * rails and the read state. Each action color is legible as a tint on surfaces (4.5:1) and as a fill under
+ * its `on*` color; the token lint enforces both. Values differ between light and dark.
  */
 @Immutable
 class OrbitExtendedColors(
@@ -25,6 +25,8 @@ class OrbitExtendedColors(
     val onReply: Color,
     val collapse: Color,
     val onCollapse: Color,
+    /** Title of a post that has been read: dimmer than `onSurface` but still 4.5:1 on `surface`. */
+    val onSurfaceRead: Color,
     /** Colored indentation rails, one per depth (wraps), like Apollo's threaded comments. */
     val threadRails: List<Color>,
 ) {
@@ -52,6 +54,7 @@ internal fun OrbitColorSchemeTokens.toExtendedColors() = OrbitExtendedColors(
     onReply = onReply,
     collapse = collapse,
     onCollapse = onCollapse,
+    onSurfaceRead = onSurfaceRead,
     threadRails = listOf(rail1, rail2, rail3, rail4, rail5, rail6, rail7),
 )
 
@@ -70,6 +73,7 @@ object OrbitColors {
     val Save: Color @Composable @ReadOnlyComposable get() = current.save
     val Reply: Color @Composable @ReadOnlyComposable get() = current.reply
     val Collapse: Color @Composable @ReadOnlyComposable get() = current.collapse
+    val OnSurfaceRead: Color @Composable @ReadOnlyComposable get() = current.onSurfaceRead
 
     @Composable @ReadOnlyComposable
     fun rail(depth: Int): Color = current.rail(depth)

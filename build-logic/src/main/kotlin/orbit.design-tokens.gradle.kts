@@ -27,3 +27,9 @@ tasks.register<UpdateDesignMdTask>("updateDesignMd") {
 extensions.configure<KotlinMultiplatformExtension> {
     sourceSets.getByName("commonMain").kotlin.srcDir(generateDesignTokens.map { it.outputDir })
 }
+
+// The linter's own tests live in build-logic; hang them on this module's unit tests so `./gradlew jvmTest`
+// (and CI) runs them.
+tasks.matching { it.name == "jvmTest" }.configureEach {
+    dependsOn(gradle.includedBuild("build-logic").task(":test"))
+}

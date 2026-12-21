@@ -11,6 +11,7 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.text.TextStyle
 import com.jassycliq.orbit.core.designsystem.tokens.OrbitColorSchemeTokens
 import com.jassycliq.orbit.core.designsystem.tokens.OrbitTokens
@@ -37,9 +38,10 @@ fun OrbitTheme(
         pureBlack -> OrbitTokens.Color.Scheme.darkPureBlack
         else -> OrbitTokens.Color.Scheme.dark
     }
-    val colorScheme = (if (dynamicColor) platformDynamicColorScheme(darkTheme) else null)
-        ?: tokens.toColorScheme(darkTheme)
-    CompositionLocalProvider(LocalOrbitExtendedColors provides tokens.toExtendedColors()) {
+    val dynamicScheme = if (dynamicColor) platformDynamicColorScheme(darkTheme) else null
+    val colorScheme = dynamicScheme ?: remember(tokens, darkTheme) { tokens.toColorScheme(darkTheme) }
+    val extendedColors = remember(tokens) { tokens.toExtendedColors() }
+    CompositionLocalProvider(LocalOrbitExtendedColors provides extendedColors) {
         MaterialExpressiveTheme(
             colorScheme = colorScheme,
             motionScheme = MotionScheme.expressive(),
@@ -118,7 +120,7 @@ private val OrbitShapes = with(OrbitTokens.Shape.Corner) {
     )
 }
 
-private fun TextStyle.with(tokens: OrbitTypeStyleTokens) = copy(
+private fun TextStyle.scaledTo(tokens: OrbitTypeStyleTokens) = copy(
     fontSize = tokens.size,
     lineHeight = tokens.lineHeight,
     letterSpacing = tokens.tracking,
@@ -129,20 +131,20 @@ private fun TextStyle.with(tokens: OrbitTypeStyleTokens) = copy(
 private val OrbitTypography = with(OrbitTokens.Typescale) {
     val base = Typography()
     base.copy(
-        displayLarge = base.displayLarge.with(displayLarge),
-        displayMedium = base.displayMedium.with(displayMedium),
-        displaySmall = base.displaySmall.with(displaySmall),
-        headlineLarge = base.headlineLarge.with(headlineLarge),
-        headlineMedium = base.headlineMedium.with(headlineMedium),
-        headlineSmall = base.headlineSmall.with(headlineSmall),
-        titleLarge = base.titleLarge.with(titleLarge),
-        titleMedium = base.titleMedium.with(titleMedium),
-        titleSmall = base.titleSmall.with(titleSmall),
-        bodyLarge = base.bodyLarge.with(bodyLarge),
-        bodyMedium = base.bodyMedium.with(bodyMedium),
-        bodySmall = base.bodySmall.with(bodySmall),
-        labelLarge = base.labelLarge.with(labelLarge),
-        labelMedium = base.labelMedium.with(labelMedium),
-        labelSmall = base.labelSmall.with(labelSmall),
+        displayLarge = base.displayLarge.scaledTo(displayLarge),
+        displayMedium = base.displayMedium.scaledTo(displayMedium),
+        displaySmall = base.displaySmall.scaledTo(displaySmall),
+        headlineLarge = base.headlineLarge.scaledTo(headlineLarge),
+        headlineMedium = base.headlineMedium.scaledTo(headlineMedium),
+        headlineSmall = base.headlineSmall.scaledTo(headlineSmall),
+        titleLarge = base.titleLarge.scaledTo(titleLarge),
+        titleMedium = base.titleMedium.scaledTo(titleMedium),
+        titleSmall = base.titleSmall.scaledTo(titleSmall),
+        bodyLarge = base.bodyLarge.scaledTo(bodyLarge),
+        bodyMedium = base.bodyMedium.scaledTo(bodyMedium),
+        bodySmall = base.bodySmall.scaledTo(bodySmall),
+        labelLarge = base.labelLarge.scaledTo(labelLarge),
+        labelMedium = base.labelMedium.scaledTo(labelMedium),
+        labelSmall = base.labelSmall.scaledTo(labelSmall),
     )
 }

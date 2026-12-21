@@ -3,10 +3,11 @@
   "color": {
     "$type": "color",
     "palette": {
-      "$description": "Primitive tonal palettes. Never referenced from app code: use color.scheme roles.",
+      "$description": "Primitive tonal palettes, defined in OKLCH with an sRGB hex fallback. Never referenced from app code: use color.scheme roles.",
       "$extensions": {
         "com.jassycliq.orbit": {
-          "export": false
+          "export": false,
+          "tonal": true
         }
       },
       "violet": {
@@ -348,6 +349,28 @@
               295
             ],
             "hex": "#39393D"
+          }
+        },
+        "45": {
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [
+              0.5264,
+              0.008,
+              295
+            ],
+            "hex": "#6B6A6F"
+          }
+        },
+        "65": {
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [
+              0.6988,
+              0.008,
+              295
+            ],
+            "hex": "#9E9DA3"
           }
         },
         "87": {
@@ -1712,6 +1735,24 @@
               ]
             }
           }
+        },
+        "onSurfaceRead": {
+          "$value": "{color.palette.neutral.45}",
+          "$description": "Title of a post you have already read: dimmer than onSurface, still readable.",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.light.surface}",
+                  "min": 4.5
+                },
+                {
+                  "against": "{color.scheme.light.secondaryContainer}",
+                  "min": 3.0
+                }
+              ]
+            }
+          }
         }
       },
       "dark": {
@@ -2443,6 +2484,24 @@
               "contrast": [
                 {
                   "against": "{color.scheme.dark.surface}",
+                  "min": 3.0
+                }
+              ]
+            }
+          }
+        },
+        "onSurfaceRead": {
+          "$value": "{color.palette.neutral.65}",
+          "$description": "Title of a post you have already read: dimmer than onSurface, still readable.",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.dark.surface}",
+                  "min": 4.5
+                },
+                {
+                  "against": "{color.scheme.dark.secondaryContainer}",
                   "min": 3.0
                 }
               ]
@@ -3184,6 +3243,24 @@
               ]
             }
           }
+        },
+        "onSurfaceRead": {
+          "$value": "{color.palette.neutral.65}",
+          "$description": "Title of a post you have already read: dimmer than onSurface, still readable.",
+          "$extensions": {
+            "com.jassycliq.orbit": {
+              "contrast": [
+                {
+                  "against": "{color.scheme.darkPureBlack.surface}",
+                  "min": 4.5
+                },
+                {
+                  "against": "{color.scheme.darkPureBlack.secondaryContainer}",
+                  "min": 3.0
+                }
+              ]
+            }
+          }
         }
       }
     }
@@ -3404,7 +3481,7 @@
     }
   },
   "typescale": {
-    "$description": "M3 type scale. Sizes are sp. Platform sans (Roboto on Android). Emphasized variants come from the M3 Expressive Typography defaults.",
+    "$description": "M3 type scale as Compose Material 3 ships it (tracking rounded to 0.1sp). Sizes are sp. Platform sans (Roboto on Android). Emphasized variants come from the M3 Expressive Typography defaults.",
     "$extensions": {
       "com.jassycliq.orbit": {
         "unit": "sp"
@@ -3433,7 +3510,7 @@
       "tracking": {
         "$type": "dimension",
         "$value": {
-          "value": -0.25,
+          "value": -0.2,
           "unit": "px"
         }
       },
@@ -3657,7 +3734,7 @@
       "tracking": {
         "$type": "dimension",
         "$value": {
-          "value": 0.15,
+          "value": 0.2,
           "unit": "px"
         }
       },
@@ -3753,7 +3830,7 @@
       "tracking": {
         "$type": "dimension",
         "$value": {
-          "value": 0.25,
+          "value": 0.2,
           "unit": "px"
         }
       },

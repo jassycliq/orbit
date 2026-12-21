@@ -22,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -39,9 +40,15 @@ import kotlinx.coroutines.launch
 /** Drag distance that arms the short action: 1.5 touch targets, reachable without re-gripping the phone. */
 private val ShortSwipe = 72.dp
 
+/**
+ * Icon color on a swipe [fill]: the paired `on*` color for Orbit and Material fills, otherwise whichever
+ * of black or white contrasts more (0.179 is the luminance where the two are equal).
+ */
 @Composable
 private fun swipeContentColor(fill: Color): Color =
-    OrbitColors.contentColorFor(fill).takeOrElse { contentColorFor(fill).takeOrElse { Color.White } }
+    OrbitColors.contentColorFor(fill)
+        .takeOrElse { MaterialTheme.colorScheme.contentColorFor(fill) }
+        .takeOrElse { if (fill.luminance() > 0.179f) Color.Black else Color.White }
 
 /**
  * One slot of Apollo-style swipe actions. [color] fills the row behind the swipe; the icon takes the

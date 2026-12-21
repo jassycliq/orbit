@@ -36,5 +36,6 @@ class OrbitExtendedColorsTest {
         assertEquals(dark.primary, black.primary)
         assertEquals(dark.onSurface, black.onSurface)
         assertEquals(dark.upvote, black.upvote)
+        assertEquals(dark.onSurfaceRead, black.onSurfaceRead)
     }
 }
