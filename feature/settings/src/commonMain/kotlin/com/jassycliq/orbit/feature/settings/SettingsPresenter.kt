@@ -6,6 +6,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import com.jassycliq.orbit.core.coroutines.PresenterScopes
 import com.jassycliq.orbit.core.model.ApiCredentials
 import com.jassycliq.orbit.data.settings.SettingsRepository
 import com.jassycliq.orbit.feature.settings.screen.ApiKeysScreen
@@ -26,6 +27,7 @@ import dev.zacsweers.metro.AssistedInject
 class SettingsPresenter(
     @Assisted private val navigator: Navigator,
     private val settings: SettingsRepository,
+    private val scopes: PresenterScopes,
 ) : Presenter<SettingsState> {
 
     @CircuitInject(SettingsScreen::class, AppScope::class)
@@ -36,18 +38,22 @@ class SettingsPresenter(
 
     @Composable
     override fun present(): SettingsState {
+        val scope = scopes.rememberScope()
         val credentials by settings.credentials.collectAsState(ApiCredentials())
         var selected by rememberSaveable { mutableStateOf<Screen?>(null) }
+        var query by rememberSaveable { mutableStateOf("") }
         fun open(page: Screen, pane: Screen, inline: Boolean) {
             if (inline) selected = pane else navigator.goTo(page)
         }
-        return SettingsState(credentials.hasRedditClient, selected) { event ->
+        return SettingsState(credentials.hasRedditClient, selected, query, settings.collectValues()) { event ->
             when (event) {
                 is SettingsEvent.OpenApiKeys -> open(ApiKeysScreen(), ApiKeysScreen(inPane = true), event.inline)
                 is SettingsEvent.OpenCategory ->
                     open(SettingsCategoryScreen(event.category), SettingsCategoryScreen(event.category, inPane = true), event.inline)
                 is SettingsEvent.PaneNavigation ->
                     if (event.event is NavEvent.Pop) selected = null else navigator.onNavEvent(event.event)
+                is SettingsEvent.Search -> query = event.query
+                is SettingsEvent.Change -> scope.launch { settings.apply(event.change) }
             }
         }
     }

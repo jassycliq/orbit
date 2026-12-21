@@ -1,13 +1,7 @@
 package com.jassycliq.orbit.feature.settings
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import com.jassycliq.orbit.core.coroutines.PresenterScopes
-import com.jassycliq.orbit.core.designsystem.theme.isDynamicColorAvailable
-import com.jassycliq.orbit.data.settings.AppearanceSettings
-import com.jassycliq.orbit.data.settings.CommentSettings
-import com.jassycliq.orbit.data.settings.FeedSettings
 import com.jassycliq.orbit.data.settings.SettingsRepository
 import com.jassycliq.orbit.feature.settings.screen.SettingsCategoryScreen
 import com.slack.circuit.codegen.annotations.CircuitInject
@@ -35,24 +29,10 @@ class SettingsCategoryPresenter(
     @Composable
     override fun present(): SettingsCategoryState {
         val scope = scopes.rememberScope()
-        val appearance by settings.appearance.collectAsState(AppearanceSettings())
-        val comments by settings.comments.collectAsState(CommentSettings())
-        val feed by settings.feed.collectAsState(FeedSettings())
-        return SettingsCategoryState(screen.category, screen.inPane, appearance, comments, feed, isDynamicColorAvailable) { event ->
+        return SettingsCategoryState(screen.category, screen.inPane, settings.collectValues()) { event ->
             when (event) {
                 SettingsCategoryEvent.Back -> navigator.pop()
-                is SettingsCategoryEvent.SetTheme -> scope.launch { settings.updateAppearance { it.copy(themeMode = event.mode) } }
-                is SettingsCategoryEvent.SetPostLayout -> scope.launch { settings.updateAppearance { it.copy(postLayout = event.layout) } }
-                is SettingsCategoryEvent.SetBlurNsfw -> scope.launch { settings.updateAppearance { it.copy(blurNsfw = event.enabled) } }
-                is SettingsCategoryEvent.SetBlurSpoilers -> scope.launch { settings.updateAppearance { it.copy(blurSpoilers = event.enabled) } }
-                is SettingsCategoryEvent.SetAutoplayMedia -> scope.launch { settings.updateAppearance { it.copy(autoplayMedia = event.mode) } }
-                is SettingsCategoryEvent.SetShowMediaProgress -> scope.launch { settings.updateAppearance { it.copy(showMediaProgress = event.enabled) } }
-                is SettingsCategoryEvent.SetDynamicColor -> scope.launch { settings.updateAppearance { it.copy(dynamicColor = event.enabled) } }
-                is SettingsCategoryEvent.SetPureBlack -> scope.launch { settings.updateAppearance { it.copy(pureBlack = event.enabled) } }
-                is SettingsCategoryEvent.SetLongSwipeTrigger -> scope.launch { settings.updateAppearance { it.copy(longSwipeTrigger = event.trigger) } }
-                is SettingsCategoryEvent.UpdateAppearance -> scope.launch { settings.updateAppearance(event.transform) }
-                is SettingsCategoryEvent.UpdateComments -> scope.launch { settings.updateComments(event.transform) }
-                is SettingsCategoryEvent.UpdateFeed -> scope.launch { settings.updateFeed(event.transform) }
+                is SettingsCategoryEvent.Change -> scope.launch { settings.apply(event.change) }
             }
         }
     }

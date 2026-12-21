@@ -96,11 +96,15 @@
     <string name="api_keys_imgur">Imgur</string>
     <string name="api_keys_imgur_help">Optional. Used for Imgur albums and uploads. Single Imgur images and GIFs work without it.</string>
     <string name="section_general">General</string>
-    <string name="settings_general_summary">Reddit links, hide bars on scroll</string>
+    <string name="settings_general_summary">Reddit links, hide bars on scroll, haptics</string>
     <string name="settings_appearance_summary">Theme, wallpaper colors, comment colors, post size</string>
-    <string name="settings_posts_summary">Mark read, hide read posts</string>
+    <string name="settings_posts_summary">Upvote on save, mark read, hide read posts</string>
     <string name="settings_comments_summary">Jump button, new comments, auto-collapse</string>
     <string name="settings_media_summary">Autoplay, GIF progress, YouTube, rotation lock</string>
     <string name="settings_gestures_summary">Long swipe distance</string>
     <string name="settings_filters_summary">NSFW and spoiler blur, filtered keywords and subreddits</string>
+    <string name="settings_search_hint">Search settings</string>
+    <string name="settings_search_clear">Clear search</string>
+    <string name="settings_search_empty">No settings match “%1$s”</string>
+    <string name="settings_search_empty_message">Try another word, like theme, swipe or blur.</string>
 </resources>

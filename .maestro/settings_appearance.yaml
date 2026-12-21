@@ -10,6 +10,7 @@ tags:
     visible: "Settings"
     timeout: 60000
 - tapOn: "Settings"
+- tapOn: "Appearance"
 - tapOn: "Compact"
 - tapOn: "Light"
 # Wait until both choices show as selected (they're read back from storage) before killing the app.
@@ -25,6 +26,7 @@ tags:
     visible: "Settings"
     timeout: 60000
 - tapOn: "Settings"
+- tapOn: "Appearance"
 # The checked state lives on the toggle button, not on its label.
 - assertVisible:
     checked: true

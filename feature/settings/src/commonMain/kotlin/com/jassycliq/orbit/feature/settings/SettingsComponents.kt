@@ -47,6 +47,14 @@ import com.jassycliq.orbit.feature.settings.resources.settings_links_off
 import com.jassycliq.orbit.feature.settings.resources.settings_links_on
 import com.jassycliq.orbit.feature.settings.resources.settings_links_partial
 import com.jassycliq.orbit.feature.settings.resources.settings_links_title
+import com.jassycliq.orbit.feature.settings.resources.settings_search_clear
+import com.jassycliq.orbit.feature.settings.resources.settings_search_empty
+import com.jassycliq.orbit.feature.settings.resources.settings_search_empty_message
+import com.jassycliq.orbit.feature.settings.resources.settings_search_hint
+import com.jassycliq.orbit.core.designsystem.components.EmptyState
+import com.jassycliq.orbit.core.designsystem.components.OrbitTextFieldStyle
+import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.Search
 import com.jassycliq.orbit.feature.settings.resources.api_keys
 import com.jassycliq.orbit.feature.settings.resources.api_keys_reddit_missing
 import com.jassycliq.orbit.feature.settings.resources.api_keys_reddit_set
@@ -114,6 +122,41 @@ private val SettingsCategory.icon: ImageVector
         SettingsCategory.Gestures -> Icons.Filled.ThumbUp
         SettingsCategory.Filters -> Icons.Filled.Warning
     }
+
+/** Search across every setting, at the top of the category list. */
+@Composable
+fun SettingsSearchField(query: String, modifier: Modifier = Modifier, onQueryChange: (String) -> Unit) {
+    OrbitTextField(
+        value = query,
+        onValueChange = onQueryChange,
+        style = OrbitTextFieldStyle.Search,
+        leadingIcon = Icons.Filled.Search,
+        placeholder = stringResource(Res.string.settings_search_hint),
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        trailing = if (query.isEmpty()) {
+            null
+        } else {
+            {
+                OrbitIconButton(
+                    onClick = { onQueryChange("") },
+                    content = { Icon(Icons.Filled.Clear, contentDescription = stringResource(Res.string.settings_search_clear)) },
+                )
+            }
+        },
+        modifier = modifier.fillMaxWidth().padding(horizontal = Dimens.pagePadding, vertical = Dimens.space8),
+    )
+}
+
+/** No setting matches the search. */
+@Composable
+fun SearchEmpty(query: String, modifier: Modifier = Modifier) {
+    EmptyState(
+        title = stringResource(Res.string.settings_search_empty, query),
+        message = stringResource(Res.string.settings_search_empty_message),
+        modifier = modifier.padding(vertical = Dimens.space24),
+    )
+}
 
 @Composable
 fun NavigationRow(title: String, subtitle: String?, modifier: Modifier = Modifier, onClick: () -> Unit) {

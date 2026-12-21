@@ -6,17 +6,18 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import com.jassycliq.orbit.core.designsystem.components.OrbitScaffold
+import com.jassycliq.orbit.core.designsystem.theme.animateListItem
 import com.jassycliq.orbit.core.designsystem.components.OrbitTopBar
 import com.jassycliq.orbit.core.designsystem.components.OrbitTopBarSize
 import com.jassycliq.orbit.core.designsystem.components.orbitSharedBounds
 import com.jassycliq.orbit.core.designsystem.components.rememberOrbitTopBarScroll
 import com.jassycliq.orbit.core.designsystem.theme.Dimens
-import com.jassycliq.orbit.feature.settings.screen.SettingsCategory
 import com.jassycliq.orbit.feature.settings.screen.SettingsCategoryScreen
 import com.slack.circuit.codegen.annotations.CircuitInject
 import dev.zacsweers.metro.AppScope
@@ -41,16 +42,9 @@ fun SettingsCategoryUi(state: SettingsCategoryState, modifier: Modifier = Modifi
         },
     ) { padding ->
         Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background), contentAlignment = Alignment.TopCenter) {
+            val items = settingItems(state.category, state.values, linkHandling) { state.eventSink(SettingsCategoryEvent.Change(it)) }
             LazyColumn(Modifier.widthIn(max = Dimens.contentMaxWidth).fillMaxWidth(), contentPadding = padding) {
-                when (state.category) {
-                    SettingsCategory.General -> generalSettings(state, linkHandling)
-                    SettingsCategory.Appearance -> appearanceSettings(state)
-                    SettingsCategory.Posts -> postSettings(state.feed) { state.eventSink(SettingsCategoryEvent.UpdateFeed(it)) }
-                    SettingsCategory.Comments -> commentSettings(state.comments) { state.eventSink(SettingsCategoryEvent.UpdateComments(it)) }
-                    SettingsCategory.Media -> mediaSettings(state)
-                    SettingsCategory.Gestures -> gestureSettings(state)
-                    SettingsCategory.Filters -> filterSettings(state)
-                }
+                items(items, key = { it.key }, itemContent = { item -> Box(animateListItem(), content = { item.content() }) })
             }
         }
     }

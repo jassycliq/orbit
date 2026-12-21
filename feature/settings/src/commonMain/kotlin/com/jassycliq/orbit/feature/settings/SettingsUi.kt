@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.adaptive.layout.AnimatedPane
@@ -15,6 +16,7 @@ import androidx.compose.material3.adaptive.layout.calculatePaneScaffoldDirective
 import androidx.compose.material3.adaptive.navigation.rememberListDetailPaneScaffoldNavigator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import com.jassycliq.orbit.core.designsystem.components.DetailPaneContent
@@ -25,6 +27,7 @@ import com.jassycliq.orbit.core.designsystem.components.OrbitTopBar
 import com.jassycliq.orbit.core.designsystem.components.OrbitTopBarSize
 import com.jassycliq.orbit.core.designsystem.components.rememberOrbitTopBarScroll
 import com.jassycliq.orbit.core.designsystem.theme.Dimens
+import com.jassycliq.orbit.core.designsystem.theme.animateListItem
 import com.jassycliq.orbit.feature.settings.resources.Res
 import com.jassycliq.orbit.feature.settings.resources.settings_title
 import com.jassycliq.orbit.feature.settings.screen.ApiKeysScreen
@@ -76,11 +79,17 @@ fun SettingsUi(state: SettingsState, modifier: Modifier = Modifier) {
     }
 }
 
-/** API keys, then the categories. [shownInPane] is the page open beside the list, or null on phones. */
+/**
+ * The search field, then API keys and the categories. While there's a query, the settings that match it show
+ * instead, live and grouped by category. [shownInPane] is the page open beside the list, or null on phones.
+ */
 @Composable
 private fun CategoryList(state: SettingsState, shownInPane: Any?, modifier: Modifier = Modifier) {
     val scrollBehavior = rememberOrbitTopBarScroll()
     val inline = shownInPane != null
+    val linkHandling = rememberLinkHandling()
+    val query = state.query.trim()
+    val results = if (query.isEmpty()) null else searchResults(query, state, linkHandling)
     OrbitScaffold(
         modifier = modifier.fillMaxSize(),
         scrollBehavior = scrollBehavior,
@@ -93,24 +102,51 @@ private fun CategoryList(state: SettingsState, shownInPane: Any?, modifier: Modi
                 Modifier.fillMaxWidth().then(if (inline) Modifier else Modifier.widthIn(max = Dimens.contentMaxWidth)),
                 contentPadding = padding,
             ) {
-                item {
-                    ApiKeysRow(
-                        configured = state.redditKeyConfigured,
-                        selected = shownInPane is ApiKeysScreen,
-                        flies = !inline,
-                        onClick = { state.eventSink(SettingsEvent.OpenApiKeys(inline)) },
-                    )
-                }
-                item(content = { OrbitDivider() })
-                items(SettingsCategory.entries, key = { it.name }) { category ->
-                    CategoryRow(
-                        category = category,
-                        selected = (shownInPane as? SettingsCategoryScreen)?.category == category,
-                        flies = !inline,
-                        onClick = { state.eventSink(SettingsEvent.OpenCategory(category, inline)) },
-                    )
+                item(key = "search", content = { SettingsSearchField(state.query, onQueryChange = { state.eventSink(SettingsEvent.Search(it)) }) })
+                when {
+                    results == null -> categoryRows(state, shownInPane, inline)
+                    results.isEmpty() -> item(key = "empty", content = { SearchEmpty(query) })
+                    else -> results.forEach { (category, items) ->
+                        item(key = "header:${category.name}", content = { SectionHeader(category.title(), animateListItem()) })
+                        items(items, key = { "${category.name}:${it.key}" }, itemContent = { item -> Box(animateListItem(), content = { item.content() }) })
+                    }
                 }
             }
         }
     }
 }
+
+private fun LazyListScope.categoryRows(state: SettingsState, shownInPane: Any?, inline: Boolean) {
+    item(key = "api_keys") {
+        ApiKeysRow(
+            configured = state.redditKeyConfigured,
+            selected = shownInPane is ApiKeysScreen,
+            flies = !inline,
+            onClick = { state.eventSink(SettingsEvent.OpenApiKeys(inline)) },
+        )
+    }
+    item(key = "divider", content = { OrbitDivider() })
+    items(SettingsCategory.entries, key = { it.name }) { category ->
+        CategoryRow(
+            category = category,
+            selected = (shownInPane as? SettingsCategoryScreen)?.category == category,
+            flies = !inline,
+            onClick = { state.eventSink(SettingsEvent.OpenCategory(category, inline)) },
+            modifier = animateListItem(),
+        )
+    }
+}
+
+/**
+ * Each category's settings that match [query]. A query that names the category (“comments”) brings all
+ * of its rows.
+ */
+@Composable
+private fun searchResults(query: String, state: SettingsState, linkHandling: LinkHandling?): List<Pair<SettingsCategory, List<SettingItem>>> =
+    SettingsCategory.entries.mapNotNull { category ->
+        key(category) {
+            val items = settingItems(category, state.values, linkHandling) { state.eventSink(SettingsEvent.Change(it)) }
+            val shown = if (category.title().contains(query, ignoreCase = true)) items else items.filter { it.matches(query) }
+            shown.takeIf { it.isNotEmpty() }?.let { category to it }
+        }
+    }

@@ -8,27 +8,67 @@ import com.jassycliq.orbit.data.settings.AppearanceSettings
 import com.jassycliq.orbit.data.settings.CommentSettings
 import com.jassycliq.orbit.data.settings.FeedSettings
 import org.junit.Test
+import org.robolectric.annotation.Config
+import com.jassycliq.orbit.core.model.FeedFilters
+import com.jassycliq.orbit.core.screenshots.Devices
+import com.jassycliq.orbit.data.settings.ThemeMode
+import com.jassycliq.orbit.feature.settings.screen.SettingsCategory
+import com.jassycliq.orbit.feature.settings.screen.SettingsCategoryScreen
+import com.slack.circuit.foundation.Circuit
+import com.slack.circuit.foundation.CircuitCompositionLocals
+import com.slack.circuit.runtime.presenter.presenterOf
+import com.slack.circuit.runtime.screen.Screen
+
+private val values = SettingsValues(
+    appearance = AppearanceSettings(themeMode = ThemeMode.System),
+    comments = CommentSettings(),
+    feed = FeedSettings(filters = FeedFilters(keywords = listOf("spoiler"), subreddits = listOf("funny"))),
+    dynamicColorAvailable = true,
+)
+
+private fun listState(redditKeyConfigured: Boolean = false, query: String = "", selected: Screen? = null) =
+    SettingsState(redditKeyConfigured = redditKeyConfigured, selected = selected, query = query, values = values, eventSink = {})
+
+private fun pageState(category: SettingsCategory, inPane: Boolean = false) = SettingsCategoryState(category, inPane, values, eventSink = {})
+
+/** Fills the tablet's detail pane with the real category page. */
+private val circuit = Circuit.Builder()
+    .addPresenter<SettingsCategoryScreen, SettingsCategoryState> { screen, _, _ -> presenterOf(body = { pageState(screen.category, screen.inPane) }) }
+    .addUi<SettingsCategoryScreen, SettingsCategoryState>(content = { state, modifier -> SettingsCategoryUi(state, modifier) })
+    .build()
 
 class SettingsScreenshots : ScreenshotTest() {
     @Test
-    fun settings() = snapshot("settings") {
-        SettingsUi(
-            SettingsState(
-                appearance = AppearanceSettings(),
-                redditKeyConfigured = false,
-                dynamicColorAvailable = true,
-                comments = CommentSettings(),
-                feed = FeedSettings(),
-                eventSink = {},
-            ),
-        )
-    }
+    fun settings() = snapshot("settings", content = { SettingsUi(listState()) })
 
     @Test
-    fun settingsDark() = snapshot(
-        "settings_dark",
-        dark = true,
-        content = { SettingsUi(SettingsState(appearance = AppearanceSettings(), redditKeyConfigured = true, comments = CommentSettings(), feed = FeedSettings(), eventSink = {})) },
+    fun settingsDark() = snapshot("settings_dark", dark = true, content = { SettingsUi(listState(redditKeyConfigured = true)) })
+
+    /** Search shows the matching settings themselves, grouped by category. */
+    @Test
+    fun settingsSearch() = snapshot("settings_search", content = { SettingsUi(listState(query = "dark")) })
+
+    @Test
+    fun settingsSearchEmpty() = snapshot("settings_search_empty", content = { SettingsUi(listState(query = "zzz")) })
+
+    @Test
+    fun appearancePage() = snapshot("settings_appearance", content = { SettingsCategoryUi(pageState(SettingsCategory.Appearance)) })
+
+    @Test
+    fun commentsPage() = snapshot("settings_comments", content = { SettingsCategoryUi(pageState(SettingsCategory.Comments)) })
+
+    @Test
+    fun filtersPage() = snapshot("settings_filters", content = { SettingsCategoryUi(pageState(SettingsCategory.Filters)) })
+
+    /** Tablets show the picked category's page beside the list. */
+    @Test
+    @Config(qualifiers = Devices.TABLET)
+    fun settingsTablet() = snapshot(
+        "settings_tablet",
+        content = {
+            val state = listState(selected = SettingsCategoryScreen(SettingsCategory.Appearance, inPane = true))
+            CircuitCompositionLocals(circuit, content = { SettingsUi(state) })
+        },
     )
 
     @Test
