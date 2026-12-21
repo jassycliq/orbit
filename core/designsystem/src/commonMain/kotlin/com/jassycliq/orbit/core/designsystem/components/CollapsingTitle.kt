@@ -16,18 +16,20 @@ import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
-import androidx.compose.ui.text.lerp
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.util.lerp
+import kotlin.math.ceil
 
 /**
  * A large top bar's title as one element that travels between the bar's two rows while it collapses,
@@ -37,8 +39,8 @@ import androidx.compose.ui.util.lerp
  * Material lays out a title in each row. Both keep their place, semantics and touch targets; only their
  * drawing changes. At rest (fully expanded or collapsed) the real titles draw as Material draws them, so
  * text, and any shared element flying into a title from another screen, looks exactly as before. Between
- * the two, they stop drawing and the bar draws a single copy at an interpolated place, type style and
- * width. A title that wraps to two lines when expanded can't travel as one line, so it keeps the crossfade.
+ * the two, they stop drawing and the bar draws a single copy: the expanded text, laid out once and scaled
+ * down as it moves (like a shared element's scale-to-bounds), so the glyphs glide instead of stepping. A title that wraps to two lines when expanded can't travel as one line, so it keeps the crossfade.
  */
 @Stable
 internal class CollapsingTitle(private val barState: TopAppBarState) {
@@ -89,7 +91,7 @@ internal fun Modifier.collapsingTitle(
     subtitleText: String?,
     icon: Painter?,
 ): Modifier {
-    val measurer = rememberTextMeasurer(cacheSize = 0)
+    val measurer = rememberTextMeasurer(cacheSize = 8)
     return onPlaced { title.bar = it }.drawWithContent {
         drawContent()
         if (!title.travelling) return@drawWithContent
@@ -116,18 +118,44 @@ private fun DrawScope.drawTravellingText(
     val endStyle = slot.collapsedStyle ?: return
     val startWidth = slot.expanded?.size?.width ?: return
     val endWidth = slot.collapsed?.size?.width ?: return
-    // A title that fits the toolbar row at its small size travels at its natural width. One that the toolbar
-    // ellipsizes narrows from its expanded width to that ellipsized width on the way.
-    val fitsCollapsed = measurer.measure(text, endStyle, maxLines = 1).size.width <= endWidth + 1
-    val width = if (fitsCollapsed) Constraints.Infinity else lerp(startWidth.toFloat(), endWidth.toFloat(), fraction).toInt() + 1
-    val layout = measurer.measure(
-        text = text,
-        style = lerp(startStyle, endStyle, fraction),
-        overflow = TextOverflow.Ellipsis,
-        maxLines = 1,
-        constraints = Constraints(maxWidth = width),
-    )
-    drawText(layout, topLeft = lerp(start, end, fraction))
+    // The text is laid out once, at its expanded size, and that one layout is scaled down: laying it out again at
+    // each in-between font size moves every glyph to new whole-pixel positions each frame, which reads as
+    // stepping. The theme's styles use TextMotion.Animated, so the scaled glyphs keep sub-pixel positions.
+    val small = measurer.measure(text, endStyle, maxLines = 1)
+    val scale = lerp(1f, fontScale(startStyle, endStyle), fraction)
+    // A title that fits its row at each size travels at its natural width. One that the toolbar ellipsizes
+    // narrows from its expanded width to that ellipsized width on the way. The slack covers the few pixels by
+    // which glyph widths at one size differ from the other size's the rows were measured with.
+    val natural = measurer.measure(text, startStyle, maxLines = 1)
+    val room = lerp(startWidth.toFloat(), endWidth.toFloat(), fraction)
+    val fits = natural.size.width * scale <= room * WidthSlack + 2f
+    val layout = if (fits) {
+        natural
+    } else {
+        measurer.measure(
+            text = text,
+            style = startStyle,
+            overflow = TextOverflow.Ellipsis,
+            maxLines = 1,
+            constraints = Constraints(maxWidth = ceil(room / scale).toInt() + 1),
+        )
+    }
+    // Baselines travel from one row's to the other's, so the hand-off at either end lands on the real title.
+    val baseline = lerp(start.y + layout.firstBaseline, end.y + small.firstBaseline, fraction)
+    translate(lerp(start.x, end.x, fraction), baseline) {
+        scale(scale, scale, pivot = Offset.Zero) {
+            drawText(layout, color = lerp(startStyle.color, endStyle.color, fraction), topLeft = Offset(0f, -layout.firstBaseline))
+        }
+    }
+}
+
+private const val WidthSlack = 1.03f
+
+/** How much smaller the collapsed style's text is than the expanded style's. */
+private fun fontScale(expanded: TextStyle, collapsed: TextStyle): Float {
+    val from = expanded.fontSize
+    val to = collapsed.fontSize
+    return if (from.isSp && to.isSp && from.value > 0f) to.value / from.value else 1f
 }
 
 private fun DrawScope.drawTravellingIcon(bar: LayoutCoordinates, title: CollapsingTitle, icon: Painter, fraction: Float) {
