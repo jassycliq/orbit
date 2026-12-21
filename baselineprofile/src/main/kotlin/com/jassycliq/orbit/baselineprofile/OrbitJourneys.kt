@@ -20,6 +20,7 @@ private const val LATER = "Later"
 private const val LAUNCH_TIMEOUT_MS = 60_000L
 private const val SHORT_TIMEOUT_MS = 5_000L
 private const val POLL_MS = 1_000L
+private const val STALE_TRIES = 5
 
 /** Taps the view labelled [label] once it shows, closing the update dialog first if it's in the way. */
 internal fun UiAutomatorTestScope.tap(label: String) {
@@ -58,15 +59,24 @@ private fun UiAutomatorTestScope.closeUpdateDialog() {
     }
 }
 
+/** Finds and uses a view again if it recomposed or moved in between. */
+internal fun whileStale(use: () -> Unit) {
+    repeat(STALE_TRIES) {
+        try {
+            return use()
+        } catch (_: StaleObjectException) {
+        }
+    }
+    use()
+}
+
 /** From the Posts tab: points the app at [LocalLemmy] the first time it runs, then waits for its posts. */
 internal fun UiAutomatorTestScope.openLocalFeed() {
-    val openKeys = onElementOrNull(timeoutMs = SHORT_TIMEOUT_MS) { textAsString() == "Open API keys" }
-    if (openKeys != null) {
-        openKeys.click()
-        waitForStableInActiveWindow()
+    if (onElementOrNull(timeoutMs = SHORT_TIMEOUT_MS) { textAsString() == "Open API keys" } != null) {
+        tap("Open API keys")
         tap("Lemmy")
         waitForLabel("Lemmy instance")
-        onElement { isEditable }.setText(LocalLemmy.URL)
+        whileStale { onElement { isEditable }.setText(LocalLemmy.URL) }
         tap("Save")
         onElement { textAsString()?.startsWith("Saved") == true }
         device.pressBack()

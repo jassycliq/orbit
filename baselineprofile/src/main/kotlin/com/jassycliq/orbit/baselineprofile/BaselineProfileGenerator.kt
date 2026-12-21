@@ -57,10 +57,10 @@ class BaselineProfileGenerator {
         }
         repeat(4) { dragFeed(durationMs = 100) }
         waitForStableInActiveWindow()
-        onElement { isScrollable }.fling(Direction.UP)
+        whileStale { onElement { isScrollable }.fling(Direction.UP) }
         waitForStableInActiveWindow()
         // A title opens its post.
-        onElement { isPostTitle() }.click()
+        whileStale { onElement { isPostTitle() }.click() }
         waitForStableInActiveWindow()
         repeat(3) { dragFeed(durationMs = 200) }
         waitForStableInActiveWindow()
