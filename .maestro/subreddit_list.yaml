@@ -12,14 +12,27 @@ tags:
     timeout: 60000
 # Back from the default feed lands on the subreddit list instead of leaving the app.
 - back
-- assertVisible: "Subreddits"
+- extendedWaitUntil:
+    visible: "Subreddits"
+    timeout: 10000
 - assertVisible: "Search or go to a community"
+# A tap while the pop animation is still running is dropped.
+- waitForAnimationToEnd
 - tapOn: "Popular"
-- assertVisible: "Reddit needs an API key"
+- extendedWaitUntil:
+    visible: "Reddit needs an API key"
+    timeout: 30000
 - back
-- assertVisible: "Subreddits"
+- extendedWaitUntil:
+    visible: "Subreddits"
+    timeout: 10000
+- waitForAnimationToEnd
 # Long-press the Posts tab: the Jump Bar sheet with its search field.
 - longPressOn: "Posts"
-- assertVisible: "Jump to a feed"
+- extendedWaitUntil:
+    visible: "Jump to a feed"
+    timeout: 10000
 - back
-- assertVisible: "Subreddits"
+- extendedWaitUntil:
+    visible: "Subreddits"
+    timeout: 10000
