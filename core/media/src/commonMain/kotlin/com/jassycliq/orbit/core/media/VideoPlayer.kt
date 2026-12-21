@@ -73,19 +73,20 @@ expect fun VideoSurface(
  */
 @Composable
 fun rememberVideoPlayer(source: VideoSource, loop: Boolean, muted: Boolean): VideoPlayer {
-    val startPosition = remember(source) { PlaybackMemory.position(source.key) }
+    val memory = LocalPlaybackMemory.current
+    val startPosition = remember(source) { memory.position(source.key) }
     val player = rememberPlatformVideoPlayer(source, loop, muted, startPosition)
     DisposableEffect(player) {
         onDispose {
             player.refresh()
-            PlaybackMemory.save(source.key, player.positionMs)
+            memory.save(source.key, player.positionMs)
             player.release()
         }
     }
     LaunchedEffect(player) {
         while (true) {
             player.refresh()
-            if (player.isPlaying) PlaybackMemory.save(source.key, player.positionMs)
+            if (player.isPlaying) memory.save(source.key, player.positionMs)
             delay(if (player.isPlaying) 100 else 500)
         }
     }

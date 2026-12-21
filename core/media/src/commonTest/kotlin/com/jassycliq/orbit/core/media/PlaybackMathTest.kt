@@ -32,12 +32,13 @@ class PlaybackMathTest {
 
     @Test
     fun playbackMemoryKeepsLatestPositions() {
-        PlaybackMemory.save("a", 1_000)
-        PlaybackMemory.save("a", 2_000)
-        assertEquals(2_000, PlaybackMemory.position("a"))
-        assertEquals(0, PlaybackMemory.position("missing"))
-        repeat(100) { PlaybackMemory.save("k$it", it.toLong()) }
-        assertEquals(0, PlaybackMemory.position("a"))
-        assertEquals(99, PlaybackMemory.position("k99"))
+        val memory = PlaybackMemory()
+        memory.save("a", 1_000)
+        memory.save("a", 2_000)
+        assertEquals(2_000, memory.position("a"))
+        assertEquals(0, memory.position("missing"))
+        repeat(100) { memory.save("k$it", it.toLong()) }
+        assertEquals(0, memory.position("a"))
+        assertEquals(99, memory.position("k99"))
     }
 }

@@ -26,7 +26,7 @@ import com.jassycliq.orbit.core.designsystem.components.OrbitListItem
 import com.jassycliq.orbit.core.designsystem.components.OrbitTextField
 import com.jassycliq.orbit.core.designsystem.components.OrbitTextFieldStyle
 import com.jassycliq.orbit.core.designsystem.components.RemoteImage
-import com.jassycliq.orbit.core.designsystem.components.SharedElementSources
+import com.jassycliq.orbit.core.designsystem.components.LocalSharedElementSources
 import com.jassycliq.orbit.core.designsystem.components.orbitSharedBounds
 import com.jassycliq.orbit.core.designsystem.theme.Dimens
 import com.jassycliq.orbit.core.model.Subreddit
@@ -93,13 +93,14 @@ fun SubredditRow(subreddit: Subreddit, modifier: Modifier = Modifier, onClick: (
     // The name flies into the subreddit feed's title; a subreddit can be listed twice, so claim this row.
     val key = SubredditNameKey(subreddit.name)
     val source = rememberSaveable { Random.nextLong() }
+    val sources = LocalSharedElementSources.current
     OrbitListItem(
         headline = { Text("r/${subreddit.name}", Modifier.orbitSharedBounds(key, source = source)) },
         supporting = subreddit.publicDescription.takeIf { it.isNotBlank() }?.let { { Text(it, maxLines = 2) } },
         leading = { RemoteImage(subreddit.iconUrl, null, Modifier.size(40.dp).clip(CircleShape)) },
         modifier = modifier,
         onClick = {
-            SharedElementSources.claim(key, source)
+            sources.claim(key, source)
             onClick()
         },
     )

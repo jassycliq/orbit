@@ -6,6 +6,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.runtime.CompositionLocalProvider
+import com.jassycliq.orbit.core.designsystem.components.LocalSharedElementSources
+import com.jassycliq.orbit.core.designsystem.components.SharedElementSources
 import com.jassycliq.orbit.core.navigation.FullWindowScreen
 import com.jassycliq.orbit.core.navigation.LocalTabRouter
 import com.jassycliq.orbit.core.navigation.ProvideNavigationBackDispatcher
@@ -55,9 +57,10 @@ class OrbitNavHost(private val circuit: Circuit) {
             val navStack = rememberSaveableNavStack(root = root)
             val circuitNavigator = rememberCircuitNavigator(navStack = navStack, onRootPop = { onRootPop() }, enableBackHandler = false)
             val tabRouter = remember { TabRouter() }
+            val sharedSources = remember { SharedElementSources() }
             val navigator = remember(circuitNavigator, tabRouter) { TabAwareNavigator(circuitNavigator, navStack, tabRouter) }
             ProvideNavigationBackDispatcher {
-                CompositionLocalProvider(LocalTabRouter provides tabRouter) {
+                CompositionLocalProvider(LocalTabRouter provides tabRouter, LocalSharedElementSources provides sharedSources) {
                     // One shared transition layout for the whole app: screen pushes (Navigation scope, from
                     // the animated decorator) and list-detail panes (DetailPaneScope) match keys inside it.
                     SharedElementTransitionLayout(

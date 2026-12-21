@@ -12,8 +12,8 @@ plugins {
 
 val libs = the<VersionCatalogsExtension>().named("libs")
 
-// Core modules that contribute bindings (rather than only types) are listed by name.
-val coreContributors = setOf(":core:coroutines")
+// Core modules that contribute bindings or own app-scoped singletons (rather than only types) are listed by name.
+val coreContributors = setOf(":core:coroutines", ":core:media")
 
 val contributors = rootProject.subprojects
     .filter { it.path.startsWith(":feature:") || it.path.startsWith(":data:") || it.path in coreContributors }

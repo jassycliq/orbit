@@ -22,6 +22,10 @@ import com.jassycliq.orbit.core.designsystem.components.LocalLongSwipeTrigger
 import com.jassycliq.orbit.core.designsystem.components.LocalWindowAdaptiveInfo
 import com.jassycliq.orbit.core.designsystem.components.windowSizeClassFor
 import com.jassycliq.orbit.core.designsystem.theme.OrbitTheme
+import com.jassycliq.orbit.core.media.LocalPlaybackMemory
+import com.jassycliq.orbit.core.media.LocalRotationRequests
+import com.jassycliq.orbit.core.media.PlaybackMemory
+import com.jassycliq.orbit.core.media.RotationRequests
 import com.jassycliq.orbit.core.media.SmartRotationLock
 import com.jassycliq.orbit.core.media.rememberLinkHandoff
 import com.jassycliq.orbit.data.settings.AppearanceSettings
@@ -44,6 +48,8 @@ class OrbitApp(
     private val settings: SettingsRepository,
     private val navHost: OrbitNavHost,
     private val dispatchers: OrbitDispatchers,
+    private val playbackMemory: PlaybackMemory,
+    private val rotationRequests: RotationRequests,
 ) {
     @Composable
     operator fun invoke(root: Screen = HomeScreen, onRootPop: () -> Unit = {}) {
@@ -54,27 +60,31 @@ class OrbitApp(
             ThemeMode.Light -> false
             ThemeMode.Dark -> true
         }
-        SmartRotationLock(appearance.smartRotationLock)
-        OrbitTheme(
-            darkTheme = dark,
-            dynamicColor = appearance.dynamicColor,
-            pureBlack = appearance.pureBlack,
-            commentsTheme = appearance.commentsTheme,
-        ) {
-            Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                // Window size from the root constraints (tracks desktop resizes too), posture from the platform
-                // (fold/hinge awareness on foldables).
-                BoxWithConstraints(Modifier.fillMaxSize()) {
-                    val info = WindowAdaptiveInfo(windowSizeClassFor(maxWidth, maxHeight), currentWindowAdaptiveInfoV2().windowPosture)
-                    // YouTube links honor "Open videos in YouTube app" wherever a screen opens a link.
-                    val links = rememberLinkHandoff(appearance.openYouTubeInApp, LocalUriHandler.current)
-                    CompositionLocalProvider(
-                        LocalWindowAdaptiveInfo provides info,
-                        LocalLongSwipeTrigger provides appearance.longSwipeTrigger,
-                        LocalUriHandler provides links,
-                        LocalOrbitDispatchers provides dispatchers,
-                        content = { navHost(root = root, onRootPop = onRootPop) },
-                    )
+        // App-scoped media state from the graph: the rotation lock and the screens that lift it share one
+        // RotationRequests, and every player shares one PlaybackMemory.
+        CompositionLocalProvider(LocalPlaybackMemory provides playbackMemory, LocalRotationRequests provides rotationRequests) {
+            SmartRotationLock(appearance.smartRotationLock)
+            OrbitTheme(
+                darkTheme = dark,
+                dynamicColor = appearance.dynamicColor,
+                pureBlack = appearance.pureBlack,
+                commentsTheme = appearance.commentsTheme,
+            ) {
+                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                    // Window size from the root constraints (tracks desktop resizes too), posture from the platform
+                    // (fold/hinge awareness on foldables).
+                    BoxWithConstraints(Modifier.fillMaxSize()) {
+                        val info = WindowAdaptiveInfo(windowSizeClassFor(maxWidth, maxHeight), currentWindowAdaptiveInfoV2().windowPosture)
+                        // YouTube links honor "Open videos in YouTube app" wherever a screen opens a link.
+                        val links = rememberLinkHandoff(appearance.openYouTubeInApp, LocalUriHandler.current)
+                        CompositionLocalProvider(
+                            LocalWindowAdaptiveInfo provides info,
+                            LocalLongSwipeTrigger provides appearance.longSwipeTrigger,
+                            LocalUriHandler provides links,
+                            LocalOrbitDispatchers provides dispatchers,
+                            content = { navHost(root = root, onRootPop = onRootPop) },
+                        )
+                    }
                 }
             }
         }

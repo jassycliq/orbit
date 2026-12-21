@@ -15,7 +15,9 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
@@ -62,9 +64,11 @@ fun NestedNavigation(content: @Composable () -> Unit) {
 /**
  * Which element is the one the user tapped, for keys that several elements on a screen carry at once
  * (every post in r/pics shows "r/pics"). Claim the key in the click handler, before navigating; only the
- * claimed element takes part in the flight there and back.
+ * claimed element takes part in the flight there and back. One lives as long as the nav host that provides
+ * it in [LocalSharedElementSources]; read it with `LocalSharedElementSources.current`.
  */
-object SharedElementSources {
+@Stable
+class SharedElementSources {
     private val claimed = mutableStateMapOf<Any, Any>()
 
     fun claim(key: Any, source: Any) {
@@ -73,6 +77,9 @@ object SharedElementSources {
 
     internal fun isClaimed(key: Any, source: Any): Boolean = claimed[key] == source
 }
+
+/** The nav host's [SharedElementSources]. Without a nav host (tests, previews) each read gets an empty one. */
+val LocalSharedElementSources = staticCompositionLocalOf { SharedElementSources() }
 
 /**
  * True while this screen is being pushed or popped (including a predictive back drag), so the media viewer can
@@ -87,12 +94,12 @@ val isScreenTransitionRunning: Boolean
 /**
  * This element (an image, an icon, a container) is the same object as the element with [key] on the
  * screen or pane being opened or closed, and flies there. [shape] clips it while it flies, as its parent
- * clips it at rest; null leaves it unclipped (text that keeps its own size while it moves). With a [source], it flies only if it's the one claimed in [SharedElementSources].
+ * clips it at rest; null leaves it unclipped (text that keeps its own size while it moves). With a [source], it flies only if it's the one claimed in [LocalSharedElementSources].
  */
 @Composable
 fun Modifier.orbitSharedElement(key: Any, shape: Shape? = RectangleShape, source: Any? = null): Modifier {
     val shared = currentSharedScope() ?: return this
-    if (source != null && !SharedElementSources.isClaimed(key, source)) return this
+    if (source != null && !LocalSharedElementSources.current.isClaimed(key, source)) return this
     val animated = shared.activeScope() ?: return this
     val bounds = orbitBoundsTransform()
     return with(shared) {
@@ -119,7 +126,7 @@ fun Modifier.orbitSharedBounds(
     remeasure: Boolean = false,
 ): Modifier {
     val shared = currentSharedScope() ?: return this
-    if (source != null && !SharedElementSources.isClaimed(key, source)) return this
+    if (source != null && !LocalSharedElementSources.current.isClaimed(key, source)) return this
     val animated = shared.activeScope() ?: return this
     val bounds = orbitBoundsTransform()
     val enter = fadeIn(OrbitMotion.defaultEffects())

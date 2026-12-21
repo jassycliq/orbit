@@ -5,6 +5,10 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 
 /**
  * Apollo's Smart Rotation Lock. Call once at the app root: while [enabled], a phone-sized window stays in
@@ -17,15 +21,26 @@ expect fun SmartRotationLock(enabled: Boolean)
 /** Lets the device rotate while this is in the composition, even under [SmartRotationLock]. */
 @Composable
 fun AllowRotation() {
-    DisposableEffect(Unit) {
-        RotationRequests.count++
-        onDispose { RotationRequests.count-- }
+    val requests = LocalRotationRequests.current
+    DisposableEffect(requests) {
+        requests.count++
+        onDispose { requests.count-- }
     }
 }
 
-internal object RotationRequests {
+/**
+ * How many screens on show called [AllowRotation]. The app graph holds the one instance and OrbitApp
+ * provides it as [LocalRotationRequests], so [SmartRotationLock] and the screens share it.
+ */
+@Inject
+@SingleIn(AppScope::class)
+class RotationRequests {
     var count by mutableIntStateOf(0)
+        internal set
 }
+
+/** The app's [RotationRequests]. Without OrbitApp around it (tests, previews) each read gets an empty one. */
+val LocalRotationRequests = staticCompositionLocalOf { RotationRequests() }
 
 /** What [SmartRotationLock] asks of the window. */
 enum class RotationPolicy { System, Portrait, Sensor }
