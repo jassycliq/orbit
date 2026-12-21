@@ -307,7 +307,16 @@ fun MediaPage(
                     player = player,
                     modifier = contentModifier,
                     contentScale = ContentScale.Fit,
-                    shutter = { RemoteImage(item.posterUrl, null, Modifier.fillMaxSize().background(Color.Black), contentScale = ContentScale.Fit) },
+                    shutter = {
+                        RemoteImage(
+                            item.posterUrl,
+                            null,
+                            Modifier.fillMaxSize().background(Color.Black),
+                            contentScale = ContentScale.Fit,
+                            // No poster: a frame from the video stands in until it plays.
+                            videoFrameUrl = item.url.takeIf { item.posterUrl == null },
+                        )
+                    },
                 )
                 when {
                     player.error != null -> MediaErrorCard(item.url) { uriHandler.openUri(item.url) }
