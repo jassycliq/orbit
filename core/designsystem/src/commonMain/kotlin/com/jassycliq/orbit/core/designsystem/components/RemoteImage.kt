@@ -35,7 +35,10 @@ fun RemoteImage(
         when {
             url == null && videoFrameUrl != null -> VideoFrame(videoFrameUrl)
             animate -> ImageRequest.Builder(context).data(url).animate(true).build()
-            else -> url
+            // The same image already in memory at another size (a thumbnail opening full screen) shows at once,
+            // while the bigger one decodes, instead of an empty tile.
+            url != null -> ImageRequest.Builder(context).data(url).placeholderMemoryCacheKey(url).build()
+            else -> null
         }
     }
     AsyncImage(

@@ -1,5 +1,9 @@
 package com.jassycliq.orbit.feature.profile
 
+import com.jassycliq.orbit.core.media.PreloadVideo
+import com.jassycliq.orbit.core.media.rememberOnUnmeteredNetwork
+import com.jassycliq.orbit.core.media.videoInFlight
+import com.jassycliq.orbit.core.media.warmVideoOnPress
 import com.jassycliq.orbit.core.designsystem.components.swipeActionOf
 import com.jassycliq.orbit.core.model.SwipeCommand
 import com.jassycliq.orbit.core.model.SwipeList
@@ -453,14 +457,20 @@ fun ProfilePostRow(
                 // A video with no poster shows a frame from the video.
                 val frame = post.media.posterlessVideoUrl()
                 if (thumb != null || frame != null) {
-                    PeekableMedia(peekUrl = post.media.peekImageUrl() ?: thumb, onOpen = { openMedia(post, onEvent) }) {
-                        val blurred = (post.isNsfw && appearance.blurNsfw) || (post.isSpoiler && appearance.blurSpoilers)
+                    val blurred = (post.isNsfw && appearance.blurNsfw) || (post.isSpoiler && appearance.blurSpoilers)
+                    // The row's video opens playing: its start is fetched with the row, its player built on the press.
+                    if (!blurred && appearance.autoplayMedia.allows(rememberOnUnmeteredNetwork())) PreloadVideo(post.media)
+                    PeekableMedia(
+                        peekUrl = post.media.peekImageUrl() ?: thumb,
+                        onOpen = { openMedia(post, onEvent) },
+                        modifier = Modifier.warmVideoOnPress(post.media),
+                    ) {
                         SharedRowElement(
                             key = PostMediaKey(post.id, blurred),
                             detailShowsThis = if (twoPane) selected else null,
                             shape = MaterialTheme.shapes.medium,
                             modifier = Modifier.size(Dimens.compactThumbnail).clip(MaterialTheme.shapes.medium),
-                            content = { RemoteImage(url = thumb, contentDescription = null, blurred = blurred, videoFrameUrl = frame, modifier = Modifier.fillMaxSize()) },
+                            content = { RemoteImage(url = thumb, contentDescription = null, blurred = blurred, videoFrameUrl = frame, modifier = Modifier.fillMaxSize().videoInFlight(post.media.takeIf { !blurred })) },
                         )
                     }
                 }

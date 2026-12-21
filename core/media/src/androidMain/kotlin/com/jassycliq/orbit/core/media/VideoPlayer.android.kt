@@ -1,10 +1,17 @@
 package com.jassycliq.orbit.core.media
 
 import android.content.Context
+import android.view.TextureView
 import androidx.annotation.OptIn
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -12,26 +19,15 @@ import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
+import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.MediaSource
-import androidx.media3.ui.compose.ContentFrame
-import androidx.media3.ui.compose.SURFACE_TYPE_TEXTURE_VIEW
+import androidx.media3.ui.compose.modifiers.resizeWithContentScale
+import androidx.media3.ui.compose.state.rememberPresentationState
 
 actual val inlineVideoSupported: Boolean = true
-
-@OptIn(UnstableApi::class)
-@Composable
-actual fun VideoSurface(player: VideoPlayer, modifier: Modifier, contentScale: ContentScale, shutter: @Composable () -> Unit) {
-    // TextureView, not SurfaceView: the frame has to clip, scale (pinch zoom) and scroll inside lazy lists.
-    ContentFrame(
-        player = (player as? ExoVideoPlayer)?.exo,
-        modifier = modifier,
-        surfaceType = SURFACE_TYPE_TEXTURE_VIEW,
-        contentScale = contentScale,
-        shutter = shutter,
-    )
-}
 
 @OptIn(UnstableApi::class)
 internal class ExoVideoPlayer(
@@ -54,7 +50,13 @@ internal class ExoVideoPlayer(
         }
 
         override fun onRenderedFirstFrame() {
-            hasFirstFrame = true
+            surfaceHasFrame = true
+        }
+
+        override fun onVideoSizeChanged(videoSize: VideoSize) {
+            if (videoSize.width > 0 && videoSize.height > 0) {
+                aspectRatio = videoSize.width * videoSize.pixelWidthHeightRatio / videoSize.height
+            }
         }
 
         override fun onPlayerError(e: PlaybackException) {
@@ -67,7 +69,14 @@ internal class ExoVideoPlayer(
     }
 
     // [mediaSources] reads through the engine's video cache (preloaded and already-watched bytes).
-    val exo: ExoPlayer = ExoPlayer.Builder(context).setMediaSourceFactory(mediaSources).build()
+    val exo: ExoPlayer = ExoPlayer.Builder(context)
+        .setMediaSourceFactory(mediaSources)
+        .setLoadControl(quickStart())
+        .build()
+
+    /** The view the video draws in, and whether it has drawn there yet. */
+    private var surface: TextureView? = null
+    private var surfaceHasFrame = false
 
     // Set up only once `exo` is assigned: prepare() tells the listener about the new state right away, and the
     // listener reads `exo` (doing this inside the initializer above crashed every inline video with a NPE).
@@ -121,16 +130,70 @@ internal class ExoVideoPlayer(
         if (duration != C.TIME_UNSET) durationMs = duration
     }
 
+    override fun captureFrame(): ImageBitmap? {
+        val view = surface?.takeIf { surfaceHasFrame && it.isAvailable && it.width > 0 && it.height > 0 } ?: return null
+        // Copied at once on the render thread; capped, as it only stands in for a moment.
+        val scale = (STILL_MAX_SIDE / maxOf(view.width, view.height)).coerceAtMost(1f)
+        return view.getBitmap((view.width * scale).toInt().coerceAtLeast(1), (view.height * scale).toInt().coerceAtLeast(1))?.asImageBitmap()
+    }
+
+    // Media3's ContentFrame, with two differences: no shutter, which cuts away (VideoSurface dissolves its own), and
+    // a view that says when it's leaving, so its last frame can stand in while the next view starts. TextureView, not
+    // SurfaceView: the frame has to clip, scale (pinch zoom) and scroll inside lazy lists.
+    @Composable
+    override fun Surface(modifier: Modifier, contentScale: ContentScale, onDrawingChange: (Boolean) -> Unit) {
+        val currentOnDrawingChange by rememberUpdatedState(onDrawingChange)
+        val presentation = rememberPresentationState(exo)
+        AndroidView(
+            factory = { context -> LeavingTextureView(context, onLeaving = { view -> if (view === surface) leaveView() }).also(::drawIn) },
+            modifier = modifier.resizeWithContentScale(contentScale, presentation.videoSizeDp),
+        )
+        val drawing = !presentation.coverSurface
+        DisposableEffect(drawing) {
+            currentOnDrawingChange(drawing)
+            onDispose { currentOnDrawingChange(false) }
+        }
+    }
+
+    // The view before it isn't cleared first: the player goes straight from one to the other, without a stop at a
+    // placeholder surface.
+    private fun drawIn(view: TextureView) {
+        surface = view
+        surfaceHasFrame = false
+        exo.setVideoTextureView(view)
+    }
+
     override fun release() {
         exo.removeListener(listener)
         exo.release()
     }
 
     private companion object {
+        const val STILL_MAX_SIDE = 1280f
+        const val START_BUFFER_MS = 500
+
+        /** Plays once half a second is loaded (Media3 waits for a whole one); otherwise Media3's own buffering. */
+        fun quickStart(): DefaultLoadControl = DefaultLoadControl.Builder()
+            .setBufferDurationsMs(
+                DefaultLoadControl.DEFAULT_MIN_BUFFER_MS,
+                DefaultLoadControl.DEFAULT_MAX_BUFFER_MS,
+                START_BUFFER_MS,
+                DefaultLoadControl.DEFAULT_BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS,
+            )
+            .build()
+
         val MOVIE_AUDIO: AudioAttributes = AudioAttributes.Builder()
             .setUsage(C.USAGE_MEDIA)
             .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
             .build()
+    }
+}
+
+/** Calls [onLeaving] as it leaves the window, while its frame can still be read. */
+private class LeavingTextureView(context: Context, private val onLeaving: (TextureView) -> Unit) : TextureView(context) {
+    override fun onDetachedFromWindow() {
+        onLeaving(this)
+        super.onDetachedFromWindow()
     }
 }
 

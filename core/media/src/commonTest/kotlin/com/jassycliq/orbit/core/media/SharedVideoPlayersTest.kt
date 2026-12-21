@@ -1,10 +1,21 @@
 package com.jassycliq.orbit.core.media
 
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.ImageBitmapConfig
+import androidx.compose.ui.graphics.colorspace.ColorSpace
+import androidx.compose.ui.graphics.colorspace.ColorSpaces
+import androidx.compose.ui.layout.ContentScale
+import com.jassycliq.orbit.core.model.Media
+import com.jassycliq.orbit.core.model.MediaHost
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
+import kotlinx.coroutines.test.runTest
 
 class SharedVideoPlayersTest {
     private val memory = PlaybackMemory()
@@ -18,7 +29,7 @@ class SharedVideoPlayersTest {
             return VideoPreload.None
         }
     }
-    private val players = SharedVideoPlayers(memory, engine)
+    private val players = SharedVideoPlayers(memory, engine, HostedVideoLookup { media -> VideoSource("https://host/${media.id}.mp4", isGif = true) })
     private val built = mutableListOf<FakePlayer>()
 
     private fun lease(key: String = "clip"): SharedVideo =
@@ -123,9 +134,81 @@ class SharedVideoPlayersTest {
         assertEquals(1, preloads.size)
     }
 
+    // Pressing a thumbnail builds the player; the viewer that opens borrows that one.
+    @Test
+    fun aWarmedPlayerIsTheOneTheViewerGets() {
+        val hold = players.warm(VideoSource("clip"))
+        val viewer = players.lease(VideoSource("clip"), loop = true, muted = false).also { it.onRemembered() }
+        assertEquals(1, built.size)
+        assertTrue(viewer.isOwner)
+        hold.cancel()
+        assertFalse(built.single().released, "the viewer shows it")
+        viewer.onForgotten()
+        assertTrue(built.single().released)
+    }
+
+    @Test
+    fun aWarmedPlayerNobodyTakesIsReleasedOnce() {
+        val hold = players.warm(VideoSource("clip"))
+        hold.cancel()
+        hold.cancel()
+        assertTrue(built.single().released)
+        assertEquals(0, players.liveCount)
+    }
+
+    @Test
+    fun aWarmHoldNeverTakesTheVideoFromItsView() {
+        val feed = show()
+        val hold = players.warm(VideoSource("clip"))
+        val viewer = show()
+        viewer.onForgotten()
+        assertTrue(feed.isOwner)
+        hold.cancel()
+        assertTrue(feed.isOwner)
+    }
+
+    // A flight carries the frame the video was on, until the video plays in its new place.
+    @Test
+    fun handingOverKeepsTheFrameUntilTheVideoLands() {
+        show()
+        val frame = FakeFrame
+        built.single().frame = frame
+        assertNull(players.still("clip"))
+        show()
+        assertSame(frame, players.still("clip"))
+        players.clearStill("clip")
+        assertNull(players.still("clip"))
+    }
+
+    @Test
+    fun theLastViewLeavesItsFrameForThePosterToDissolve() {
+        val viewer = show()
+        built.single().frame = FakeFrame
+        players.captureStill("clip")
+        viewer.onForgotten()
+        assertEquals("clip", players.leftBehind)
+        assertSame(FakeFrame, players.still("clip"))
+        // Only one waits: the next one to leave takes its place.
+        val other = show("other")
+        built.last().frame = FakeFrame
+        players.captureStill("other")
+        other.onForgotten()
+        assertNull(players.still("clip"))
+        players.clearStill("other")
+        assertNull(players.leftBehind)
+    }
+
+    @Test
+    fun hostedVideosAreLookedUpAndAlbumsAreNot() = runTest {
+        val gif = Media.Hosted("https://redgifs.com/watch/cat", MediaHost.RedGifs, "cat", null, 0, 0)
+        assertEquals("https://host/cat.mp4", players.sourceOf(gif)?.key)
+        assertNull(players.sourceOf(Media.None))
+    }
+
     private class FakePlayer(start: Long) : VideoPlayer() {
         var released = false
         var position = start
+        var frame: ImageBitmap? = null
 
         init {
             positionMs = start
@@ -140,8 +223,24 @@ class SharedVideoPlayersTest {
         override fun refresh() {
             positionMs = position
         }
+        @Composable
+        override fun Surface(modifier: Modifier, contentScale: ContentScale, onDrawingChange: (Boolean) -> Unit) = Unit
+        override fun captureFrame(): ImageBitmap? = frame
         override fun release() {
             released = true
         }
+    }
+
+    /** Never drawn; a real bitmap needs a graphics platform. */
+    private object FakeFrame : ImageBitmap {
+        override val width = 1
+        override val height = 1
+        override val colorSpace: ColorSpace = ColorSpaces.Srgb
+        override val hasAlpha = false
+        override val config = ImageBitmapConfig.Argb8888
+
+        override fun readPixels(buffer: IntArray, startX: Int, startY: Int, width: Int, height: Int, bufferOffset: Int, stride: Int) = Unit
+
+        override fun prepareToDraw() = Unit
     }
 }

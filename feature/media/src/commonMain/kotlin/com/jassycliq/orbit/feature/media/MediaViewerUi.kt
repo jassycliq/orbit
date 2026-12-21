@@ -232,6 +232,7 @@ fun MediaViewerUi(state: MediaViewerState, modifier: Modifier = Modifier) {
                     unmuteRequests = unmuteRequests,
                     onSave = { state.eventSink(MediaViewerEvent.Save(listOf(state.items[page]))) },
                     onShare = { shareLink(state.items[page]) },
+                    flying = flying,
                     onTap = { chromeVisible = !chromeVisible },
                 )
             }

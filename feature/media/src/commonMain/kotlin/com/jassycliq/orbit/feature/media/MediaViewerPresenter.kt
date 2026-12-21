@@ -27,6 +27,7 @@ import com.jassycliq.orbit.data.media.ResolvedMedia
 import com.jassycliq.orbit.data.settings.AppearanceSettings
 import com.jassycliq.orbit.data.settings.SettingsRepository
 import com.jassycliq.orbit.data.source.ContentRepository
+import com.jassycliq.orbit.feature.media.screen.HostedSource
 import com.jassycliq.orbit.feature.media.screen.MediaItem
 import com.jassycliq.orbit.feature.media.screen.MediaViewerScreen
 import com.jassycliq.orbit.feature.post.screen.PostScreen
@@ -74,7 +75,7 @@ class MediaViewerPresenter(
         ) {
             if (hosted == null || items.isNotEmpty()) return@LaunchedEffect
             hostedFailure = null
-            items = resolver.resolve(HostedMedia(hosted.host, hosted.id)).map { it.toMediaItem() }
+            items = resolver.resolve(HostedMedia(hosted.host, hosted.id)).map { it.toMediaItem() }.withCover(hosted)
         }
         // Apollo's linked albums: media opened from a post's self text keeps that post's toolbar.
         var linkedPost by rememberRetained { mutableStateOf<Post?>(null) }
@@ -163,6 +164,15 @@ internal fun ResolvedMedia.toMediaItem() = MediaItem(
     posterUrl = posterUrl,
     isGif = isVideo && !hasSound,
 )
+
+/**
+ * A looked-up video keeps the cover it was opened from as its poster: that picture is already on screen (and
+ * flying), while the host's own poster would have to load first.
+ */
+private fun List<MediaItem>.withCover(hosted: HostedSource): List<MediaItem> {
+    val video = singleOrNull()?.takeIf { it.isVideo } ?: return this
+    return if (hosted.coverUrl == null) this else listOf(video.copy(posterUrl = hosted.coverUrl))
+}
 
 internal fun MediaItem.toSaveRequest() = SaveRequest(url = url, kind = saveKind)
 
