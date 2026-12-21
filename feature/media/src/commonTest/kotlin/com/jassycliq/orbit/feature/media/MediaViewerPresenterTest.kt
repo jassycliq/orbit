@@ -157,6 +157,7 @@ class MediaViewerPresenterTest {
         resolver = resolver,
         settings = settings,
         source = content,
+        saver = { },
         scopes = PresenterScopes.forTest(OrbitDispatchers.single(dispatcher)),
     )
 

@@ -12,6 +12,7 @@ kotlin {
         implementation(project(":data:update:api"))
         implementation(project(":data:platform"))
         implementation(project(":core:coroutines"))
+        implementation(project(":core:permissions"))
         implementation(libs.kotlinx.serializationJson)
         implementation(libs.ktor.clientCore)
     }

@@ -11,9 +11,9 @@ import com.jassycliq.orbit.core.coroutines.PresenterScopes
 import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
 import com.jassycliq.orbit.core.designsystem.resources.toast_link_copied
 import com.jassycliq.orbit.core.designsystem.userMessage
+import com.jassycliq.orbit.core.media.MediaSaver
 import com.jassycliq.orbit.core.media.message
 import com.jassycliq.orbit.core.media.mediaSaveLabel
-import com.jassycliq.orbit.core.media.rememberMediaSaver
 import com.jassycliq.orbit.core.media.saveAll
 import com.jassycliq.orbit.core.model.HostedMedia
 import com.jassycliq.orbit.core.model.Post
@@ -46,11 +46,11 @@ class MediaViewerPresenter(
     private val resolver: MediaResolver,
     private val settings: SettingsRepository,
     private val source: ContentRepository,
+    private val saver: MediaSaver,
     private val scopes: PresenterScopes,
 ) : Presenter<MediaViewerState> {
     @Composable
     override fun present(): MediaViewerState {
-        val saver = rememberMediaSaver()
         var saving by remember { mutableStateOf(false) }
         var message by remember { mutableStateOf<String?>(null) }
         val scope = scopes.rememberScope {

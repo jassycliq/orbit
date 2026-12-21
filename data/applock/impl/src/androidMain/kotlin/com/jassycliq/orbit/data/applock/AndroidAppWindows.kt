@@ -2,6 +2,7 @@ package com.jassycliq.orbit.data.applock
 
 import android.app.Activity
 import android.os.Build
+import com.jassycliq.orbit.data.platform.ActivityTracker
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.SingleIn

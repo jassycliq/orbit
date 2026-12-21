@@ -1,9 +1,8 @@
-package com.jassycliq.orbit.data.applock
+package com.jassycliq.orbit.data.platform
 
 import android.app.Activity
 import android.app.Application
 import android.os.Bundle
-import com.jassycliq.orbit.data.platform.PlatformContext
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.SingleIn
@@ -12,10 +11,16 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.lang.ref.WeakReference
 
-/** Orbit's activities as the app lock sees them. */
-internal interface ActivityTracker {
+/**
+ * Orbit's activities, for app-wide services that need one (the app lock's prompt, permission requests) or need
+ * to know whether Orbit is on screen. Android only; inject it from androidMain code.
+ */
+interface ActivityTracker {
     /** True while any of Orbit's activities is started (a rotation's stop-then-start isn't leaving). */
     val visible: StateFlow<Boolean>
+
+    /** Counts activity resumes: a new value each time Orbit comes back to the front (from Settings, say). */
+    val resumes: StateFlow<Int>
 
     /** The resumed activity, for a prompt that needs one; null between activities. */
     val current: Activity?
@@ -33,6 +38,9 @@ internal interface ActivityTracker {
 internal class AndroidActivities(app: PlatformContext) : ActivityTracker {
     private val shown = MutableStateFlow(true)
     override val visible: StateFlow<Boolean> = shown.asStateFlow()
+
+    private val resumeCount = MutableStateFlow(0)
+    override val resumes: StateFlow<Int> = resumeCount.asStateFlow()
 
     private var started = 0
     private var resumed = WeakReference<Activity>(null)
@@ -52,6 +60,7 @@ internal class AndroidActivities(app: PlatformContext) : ActivityTracker {
 
                 override fun onActivityResumed(activity: Activity) {
                     resumed = WeakReference(activity)
+                    resumeCount.value++
                     actions.forEach { it(activity) }
                 }
 
