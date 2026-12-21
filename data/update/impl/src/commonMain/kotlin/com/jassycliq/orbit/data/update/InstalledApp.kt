@@ -7,6 +7,9 @@ internal interface InstalledApp {
     /** Version code of this build, or null when it can't self-update (desktop, debug builds). */
     val versionCode: Long?
 
+    /** Version name of this build ("0.1.42"), or null when it can't self-update. */
+    val versionName: String?
+
     /**
      * Streams [apk] into the system installer, checks it against [sha256] and hands it over; the system then
      * asks the user to confirm. Throws when the download breaks off or the checksum doesn't match.

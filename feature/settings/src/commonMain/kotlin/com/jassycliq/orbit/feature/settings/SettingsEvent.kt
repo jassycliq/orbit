@@ -15,4 +15,7 @@ sealed interface SettingsEvent : CircuitUiEvent {
 
     /** A setting changed from the search results. */
     data class Change(val change: SettingsChange) : SettingsEvent
+
+    /** Check for updates, tapped in the search results. */
+    data object CheckForUpdates : SettingsEvent
 }

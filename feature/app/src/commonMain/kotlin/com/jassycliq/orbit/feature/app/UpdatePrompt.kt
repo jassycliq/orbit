@@ -17,12 +17,13 @@ import com.jassycliq.orbit.feature.app.resources.update_retry
 import org.jetbrains.compose.resources.stringResource
 
 /**
- * Offers a newer CI build once per launch: Update streams it into the system installer (the button shows
- * loading meanwhile), Later hides it until an even newer build ships. Debug and desktop builds never see it.
+ * Offers a newer CI build: the app checks once per launch (and again from Settings › Check for updates), never
+ * on a timer. Update streams it into the system installer (the button shows loading meanwhile), Later hides it
+ * until an even newer build ships. Debug and desktop builds never see it.
  */
 @Composable
 internal fun UpdatePrompt(updater: AppUpdater) {
-    LaunchedEffect(updater) { updater.check() }
+    LaunchedEffect(updater) { updater.checkOnLaunch() }
     when (val state = updater.state.collectAsState().value) {
         UpdateState.Idle -> Unit
         is UpdateState.Available -> OfferDialog(state.update.versionName, state.update.notes, downloading = false, updater = updater)
