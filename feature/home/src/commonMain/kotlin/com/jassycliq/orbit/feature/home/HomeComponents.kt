@@ -40,7 +40,9 @@ internal fun rememberTabNavigator(
     }
 }
 
-/** Apollo: tapping the tab you're on goes back to that tab's first screen. */
-internal fun NavStack<out NavStack.Record>.popToRoot() {
+/** Apollo: tapping the tab you're on goes back to that tab's first screen. Returns whether anything popped. */
+internal fun NavStack<out NavStack.Record>.popToRoot(): Boolean {
+    if (size <= 1) return false
     while (size > 1) pop()
+    return true
 }
