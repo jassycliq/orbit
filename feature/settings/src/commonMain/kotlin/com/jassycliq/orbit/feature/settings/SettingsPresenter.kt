@@ -8,6 +8,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import com.jassycliq.orbit.core.coroutines.PresenterScopes
 import com.jassycliq.orbit.core.model.ApiCredentials
+import com.jassycliq.orbit.data.settings.CommunityPrefsRepository
 import com.jassycliq.orbit.data.settings.SettingsRepository
 import com.jassycliq.orbit.feature.settings.screen.ApiKeysScreen
 import com.jassycliq.orbit.feature.settings.screen.SettingsCategoryScreen
@@ -27,6 +28,7 @@ import dev.zacsweers.metro.AssistedInject
 class SettingsPresenter(
     @Assisted private val navigator: Navigator,
     private val settings: SettingsRepository,
+    private val communityPrefs: CommunityPrefsRepository,
     private val scopes: PresenterScopes,
 ) : Presenter<SettingsState> {
 
@@ -45,7 +47,7 @@ class SettingsPresenter(
         fun open(page: Screen, pane: Screen, inline: Boolean) {
             if (inline) selected = pane else navigator.goTo(page)
         }
-        return SettingsState(credentials.hasRedditClient, selected, query, settings.collectValues()) { event ->
+        return SettingsState(credentials.hasRedditClient, selected, query, collectSettingsValues(settings, communityPrefs)) { event ->
             when (event) {
                 is SettingsEvent.OpenApiKeys -> open(ApiKeysScreen(), ApiKeysScreen(inPane = true), event.inline)
                 is SettingsEvent.OpenCategory ->
@@ -53,7 +55,7 @@ class SettingsPresenter(
                 is SettingsEvent.PaneNavigation ->
                     if (event.event is NavEvent.Pop) selected = null else navigator.onNavEvent(event.event)
                 is SettingsEvent.Search -> query = event.query
-                is SettingsEvent.Change -> scope.launch { settings.apply(event.change) }
+                is SettingsEvent.Change -> scope.launch { applySettingsChange(event.change, settings, communityPrefs) }
             }
         }
     }

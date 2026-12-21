@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="community_name">r/%1$s</string>
+    <string name="communities_title_reddit">Subreddits</string>
+    <string name="communities_title_other">Communities</string>
+    <string name="communities_search_hint">Search or go to a community</string>
+    <string name="communities_home">Home</string>
+    <string name="communities_popular">Popular</string>
+    <string name="communities_all">All</string>
+    <string name="communities_favorites">Favorites</string>
+    <string name="communities_multireddits">Multireddits</string>
+    <string name="communities_subscriptions">Subscriptions</string>
+    <string name="communities_go_to">Go to %1$s</string>
+    <string name="communities_edit">Edit</string>
+    <string name="communities_done">Done</string>
+    <string name="communities_move_up">Move up</string>
+    <string name="communities_move_down">Move down</string>
+    <string name="communities_remove">Remove</string>
+    <string name="communities_delete_multireddit">Delete multireddit</string>
+    <string name="communities_set_default">Set as default feed</string>
+    <string name="communities_is_default">Default feed</string>
+    <string name="communities_about">About</string>
+    <string name="communities_index">Jump to letter</string>
+    <string name="communities_load_failed">Couldn't load your subscriptions</string>
+    <string name="communities_unsubscribed">Unsubscribed from %1$s</string>
+    <string name="communities_subscribed">Subscribed to %1$s</string>
+    <string name="communities_default_set">%1$s opens at launch now</string>
+    <string name="communities_multireddit_deleted">Deleted %1$s</string>
+    <string name="communities_empty_title">No subscriptions yet</string>
+    <string name="communities_empty_message">Sign in to see the communities you subscribe to, or search for one above.</string>
+    <string name="community_rules">Rules</string>
+    <string name="community_moderators">Moderators</string>
+    <string name="community_sidebar_empty">This community has no description.</string>
+    <string name="community_rules_empty">No rules listed.</string>
+    <string name="community_moderators_empty">No moderators listed.</string>
+    <string name="community_created">Created %1$s ago</string>
+    <string name="community_load_failed">Couldn't load this community</string>
+    <string name="switcher_hint">Jump to a feed</string>
+    <string name="switcher_results">Communities</string>
+</resources>

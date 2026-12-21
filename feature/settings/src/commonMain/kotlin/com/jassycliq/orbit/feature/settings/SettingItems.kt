@@ -3,6 +3,7 @@ package com.jassycliq.orbit.feature.settings
 import androidx.compose.runtime.Composable
 import com.jassycliq.orbit.data.settings.AppearanceSettings
 import com.jassycliq.orbit.data.settings.CommentSettings
+import com.jassycliq.orbit.data.settings.DefaultFeed
 import com.jassycliq.orbit.data.settings.FeedSettings
 import com.jassycliq.orbit.core.model.AutoplayMode
 import com.jassycliq.orbit.core.model.CommentsTheme
@@ -15,6 +16,11 @@ import com.jassycliq.orbit.data.settings.PostLayout
 import com.jassycliq.orbit.data.settings.ThemeMode
 import com.jassycliq.orbit.feature.settings.resources.Res
 import com.jassycliq.orbit.feature.settings.resources.comments_theme
+import com.jassycliq.orbit.feature.settings.resources.default_feed
+import com.jassycliq.orbit.feature.settings.resources.default_feed_all
+import com.jassycliq.orbit.feature.settings.resources.default_feed_popular
+import com.jassycliq.orbit.feature.settings.resources.settings_exclude_subscriptions
+import com.jassycliq.orbit.feature.settings.resources.settings_exclude_subscriptions_summary
 import com.jassycliq.orbit.feature.settings.resources.long_swipe_far
 import com.jassycliq.orbit.feature.settings.resources.long_swipe_normal
 import com.jassycliq.orbit.feature.settings.resources.long_swipe_short
@@ -123,10 +129,14 @@ fun settingItems(
         )
         // Apollo's General › Posts and Mark Read / Hiding Posts.
         SettingsCategory.Posts -> listOf(
+            defaultFeedItem(values) { onChange(SettingsChange.SetDefaultFeed(it)) },
             switchItem(Res.string.settings_upvote_on_save, feed.upvoteOnSave) { on -> editFeed { it.copy(upvoteOnSave = on) } },
             switchItem(Res.string.settings_mark_read_on_scroll, feed.markReadOnScroll) { on -> editFeed { it.copy(markReadOnScroll = on) } },
             switchItem(Res.string.settings_show_hide_read_button, feed.showHideReadButton) { on -> editFeed { it.copy(showHideReadButton = on) } },
             switchItem(Res.string.settings_auto_hide_read, feed.autoHideRead) { on -> editFeed { it.copy(autoHideRead = on) } },
+            switchItem(Res.string.settings_exclude_subscriptions, feed.excludeSubscriptions, Res.string.settings_exclude_subscriptions_summary) { on ->
+                editFeed { it.copy(excludeSubscriptions = on) }
+            },
         )
         // Apollo's General › Comments: the jump button, new-comment highlighting and auto-collapse.
         SettingsCategory.Comments -> buildList {
@@ -209,6 +219,13 @@ private fun <T> choiceItem(title: StringResource, options: List<T>, selected: T,
         content = { ChoiceRow(titleText, options, selected, { labels.getValue(it) }, onSelect = onSelect) },
     )
 }
+
+@Composable
+private fun defaultFeedItem(values: SettingsValues, onSelect: (DefaultFeed) -> Unit): SettingItem = SettingItem(
+    key = Res.string.default_feed.key,
+    terms = listOf(stringResource(Res.string.default_feed), stringResource(Res.string.default_feed_popular), stringResource(Res.string.default_feed_all)),
+    content = { DefaultFeedRow(values.defaultFeed, values.favorites, onSelect = onSelect) },
+)
 
 @Composable
 private fun commentsThemeItem(selected: CommentsTheme, onSelect: (CommentsTheme) -> Unit): SettingItem = SettingItem(

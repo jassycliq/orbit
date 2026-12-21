@@ -1,5 +1,6 @@
 package com.jassycliq.orbit.feature.feed
 
+import com.jassycliq.orbit.core.model.CommunityInfo
 import com.jassycliq.orbit.core.model.FeedSort
 import com.jassycliq.orbit.core.model.Post
 import com.jassycliq.orbit.core.model.SourceRequirement
@@ -54,6 +55,23 @@ class FeedScreenshots : ScreenshotTest() {
 
     @Test
     fun large() = snapshot("feed_large", content = { FeedUi(feed()) })
+
+    @Test
+    fun subredditHeader() = snapshot(
+        "feed_subreddit_header",
+        content = {
+            FeedUi(
+                feed().copy(
+                    title = "r/Kotlin",
+                    subreddit = "Kotlin",
+                    canGoBack = true,
+                    signedIn = true,
+                    isFavorite = true,
+                    community = CommunityInfo(Fixtures.subreddits[1], isSubscribed = false, sidebar = "", activeUsers = 812),
+                ),
+            )
+        },
+    )
 
     @Test
     fun largeDark() = snapshot("feed_large_dark", dark = true, content = { FeedUi(feed()) })

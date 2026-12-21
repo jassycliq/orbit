@@ -55,6 +55,9 @@ class SettingsScreenshots : ScreenshotTest() {
     fun appearancePage() = snapshot("settings_appearance", content = { SettingsCategoryUi(pageState(SettingsCategory.Appearance)) })
 
     @Test
+    fun postsPage() = snapshot("settings_posts", content = { SettingsCategoryUi(pageState(SettingsCategory.Posts)) })
+
+    @Test
     fun commentsPage() = snapshot("settings_comments", content = { SettingsCategoryUi(pageState(SettingsCategory.Comments)) })
 
     @Test

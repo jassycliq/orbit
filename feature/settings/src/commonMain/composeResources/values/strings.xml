@@ -98,7 +98,7 @@
     <string name="section_general">General</string>
     <string name="settings_general_summary">Reddit links, hide bars on scroll, haptics</string>
     <string name="settings_appearance_summary">Theme, wallpaper colors, comment colors, post size</string>
-    <string name="settings_posts_summary">Upvote on save, mark read, hide read posts</string>
+    <string name="settings_posts_summary">Default feed, upvote on save, read posts, subscriptions</string>
     <string name="settings_comments_summary">Jump button, new comments, auto-collapse</string>
     <string name="settings_media_summary">Autoplay, GIF progress, YouTube, rotation lock</string>
     <string name="settings_gestures_summary">Long swipe distance</string>
@@ -107,4 +107,11 @@
     <string name="settings_search_clear">Clear search</string>
     <string name="settings_search_empty">No settings match “%1$s”</string>
     <string name="settings_search_empty_message">Try another word, like theme, swipe or blur.</string>
+    <string name="settings_exclude_subscriptions">Exclude subscriptions from Popular and All</string>
+    <string name="settings_exclude_subscriptions_summary">Find new communities instead of ones you already follow</string>
+    <string name="default_feed">Default feed to load</string>
+    <string name="default_feed_home">Home</string>
+    <string name="default_feed_popular">Popular</string>
+    <string name="default_feed_all">All</string>
+    <string name="default_feed_community">r/%1$s</string>
 </resources>

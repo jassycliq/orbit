@@ -5,6 +5,8 @@ import com.jassycliq.orbit.core.coroutines.PresenterScopes
 import com.jassycliq.orbit.core.model.ApiCredentials
 import com.jassycliq.orbit.data.settings.AppearanceSettings
 import com.jassycliq.orbit.data.settings.CommentSettings
+import com.jassycliq.orbit.data.settings.CommunityPrefsRepository
+import com.jassycliq.orbit.data.settings.DefaultFeed
 import com.jassycliq.orbit.data.settings.FeedSettings
 import com.jassycliq.orbit.data.settings.SettingsRepository
 import com.jassycliq.orbit.feature.settings.screen.SettingsCategory
@@ -23,7 +25,7 @@ import kotlinx.coroutines.test.runTest
 
 class SettingsPresenterTest {
     private fun TestScope.presenter(navigator: FakeNavigator, settings: SettingsRepository = FakeSettings()) =
-        SettingsPresenter(navigator, settings, PresenterScopes.forTest(OrbitDispatchers.single(StandardTestDispatcher(testScheduler))))
+        SettingsPresenter(navigator, settings, FakeCommunityPrefs(), PresenterScopes.forTest(OrbitDispatchers.single(StandardTestDispatcher(testScheduler))))
 
     @Test
     fun phonesPushTheCategoryPage() = runTest {
@@ -61,6 +63,14 @@ class SettingsPresenterTest {
             assertEquals(true, settings.appearance.value.smartRotationLock)
             cancelAndIgnoreRemainingEvents()
         }
+    }
+
+    private class FakeCommunityPrefs : CommunityPrefsRepository {
+        override val favorites = MutableStateFlow(emptyList<String>())
+        override val defaultFeed = MutableStateFlow(DefaultFeed())
+        override suspend fun setFavorite(name: String, favorite: Boolean) = Unit
+        override suspend fun moveFavorite(from: Int, to: Int) = Unit
+        override suspend fun setDefaultFeed(feed: DefaultFeed) { defaultFeed.value = feed }
     }
 
     private class FakeSettings : SettingsRepository {

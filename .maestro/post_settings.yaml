@@ -11,7 +11,7 @@ tags:
     timeout: 60000
 - tapOn: "Settings"
 # "Posts" is also a tab, so open the category by its summary.
-- tapOn: "Upvote on save, mark read, hide read posts"
+- tapOn: "Default feed, upvote on save, read posts, subscriptions"
 # Off by default; a tap turns it on.
 - tapOn: "Upvote on save"
 - assertVisible:

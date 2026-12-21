@@ -32,6 +32,8 @@ import com.jassycliq.orbit.core.designsystem.components.NestedNavigation
 import com.jassycliq.orbit.core.designsystem.components.OrbitBadgedBox
 import com.jassycliq.orbit.core.designsystem.components.rememberThrottleFirst
 import com.jassycliq.orbit.core.designsystem.components.throttledCombinedClickable
+import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
+import com.jassycliq.orbit.core.designsystem.resources.action_switch_feed
 import com.jassycliq.orbit.core.designsystem.theme.OrbitCrossfade
 import com.jassycliq.orbit.core.navigation.FullWindowScreen
 import com.jassycliq.orbit.core.navigation.LocalTabRouter
@@ -90,13 +92,19 @@ fun HomeUi(state: HomeState, modifier: Modifier = Modifier) {
                     if (tab == state.selectedTab) stacks.getValue(tab).popToRoot()
                     state.eventSink(HomeEvent.SelectTab(tab))
                 }
-                // Apollo: long-press the Profile tab to switch accounts. The tab shows your username.
-                val gestures = if (tab == HomeTab.Account) {
+                // Apollo: long-press the Profile tab to switch accounts (the tab shows your username), and the
+                // Posts tab for the Jump Bar.
+                val longPress = when (tab) {
+                    HomeTab.Account -> stringResource(Res.string.switch_account) to HomeEvent.OpenAccountSwitcher
+                    HomeTab.Posts -> stringResource(DsRes.string.action_switch_feed) to HomeEvent.OpenFeedSwitcher
+                    else -> null
+                }
+                val gestures = if (longPress != null) {
                     Modifier.throttledCombinedClickable(
                         interactionSource = null,
                         indication = null,
-                        onLongClickLabel = stringResource(Res.string.switch_account),
-                        onLongClick = { state.eventSink(HomeEvent.OpenAccountSwitcher) },
+                        onLongClickLabel = longPress.first,
+                        onLongClick = { state.eventSink(longPress.second) },
                         onClick = select,
                     )
                 } else {
@@ -139,6 +147,15 @@ fun HomeUi(state: HomeState, modifier: Modifier = Modifier) {
                 onAdd = { state.eventSink(HomeEvent.AddAccount) },
                 onMove = { from, to -> state.eventSink(HomeEvent.MoveAccount(from, to)) },
                 onRemove = { state.eventSink(HomeEvent.RemoveAccount(it)) },
+            )
+        }
+        if (state.showFeedSwitcher) {
+            FeedSwitcherSheet(
+                onOpen = { screen ->
+                    stacks.getValue(HomeTab.Posts).push(screen)
+                    state.eventSink(HomeEvent.FeedSwitcherClosed(opened = true))
+                },
+                onDismiss = { state.eventSink(HomeEvent.FeedSwitcherClosed(opened = false)) },
             )
         }
         CompositionLocalProvider(LocalBarsVisibility provides bars) {

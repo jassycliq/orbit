@@ -2,6 +2,7 @@ package com.jassycliq.orbit.data.lemmy
 
 import com.jassycliq.orbit.core.model.CommentLink
 import com.jassycliq.orbit.core.model.CommentNode
+import com.jassycliq.orbit.core.model.CommunityInfo
 import com.jassycliq.orbit.core.model.InboxItem
 import com.jassycliq.orbit.core.model.LinkTarget
 import com.jassycliq.orbit.core.model.Media
@@ -155,6 +156,25 @@ internal class LemmyJson(private val baseUrl: String) {
             publicDescription = community.str("description").orEmpty(),
         )
     }
+
+    /** `GetCommunityResponse`: the community view plus its moderators. */
+    fun communityInfo(response: JsonObject): CommunityInfo {
+        val view = response.obj("community_view") ?: error("Lemmy didn't return this community.")
+        val community = view.obj("community") ?: JsonObject(emptyMap())
+        return CommunityInfo(
+            community = community(view),
+            // "Pending" (a remote follow waiting on the other instance) counts: the request is in.
+            isSubscribed = view.str("subscribed").let { it == "Subscribed" || it == "Pending" },
+            sidebar = community.str("description").orEmpty(),
+            bannerUrl = community.str("banner"),
+            activeUsers = view.obj("counts")?.long("users_active_day"),
+            createdUtc = epochSeconds(community.str("published")),
+        )
+    }
+
+    /** `GetCommunityResponse.moderators`, as names (`name@host` for remote people). */
+    fun moderators(response: JsonObject): List<String> =
+        response.arr("moderators").mapNotNull { it.obj("moderator") }.map(::qualifiedName)
 
     /** `GetPersonDetailsResponse.person_view`. Lemmy has no karma; [UserProfile.postKarma] stays 0. */
     fun profile(personView: JsonObject): UserProfile {
