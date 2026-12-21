@@ -13,7 +13,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -32,7 +31,9 @@ import org.jetbrains.compose.resources.stringResource
  * is active (only one plays at a time) and which one is audible.
  *
  * Where there's no inline player, or the stream fails, this just shows [poster]. While [active] is false
- * the video stays loaded but paused (the comments header pauses once scrolled out of view).
+ * the video stays loaded but paused (the comments header pauses once scrolled out of view). While another
+ * view of the same stream is on top (the viewer, or the detail pane next to the list), this shows [poster]
+ * and leaves playback to that view.
  */
 @Composable
 fun InlineVideo(
@@ -48,16 +49,17 @@ fun InlineVideo(
         Box(modifier, content = { poster() })
         return
     }
-    val player = rememberVideoPlayer(source, loop = true, muted = muted)
-    LaunchedEffect(player, active) { if (active) player.play() else player.pause() }
-    LaunchedEffect(player, muted) { player.updateMuted(muted) }
+    // Shared with every other view of this stream (the post header, the fullscreen viewer), so opening one
+    // carries on playing instead of starting a new player.
+    val video = rememberSharedVideoPlayer(source, active = active, loop = true, muted = muted)
+    val player = video.player
 
     Box(modifier) {
         if (player.error != null) {
             poster()
             return@Box
         }
-        VideoSurface(player, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, shutter = poster)
+        VideoSurface(video, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, shutter = poster)
         if (player.isBuffering && !player.hasFirstFrame) {
             OrbitLoadingIndicator(Modifier.align(Alignment.Center))
         }
