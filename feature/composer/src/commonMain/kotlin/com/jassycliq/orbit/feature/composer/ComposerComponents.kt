@@ -24,22 +24,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextField
-import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -70,12 +58,20 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.jassycliq.orbit.core.designsystem.components.MarkdownText
+import com.jassycliq.orbit.core.designsystem.components.OrbitBottomSheet
 import com.jassycliq.orbit.core.designsystem.components.OrbitButton
+import com.jassycliq.orbit.core.designsystem.components.OrbitChoiceGroup
+import com.jassycliq.orbit.core.designsystem.components.OrbitFilterChip
 import com.jassycliq.orbit.core.designsystem.components.OrbitIconButton
+import com.jassycliq.orbit.core.designsystem.components.OrbitListItem
+import com.jassycliq.orbit.core.designsystem.components.OrbitLoadingIndicator
+import com.jassycliq.orbit.core.designsystem.components.OrbitLoadingSize
 import com.jassycliq.orbit.core.designsystem.components.OrbitOutlinedButton
+import com.jassycliq.orbit.core.designsystem.components.OrbitSuggestionChip
 import com.jassycliq.orbit.core.designsystem.components.OrbitTextButton
+import com.jassycliq.orbit.core.designsystem.components.OrbitTextField
+import com.jassycliq.orbit.core.designsystem.components.OrbitTextFieldStyle
 import com.jassycliq.orbit.core.designsystem.components.label
-import com.jassycliq.orbit.core.designsystem.components.throttledClickable
 import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
 import com.jassycliq.orbit.core.designsystem.resources.action_back
 import com.jassycliq.orbit.core.designsystem.resources.action_retry
@@ -157,11 +153,11 @@ fun PostFieldsEditor(
         fields.crosspost?.let { source ->
             ReplyContext(author = stringResource(Res.string.composer_crossposting_from, source.subreddit, source.author), context = source.title)
         }
-        OutlinedTextField(
+        OrbitTextField(
             value = fields.subreddit,
             onValueChange = { onEvent(ComposerEvent.SubredditChanged(it)) },
-            label = { Text(stringResource(if (fields.crosspost != null) Res.string.composer_crosspost_to else Res.string.composer_subreddit)) },
-            prefix = { Text("r/") },
+            label = stringResource(if (fields.crosspost != null) Res.string.composer_crosspost_to else Res.string.composer_subreddit),
+            prefix = "r/",
             singleLine = true,
             enabled = enabled,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
@@ -171,33 +167,29 @@ fun PostFieldsEditor(
             SubredditSuggestions(fields.subredditSuggestions) { onEvent(ComposerEvent.PickSubreddit(it)) }
         }
         if (fields.crosspost == null) {
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                PostKind.selectable.forEachIndexed { index, kind ->
-                    SegmentedButton(
-                        selected = fields.kind == kind,
-                        onClick = { onEvent(ComposerEvent.KindChanged(kind)) },
-                        shape = SegmentedButtonDefaults.itemShape(index, PostKind.selectable.size),
-                        enabled = enabled,
-                        label = { Text(kind.name) },
-                    )
-                }
-            }
+            OrbitChoiceGroup(
+                options = PostKind.selectable,
+                selected = fields.kind,
+                label = { it.name },
+                onSelect = { onEvent(ComposerEvent.KindChanged(it)) },
+                enabled = enabled,
+            )
         }
-        OutlinedTextField(
+        OrbitTextField(
             value = fields.title,
             onValueChange = { onEvent(ComposerEvent.TitleChanged(it)) },
-            label = { Text(stringResource(Res.string.composer_title)) },
-            supportingText = { Text(stringResource(Res.string.composer_char_count, fields.title.length, PostSubmission.MAX_TITLE)) },
+            label = stringResource(Res.string.composer_title),
+            supportingText = stringResource(Res.string.composer_char_count, fields.title.length, PostSubmission.MAX_TITLE),
             enabled = enabled,
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
             modifier = Modifier.fillMaxWidth(),
         )
         when (fields.kind) {
-            PostKind.Link -> OutlinedTextField(
+            PostKind.Link -> OrbitTextField(
                 value = fields.url,
                 onValueChange = { onEvent(ComposerEvent.UrlChanged(it)) },
-                label = { Text(stringResource(Res.string.composer_link)) },
-                placeholder = { Text("https://") },
+                label = stringResource(Res.string.composer_link),
+                placeholder = "https://",
                 singleLine = true,
                 enabled = enabled,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
@@ -211,19 +203,19 @@ fun PostFieldsEditor(
             modifier = Modifier.horizontalScroll(rememberScrollState()),
         ) {
             FlairChip(fields.flair, enabled) { onEvent(ComposerEvent.SelectFlair(it)) }
-            FilterChip(
+            OrbitFilterChip(
+                label = stringResource(DsRes.string.nsfw),
                 selected = fields.isNsfw,
                 onClick = { onEvent(ComposerEvent.ToggleNsfw) },
-                label = { Text(stringResource(DsRes.string.nsfw)) },
-                leadingIcon = if (fields.isNsfw) ({ Icon(Icons.Filled.Check, null) }) else null,
                 enabled = enabled,
+                showCheck = true,
             )
-            FilterChip(
+            OrbitFilterChip(
+                label = stringResource(DsRes.string.spoiler),
                 selected = fields.isSpoiler,
                 onClick = { onEvent(ComposerEvent.ToggleSpoiler) },
-                label = { Text(stringResource(DsRes.string.spoiler)) },
-                leadingIcon = if (fields.isSpoiler) ({ Icon(Icons.Filled.Check, null) }) else null,
                 enabled = enabled,
+                showCheck = true,
             )
         }
         fields.problem?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
@@ -240,14 +232,12 @@ fun SubredditSuggestions(items: List<Suggestion>, modifier: Modifier = Modifier,
     ) {
         Column(Modifier.padding(vertical = Dimens.space4)) {
             items.forEach { item ->
-                ListItem(
-                    headlineContent = { Text("r/${item.name}") },
-                    supportingContent = item.memberCount?.let { count ->
-                        { Text(pluralStringResource(Res.plurals.composer_members, count, compactCount(count))) }
-                    },
-                    leadingContent = { SuggestionIcon(item, MentionKind.Subreddit) },
-                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                    modifier = Modifier.throttledClickable { onPick(item.name) },
+                OrbitListItem(
+                    headline = "r/${item.name}",
+                    supporting = item.memberCount?.let { count -> pluralStringResource(Res.plurals.composer_members, count, compactCount(count)) },
+                    leading = { SuggestionIcon(item, MentionKind.Subreddit) },
+                    transparent = true,
+                    onClick = { onPick(item.name) },
                 )
             }
         }
@@ -263,9 +253,9 @@ fun MentionSuggestionRow(mentions: MentionSuggestions, modifier: Modifier = Modi
         horizontalArrangement = Arrangement.spacedBy(Dimens.space8),
     ) {
         items(mentions.items, key = { it.name }) { item ->
-            SuggestionChip(
+            OrbitSuggestionChip(
+                label = mentions.kind.prefix + item.name,
                 onClick = { onPick(item.name) },
-                label = { Text(mentions.kind.prefix + item.name, maxLines = 1) },
                 icon = { SuggestionIcon(item, mentions.kind, size = 18.dp) },
             )
         }
@@ -328,7 +318,7 @@ fun ImagePostField(
                     Surface(
                         shape = CircleShape,
                         color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.85f),
-                        content = { LoadingIndicator(Modifier.padding(Dimens.space8).size(48.dp)) },
+                        content = { OrbitLoadingIndicator(Modifier.padding(Dimens.space8)) },
                     )
                 }
             }
@@ -368,11 +358,11 @@ fun ImagePostField(
 fun FlairChip(picker: FlairPicker, enabled: Boolean, modifier: Modifier = Modifier, onSelect: (PostFlair?) -> Unit) {
     if (picker.templates.isEmpty()) return
     var open by remember { mutableStateOf(false) }
-    FilterChip(
+    OrbitFilterChip(
+        label = picker.selected?.text?.ifBlank { null } ?: stringResource(if (picker.isRequired) Res.string.composer_flair_required else Res.string.composer_flair),
         selected = picker.selected != null,
         onClick = { open = true },
-        label = { Text(picker.selected?.text?.ifBlank { null } ?: stringResource(if (picker.isRequired) Res.string.composer_flair_required else Res.string.composer_flair), maxLines = 1) },
-        trailingIcon = { Icon(Icons.Filled.ArrowDropDown, null) },
+        trailingIcon = Icons.Filled.ArrowDropDown,
         enabled = enabled,
         modifier = modifier,
     )
@@ -389,21 +379,16 @@ private fun FlairSheet(picker: FlairPicker, onDismiss: () -> Unit, onSelect: (Po
     // An editable template is picked first, then its text can be changed before confirming.
     var editing by remember { mutableStateOf<FlairTemplate?>(null) }
     var editText by remember { mutableStateOf("") }
-    ModalBottomSheet(onDismissRequest = onDismiss) {
-        Text(
-            stringResource(Res.string.composer_post_flair),
-            style = MaterialTheme.typography.titleLarge,
-            modifier = Modifier.padding(horizontal = Dimens.pagePadding, vertical = Dimens.space8),
-        )
+    OrbitBottomSheet(onDismiss = onDismiss, title = stringResource(Res.string.composer_post_flair)) {
         val current = editing
         if (current != null) {
             Column(Modifier.padding(Dimens.pagePadding), verticalArrangement = Arrangement.spacedBy(Dimens.space12)) {
                 FlairLabel(current, current.text)
-                OutlinedTextField(
+                OrbitTextField(
                     value = editText,
                     onValueChange = { editText = it.take(MAX_FLAIR_TEXT) },
-                    label = { Text(stringResource(Res.string.composer_flair_text)) },
-                    supportingText = { Text(stringResource(Res.string.composer_char_count, editText.length, MAX_FLAIR_TEXT)) },
+                    label = stringResource(Res.string.composer_flair_text),
+                    supportingText = stringResource(Res.string.composer_char_count, editText.length, MAX_FLAIR_TEXT),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -419,20 +404,20 @@ private fun FlairSheet(picker: FlairPicker, onDismiss: () -> Unit, onSelect: (Po
             LazyColumn(Modifier.fillMaxWidth()) {
                 if (!picker.isRequired) {
                     item(key = "none") {
-                        ListItem(
-                            headlineContent = { Text(stringResource(Res.string.composer_no_flair)) },
-                            trailingContent = if (picker.selected == null) ({ Icon(Icons.Filled.Check, stringResource(DsRes.string.selected)) }) else null,
-                            modifier = Modifier.throttledClickable { onSelect(null) },
+                        OrbitListItem(
+                            headline = stringResource(Res.string.composer_no_flair),
+                            trailing = if (picker.selected == null) ({ Icon(Icons.Filled.Check, stringResource(DsRes.string.selected)) }) else null,
+                            onClick = { onSelect(null) },
                         )
                     }
                 }
                 items(picker.templates, key = { it.id }) { template ->
                     val selected = picker.selected?.templateId == template.id
-                    ListItem(
-                        headlineContent = { FlairLabel(template, if (selected) picker.selected!!.text else template.text) },
-                        supportingContent = if (template.isEditable) ({ Text(stringResource(Res.string.composer_flair_editable)) }) else null,
-                        trailingContent = if (selected) ({ Icon(Icons.Filled.Check, stringResource(DsRes.string.selected)) }) else null,
-                        modifier = Modifier.throttledClickable {
+                    OrbitListItem(
+                        headline = { FlairLabel(template, if (selected) picker.selected!!.text else template.text) },
+                        supporting = if (template.isEditable) ({ Text(stringResource(Res.string.composer_flair_editable)) }) else null,
+                        trailing = if (selected) ({ Icon(Icons.Filled.Check, stringResource(DsRes.string.selected)) }) else null,
+                        onClick = {
                             if (template.isEditable) {
                                 editText = if (selected) picker.selected!!.text else template.text
                                 editing = template
@@ -478,16 +463,13 @@ fun BodyEditor(state: ComposerState, modifier: Modifier = Modifier) {
     if (!state.hasBody) return
     val uriHandler = LocalUriHandler.current
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Dimens.space8)) {
-        SingleChoiceSegmentedButtonRow {
-            listOf(stringResource(Res.string.composer_write) to false, stringResource(DsRes.string.preview) to true).forEachIndexed { index, (label, preview) ->
-                SegmentedButton(
-                    selected = state.showPreview == preview,
-                    onClick = { state.eventSink(ComposerEvent.ShowPreview(preview)) },
-                    shape = SegmentedButtonDefaults.itemShape(index, 2),
-                    label = { Text(label) },
-                )
-            }
-        }
+        OrbitChoiceGroup(
+            options = listOf(false, true),
+            selected = state.showPreview,
+            label = { preview -> stringResource(if (preview) DsRes.string.preview else Res.string.composer_write) },
+            onSelect = { state.eventSink(ComposerEvent.ShowPreview(it)) },
+            fillWidth = false,
+        )
         if (state.showPreview) {
             Surface(
                 shape = MaterialTheme.shapes.large,
@@ -506,20 +488,13 @@ fun BodyEditor(state: ComposerState, modifier: Modifier = Modifier) {
                 }
             }
         } else {
-            TextField(
+            OrbitTextField(
                 value = state.body,
                 onValueChange = { state.eventSink(ComposerEvent.BodyChanged(it)) },
-                placeholder = { Text(stringResource(if (state.post != null) Res.string.composer_text_optional else Res.string.composer_write_something)) },
+                style = OrbitTextFieldStyle.Borderless,
+                placeholder = stringResource(if (state.post != null) Res.string.composer_text_optional else Res.string.composer_write_something),
                 enabled = !state.isSubmitting,
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                colors = TextFieldDefaults.colors(
-                    focusedContainerColor = Color.Transparent,
-                    unfocusedContainerColor = Color.Transparent,
-                    disabledContainerColor = Color.Transparent,
-                    focusedIndicatorColor = Color.Transparent,
-                    unfocusedIndicatorColor = Color.Transparent,
-                ),
-                textStyle = MaterialTheme.typography.bodyLarge,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 240.dp),
             )
         }
@@ -543,7 +518,7 @@ fun MarkdownBar(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (isUploadingPhoto) {
-            LoadingIndicator(Modifier.padding(horizontal = Dimens.space8).size(32.dp))
+            OrbitLoadingIndicator(Modifier.padding(horizontal = Dimens.space8), size = OrbitLoadingSize.Icon)
         } else {
             OrbitIconButton(onClick = onPhoto, enabled = enabled, content = { Icon(PhotoIcon, stringResource(Res.string.composer_add_photo)) })
         }

@@ -2,7 +2,6 @@ package com.jassycliq.orbit.feature.profile
 
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -16,7 +15,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.filled.AccountCircle
@@ -27,35 +25,16 @@ import androidx.compose.material.icons.filled.Face
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Star
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LargeFlexibleTopAppBar
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.PrimaryScrollableTabRow
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
-import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
-import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -67,15 +46,27 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.jassycliq.orbit.core.designsystem.components.ActionSheetButton
 import com.jassycliq.orbit.core.designsystem.components.EmptyState
 import com.jassycliq.orbit.core.designsystem.components.ErrorState
+import com.jassycliq.orbit.core.designsystem.components.OrbitAlertDialog
+import com.jassycliq.orbit.core.designsystem.components.OrbitCard
+import com.jassycliq.orbit.core.designsystem.components.OrbitCardTone
+import com.jassycliq.orbit.core.designsystem.components.OrbitDivider
+import com.jassycliq.orbit.core.designsystem.components.OrbitDividerStyle
+import com.jassycliq.orbit.core.designsystem.components.OrbitFilterChip
 import com.jassycliq.orbit.core.designsystem.components.OrbitIconButton
-import com.jassycliq.orbit.core.designsystem.components.OrbitTextButton
+import com.jassycliq.orbit.core.designsystem.components.OrbitListItem
+import com.jassycliq.orbit.core.designsystem.components.OrbitLoadingRow
+import com.jassycliq.orbit.core.designsystem.components.OrbitPullToRefresh
+import com.jassycliq.orbit.core.designsystem.components.OrbitScaffold
+import com.jassycliq.orbit.core.designsystem.components.OrbitTabRow
+import com.jassycliq.orbit.core.designsystem.components.OrbitTextField
+import com.jassycliq.orbit.core.designsystem.components.OrbitTopBar
+import com.jassycliq.orbit.core.designsystem.components.OrbitTopBarSize
 import com.jassycliq.orbit.core.designsystem.components.PeekableMedia
 import com.jassycliq.orbit.core.designsystem.components.RemoteImage
 import com.jassycliq.orbit.core.designsystem.components.SavedCategoryDialog
@@ -86,11 +77,11 @@ import com.jassycliq.orbit.core.designsystem.components.SwipeAction
 import com.jassycliq.orbit.core.designsystem.components.SwipeActions
 import com.jassycliq.orbit.core.designsystem.components.label
 import com.jassycliq.orbit.core.designsystem.components.orbitSharedBounds
+import com.jassycliq.orbit.core.designsystem.components.rememberOrbitTopBarScroll
 import com.jassycliq.orbit.core.designsystem.components.rememberShareText
 import com.jassycliq.orbit.core.designsystem.components.throttledClickable
 import com.jassycliq.orbit.core.designsystem.components.tint
 import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
-import com.jassycliq.orbit.core.designsystem.resources.action_back
 import com.jassycliq.orbit.core.designsystem.resources.action_block
 import com.jassycliq.orbit.core.designsystem.resources.action_cancel
 import com.jassycliq.orbit.core.designsystem.resources.action_category
@@ -120,9 +111,7 @@ import com.jassycliq.orbit.core.model.Media
 import com.jassycliq.orbit.core.model.Post
 import com.jassycliq.orbit.core.model.ProfileItem
 import com.jassycliq.orbit.core.model.ProfileSection
-import com.jassycliq.orbit.core.model.ProfileSort
 import com.jassycliq.orbit.core.model.SourceFeature
-import com.jassycliq.orbit.core.model.TimeRange
 import com.jassycliq.orbit.core.model.UserProfile
 import com.jassycliq.orbit.core.model.VoteDirection
 import com.jassycliq.orbit.core.model.compactCount
@@ -175,9 +164,8 @@ import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun ProfileListPane(state: ProfileState, listState: LazyListState, twoPane: Boolean, modifier: Modifier = Modifier) {
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val scrollBehavior = rememberOrbitTopBarScroll()
     val snackbar = remember { SnackbarHostState() }
-    val refreshState = rememberPullToRefreshState()
     LaunchedEffect(state.message) {
         state.message?.let {
             snackbar.showSnackbar(it)
@@ -204,18 +192,16 @@ fun ProfileListPane(state: ProfileState, listState: LazyListState, twoPane: Bool
         if (nearEnd && state.items.isNotEmpty() && !state.endReached) state.eventSink(ProfileEvent.LoadMore)
     }
 
-    Scaffold(
-        modifier = modifier.fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection),
+    OrbitScaffold(
+        modifier = modifier.fillMaxSize(),
+        scrollBehavior = scrollBehavior,
+        snackbar = snackbar,
         topBar = {
-            LargeFlexibleTopAppBar(
-                title = { Text("u/${state.username}", maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                subtitle = { Text(sortLabel(state)) },
-                navigationIcon = {
-                    OrbitIconButton(
-                        onClick = { state.eventSink(ProfileEvent.Back) },
-                        content = { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(DsRes.string.action_back)) },
-                    )
-                },
+            OrbitTopBar(
+                title = "u/${state.username}",
+                subtitle = sortLabel(state),
+                size = OrbitTopBarSize.Large,
+                onNavigate = { state.eventSink(ProfileEvent.Back) },
                 actions = {
                     if (state.section.sortable) {
                         SortSheetButton(
@@ -233,21 +219,11 @@ fun ProfileListPane(state: ProfileState, listState: LazyListState, twoPane: Bool
                 scrollBehavior = scrollBehavior,
             )
         },
-        snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
-        PullToRefreshBox(
+        OrbitPullToRefresh(
             isRefreshing = state.isRefreshing,
             onRefresh = { state.eventSink(ProfileEvent.Refresh) },
-            state = refreshState,
-            indicator = {
-                PullToRefreshDefaults.LoadingIndicator(
-                    state = refreshState,
-                    isRefreshing = state.isRefreshing,
-                    modifier = Modifier.align(Alignment.TopCenter),
-                )
-            },
             modifier = Modifier.padding(padding),
-            contentAlignment = Alignment.TopCenter,
         ) {
             LazyColumn(
                 state = listState,
@@ -255,22 +231,18 @@ fun ProfileListPane(state: ProfileState, listState: LazyListState, twoPane: Bool
             ) {
                 item(key = "header", content = { ProfileHeader(state.username, state.profile) })
                 item(key = "sections") {
-                    val index = state.sections.indexOf(state.section).coerceAtLeast(0)
-                    PrimaryScrollableTabRow(selectedTabIndex = index, edgePadding = Dimens.pagePadding) {
-                        state.sections.forEach { section ->
-                            Tab(
-                                selected = section == state.section,
-                                onClick = { state.eventSink(ProfileEvent.SelectSection(section)) },
-                                text = { Text(section.label()) },
-                            )
-                        }
-                    }
+                    OrbitTabRow(
+                        tabs = state.sections,
+                        selected = state.section,
+                        label = { it.label() },
+                        onSelect = { state.eventSink(ProfileEvent.SelectSection(it)) },
+                    )
                 }
                 if (state.section == ProfileSection.Saved && state.categories.isNotEmpty()) {
                     item(key = "categories", content = { CategoryFilterRow(state.categories, state.categoryFilter, state.eventSink) })
                 }
                 when {
-                    state.isLoading -> item(key = "loading", content = { CenteredBox(content = { LoadingIndicator() }) })
+                    state.isLoading -> item(key = "loading", content = { OrbitLoadingRow() })
                     state.error != null && state.items.isEmpty() -> item(
                         key = "error",
                         content = { ErrorState(state.error, onRetry = { state.eventSink(ProfileEvent.Refresh) }) },
@@ -279,7 +251,7 @@ fun ProfileListPane(state: ProfileState, listState: LazyListState, twoPane: Bool
                         items(state.friends, key = { "friend_${it.name}" }) { friend ->
                             Column(animateListItem()) {
                                 FriendRow(friend, state.eventSink)
-                                HorizontalDivider(color = MaterialTheme.colorScheme.surfaceContainerHighest)
+                                OrbitDivider(style = OrbitDividerStyle.ListRow)
                             }
                         }
                     state.items.isEmpty() -> item(key = "empty", content = { EmptyState(title = emptyLabel(state)) })
@@ -296,12 +268,12 @@ fun ProfileListPane(state: ProfileState, listState: LazyListState, twoPane: Bool
                                 is ProfileItem.CommentItem ->
                                     ProfileCommentRow(item, selected, twoPane, state.categoryOf[item.ref.key], state.eventSink)
                             }
-                            HorizontalDivider(color = MaterialTheme.colorScheme.surfaceContainerHighest)
+                            OrbitDivider(style = OrbitDividerStyle.ListRow)
                         }
                     }
                 }
                 if (state.isAppending) {
-                    item(key = "appending", content = { CenteredBox(content = { LoadingIndicator() }) })
+                    item(key = "appending", content = { OrbitLoadingRow() })
                 }
             }
         }
@@ -312,10 +284,7 @@ fun ProfileListPane(state: ProfileState, listState: LazyListState, twoPane: Bool
 @Composable
 fun ProfileHeader(username: String, profile: UserProfile?, modifier: Modifier = Modifier) {
     val now = Clock.System.now().epochSeconds
-    Card(
-        modifier.fillMaxWidth().padding(Dimens.pagePadding),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
-    ) {
+    OrbitCard(modifier.fillMaxWidth().padding(Dimens.pagePadding), tone = OrbitCardTone.High) {
         Row(
             Modifier.padding(Dimens.space16),
             horizontalArrangement = Arrangement.spacedBy(Dimens.space16),
@@ -542,11 +511,6 @@ private fun ItemMenu(item: ProfileItem, onEvent: (ProfileEvent) -> Unit) {
 }
 
 @Composable
-private fun CenteredBox(content: @Composable () -> Unit) {
-    Box(Modifier.fillMaxWidth().padding(Dimens.space24), contentAlignment = Alignment.Center, content = { content() })
-}
-
-@Composable
 private fun sortLabel(state: ProfileState): String {
     val section = state.section.label()
     val category = state.categoryFilter
@@ -619,23 +583,14 @@ private fun ProfileDialogs(state: ProfileState) {
     when (val dialog = state.dialog) {
         null -> Unit
         is ProfileDialog.Message -> MessageDialog(state.profile?.name ?: state.username, dialog.sending, state.eventSink)
-        ProfileDialog.ConfirmBlock -> AlertDialog(
-            onDismissRequest = { state.eventSink(ProfileEvent.DismissDialog) },
-            title = { Text(stringResource(Res.string.profile_block_title, state.profile?.name ?: state.username)) },
-            text = { Text(stringResource(Res.string.profile_block_message)) },
-            confirmButton = {
-                OrbitTextButton(
-                    onClick = { state.eventSink(ProfileEvent.ConfirmBlock) },
-                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                    content = { Text(stringResource(DsRes.string.action_block)) },
-                )
-            },
-            dismissButton = {
-                OrbitTextButton(
-                    onClick = { state.eventSink(ProfileEvent.DismissDialog) },
-                    content = { Text(stringResource(DsRes.string.action_cancel)) },
-                )
-            },
+        ProfileDialog.ConfirmBlock -> OrbitAlertDialog(
+            title = stringResource(Res.string.profile_block_title, state.profile?.name ?: state.username),
+            message = stringResource(Res.string.profile_block_message),
+            confirmLabel = stringResource(DsRes.string.action_block),
+            onConfirm = { state.eventSink(ProfileEvent.ConfirmBlock) },
+            dismissLabel = stringResource(DsRes.string.action_cancel),
+            onDismiss = { state.eventSink(ProfileEvent.DismissDialog) },
+            destructive = true,
         )
         is ProfileDialog.CategoryPicker ->
             SavedCategoryDialog(
@@ -652,44 +607,35 @@ private fun ProfileDialogs(state: ProfileState) {
 private fun MessageDialog(username: String, sending: Boolean, onEvent: (ProfileEvent) -> Unit) {
     var subject by rememberSaveable { mutableStateOf("") }
     var body by rememberSaveable { mutableStateOf("") }
-    AlertDialog(
-        onDismissRequest = { onEvent(ProfileEvent.DismissDialog) },
-        title = { Text(stringResource(Res.string.profile_message_title, username)) },
-        text = {
+    OrbitAlertDialog(
+        title = stringResource(Res.string.profile_message_title, username),
+        confirmLabel = stringResource(DsRes.string.action_send),
+        onConfirm = { onEvent(ProfileEvent.SendMessage(subject, body)) },
+        confirmEnabled = subject.isNotBlank() && body.isNotBlank(),
+        confirmLoading = sending,
+        dismissLabel = stringResource(DsRes.string.action_cancel),
+        dismissEnabled = !sending,
+        onDismiss = { onEvent(ProfileEvent.DismissDialog) },
+        content = {
             Column(verticalArrangement = Arrangement.spacedBy(Dimens.space12)) {
-                OutlinedTextField(
+                OrbitTextField(
                     value = subject,
                     onValueChange = { subject = it.take(MAX_SUBJECT) },
-                    label = { Text(stringResource(Res.string.profile_message_subject)) },
+                    label = stringResource(Res.string.profile_message_subject),
                     singleLine = true,
                     enabled = !sending,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                OutlinedTextField(
+                OrbitTextField(
                     value = body,
                     onValueChange = { body = it },
-                    label = { Text(stringResource(Res.string.profile_message_body)) },
+                    label = stringResource(Res.string.profile_message_body),
                     minLines = 4,
                     maxLines = 10,
                     enabled = !sending,
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
-        },
-        confirmButton = {
-            OrbitTextButton(
-                enabled = subject.isNotBlank() && body.isNotBlank(),
-                loading = sending,
-                onClick = { onEvent(ProfileEvent.SendMessage(subject, body)) },
-                content = { Text(stringResource(DsRes.string.action_send)) },
-            )
-        },
-        dismissButton = {
-            OrbitTextButton(
-                enabled = !sending,
-                onClick = { onEvent(ProfileEvent.DismissDialog) },
-                content = { Text(stringResource(DsRes.string.action_cancel)) },
-            )
         },
     )
 }
@@ -701,12 +647,16 @@ private fun CategoryFilterRow(categories: List<String>, selected: String?, onEve
         Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = Dimens.pagePadding, vertical = Dimens.space8),
         horizontalArrangement = Arrangement.spacedBy(Dimens.space8),
     ) {
-        FilterChip(selected = selected == null, onClick = { onEvent(ProfileEvent.FilterCategory(null)) }, label = { Text(stringResource(Res.string.profile_category_all)) })
+        OrbitFilterChip(
+            label = stringResource(Res.string.profile_category_all),
+            selected = selected == null,
+            onClick = { onEvent(ProfileEvent.FilterCategory(null)) },
+        )
         categories.forEach { category ->
-            FilterChip(
+            OrbitFilterChip(
+                label = category,
                 selected = selected.equals(category, ignoreCase = true),
                 onClick = { onEvent(ProfileEvent.FilterCategory(category)) },
-                label = { Text(category) },
             )
         }
     }
@@ -716,21 +666,17 @@ private fun CategoryFilterRow(categories: List<String>, selected: String?, onEve
 @Composable
 private fun FriendRow(friend: Friend, onEvent: (ProfileEvent) -> Unit) {
     val now = Clock.System.now().epochSeconds
-    ListItem(
-        headlineContent = { Text("u/${friend.name}") },
-        supportingContent = if (friend.sinceUtcSeconds > 0) {
-            { Text(stringResource(Res.string.profile_friends_for, relativeAge(friend.sinceUtcSeconds, now))) }
-        } else {
-            null
-        },
-        leadingContent = { Icon(Icons.Filled.Face, null, tint = MaterialTheme.colorScheme.primary) },
-        trailingContent = {
+    OrbitListItem(
+        headline = "u/${friend.name}",
+        supporting = if (friend.sinceUtcSeconds > 0) stringResource(Res.string.profile_friends_for, relativeAge(friend.sinceUtcSeconds, now)) else null,
+        leading = { Icon(Icons.Filled.Face, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
+        trailing = {
             OrbitIconButton(
                 onClick = { onEvent(ProfileEvent.RemoveFriend(friend.name)) },
                 content = { Icon(Icons.Filled.Close, stringResource(Res.string.profile_remove_friend_named, friend.name)) },
             )
         },
-        modifier = Modifier.throttledClickable { onEvent(ProfileEvent.OpenUser(friend.name)) },
+        onClick = { onEvent(ProfileEvent.OpenUser(friend.name)) },
     )
 }
 

@@ -28,7 +28,7 @@ class DesignSystemImportsTest {
             import androidx.compose.material3.ButtonDefaults
             import androidx.compose.material3.ButtonColors
             import androidx.compose.material3.IconButtonDefaults
-            import androidx.compose.material3.ToggleButton
+            import androidx.compose.material3.ToggleButtonDefaults
             import androidx.compose.foundation.clickableWithSomething
             import androidx.compose.material3.Button // ds-wrapper
             import com.jassycliq.orbit.core.designsystem.components.OrbitButton
@@ -40,5 +40,35 @@ class DesignSystemImportsTest {
     fun takesAnExtendedList() {
         val banned = DesignSystemImports.BANNED + ("androidx.compose.material3.Card" to "OrbitCard")
         assertEquals(listOf("OrbitCard"), DesignSystemImports.scan("import androidx.compose.material3.Card", banned).map { it.replacement })
+    }
+
+    @Test
+    fun flagsRawComponentsThatHaveAWrapper() {
+        val source = """
+            import androidx.compose.material3.Scaffold
+            import androidx.compose.material3.OutlinedTextField
+            import androidx.compose.material3.ListItem
+            import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+            import androidx.compose.material3.*
+        """.trimIndent()
+        assertEquals(
+            listOf("OrbitScaffold", "OrbitTextField", "OrbitListItem", "OrbitPullToRefresh", "explicit imports"),
+            DesignSystemImports.scan(source).map { it.replacement },
+        )
+    }
+
+    @Test
+    fun leavesThemeTextIconsAndAdaptiveScaffoldsRaw() {
+        val source = """
+            import androidx.compose.material3.MaterialTheme
+            import androidx.compose.material3.Text
+            import androidx.compose.material3.Icon
+            import androidx.compose.material3.Surface
+            import androidx.compose.material3.SnackbarHostState
+            import androidx.compose.material3.SnackbarResult
+            import androidx.compose.material3.adaptive.layout.ListDetailPaneScaffold
+            import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
+        """.trimIndent()
+        assertTrue(DesignSystemImports.scan(source).isEmpty())
     }
 }

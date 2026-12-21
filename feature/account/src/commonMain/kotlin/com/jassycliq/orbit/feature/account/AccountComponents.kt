@@ -19,13 +19,8 @@ import androidx.compose.material.icons.filled.Face
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.ThumbUp
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -34,16 +29,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.jassycliq.orbit.core.designsystem.components.OrbitButton
+import com.jassycliq.orbit.core.designsystem.components.OrbitCard
+import com.jassycliq.orbit.core.designsystem.components.OrbitCardTone
+import com.jassycliq.orbit.core.designsystem.components.OrbitListItem
 import com.jassycliq.orbit.core.designsystem.components.OrbitOutlinedButton
+import com.jassycliq.orbit.core.designsystem.components.OrbitTextField
 import com.jassycliq.orbit.core.designsystem.components.label
-import com.jassycliq.orbit.core.designsystem.components.throttledClickable
 import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
 import com.jassycliq.orbit.core.designsystem.resources.accounts
 import com.jassycliq.orbit.core.designsystem.theme.Dimens
@@ -69,7 +66,7 @@ import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun SignedOutCard(sourceName: String, working: Boolean, onSignIn: () -> Unit, modifier: Modifier = Modifier, onOpenKeys: () -> Unit) {
-    Card(modifier, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
+    OrbitCard(modifier, tone = OrbitCardTone.Accent) {
         Column(Modifier.padding(Dimens.space24), verticalArrangement = Arrangement.spacedBy(Dimens.space12)) {
             Text(stringResource(Res.string.account_sign_in_title, sourceName), style = MaterialTheme.typography.headlineSmall)
             Text(
@@ -86,7 +83,7 @@ fun SignedOutCard(sourceName: String, working: Boolean, onSignIn: () -> Unit, mo
 
 @Composable
 fun SignedInCard(username: String, accountCount: Int, modifier: Modifier = Modifier, onOpenSwitcher: () -> Unit) {
-    Card(modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)) {
+    OrbitCard(modifier.fillMaxWidth(), tone = OrbitCardTone.High) {
         Row(
             Modifier.padding(Dimens.space24),
             horizontalArrangement = Arrangement.spacedBy(Dimens.space16),
@@ -109,14 +106,14 @@ fun SignedInCard(username: String, accountCount: Int, modifier: Modifier = Modif
 /** Your own profile's lists, as in Apollo's Profile tab: Overview, Posts, Comments, Saved, Upvoted, Hidden, Friends, Recently Read. */
 @Composable
 fun ProfileSectionsCard(sections: List<ProfileSection>, modifier: Modifier = Modifier, onOpen: (ProfileSection) -> Unit) {
-    Card(modifier.fillMaxWidth()) {
+    OrbitCard(modifier.fillMaxWidth()) {
         sections.forEach { section ->
-            ListItem(
-                headlineContent = { Text(section.label()) },
-                leadingContent = { Icon(section.icon(), null) },
-                trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) },
-                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                modifier = Modifier.throttledClickable { onOpen(section) },
+            OrbitListItem(
+                headline = section.label(),
+                leading = { Icon(section.icon(), contentDescription = null) },
+                trailing = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
+                transparent = true,
+                onClick = { onOpen(section) },
             )
         }
     }
@@ -137,14 +134,20 @@ private fun ProfileSection.icon(): ImageVector = when (this) {
 @Composable
 fun PasteRedirectCard(working: Boolean, modifier: Modifier = Modifier, onSubmit: (String) -> Unit) {
     var url by remember { mutableStateOf("") }
-    Card(modifier.fillMaxWidth()) {
+    OrbitCard(modifier.fillMaxWidth()) {
         Column(Modifier.padding(Dimens.space16), verticalArrangement = Arrangement.spacedBy(Dimens.space12)) {
             Text(stringResource(Res.string.account_finish_title), style = MaterialTheme.typography.titleMedium)
             Text(
                 stringResource(Res.string.account_finish_message),
                 style = MaterialTheme.typography.bodyMedium,
             )
-            OutlinedTextField(url, { url = it }, label = { Text(stringResource(Res.string.account_redirect_url)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            OrbitTextField(
+                value = url,
+                onValueChange = { url = it },
+                label = stringResource(Res.string.account_redirect_url),
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
             OrbitButton(
                 onClick = { onSubmit(url) },
                 enabled = url.isNotBlank(),
@@ -172,7 +175,7 @@ fun PasswordSignInCard(
     var password by remember { mutableStateOf("") }
     var code by remember { mutableStateOf("") }
     val canSubmit = username.isNotBlank() && password.isNotEmpty() && !working
-    Card(modifier.fillMaxWidth()) {
+    OrbitCard(modifier.fillMaxWidth()) {
         Column(Modifier.padding(Dimens.space16), verticalArrangement = Arrangement.spacedBy(Dimens.space12)) {
             Text(stringResource(Res.string.account_sign_in_title, sourceName), style = MaterialTheme.typography.headlineSmall)
             Text(
@@ -180,27 +183,27 @@ fun PasswordSignInCard(
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            OutlinedTextField(
+            OrbitTextField(
                 value = username,
                 onValueChange = { username = it },
-                label = { Text(stringResource(Res.string.account_username)) },
+                label = stringResource(Res.string.account_username),
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next, autoCorrectEnabled = false),
                 modifier = Modifier.fillMaxWidth(),
             )
-            OutlinedTextField(
+            OrbitTextField(
                 value = password,
                 onValueChange = { password = it },
-                label = { Text(stringResource(Res.string.account_password)) },
+                label = stringResource(Res.string.account_password),
                 singleLine = true,
                 visualTransformation = PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Next, autoCorrectEnabled = false),
                 modifier = Modifier.fillMaxWidth(),
             )
-            OutlinedTextField(
+            OrbitTextField(
                 value = code,
                 onValueChange = { code = it.filter(Char::isDigit) },
-                label = { Text(stringResource(Res.string.account_two_factor)) },
+                label = stringResource(Res.string.account_two_factor),
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword, imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { if (canSubmit) onSubmit(username, password, code) }),

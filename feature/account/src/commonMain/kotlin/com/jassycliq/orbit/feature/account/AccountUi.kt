@@ -10,13 +10,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.LargeFlexibleTopAppBar
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -24,6 +19,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import com.jassycliq.orbit.core.designsystem.components.AccountSwitcherSheet
 import com.jassycliq.orbit.core.designsystem.components.label
+import com.jassycliq.orbit.core.designsystem.components.OrbitLoadingIndicator
+import com.jassycliq.orbit.core.designsystem.components.OrbitScaffold
+import com.jassycliq.orbit.core.designsystem.components.OrbitTopBar
+import com.jassycliq.orbit.core.designsystem.components.OrbitTopBarSize
 import com.jassycliq.orbit.core.designsystem.theme.Dimens
 import com.jassycliq.orbit.core.model.AuthState
 import com.jassycliq.orbit.feature.account.resources.Res
@@ -43,14 +42,15 @@ fun AccountUi(state: AccountState, modifier: Modifier = Modifier) {
             state.eventSink(AccountEvent.DismissError)
         }
     }
-    Scaffold(
+    OrbitScaffold(
         modifier = modifier.fillMaxSize(),
+        snackbar = snackbar,
         topBar = {
-            LargeFlexibleTopAppBar(
-                title = { Text((state.auth as? AuthState.SignedIn)?.let { "u/${it.username}" } ?: stringResource(Res.string.account_title)) },
+            OrbitTopBar(
+                title = (state.auth as? AuthState.SignedIn)?.let { "u/${it.username}" } ?: stringResource(Res.string.account_title),
+                size = OrbitTopBarSize.Large,
             )
         },
-        snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
         if (state.showSwitcher) {
             AccountSwitcherSheet(
@@ -88,7 +88,7 @@ fun AccountUi(state: AccountState, modifier: Modifier = Modifier) {
                     is AuthState.SignedIn -> {
                         SignedInCard(auth.username, state.accounts.usernames.size) { state.eventSink(AccountEvent.OpenSwitcher) }
                         ProfileSectionsCard(state.sections) { state.eventSink(AccountEvent.OpenSection(it)) }
-                        if (state.isWorking) LoadingIndicator()
+                        if (state.isWorking) OrbitLoadingIndicator()
                     }
                     AuthState.SignedOut -> if (!state.showPasswordForm) SignedOutCard(
                         sourceName = sourceName,

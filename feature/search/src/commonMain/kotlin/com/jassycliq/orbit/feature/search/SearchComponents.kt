@@ -13,9 +13,7 @@ import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -24,10 +22,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
+import com.jassycliq.orbit.core.designsystem.components.OrbitListItem
+import com.jassycliq.orbit.core.designsystem.components.OrbitTextField
+import com.jassycliq.orbit.core.designsystem.components.OrbitTextFieldStyle
 import com.jassycliq.orbit.core.designsystem.components.RemoteImage
 import com.jassycliq.orbit.core.designsystem.components.SharedElementSources
 import com.jassycliq.orbit.core.designsystem.components.orbitSharedBounds
-import com.jassycliq.orbit.core.designsystem.components.throttledClickable
 import com.jassycliq.orbit.core.designsystem.theme.Dimens
 import com.jassycliq.orbit.core.model.Subreddit
 import com.jassycliq.orbit.core.navigation.SubredditNameKey
@@ -46,13 +46,13 @@ fun SubredditSearchField(
     modifier: Modifier = Modifier,
     onSubmit: (String) -> Unit,
 ) {
-    OutlinedTextField(
+    OrbitTextField(
         value = query,
         onValueChange = onQueryChange,
-        leadingIcon = { Icon(Icons.Filled.Search, null) },
-        placeholder = { Text(stringResource(Res.string.search_hint)) },
+        style = OrbitTextFieldStyle.Search,
+        leadingIcon = Icons.Filled.Search,
+        placeholder = stringResource(Res.string.search_hint),
         singleLine = true,
-        shape = MaterialTheme.shapes.extraLarge,
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go, autoCorrectEnabled = false),
         keyboardActions = KeyboardActions(onGo = { onSubmit(query) }),
         modifier = modifier.fillMaxWidth(),
@@ -71,10 +71,10 @@ fun ShortcutRows(modifier: Modifier = Modifier, onOpen: (String?) -> Unit) {
 
 @Composable
 private fun Shortcut(label: String, icon: ImageVector, onClick: () -> Unit) {
-    ListItem(
-        headlineContent = { Text(label) },
-        leadingContent = { Icon(icon, null, tint = MaterialTheme.colorScheme.primary) },
-        modifier = Modifier.throttledClickable(onClick = onClick),
+    OrbitListItem(
+        headline = label,
+        leading = { Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
+        onClick = onClick,
     )
 }
 
@@ -93,13 +93,12 @@ fun SubredditRow(subreddit: Subreddit, modifier: Modifier = Modifier, onClick: (
     // The name flies into the subreddit feed's title; a subreddit can be listed twice, so claim this row.
     val key = SubredditNameKey(subreddit.name)
     val source = rememberSaveable { Random.nextLong() }
-    ListItem(
-        headlineContent = { Text("r/${subreddit.name}", Modifier.orbitSharedBounds(key, source = source)) },
-        supportingContent = subreddit.publicDescription.takeIf { it.isNotBlank() }?.let { { Text(it, maxLines = 2) } },
-        leadingContent = {
-            RemoteImage(subreddit.iconUrl, null, Modifier.size(40.dp).clip(CircleShape))
-        },
-        modifier = modifier.throttledClickable {
+    OrbitListItem(
+        headline = { Text("r/${subreddit.name}", Modifier.orbitSharedBounds(key, source = source)) },
+        supporting = subreddit.publicDescription.takeIf { it.isNotBlank() }?.let { { Text(it, maxLines = 2) } },
+        leading = { RemoteImage(subreddit.iconUrl, null, Modifier.size(40.dp).clip(CircleShape)) },
+        modifier = modifier,
+        onClick = {
             SharedElementSources.claim(key, source)
             onClick()
         },

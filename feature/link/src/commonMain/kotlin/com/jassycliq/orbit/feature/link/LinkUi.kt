@@ -6,13 +6,7 @@ import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
@@ -20,11 +14,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
 import com.jassycliq.orbit.core.designsystem.components.ErrorState
 import com.jassycliq.orbit.core.designsystem.components.LoadingState
-import com.jassycliq.orbit.core.designsystem.components.OrbitIconButton
 import com.jassycliq.orbit.core.designsystem.components.OrbitOutlinedButton
+import com.jassycliq.orbit.core.designsystem.components.OrbitScaffold
+import com.jassycliq.orbit.core.designsystem.components.OrbitTopBar
 import com.jassycliq.orbit.core.designsystem.theme.Dimens
 import com.jassycliq.orbit.feature.link.resources.Res
-import com.jassycliq.orbit.feature.link.resources.link_back
 import com.jassycliq.orbit.feature.link.resources.link_failed
 import com.jassycliq.orbit.feature.link.resources.link_open_in_browser
 import com.jassycliq.orbit.feature.link.resources.link_title
@@ -43,20 +37,9 @@ fun LinkUi(state: LinkState, modifier: Modifier = Modifier) {
             state.eventSink(LinkEvent.ExternalOpened)
         }
     }
-    Scaffold(
+    OrbitScaffold(
         modifier = modifier.fillMaxSize(),
-        containerColor = MaterialTheme.colorScheme.background,
-        topBar = {
-            TopAppBar(
-                title = { Text(stringResource(Res.string.link_title)) },
-                navigationIcon = {
-                    OrbitIconButton(
-                        onClick = { state.eventSink(LinkEvent.Back) },
-                        content = { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.link_back)) },
-                    )
-                },
-            )
-        },
+        topBar = { OrbitTopBar(title = stringResource(Res.string.link_title), onNavigate = { state.eventSink(LinkEvent.Back) }) },
     ) { padding ->
         if (state.failed) {
             Column(

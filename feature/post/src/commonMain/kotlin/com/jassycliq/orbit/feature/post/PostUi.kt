@@ -9,21 +9,10 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
-import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -34,16 +23,19 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalUriHandler
 import com.jassycliq.orbit.core.designsystem.components.ActionSheet
 import com.jassycliq.orbit.core.designsystem.components.ErrorState
 import com.jassycliq.orbit.core.designsystem.components.LoadingState
-import com.jassycliq.orbit.core.designsystem.components.OrbitIconButton
-import com.jassycliq.orbit.core.designsystem.components.OrbitTextButton
+import com.jassycliq.orbit.core.designsystem.components.OrbitAlertDialog
+import com.jassycliq.orbit.core.designsystem.components.OrbitDivider
+import com.jassycliq.orbit.core.designsystem.components.OrbitPullToRefresh
+import com.jassycliq.orbit.core.designsystem.components.OrbitScaffold
+import com.jassycliq.orbit.core.designsystem.components.OrbitTopBar
+import com.jassycliq.orbit.core.designsystem.components.OrbitTopBarScroll
 import com.jassycliq.orbit.core.designsystem.components.SavedCategoryDialog
+import com.jassycliq.orbit.core.designsystem.components.rememberOrbitTopBarScroll
 import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
-import com.jassycliq.orbit.core.designsystem.resources.action_back
 import com.jassycliq.orbit.core.designsystem.resources.action_cancel
 import com.jassycliq.orbit.core.designsystem.resources.action_category
 import com.jassycliq.orbit.core.designsystem.resources.action_delete
@@ -79,7 +71,7 @@ fun PostUi(state: PostState, modifier: Modifier = Modifier) {
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
-    val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
+    val scrollBehavior = rememberOrbitTopBarScroll(OrbitTopBarScroll.EnterAlways)
     LaunchedEffect(state.message) {
         state.message?.let {
             snackbar.showSnackbar(it)
@@ -136,40 +128,29 @@ fun PostUi(state: PostState, modifier: Modifier = Modifier) {
         }
     }
 
-    Scaffold(
-        modifier = modifier.fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection),
+    OrbitScaffold(
+        modifier = modifier.fillMaxSize(),
+        scrollBehavior = scrollBehavior,
+        snackbar = snackbar,
         topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        when {
-                            state.isContextView -> stringResource(Res.string.post_single_thread)
-                            else -> state.post?.let { pluralStringResource(DsRes.plurals.comment_count, it.commentCount, it.commentCount.toString()) }
-                                ?: stringResource(DsRes.string.comments)
-                        },
-                    )
+            OrbitTopBar(
+                title = when {
+                    state.isContextView -> stringResource(Res.string.post_single_thread)
+                    else -> state.post?.let { pluralStringResource(DsRes.plurals.comment_count, it.commentCount, it.commentCount.toString()) }
+                        ?: stringResource(DsRes.string.comments)
                 },
-                navigationIcon = {
-                    OrbitIconButton(
-                        onClick = { state.eventSink(PostEvent.Back) },
-                        content = { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(DsRes.string.action_back)) },
-                    )
-                },
-                actions = { CommentSortMenu(state.sort, state.capabilities.commentSorts) { state.eventSink(PostEvent.ChangeSort(it)) } },
+                onNavigate = { state.eventSink(PostEvent.Back) },
                 scrollBehavior = scrollBehavior,
+                actions = { CommentSortMenu(state.sort, state.capabilities.commentSorts) { state.eventSink(PostEvent.ChangeSort(it)) } },
             )
         },
-        snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
         Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(padding), contentAlignment = Alignment.TopCenter) {
             val post = state.post
             when {
                 state.isLoading && post == null -> LoadingState()
                 post == null -> ErrorState(state.error ?: stringResource(Res.string.post_not_found), onRetry = { state.eventSink(PostEvent.Refresh) })
-                else -> PullToRefreshBox(
-                    isRefreshing = state.isRefreshing,
-                    onRefresh = { state.eventSink(PostEvent.Refresh) },
-                ) {
+                else -> OrbitPullToRefresh(isRefreshing = state.isRefreshing, onRefresh = { state.eventSink(PostEvent.Refresh) }) {
                     LazyColumn(state = listState, modifier = Modifier.widthIn(max = Dimens.contentMaxWidth).fillMaxWidth().align(Alignment.TopCenter)) {
                         item(key = "header") {
                             PostHeader(
@@ -180,7 +161,7 @@ fun PostUi(state: PostState, modifier: Modifier = Modifier) {
                                 onEvent = state.eventSink,
                                 onRequestDelete = { confirmDeletePost = true },
                             )
-                            HorizontalDivider()
+                            OrbitDivider()
                             if (state.isContextView && state.hasMoreParents) {
                                 LoadParentsRow(loading = state.isLoadingParents) { state.eventSink(PostEvent.LoadParents) }
                             }
@@ -276,11 +257,13 @@ fun PostUi(state: PostState, modifier: Modifier = Modifier) {
 
 @Composable
 private fun DeleteDialog(title: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = { Text(stringResource(Res.string.post_delete_message)) },
-        confirmButton = { OrbitTextButton(onClick = onConfirm, content = { Text(stringResource(DsRes.string.action_delete)) }) },
-        dismissButton = { OrbitTextButton(onClick = onDismiss, content = { Text(stringResource(DsRes.string.action_cancel)) }) },
+    OrbitAlertDialog(
+        title = title,
+        message = stringResource(Res.string.post_delete_message),
+        confirmLabel = stringResource(DsRes.string.action_delete),
+        onConfirm = onConfirm,
+        dismissLabel = stringResource(DsRes.string.action_cancel),
+        onDismiss = onDismiss,
+        destructive = true,
     )
 }

@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -21,6 +20,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
+import com.jassycliq.orbit.core.designsystem.components.OrbitLoadingIndicator
 import com.jassycliq.orbit.core.media.resources.Res
 import com.jassycliq.orbit.core.media.resources.media_mute
 import com.jassycliq.orbit.core.media.resources.media_unmute
@@ -59,7 +59,7 @@ fun InlineVideo(
         }
         VideoSurface(player, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, shutter = poster)
         if (player.isBuffering && !player.hasFirstFrame) {
-            LoadingIndicator(Modifier.align(Alignment.Center).size(48.dp))
+            OrbitLoadingIndicator(Modifier.align(Alignment.Center))
         }
         if (showProgress) VideoProgressLine(player.progress)
         if (!source.isGif) {

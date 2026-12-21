@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -17,7 +16,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.automirrored.filled.List
@@ -31,24 +29,13 @@ import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Star
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LargeFlexibleTopAppBar
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
-import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
-import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
@@ -70,7 +57,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.jassycliq.orbit.core.designsystem.components.ActionSheetButton
@@ -78,8 +64,16 @@ import com.jassycliq.orbit.core.designsystem.components.EmptyState
 import com.jassycliq.orbit.core.designsystem.components.ErrorState
 import com.jassycliq.orbit.core.designsystem.components.LoadingState
 import com.jassycliq.orbit.core.designsystem.components.MissingApiKeyState
+import com.jassycliq.orbit.core.designsystem.components.OrbitDivider
+import com.jassycliq.orbit.core.designsystem.components.OrbitDividerStyle
 import com.jassycliq.orbit.core.designsystem.components.OrbitExtendedFab
-import com.jassycliq.orbit.core.designsystem.components.OrbitIconButton
+import com.jassycliq.orbit.core.designsystem.components.OrbitLoadingRow
+import com.jassycliq.orbit.core.designsystem.components.OrbitPullToRefresh
+import com.jassycliq.orbit.core.designsystem.components.OrbitScaffold
+import com.jassycliq.orbit.core.designsystem.components.OrbitTagChip
+import com.jassycliq.orbit.core.designsystem.components.OrbitTopBar
+import com.jassycliq.orbit.core.designsystem.components.OrbitTopBarScroll
+import com.jassycliq.orbit.core.designsystem.components.OrbitTopBarSize
 import com.jassycliq.orbit.core.designsystem.components.PeekableMedia
 import com.jassycliq.orbit.core.designsystem.components.RemoteImage
 import com.jassycliq.orbit.core.designsystem.components.SavedCategoryDialog
@@ -93,10 +87,10 @@ import com.jassycliq.orbit.core.designsystem.components.VoteControls
 import com.jassycliq.orbit.core.designsystem.components.label
 import com.jassycliq.orbit.core.designsystem.components.orbitSharedBounds
 import com.jassycliq.orbit.core.designsystem.components.rememberHideBarsOnScroll
+import com.jassycliq.orbit.core.designsystem.components.rememberOrbitTopBarScroll
 import com.jassycliq.orbit.core.designsystem.components.throttledClickable
 import com.jassycliq.orbit.core.designsystem.components.tint
 import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
-import com.jassycliq.orbit.core.designsystem.resources.action_back
 import com.jassycliq.orbit.core.designsystem.resources.action_category
 import com.jassycliq.orbit.core.designsystem.resources.action_crosspost
 import com.jassycliq.orbit.core.designsystem.resources.action_downvote
@@ -176,10 +170,9 @@ import org.jetbrains.compose.resources.stringResource
 fun FeedListPane(state: FeedState, listState: LazyListState, twoPane: Boolean, modifier: Modifier = Modifier) {
     val hideBars = state.feedSettings.hideBarsOnScroll
     // Hide Bars on Scroll: the top bar slides fully away (and the tab bar with it) while scrolling down.
-    val scrollBehavior = if (hideBars) TopAppBarDefaults.enterAlwaysScrollBehavior() else TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val scrollBehavior = rememberOrbitTopBarScroll(if (hideBars) OrbitTopBarScroll.EnterAlways else OrbitTopBarScroll.Collapse)
     val barsConnection = rememberHideBarsOnScroll(enabled = hideBars)
     val snackbar = remember { SnackbarHostState() }
-    val refreshState = rememberPullToRefreshState()
     LaunchedEffect(state.message) {
         state.message?.let {
             snackbar.showSnackbar(it)
@@ -239,18 +232,20 @@ fun FeedListPane(state: FeedState, listState: LazyListState, twoPane: Boolean, m
     val onToggleMute = remember { { id: String -> unmutedVideoId = if (unmutedVideoId == id) null else id } }
     val playback = FeedPlayback(activeVideoId, unmutedVideoId, state.appearance.showMediaProgress, onToggleMute)
 
-    Scaffold(
-        modifier = modifier.fillMaxSize().nestedScroll(barsConnection).nestedScroll(scrollBehavior.nestedScrollConnection),
+    OrbitScaffold(
+        modifier = modifier.fillMaxSize().nestedScroll(barsConnection),
+        scrollBehavior = scrollBehavior,
+        snackbar = snackbar,
         topBar = {
-            val navigationIcon = @Composable {
-                if (state.canGoBack) {
-                    OrbitIconButton(
-                        onClick = { state.eventSink(FeedEvent.Back) },
-                        content = { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(DsRes.string.action_back)) },
-                    )
-                }
-            }
-            val actions: @Composable RowScope.() -> Unit = {
+            // With Hide Bars on Scroll a single-row bar slides all the way off; the large one only collapses.
+            OrbitTopBar(
+                title = state.title,
+                subtitle = sortLabel(state.sort, state.timeRange),
+                titleModifier = sharedFeedTitle(state.subreddit),
+                size = if (hideBars) OrbitTopBarSize.Small else OrbitTopBarSize.Large,
+                onNavigate = if (state.canGoBack) ({ state.eventSink(FeedEvent.Back) }) else null,
+                scrollBehavior = scrollBehavior,
+            ) {
                 SortSheetButton(
                     options = state.capabilities.feedSorts,
                     current = state.sort,
@@ -262,34 +257,7 @@ fun FeedListPane(state: FeedState, listState: LazyListState, twoPane: Boolean, m
                 )
                 FeedMenu(state)
             }
-            if (hideBars) {
-                // A single-row bar can slide all the way off; the large one only collapses.
-                TopAppBar(
-                    title = {
-                        Column {
-                            Text(state.title, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = sharedFeedTitle(state.subreddit))
-                            Text(
-                                sortLabel(state.sort, state.timeRange),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    },
-                    navigationIcon = navigationIcon,
-                    actions = actions,
-                    scrollBehavior = scrollBehavior,
-                )
-            } else {
-                LargeFlexibleTopAppBar(
-                    title = { Text(state.title, modifier = sharedFeedTitle(state.subreddit)) },
-                    subtitle = { Text(sortLabel(state.sort, state.timeRange)) },
-                    navigationIcon = navigationIcon,
-                    actions = actions,
-                    scrollBehavior = scrollBehavior,
-                )
-            }
         },
-        snackbarHost = { SnackbarHost(snackbar) },
         floatingActionButton = {
             // Apollo's "Show Hide Read Button".
             if (state.feedSettings.showHideReadButton && state.hasReadPosts) {
@@ -316,19 +284,10 @@ fun FeedListPane(state: FeedState, listState: LazyListState, twoPane: Boolean, m
                 )
             state.error != null && state.posts.isEmpty() ->
                 ErrorState(state.error, onRetry = { state.eventSink(FeedEvent.Refresh) }, modifier = Modifier.padding(padding))
-            else -> PullToRefreshBox(
+            else -> OrbitPullToRefresh(
                 isRefreshing = state.isRefreshing,
                 onRefresh = { state.eventSink(FeedEvent.Refresh) },
-                state = refreshState,
-                indicator = {
-                    PullToRefreshDefaults.LoadingIndicator(
-                        state = refreshState,
-                        isRefreshing = state.isRefreshing,
-                        modifier = Modifier.align(Alignment.TopCenter),
-                    )
-                },
                 modifier = Modifier.padding(padding),
-                contentAlignment = Alignment.TopCenter,
             ) {
                 LazyColumn(
                     state = listState,
@@ -361,18 +320,10 @@ fun FeedListPane(state: FeedState, listState: LazyListState, twoPane: Boolean, m
                                 onEvent = state.eventSink,
                                 twoPane = twoPane,
                             )
-                            HorizontalDivider(color = MaterialTheme.colorScheme.surfaceContainerHighest)
+                            OrbitDivider(style = OrbitDividerStyle.ListRow)
                         }
                     }
-                    if (state.isAppending) {
-                        item {
-                            Box(
-                                Modifier.fillMaxWidth().padding(Dimens.space16),
-                                contentAlignment = Alignment.Center,
-                                content = { LoadingIndicator() },
-                            )
-                        }
-                    }
+                    if (state.isAppending) item(content = { OrbitLoadingRow() })
                 }
             }
         }
@@ -658,7 +609,7 @@ private fun PostFlags(post: Post) {
     if (flags.isEmpty()) return
     Row(
         horizontalArrangement = Arrangement.spacedBy(Dimens.space8),
-        content = { flags.forEach { AssistChip(onClick = {}, label = { Text(it, maxLines = 1) }) } },
+        content = { flags.forEach { OrbitTagChip(it) } },
     )
 }
 
