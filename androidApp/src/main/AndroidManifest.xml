@@ -18,6 +18,7 @@
         android:theme="@style/Theme.Orbit">
         <activity
             android:name=".MainActivity"
+            android:theme="@style/Theme.Orbit.Starting"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|density|uiMode"
             android:exported="true"
             android:resizeableActivity="true"

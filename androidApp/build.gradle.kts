@@ -67,6 +67,7 @@ android {
 dependencies {
     implementation(projects.shared)
     implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.core.splashscreen)
     implementation(libs.circuit.runtime)
     implementation(libs.kotlinx.coroutinesCore)
     debugImplementation(libs.compose.uiTooling)

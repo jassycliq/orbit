@@ -33,7 +33,7 @@ private fun Brand() {
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Image(painterResource(Res.drawable.orbit_mascot), contentDescription = null, modifier = Modifier.size(200.dp))
+        Image(painterResource(Res.drawable.orbit_mascot), contentDescription = null, modifier = Modifier.size(width = 200.dp, height = 233.dp))
         Image(painterResource(Res.drawable.orbit_app_icon), contentDescription = null, modifier = Modifier.size(96.dp))
         Image(painterResource(Res.drawable.orbit_app_icon), contentDescription = null, modifier = Modifier.size(48.dp))
     }
