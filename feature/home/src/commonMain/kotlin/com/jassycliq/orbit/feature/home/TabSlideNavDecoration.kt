@@ -12,6 +12,7 @@ import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.SeekableTransitionState
+import androidx.compose.animation.core.Transition
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.rememberTransition
 import androidx.compose.animation.fadeIn
@@ -183,7 +184,7 @@ internal class TabSlideNavDecoration(private val swipeEnabled: @Composable () ->
                 ) { state ->
                     val backward = isBackward(transition.currentState, transition.targetState)
                     val slide = this
-                    val screen = Modifier.fillMaxSize().coveredScrim(slide, backward)
+                    val screen = Modifier.fillMaxSize().coveredScrim(slide, backward, settled = { transition.isSettled })
                     ProvideAnimatedTransitionScope(
                         Navigation,
                         slide,
@@ -252,9 +253,13 @@ private fun <T : NavArgument> AnimatedContentTransitionScope<SlideState<T>>.slid
     }
 }
 
-/** Dims the screen underneath a slide, more the more of it is covered. */
+/**
+ * Dims the screen underneath a slide, more the more of it is covered. Only while the slide is under way:
+ * once the stack's transition has [settled], whatever screen is showing is drawn as is, so a scrim can't
+ * outlive its slide (a tab root once stayed dimmed after coming back to it).
+ */
 @Composable
-private fun Modifier.coveredScrim(scope: AnimatedVisibilityScope, backward: Boolean): Modifier {
+private fun Modifier.coveredScrim(scope: AnimatedVisibilityScope, backward: Boolean, settled: () -> Boolean): Modifier {
     val color = MaterialTheme.colorScheme.scrim
     val spec = OrbitMotion.seekLinked<Float>()
     // Underneath: the screen being covered going forward, the one being revealed going back.
@@ -265,9 +270,13 @@ private fun Modifier.coveredScrim(scope: AnimatedVisibilityScope, backward: Bool
     )
     return drawWithContent {
         drawContent()
-        if (dim > 0f) drawRect(color, alpha = dim)
+        if (dim > 0f && !settled()) drawRect(color, alpha = dim)
     }
 }
+
+/** At rest on one stack position: not seeking under a finger and not animating toward another position. */
+private val Transition<*>.isSettled: Boolean
+    get() = !isSeeking && !isRunning && currentState == targetState
 
 /**
  * Waits for the drag to cross the touch slop and claims it only if it's mostly horizontal and its
