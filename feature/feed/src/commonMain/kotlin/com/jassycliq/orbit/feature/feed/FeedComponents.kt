@@ -80,6 +80,7 @@ import com.jassycliq.orbit.core.designsystem.components.ActionSheetButton
 import com.jassycliq.orbit.core.designsystem.components.EmptyState
 import com.jassycliq.orbit.core.designsystem.components.ErrorState
 import com.jassycliq.orbit.core.designsystem.components.LoadingState
+import com.jassycliq.orbit.core.designsystem.components.MissingApiKeyState
 import com.jassycliq.orbit.core.designsystem.components.PeekableMedia
 import com.jassycliq.orbit.core.designsystem.components.RemoteImage
 import com.jassycliq.orbit.core.designsystem.components.SavedCategoryDialog
@@ -299,6 +300,8 @@ fun FeedListPane(state: FeedState, listState: LazyListState, twoPane: Boolean, m
     ) { padding ->
         when {
             state.isLoading -> LoadingState(Modifier.padding(padding))
+            state.missingKeyFor != null && state.posts.isEmpty() ->
+                MissingApiKeyState(state.missingKeyFor, onOpenApiKeys = { state.eventSink(FeedEvent.OpenApiKeys) }, modifier = Modifier.padding(padding))
             state.error != null && state.posts.isEmpty() ->
                 ErrorState(state.error, onRetry = { state.eventSink(FeedEvent.Refresh) }, modifier = Modifier.padding(padding))
             else -> PullToRefreshBox(

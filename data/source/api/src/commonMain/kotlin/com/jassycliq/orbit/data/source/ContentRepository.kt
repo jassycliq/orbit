@@ -22,7 +22,8 @@ import kotlinx.coroutines.flow.StateFlow
 
 /**
  * Read and write operations on the active data source (Reddit today; Lemmy or others behind the same
- * interface). Features depend on this, never on a source's implementation. Reads work signed out where the
+ * interface). Features depend on this, never on a source's implementation. A source that isn't set up
+ * ([status] is NotConfigured) throws [com.jassycliq.orbit.core.model.ApiKeyMissingException]. Reads work signed out where the
  * source allows; writes throw [NotSignedInException] unless a user is signed in. Ask [capabilities] before
  * offering something a source may not have: calling an unsupported operation throws
  * [UnsupportedBySourceException].

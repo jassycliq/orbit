@@ -6,7 +6,10 @@ iteration with Compose Hot Reload.
 
 Not affiliated with Reddit or Apollo. Bring your own API keys: Reddit no longer issues new ones, so Orbit
 signs in with a client ID you supply in **Settings › API keys** (any redirect URI works on Android, since the
-consent page runs in an in-app WebView that intercepts it). Without a key, Orbit browses read-only.
+consent page runs in an in-app WebView that intercepts it). Without a key Orbit can't reach Reddit at all:
+Reddit blocked its keyless `.json` endpoints in May 2026 and ended RSS in November, so screens show a
+"needs an API key" state (`MissingApiKeyState`, shared by any data source that throws `ApiKeyMissingException`)
+that opens Settings › API keys.
 
 ## Stack
 

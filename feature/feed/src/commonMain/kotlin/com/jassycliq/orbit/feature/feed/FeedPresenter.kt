@@ -20,6 +20,7 @@ import com.jassycliq.orbit.core.model.FeedSort
 import com.jassycliq.orbit.core.model.Post
 import com.jassycliq.orbit.core.model.ReadMarking
 import com.jassycliq.orbit.core.model.TimeRange
+import com.jassycliq.orbit.core.model.missingApiKeyService
 import com.jassycliq.orbit.data.auth.AuthRepository
 import com.jassycliq.orbit.data.settings.AppearanceSettings
 import com.jassycliq.orbit.data.settings.FeedSettings
@@ -43,6 +44,7 @@ import com.jassycliq.orbit.feature.feed.resources.feed_unknown_error
 import com.jassycliq.orbit.feature.feed.screen.FeedScreen
 import com.jassycliq.orbit.feature.media.screen.toViewerScreen
 import com.jassycliq.orbit.feature.post.screen.PostScreen
+import com.jassycliq.orbit.feature.settings.screen.ApiKeysScreen
 import com.slack.circuit.codegen.annotations.CircuitInject
 import com.slack.circuit.foundation.NavEvent
 import com.slack.circuit.foundation.onNavEvent
@@ -83,6 +85,8 @@ class FeedPresenter(
         val scope = rememberCoroutineScope()
         val appearance by settings.appearance.collectAsState(AppearanceSettings())
         val feedSettings by settings.feed.collectAsState(FeedSettings())
+        // Adding keys in Settings › API keys reloads the feed on the way back.
+        val credentials by settings.credentials.collectAsState(null)
         val readList by readHistory.readPostIds.collectAsState(emptyList())
         val readIds = remember(readList) { readList.toHashSet() }
         // Page loads run in long-lived effects; read the latest history there, not the one they started with.
@@ -102,6 +106,7 @@ class FeedPresenter(
         var refreshing by remember { mutableStateOf(false) }
         var appending by remember { mutableStateOf(false) }
         var error by remember { mutableStateOf<String?>(null) }
+        var missingKeyFor by remember { mutableStateOf<String?>(null) }
         var message by remember { mutableStateOf<String?>(null) }
         var selected by rememberSaveable { mutableStateOf<String?>(null) }
         // Optimistic vote/save edits layered over the loaded pages.
@@ -141,8 +146,9 @@ class FeedPresenter(
             if (feedSettings.autoHideRead) hide(ReadMarking.readPosts(page, latestReadIds), announce = false)
         }
 
-        LaunchedEffect(sort, timeRange, reloadKey, activeAccount) {
+        LaunchedEffect(sort, timeRange, reloadKey, activeAccount, credentials) {
             error = null
+            missingKeyFor = null
             try {
                 val page = source.feed(screen.subreddit, sort, timeRange, after = null)
                 posts = page.items
@@ -153,6 +159,7 @@ class FeedPresenter(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                missingKeyFor = e.missingApiKeyService()
                 error = e.message ?: getString(Res.string.feed_load_failed)
             } finally {
                 loading = false
@@ -239,6 +246,7 @@ class FeedPresenter(
             isAppending = appending,
             endReached = endReached,
             error = error,
+            missingKeyFor = missingKeyFor,
             appearance = appearance,
             layout = feedSettings.layoutFor(feedKey, appearance.postLayout),
             feedSettings = feedSettings,
@@ -261,6 +269,7 @@ class FeedPresenter(
                     reloadKey++
                 }
                 FeedEvent.LoadMore -> loadMore()
+                FeedEvent.OpenApiKeys -> navigator.goTo(ApiKeysScreen)
                 is FeedEvent.ChangeSort -> {
                     loading = true
                     posts = emptyList()

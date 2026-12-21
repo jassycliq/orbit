@@ -21,6 +21,8 @@ data class FeedState(
     val isAppending: Boolean,
     val endReached: Boolean,
     val error: String?,
+    /** Set when the feed can't load until this data source's keys are added (Settings › API keys). */
+    val missingKeyFor: String? = null,
     val appearance: AppearanceSettings,
     /** This feed's post size ("Post Size Per Subreddit", falling back to the app-wide default). */
     val layout: PostLayout,
