@@ -2,6 +2,7 @@ package com.jassycliq.orbit.feature.feed
 
 import com.jassycliq.orbit.core.model.FeedSort
 import com.jassycliq.orbit.core.model.Post
+import com.jassycliq.orbit.core.model.SourceCapabilities
 import com.jassycliq.orbit.core.model.TimeRange
 import com.jassycliq.orbit.data.settings.AppearanceSettings
 import com.jassycliq.orbit.data.settings.FeedSettings
@@ -40,11 +41,13 @@ data class FeedState(
     val message: String?,
     /** Set right after submitting a post; drives the "Posted!" banner. */
     val posted: PostScreen?,
-    /** Fullname of a post just saved: show the "Saved!" toast with its Category button. */
+    /** Key (`ContentRef.key`) of a post just saved: show the "Saved!" toast with its Category button. */
     val savedPrompt: String?,
-    /** Fullname of the saved post whose category is being picked. */
+    /** Key of the saved post whose category is being picked. */
     val categoryPicker: String?,
     val categories: List<String>,
     val categoryOf: Map<String, String>,
+    /** What the data source supports; hides sorts and actions it lacks. */
+    val capabilities: SourceCapabilities = SourceCapabilities.All,
     val eventSink: (FeedEvent) -> Unit,
 ) : CircuitUiState

@@ -1,6 +1,6 @@
 package com.jassycliq.orbit.core.model
 
-/** A Reddit user's `about` data, mapped out of the API's `t2` thing. */
+/** A user's profile, mapped out of its data source. Sources without karma report 0 (see [SourceFeature.Karma]). */
 data class UserProfile(
     val name: String,
     val postKarma: Int,
@@ -26,20 +26,20 @@ data class UserComment(
     val score: Int,
     val createdUtcSeconds: Long,
     val subreddit: String,
-    /** The parent post's id, without the `t3_` prefix. */
+    /** The parent post's id. */
     val postId: String,
     val postTitle: String,
     val permalink: String,
     val vote: VoteDirection,
     val isSaved: Boolean,
 ) {
-    val fullname: String get() = "t1_$id"
+    val ref: ContentRef.Comment get() = ContentRef.Comment(id)
 }
 
 /** One row of a profile listing: Overview and Saved mix posts and comments. */
 sealed interface ProfileItem {
     val id: String
-    val fullname: String
+    val ref: ContentRef
     val vote: VoteDirection
     val isSaved: Boolean
 
@@ -50,7 +50,7 @@ sealed interface ProfileItem {
 
     data class PostItem(val post: Post, val isHidden: Boolean = false) : ProfileItem {
         override val id: String get() = post.id
-        override val fullname: String get() = post.fullname
+        override val ref: ContentRef get() = post.ref
         override val vote: VoteDirection get() = post.vote
         override val isSaved: Boolean get() = post.isSaved
 
@@ -62,7 +62,7 @@ sealed interface ProfileItem {
 
     data class CommentItem(val comment: UserComment) : ProfileItem {
         override val id: String get() = comment.id
-        override val fullname: String get() = comment.fullname
+        override val ref: ContentRef get() = comment.ref
         override val vote: VoteDirection get() = comment.vote
         override val isSaved: Boolean get() = comment.isSaved
 
@@ -74,34 +74,36 @@ sealed interface ProfileItem {
 }
 
 /**
- * The lists on a profile page. [selfOnly] lists are private to the signed-in user (Reddit returns 403 otherwise).
- * [Friends] and [RecentlyRead] aren't user listings: friends come from `/api/v1/me/friends` and recently read
- * posts from the on-device read history (see [isUserListing]).
+ * The lists on a profile page. [selfOnly] lists are private to the signed-in user. [Friends] and
+ * [RecentlyRead] aren't user listings: friends come from the source's friends list and recently read posts
+ * from the on-device read history (see [isUserListing]). A source lists the ones it has in
+ * [SourceCapabilities.profileSections].
  */
-enum class ProfileSection(val path: String, val selfOnly: Boolean, val sortable: Boolean) {
-    Overview("overview", selfOnly = false, sortable = true),
-    Posts("submitted", selfOnly = false, sortable = true),
-    Comments("comments", selfOnly = false, sortable = true),
-    Saved("saved", selfOnly = true, sortable = false),
-    Upvoted("upvoted", selfOnly = true, sortable = false),
-    Hidden("hidden", selfOnly = true, sortable = false),
-    Friends("friends", selfOnly = true, sortable = false),
-    RecentlyRead("recently_read", selfOnly = true, sortable = false),
+enum class ProfileSection(val selfOnly: Boolean, val sortable: Boolean) {
+    Overview(selfOnly = false, sortable = true),
+    Posts(selfOnly = false, sortable = true),
+    Comments(selfOnly = false, sortable = true),
+    Saved(selfOnly = true, sortable = false),
+    Upvoted(selfOnly = true, sortable = false),
+    Hidden(selfOnly = true, sortable = false),
+    Friends(selfOnly = true, sortable = false),
+    RecentlyRead(selfOnly = true, sortable = false),
     ;
 
-    /** True for sections served by `/user/{name}/{path}`. */
+    /** True for sections the source lists per user (everything but [Friends] and [RecentlyRead]). */
     val isUserListing: Boolean get() = this != Friends && this != RecentlyRead
 
     companion object {
         /** The sections shown for [isSelf] (your own profile adds Saved, Upvoted and Hidden). */
-        fun visibleFor(isSelf: Boolean): List<ProfileSection> = entries.filter { isSelf || !it.selfOnly }
+        fun visibleFor(isSelf: Boolean, available: Collection<ProfileSection> = entries): List<ProfileSection> =
+            entries.filter { (isSelf || !it.selfOnly) && it in available }
     }
 }
 
-/** Sorts Reddit offers on user listings. */
-enum class ProfileSort(val apiValue: String, val supportsTimeRange: Boolean) {
-    New("new", supportsTimeRange = false),
-    Hot("hot", supportsTimeRange = false),
-    Top("top", supportsTimeRange = true),
-    Controversial("controversial", supportsTimeRange = true),
+/** Sorts for user listings; a source lists the ones it offers in [SourceCapabilities.profileSorts]. */
+enum class ProfileSort(val supportsTimeRange: Boolean) {
+    New(supportsTimeRange = false),
+    Hot(supportsTimeRange = false),
+    Top(supportsTimeRange = true),
+    Controversial(supportsTimeRange = true),
 }

@@ -14,7 +14,7 @@ class ComposerScreenshots : ScreenshotTest() {
         ComposerUi(
             ComposerState(
                 mode = ComposerScreen.Reply(
-                    parentFullname = "t1_c1",
+                    parentKey = "comment:c1",
                     parentAuthor = "pixel_pusher",
                     context = "Button groups and the new FAB menu first.",
                 ),

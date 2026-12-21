@@ -10,7 +10,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
 import com.jassycliq.orbit.core.designsystem.resources.error_generic
 import com.jassycliq.orbit.core.designsystem.resources.toast_reply_posted
 import com.jassycliq.orbit.core.model.AuthState
@@ -18,18 +17,19 @@ import com.jassycliq.orbit.core.model.CommentMarks
 import com.jassycliq.orbit.core.model.CommentNode
 import com.jassycliq.orbit.core.model.CommentSort
 import com.jassycliq.orbit.core.model.CommentTree
+import com.jassycliq.orbit.core.model.ContentRef
 import com.jassycliq.orbit.core.model.LinkRouter
 import com.jassycliq.orbit.core.model.LinkTarget
 import com.jassycliq.orbit.core.model.Post
 import com.jassycliq.orbit.core.model.VoteDirection
 import com.jassycliq.orbit.data.auth.AuthRepository
-import com.jassycliq.orbit.data.reddit.RedditRepository
 import com.jassycliq.orbit.data.settings.AppearanceSettings
 import com.jassycliq.orbit.data.settings.CommentSettings
 import com.jassycliq.orbit.data.settings.PostVisitRepository
 import com.jassycliq.orbit.data.settings.ReadHistoryRepository
 import com.jassycliq.orbit.data.settings.SavedCategoryRepository
 import com.jassycliq.orbit.data.settings.SettingsRepository
+import com.jassycliq.orbit.data.source.ContentRepository
 import com.jassycliq.orbit.feature.composer.screen.ComposerScreen
 import com.jassycliq.orbit.feature.feed.screen.FeedScreen
 import com.jassycliq.orbit.feature.link.screen.LinkScreen
@@ -56,12 +56,13 @@ import kotlin.time.ExperimentalTime
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
+import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
 
 @AssistedInject
 class PostPresenter(
     @Assisted private val screen: PostScreen,
     @Assisted private val navigator: Navigator,
-    private val reddit: RedditRepository,
+    private val source: ContentRepository,
     private val auth: AuthRepository,
     private val settings: SettingsRepository,
     private val visits: PostVisitRepository,
@@ -78,6 +79,7 @@ class PostPresenter(
     @OptIn(ExperimentalTime::class)
     @Composable
     override fun present(): PostState {
+        val capabilities by source.capabilities.collectAsState()
         val scope = rememberCoroutineScope()
         var sort by rememberSaveable { mutableStateOf(CommentSort.Confidence) }
         val categories by savedCategories.categories.collectAsState(emptyList())
@@ -129,7 +131,7 @@ class PostPresenter(
             if (loadedKey == key) return@LaunchedEffect
             try {
                 val at = anchor
-                val result = reddit.postWithComments(screen.postId, sort, at?.commentId, at?.context ?: 0)
+                val result = source.postWithComments(screen.postId, sort, at?.commentId, at?.context ?: 0)
                 post = result.post
                 tree = result.comments
                 hasMoreParents = result.hasMoreParents
@@ -160,7 +162,7 @@ class PostPresenter(
         val composer = rememberAnsweringNavigator<ComposerScreen.Result>(navigator) { result ->
             when (result) {
                 is ComposerScreen.Replied -> {
-                    val parentId = result.parentFullname.takeIf { it.startsWith("t1_") }?.removePrefix("t1_")
+                    val parentId = (ContentRef.parse(result.parentKey) as? ContentRef.Comment)?.id
                     val reply = CommentNode.Comment(
                         id = result.commentId,
                         depth = 0,
@@ -181,10 +183,10 @@ class PostPresenter(
                     scope.launch { message = getString(DsRes.string.toast_reply_posted) }
                 }
                 is ComposerScreen.Edited ->
-                    if (result.fullname.startsWith("t3_")) {
-                        post = post?.copy(selfText = result.body)
-                    } else {
-                        tree = CommentTree.update(tree, result.fullname.removePrefix("t1_")) { it.copy(body = result.body) }
+                    when (val edited = ContentRef.parse(result.key)) {
+                        is ContentRef.Post -> post = post?.copy(selfText = result.body)
+                        is ContentRef.Comment -> tree = CommentTree.update(tree, edited.id) { it.copy(body = result.body) }
+                        else -> Unit
                     }
                 // A crosspost from this post's menu: open the new post.
                 is ComposerScreen.Submitted -> navigator.goTo(PostScreen(result.postId, result.subreddit))
@@ -192,9 +194,9 @@ class PostPresenter(
         }
 
         // Saving offers a category; unsaving drops the item's category.
-        suspend fun savedChanged(fullname: String, saved: Boolean) {
-            reddit.setSaved(fullname, saved)
-            if (saved) savedPrompt = fullname else savedCategories.assign(fullname, null)
+        suspend fun savedChanged(target: ContentRef, saved: Boolean) {
+            source.setSaved(target, saved)
+            if (saved) savedPrompt = target.key else savedCategories.assign(target.key, null)
         }
 
         fun guarded(rollback: () -> Unit, block: suspend () -> Unit) {
@@ -222,6 +224,7 @@ class PostPresenter(
         val allCollapsed = parentIds.isNotEmpty() && collapsed.containsAll(parentIds)
 
         return PostState(
+            capabilities = capabilities,
             post = post,
             rows = rows,
             sort = sort,
@@ -271,7 +274,7 @@ class PostPresenter(
                     loadingMore = loadingMore + more.id
                     scope.launch {
                         try {
-                            val loaded = reddit.moreComments(screen.postId, more, sort)
+                            val loaded = source.moreComments(screen.postId, more, sort)
                             tree = CommentTree.replaceMore(tree, more.id, loaded)
                         } catch (e: CancellationException) {
                             throw e
@@ -284,11 +287,11 @@ class PostPresenter(
                 }
                 is PostEvent.VotePost -> post?.let { before ->
                     post = before.copy(vote = event.direction, score = before.score + before.vote.scoreDeltaTo(event.direction))
-                    guarded({ post = before }) { reddit.vote(before.fullname, event.direction) }
+                    guarded({ post = before }) { source.vote(before.ref, event.direction) }
                 }
                 PostEvent.ToggleSavePost -> post?.let { before ->
                     post = before.copy(isSaved = !before.isSaved)
-                    guarded({ post = before }) { savedChanged(before.fullname, saved = !before.isSaved) }
+                    guarded({ post = before }) { savedChanged(before.ref, saved = !before.isSaved) }
                 }
                 is PostEvent.VoteComment -> {
                     val before = tree
@@ -296,42 +299,42 @@ class PostPresenter(
                     tree = CommentTree.update(tree, c.id) {
                         it.copy(vote = event.direction, score = it.score + it.vote.scoreDeltaTo(event.direction))
                     }
-                    guarded({ tree = before }) { reddit.vote(c.fullname, event.direction) }
+                    guarded({ tree = before }) { source.vote(c.ref, event.direction) }
                 }
                 is PostEvent.ToggleSaveComment -> {
                     val before = tree
                     val c = event.comment
                     tree = CommentTree.update(tree, c.id) { it.copy(isSaved = !it.isSaved) }
-                    guarded({ tree = before }) { savedChanged(c.fullname, saved = !c.isSaved) }
+                    guarded({ tree = before }) { savedChanged(c.ref, saved = !c.isSaved) }
                 }
                 is PostEvent.Reply -> {
                     val target = event.comment
                     val p = post
                     when {
                         username == null -> scope.launch { message = getString(Res.string.post_sign_in_to_reply) }
-                        target != null -> composer.goTo(ComposerScreen(ComposerScreen.Reply(target.fullname, target.author, target.body)))
+                        target != null -> composer.goTo(ComposerScreen(ComposerScreen.Reply(target.ref.key, target.author, target.body)))
                         p != null -> composer.goTo(
-                            ComposerScreen(ComposerScreen.Reply(p.fullname, p.author, listOf(p.title, p.selfText).filter { it.isNotBlank() }.joinToString("\n\n"))),
+                            ComposerScreen(ComposerScreen.Reply(p.ref.key, p.author, listOf(p.title, p.selfText).filter { it.isNotBlank() }.joinToString("\n\n"))),
                         )
                     }
                 }
-                is PostEvent.EditComment -> composer.goTo(ComposerScreen(ComposerScreen.Edit(event.comment.fullname, event.comment.body)))
+                is PostEvent.EditComment -> composer.goTo(ComposerScreen(ComposerScreen.Edit(event.comment.ref.key, event.comment.body)))
                 is PostEvent.DeleteComment -> {
                     val before = tree
                     tree = CommentTree.delete(tree, event.comment.id)
                     post = post?.let { it.copy(commentCount = (it.commentCount - 1).coerceAtLeast(0)) }
                     guarded({ tree = before; post = post?.let { it.copy(commentCount = it.commentCount + 1) } }) {
-                        reddit.delete(event.comment.fullname)
+                        source.delete(event.comment.ref)
                         message = getString(Res.string.post_comment_deleted)
                     }
                 }
-                PostEvent.EditPost -> post?.let { composer.goTo(ComposerScreen(ComposerScreen.Edit(it.fullname, it.selfText))) }
+                PostEvent.EditPost -> post?.let { composer.goTo(ComposerScreen(ComposerScreen.Edit(it.ref.key, it.selfText))) }
                 PostEvent.Crosspost -> post?.let {
-                    composer.goTo(ComposerScreen(ComposerScreen.Crosspost(it.fullname, it.title, it.subreddit, it.author, it.isNsfw)))
+                    composer.goTo(ComposerScreen(ComposerScreen.Crosspost(it.id, it.title, it.subreddit, it.author, it.isNsfw)))
                 }
                 PostEvent.DeletePost -> post?.let { p ->
                     guarded({}) {
-                        reddit.delete(p.fullname)
+                        source.delete(p.ref)
                         navigator.pop()
                     }
                 }
@@ -352,10 +355,10 @@ class PostPresenter(
                 is PostEvent.OpenUser -> {
                     if (event.username != "[deleted]") navigator.goTo(ProfileScreen(event.username))
                 }
-                is PostEvent.PickCategory -> categoryPicker = event.fullname
+                is PostEvent.PickCategory -> categoryPicker = event.key
                 is PostEvent.AssignCategory -> {
                     categoryPicker = null
-                    scope.launch { savedCategories.assign(event.fullname, event.category) }
+                    scope.launch { savedCategories.assign(event.key, event.category) }
                 }
                 is PostEvent.DeleteCategory -> scope.launch { savedCategories.delete(event.category) }
                 PostEvent.DismissCategoryPicker -> categoryPicker = null

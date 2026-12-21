@@ -8,6 +8,9 @@ and fast tests. Read README.md for the module map.
   one class per file: `<Name>State`, `<Name>Event`, `<Name>Presenter` (`@AssistedInject` class with a nested
   `@CircuitInject @AssistedFactory fun interface Factory`), `<Name>Ui` (`@CircuitInject` composable), and
   `<Name>Components` for helper composables. No central screen factory: Metro aggregates them.
+- Data sources: features talk to `:data:source:api` (`ContentRepository` etc.) and never to Reddit directly, so
+  Reddit, Lemmy or another backend can sit behind it. Address items with `ContentRef`, keep API names (fullnames,
+  sort paths) inside the source's impl, and gate features on `SourceCapabilities` rather than assuming Reddit.
 - Features depend on `:data:*:api` and other features' `:screen` modules only, never on impls;
   `:screen` modules depend on `:core:*` only. `orbit.feature`/`orbit.screen` fail the build on a forbidden edge.
 - Compile speed: new code goes in a module of the right layer (or a new one). `:shared` is the only module

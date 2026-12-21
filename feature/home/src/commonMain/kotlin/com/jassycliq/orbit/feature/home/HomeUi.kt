@@ -20,6 +20,7 @@ import androidx.compose.material3.adaptive.navigationsuite.rememberNavigationSui
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
@@ -29,39 +30,61 @@ import com.jassycliq.orbit.core.designsystem.components.AccountSwitcherSheet
 import com.jassycliq.orbit.core.designsystem.components.BarsVisibility
 import com.jassycliq.orbit.core.designsystem.components.LocalBarsVisibility
 import com.jassycliq.orbit.core.designsystem.components.LocalWindowAdaptiveInfo
+import com.jassycliq.orbit.core.navigation.FullWindowScreen
+import com.jassycliq.orbit.core.navigation.LocalTabRouter
+import com.jassycliq.orbit.core.navigation.OrbitBackHandler
 import com.jassycliq.orbit.feature.home.resources.Res
 import com.jassycliq.orbit.feature.home.resources.switch_account
 import com.jassycliq.orbit.feature.home.screen.HomeScreen
 import com.slack.circuit.codegen.annotations.CircuitInject
-import com.slack.circuit.foundation.CircuitContent
+import com.slack.circuit.foundation.NavEvent
+import com.slack.circuit.foundation.NavigableCircuitContent
 import dev.zacsweers.metro.AppScope
 import org.jetbrains.compose.resources.stringResource
 
 /**
  * Tab shell. Material 3 Expressive navigation suite: a short bottom bar on phones, a navigation rail on
- * tablets/unfolded foldables/desktop. Each tab's saveable state survives switching tabs.
+ * tablets/unfolded foldables/desktop. Each tab keeps its own back stack (and saveable state) while you switch
+ * tabs; back pops the selected tab's stack, back on another tab's first screen goes to Posts, and back on
+ * Posts' first screen leaves the app.
  */
 @CircuitInject(HomeScreen::class, AppScope::class)
 @Composable
 fun HomeUi(state: HomeState, modifier: Modifier = Modifier) {
     val suiteType = NavigationSuiteScaffoldDefaults.navigationSuiteType(LocalWindowAdaptiveInfo.current)
     val tabStates = rememberSaveableStateHolder()
+    val stacks = rememberTabStacks()
+    val tab = state.selectedTab
+    val stack = stacks.getValue(tab)
+    val navigator = rememberTabNavigator(
+        stack = stack,
+        openFullWindow = { state.eventSink(HomeEvent.ChildNavigation(NavEvent.GoTo(it))) },
+        onRootPop = { state.eventSink(HomeEvent.TabRootBack) },
+    )
+    // Screens opened from over the tabs (the media viewer's comments button) land in this tab.
+    LocalTabRouter.current?.Attach(navigator)
+    OrbitBackHandler(enabled = tab != HomeTab.Posts && stack.size <= 1) { state.eventSink(HomeEvent.TabRootBack) }
+    val topScreen = stack.currentRecord?.screen
     // Hide Bars on Scroll: feeds flip this while scrolling. Only the bottom bar hides; a rail has room.
     val bars = remember { BarsVisibility() }
     val suiteState = rememberNavigationSuiteScaffoldState()
     val isBottomBar = suiteType == NavigationSuiteType.ShortNavigationBarCompact ||
         suiteType == NavigationSuiteType.ShortNavigationBarMedium ||
         suiteType == NavigationSuiteType.NavigationBar
-    val showBar = bars.visible || !isBottomBar
+    // A full-window screen (the composer, opened for a result) covers the bar even on a tab's stack.
+    val showBar = (bars.visible || !isBottomBar) && topScreen !is FullWindowScreen
     LaunchedEffect(showBar) { if (showBar) suiteState.show() else suiteState.hide() }
-    LaunchedEffect(state.selectedTab) { bars.visible = true }
+    LaunchedEffect(tab, stack.currentRecord?.key) { bars.visible = true }
     NavigationSuiteScaffold(
         navigationSuiteType = suiteType,
         state = suiteState,
         modifier = modifier.fillMaxSize(),
         navigationItems = {
             HomeTab.entries.forEach { tab ->
-                val select = { state.eventSink(HomeEvent.SelectTab(tab)) }
+                val select = {
+                    if (tab == state.selectedTab) stacks.getValue(tab).popToRoot()
+                    state.eventSink(HomeEvent.SelectTab(tab))
+                }
                 // Apollo: long-press the Profile tab to switch accounts. The tab shows your username.
                 val gestures = if (tab == HomeTab.Account) {
                     Modifier.combinedClickable(
@@ -103,13 +126,9 @@ fun HomeUi(state: HomeState, modifier: Modifier = Modifier) {
                 onRemove = { state.eventSink(HomeEvent.RemoveAccount(it)) },
             )
         }
-        val tab = state.selectedTab
         CompositionLocalProvider(LocalBarsVisibility provides bars) {
             tabStates.SaveableStateProvider(tab.name) {
-                CircuitContent(
-                    screen = tab.screen,
-                    onNavEvent = { state.eventSink(HomeEvent.ChildNavigation(it)) },
-                )
+                key(tab) { NavigableCircuitContent(navigator = navigator, navStack = stack) }
             }
         }
     }

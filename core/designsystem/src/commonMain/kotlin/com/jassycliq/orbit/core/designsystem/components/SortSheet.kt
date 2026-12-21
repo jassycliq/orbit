@@ -22,7 +22,7 @@ import org.jetbrains.compose.resources.stringResource
 /**
  * The Sort button shared by the feed, profile and comments: an [ActionSheet] of [options] with the
  * current one checked. Picking a sort that [needsTimeRange] opens a second sheet of time ranges, as in
- * Apollo, and [onSelect] gets the range (null for sorts without one).
+ * Apollo (limited to [timeRanges]), and [onSelect] gets the range (null for sorts without one).
  */
 @Composable
 fun <S> SortSheetButton(
@@ -33,6 +33,7 @@ fun <S> SortSheetButton(
     modifier: Modifier = Modifier,
     currentTimeRange: TimeRange? = null,
     needsTimeRange: (S) -> Boolean = { false },
+    timeRanges: List<TimeRange> = TimeRange.entries,
 ) {
     var open by remember { mutableStateOf(false) }
     // Boxed so a nullable S still reads as "no pending sort" when the box is null.
@@ -59,7 +60,7 @@ fun <S> SortSheetButton(
         ActionSheet(
             title = stringResource(Res.string.sort_time_range_title, label(sort)),
             onDismiss = { timeFor = null },
-            actions = TimeRange.entries.map { range ->
+            actions = timeRanges.map { range ->
                 SheetAction(
                     label = range.label(),
                     icon = Icons.Filled.DateRange,

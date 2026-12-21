@@ -10,7 +10,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
 import com.jassycliq.orbit.core.designsystem.resources.error_generic
 import com.jassycliq.orbit.core.designsystem.resources.error_load_more
 import com.jassycliq.orbit.core.model.AuthState
@@ -18,8 +17,8 @@ import com.jassycliq.orbit.core.model.InboxBox
 import com.jassycliq.orbit.core.model.InboxItem
 import com.jassycliq.orbit.core.model.withRead
 import com.jassycliq.orbit.data.auth.AuthRepository
-import com.jassycliq.orbit.data.reddit.InboxRepository
-import com.jassycliq.orbit.data.reddit.RedditRepository
+import com.jassycliq.orbit.data.source.ContentRepository
+import com.jassycliq.orbit.data.source.InboxRepository
 import com.jassycliq.orbit.feature.account.screen.AccountScreen
 import com.jassycliq.orbit.feature.inbox.resources.Res
 import com.jassycliq.orbit.feature.inbox.resources.inbox_cant_open
@@ -42,12 +41,13 @@ import dev.zacsweers.metro.AssistedInject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
+import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
 
 @AssistedInject
 class InboxPresenter(
     @Assisted private val navigator: Navigator,
     private val inbox: InboxRepository,
-    private val reddit: RedditRepository,
+    private val source: ContentRepository,
     private val auth: AuthRepository,
 ) : Presenter<InboxState> {
 
@@ -59,6 +59,7 @@ class InboxPresenter(
 
     @Composable
     override fun present(): InboxState {
+        val capabilities by source.capabilities.collectAsState()
         val scope = rememberCoroutineScope()
         val authState by auth.authState.collectAsState()
         val unread by inbox.unreadCount.collectAsState()
@@ -116,19 +117,20 @@ class InboxPresenter(
 
         fun setRead(item: InboxItem, read: Boolean) {
             val before = items
-            val (updated, delta) = items.withRead(setOf(item.fullname), read)
+            val (updated, delta) = items.withRead(setOf(item.ref), read)
             if (delta == 0) return
             items = updated
-            launchGuarded({ items = before }) { inbox.setRead(listOf(item.fullname), read, delta) }
+            launchGuarded({ items = before }) { inbox.setRead(listOf(item.ref), read, delta) }
         }
 
         fun detailFor(item: InboxItem): Screen? =
             item.threadId?.let { MessageThreadScreen(it, item.subject) }
                 ?: item.target?.let { PostScreen(it.postId, it.subreddit, commentId = it.commentId) }
 
-        val selected = selectedId?.let { id -> items.firstOrNull { it.fullname == id } }?.let(::detailFor)
+        val selected = selectedId?.let { id -> items.firstOrNull { it.ref.key == id } }?.let(::detailFor)
 
         return InboxState(
+            capabilities = capabilities,
             isSignedIn = signedIn,
             box = box,
             items = items,
@@ -162,8 +164,8 @@ class InboxPresenter(
                         scope.launch {
                             try {
                                 val page = inbox.inbox(box, cursor)
-                                val known = items.mapTo(HashSet()) { it.fullname }
-                                items = items + page.items.filter { it.fullname !in known }
+                                val known = items.mapTo(HashSet()) { it.ref }
+                                items = items + page.items.filter { it.ref !in known }
                                 after = page.after
                                 endReached = page.after == null
                             } catch (e: CancellationException) {
@@ -182,7 +184,7 @@ class InboxPresenter(
                     val screen = detailFor(event.item)
                     when {
                         screen == null -> scope.launch { message = getString(Res.string.inbox_cant_open) }
-                        event.inline -> selectedId = event.item.fullname
+                        event.inline -> selectedId = event.item.ref.key
                         else -> navigator.goTo(screen)
                     }
                 }
@@ -197,13 +199,13 @@ class InboxPresenter(
                     if (target.isComment) {
                         val before = items
                         items = items.map {
-                            if (it.fullname == target.fullname) {
+                            if (it.ref == target.ref) {
                                 it.copy(vote = event.direction, score = it.score + it.vote.scoreDeltaTo(event.direction))
                             } else {
                                 it
                             }
                         }
-                        launchGuarded({ items = before }) { reddit.vote(target.fullname, event.direction) }
+                        launchGuarded({ items = before }) { source.vote(target.ref, event.direction) }
                     }
                 }
                 is InboxEvent.StartReply -> replyingTo = event.item
@@ -214,7 +216,7 @@ class InboxPresenter(
                         sending = true
                         scope.launch {
                             try {
-                                inbox.reply(target.fullname, event.text.trim())
+                                inbox.reply(target.ref, event.text.trim())
                                 replyingTo = null
                                 message = getString(Res.string.inbox_reply_sent)
                                 setRead(target, read = true)

@@ -6,8 +6,11 @@ import com.slack.circuit.runtime.CircuitUiEvent
 sealed interface HomeEvent : CircuitUiEvent {
     data class SelectTab(val tab: HomeTab) : HomeEvent
 
-    /** Navigation from the active tab's content, forwarded to the app navigator. */
+    /** Navigation from the active tab that leaves its stack (a full-window screen), forwarded to the app navigator. */
     data class ChildNavigation(val event: NavEvent) : HomeEvent
+
+    /** Back (or a pop) on a tab's root screen: other tabs fall back to Posts, Posts leaves the app. */
+    data object TabRootBack : HomeEvent
 
     /** Long-press on the Profile tab: Apollo's quick account switcher. */
     data object OpenAccountSwitcher : HomeEvent

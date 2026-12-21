@@ -10,7 +10,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import com.jassycliq.orbit.data.auth.AuthRepository
-import com.jassycliq.orbit.data.reddit.InboxRepository
+import com.jassycliq.orbit.data.source.InboxRepository
 import com.jassycliq.orbit.feature.home.screen.HomeScreen
 import com.slack.circuit.codegen.annotations.CircuitInject
 import com.slack.circuit.foundation.onNavEvent
@@ -65,6 +65,7 @@ class HomePresenter(
             when (event) {
                 is HomeEvent.SelectTab -> tab = event.tab
                 is HomeEvent.ChildNavigation -> navigator.onNavEvent(event.event)
+                HomeEvent.TabRootBack -> if (tab != HomeTab.Posts) tab = HomeTab.Posts else navigator.pop()
                 HomeEvent.OpenAccountSwitcher -> {
                     // Signed out there's nothing to switch: the tab's own sign-in splash is the way in.
                     if (accounts.isEmpty) tab = HomeTab.Account else showSwitcher = true
