@@ -2,6 +2,7 @@ package com.jassycliq.orbit.core.model
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -56,5 +57,15 @@ class MediaLinksTest {
         assertNull(MediaLinks.youTubeVideoId("https://www.youtube.com/watch?list=PL123"))
         assertNull(MediaLinks.youTubeVideoId("https://youtu.be/short"))
         assertNull(MediaLinks.youTubeVideoId("https://example.com/watch?v=dQw4w9WgXcQ"))
+    }
+
+    @Test
+    fun animatedImagesAreGifFilesOrGifContent() {
+        assertTrue(MediaLinks.isAnimatedImage("https://media.example/posts/Qc/40/Qc40.gif"))
+        assertTrue(MediaLinks.isAnimatedImage("https://media.example/a.GIF?width=300#x"))
+        assertTrue(MediaLinks.isAnimatedImage("https://lemmy.world/pictrs/image/abc", "image/gif; charset=binary"))
+        assertFalse(MediaLinks.isAnimatedImage("https://media.example/a.jpg"))
+        assertFalse(MediaLinks.isAnimatedImage("https://media.example/a.gifv"))
+        assertFalse(MediaLinks.isAnimatedImage("https://media.example/a", "image/*"))
     }
 }

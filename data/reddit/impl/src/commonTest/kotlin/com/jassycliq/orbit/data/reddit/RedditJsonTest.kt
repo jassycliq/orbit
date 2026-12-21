@@ -34,7 +34,9 @@ class RedditJsonTest {
         assertEquals("https://preview.redd.it/abc-640.jpg", media.previewUrl)
 
         val gallery = assertIs<Media.Gallery>(page.items[1].media)
-        assertEquals(listOf("https://i.redd.it/one.jpg", "https://i.redd.it/two.png"), gallery.images.map { it.url })
+        assertEquals(listOf("https://i.redd.it/one.jpg", "https://i.redd.it/two.png", "https://i.redd.it/three.gif"), gallery.images.map { it.url })
+        // Animated gallery items only have a GIF link: they play as animated images.
+        assertEquals(listOf(false, false, true), gallery.images.map { it.animated })
         assertEquals("first", gallery.captions[0])
 
         val video = assertIs<Media.Video>(page.items[2].media)
@@ -194,10 +196,11 @@ class RedditJsonTest {
           {"kind":"t3","data":{"id":"b","title":"Gallery","author":"u2","subreddit":"pics","score":1,"num_comments":0,
             "created_utc":1700000000,"permalink":"/r/pics/comments/b/","url":"https://www.reddit.com/gallery/b",
             "domain":"reddit.com","is_self":false,"is_gallery":true,"likes":null,"thumbnail":"self",
-            "gallery_data":{"items":[{"media_id":"one","caption":"first"},{"media_id":"two"}]},
+            "gallery_data":{"items":[{"media_id":"one","caption":"first"},{"media_id":"two"},{"media_id":"three"}]},
             "media_metadata":{
               "one":{"status":"valid","s":{"u":"https://i.redd.it/one.jpg","x":1000,"y":800},"p":[]},
-              "two":{"status":"valid","s":{"u":"https://i.redd.it/two.png","x":800,"y":800},"p":[]}}}},
+              "two":{"status":"valid","s":{"u":"https://i.redd.it/two.png","x":800,"y":800},"p":[]},
+              "three":{"status":"valid","e":"AnimatedImage","s":{"gif":"https://i.redd.it/three.gif","mp4":"https://i.redd.it/three.mp4","x":400,"y":300},"p":[]}}}},
           {"kind":"t3","data":{"id":"c","title":"Video","author":"u3","subreddit":"videos","score":5,"num_comments":0,
             "created_utc":1700000000,"permalink":"/r/videos/comments/c/","url":"https://v.redd.it/vid","domain":"v.redd.it",
             "is_self":false,"likes":false,"is_video":true,

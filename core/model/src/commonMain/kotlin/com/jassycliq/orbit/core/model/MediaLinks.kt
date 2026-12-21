@@ -27,6 +27,14 @@ object MediaLinks {
     private val giphyId = Regex("[A-Za-z0-9]{6,40}")
     private val youTubeId = Regex("[A-Za-z0-9_-]{11}")
 
+    /**
+     * Whether [url] is an animated image file: a `.gif` path, or a server-reported `image/gif`
+     * [contentType]. Hosts that transcode GIFs to mp4 (Reddit, Imgur gifv, Giphy) never get here.
+     */
+    fun isAnimatedImage(url: String, contentType: String? = null): Boolean =
+        contentType?.substringBefore(';')?.trim()?.equals("image/gif", ignoreCase = true) == true ||
+            url.substringBefore('#').substringBefore('?').endsWith(".gif", ignoreCase = true)
+
     /** The host page behind [url] when it needs a lookup (album, RedGIFs, Streamable), or null. */
     fun hosted(url: String): HostedMedia? {
         val (host, segments) = parts(url) ?: return null
