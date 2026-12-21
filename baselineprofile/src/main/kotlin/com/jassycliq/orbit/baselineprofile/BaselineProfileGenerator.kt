@@ -3,6 +3,7 @@ package com.jassycliq.orbit.baselineprofile
 import androidx.benchmark.macro.junit4.BaselineProfileRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.uiautomator.Direction
+import androidx.test.uiautomator.StaleObjectException
 import androidx.test.uiautomator.UiAutomatorTestScope
 import androidx.test.uiautomator.textAsString
 import androidx.test.uiautomator.uiAutomator
@@ -51,10 +52,15 @@ class BaselineProfileGenerator {
     private fun UiAutomatorTestScope.waitForTab(label: String) {
         // Release builds can open with a dialog offering a newer published APK. It's its own window, so the tabs
         // under it can't be found until "Later" closes it (which hides it for good).
-        val first = onElement(timeoutMs = LAUNCH_TIMEOUT_MS) { textAsString() == label || textAsString() == LATER }
-        if (first.text == LATER) {
-            first.click()
-            onElement(timeoutMs = SHORT_TIMEOUT_MS) { textAsString() == label }
+        val deadline = System.currentTimeMillis() + LAUNCH_TIMEOUT_MS
+        while (onElementOrNull(timeoutMs = POLL_MS) { textAsString() == label } == null) {
+            check(System.currentTimeMillis() < deadline) { "\"$label\" never showed" }
+            // The dialog can recompose between finding the button and tapping it; the next pass retries.
+            val later = onElementOrNull(timeoutMs = POLL_MS) { textAsString() == LATER }
+            try {
+                later?.click()
+            } catch (_: StaleObjectException) {
+            }
         }
         waitForStableInActiveWindow()
     }
@@ -104,5 +110,6 @@ class BaselineProfileGenerator {
         const val LAUNCH_TIMEOUT_MS = 60_000L
         const val NETWORK_TIMEOUT_MS = 20_000L
         const val SHORT_TIMEOUT_MS = 5_000L
+        const val POLL_MS = 1_000L
     }
 }
