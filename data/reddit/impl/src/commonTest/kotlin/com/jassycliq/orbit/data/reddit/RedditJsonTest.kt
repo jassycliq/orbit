@@ -118,14 +118,10 @@ class RedditJsonTest {
     }
 
     @Test
-    fun keylessUrlsUseJsonSuffix() {
-        assertEquals(
-            "https://www.reddit.com/r/android/hot.json?limit=50&raw_json=1",
-            RedditApiClient.buildUrl("/r/android/hot", mapOf("limit" to "50", "after" to null), keyless = true),
-        )
+    fun urlsGoToOauthHostAndDropNullParams() {
         assertEquals(
             "https://oauth.reddit.com/r/android/hot?limit=50&raw_json=1",
-            RedditApiClient.buildUrl("/r/android/hot", mapOf("limit" to "50"), keyless = false),
+            RedditApiClient.buildUrl("/r/android/hot", mapOf("limit" to "50", "after" to null)),
         )
     }
 

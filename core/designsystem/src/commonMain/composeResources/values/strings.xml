@@ -53,6 +53,9 @@
     <string name="toast_link_copied">Link copied</string>
     <string name="error_generic">That didn't go through.</string>
     <string name="error_load_more">Couldn't load more.</string>
+    <string name="missing_key_title">%1$s needs an API key</string>
+    <string name="missing_key_message">%1$s only answers apps that use their own key. Add yours to browse, vote and comment.</string>
+    <string name="missing_key_action">Open API keys</string>
     <string name="pick_a_post">Pick a post</string>
     <string name="comments">Comments</string>
     <string name="saved">Saved</string>

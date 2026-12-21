@@ -30,8 +30,9 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 
 /**
- * Routes Reddit requests the way Apollo-Reborn does: oauth.reddit.com with a bearer token when one is
- * available, otherwise the keyless www.reddit.com `.json` endpoints (read-only). Always sends the user's
+ * Sends Reddit requests to oauth.reddit.com with the user's token, or an app-only token when signed out.
+ * Without a client id it fails fast with [RedditClientIdMissingException]: Reddit blocks the keyless
+ * www.reddit.com `.json` endpoints Apollo-Reborn fell back to (403 since May 2026). Always sends the user's
  * configured User-Agent, and retries once with a fresh token after a 401.
  */
 @Inject
@@ -44,8 +45,7 @@ internal class RedditApiClient(
 ) {
     suspend fun get(path: String, query: Map<String, String?> = emptyMap()): JsonElement {
         val response = withToken(requireUser = false) { token, userAgent ->
-            val url = buildUrl(path, query, keyless = token == null)
-            httpClient.get(url) { headers(token, userAgent) }
+            httpClient.get(buildUrl(path, query)) { headers(token, userAgent) }
         }
         return json.parseToJsonElement(response.bodyAsText())
     }
@@ -101,9 +101,12 @@ internal class RedditApiClient(
         requireUser: Boolean,
         request: suspend (token: AccessToken?, userAgent: String) -> HttpResponse,
     ): HttpResponse {
-        val userAgent = settings.credentials.first().effectiveUserAgent()
+        val credentials = settings.credentials.first()
+        if (!credentials.hasRedditClient) throw RedditClientIdMissingException()
+        val userAgent = credentials.effectiveUserAgent()
         var token = tokens.currentToken()
         if (requireUser && token?.isUser != true) throw NotSignedInException()
+        if (token == null) throw RedditApiException(HttpStatusCode.Unauthorized.value, "Couldn't get a Reddit token. Check your client ID in Settings › API keys.")
         var response = request(token, userAgent)
         if (response.status == HttpStatusCode.Unauthorized && token != null) {
             tokens.invalidate(token)
@@ -123,11 +126,10 @@ internal class RedditApiClient(
 
     internal companion object {
         const val OAUTH_HOST = "https://oauth.reddit.com"
-        const val KEYLESS_HOST = "https://www.reddit.com"
         const val MAX_REDIRECTS = 5
 
-        fun buildUrl(path: String, query: Map<String, String?>, keyless: Boolean): String {
-            val base = if (keyless) "$KEYLESS_HOST${path.trimEnd('/')}.json" else OAUTH_HOST + path
+        fun buildUrl(path: String, query: Map<String, String?>): String {
+            val base = OAUTH_HOST + path
             val params = (query + ("raw_json" to "1"))
                 .filterValues { it != null }
                 .entries

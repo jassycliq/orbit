@@ -4,7 +4,7 @@ package com.jassycliq.orbit.data.auth
 interface AccessTokenProvider {
     /**
      * The signed-in user's token when there is one, otherwise an app-only ("installed client") token when a
-     * client id is configured, otherwise null (the API layer then falls back to keyless www.reddit.com JSON).
+     * client id is configured, otherwise null (the API layer then fails: Reddit has no keyless access anymore).
      */
     suspend fun currentToken(): AccessToken?
 
