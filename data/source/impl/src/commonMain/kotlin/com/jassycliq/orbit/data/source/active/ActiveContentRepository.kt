@@ -4,6 +4,7 @@ import com.jassycliq.orbit.core.model.CommentNode
 import com.jassycliq.orbit.core.model.CommentSort
 import com.jassycliq.orbit.core.model.ContentRef
 import com.jassycliq.orbit.core.model.FeedSort
+import com.jassycliq.orbit.core.model.LinkTarget
 import com.jassycliq.orbit.core.model.Friend
 import com.jassycliq.orbit.core.model.Page
 import com.jassycliq.orbit.core.model.Post
@@ -49,6 +50,13 @@ internal class ActiveContentRepository(
 
     override suspend fun postWithComments(postId: String, sort: CommentSort, commentId: String?, context: Int): PostWithComments =
         source().postWithComments(postId, sort, commentId, context)
+
+    // Links are routed while a tap is handled, so this reads the source the status already follows.
+    private val now: ContentRepository get() = sources.pick(status.value.kind)
+
+    override fun route(url: String): LinkTarget = now.route(url)
+
+    override fun userWebUrl(username: String): String = now.userWebUrl(username)
 
     override suspend fun resolveShareLink(url: String): String = source().resolveShareLink(url)
 

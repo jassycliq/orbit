@@ -172,6 +172,7 @@ fun PostUi(state: PostState, modifier: Modifier = Modifier) {
                                     isMine = state.isMine(post.author),
                                     allCollapsed = state.allCollapsed,
                                     appearance = state.appearance,
+                                    capabilities = state.capabilities,
                                     onEvent = state.eventSink,
                                     onRequestDelete = { confirmDeletePost = true },
                                 )
@@ -185,6 +186,7 @@ fun PostUi(state: PostState, modifier: Modifier = Modifier) {
                                     is CommentNode.Comment -> CommentItem(
                                         row = row,
                                         comment = node,
+                                        capabilities = state.capabilities,
                                         onEvent = state.eventSink,
                                         onLongPress = { actionsFor = row },
                                         modifier = animateListItem(insertOrder[node.id]),
@@ -242,6 +244,7 @@ fun PostUi(state: PostState, modifier: Modifier = Modifier) {
                     comment = comment,
                     topLevelId = row.topLevelId,
                     isMine = state.isMine(comment.author),
+                    capabilities = state.capabilities,
                     onEvent = state.eventSink,
                     onRequestDelete = { confirmDeleteComment = comment },
                 ),

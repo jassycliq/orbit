@@ -128,7 +128,8 @@ class FeedPresenter(
                     message = if (toHide.size == 1) getString(Res.string.feed_post_hidden) else getPluralString(Res.plurals.feed_posts_hidden, toHide.size, toHide.size)
                 }
             }
-            if (signedIn) {
+            // Hidden here either way; synced to the source only where it can hide posts.
+            if (signedIn && capabilities.canHide) {
                 scope.launch(onError = { message = getString(Res.string.feed_hide_not_synced, it.userMessage(Res.string.feed_unknown_error)) }) {
                     source.hideAll(toHide.map { it.ref })
                 }

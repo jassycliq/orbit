@@ -43,5 +43,7 @@ data class ProfileState(
     val dialog: ProfileDialog? = null,
     /** What the data source supports; hides sorts and actions it lacks. */
     val capabilities: SourceCapabilities = SourceCapabilities.All,
+    /** The profile on the source's website, for Share and Open in browser. */
+    val webUrl: String = "",
     val eventSink: (ProfileEvent) -> Unit,
 ) : CircuitUiState

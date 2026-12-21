@@ -13,12 +13,10 @@ import dev.zacsweers.metro.createGraphFactory
  * App-lifetime graph, and the only thing in the composition root. Every binding is contributed to
  * [AppScope] by the module that owns it (`@ContributesBinding`, `@ContributesTo` binding containers,
  * `@CircuitInject` factories); the `orbit.app-root` plugin puts those modules on this module's classpath.
- * Platform entry points supply the context and the OAuth launcher, and read [app] and [deepLinks].
+ * Platform entry points supply the context and the OAuth launcher, and see it only as [OrbitRoot].
  */
 @DependencyGraph(AppScope::class)
-interface AppGraph {
-    val app: OrbitApp
-    val deepLinks: DeepLinkResolver
+interface AppGraph : OrbitRoot {
 
     @DependencyGraph.Factory
     fun interface Factory {
@@ -26,5 +24,15 @@ interface AppGraph {
     }
 }
 
-fun createAppGraph(context: PlatformContext, oauthLauncher: OAuthLauncher): AppGraph =
+/**
+ * What the platform entry points read from the graph. They get this rather than [AppGraph] because Metro
+ * adds contributed interfaces (graph extension factories, say) to AppGraph's supertypes, and those live in
+ * modules the app shells don't depend on.
+ */
+interface OrbitRoot {
+    val app: OrbitApp
+    val deepLinks: DeepLinkResolver
+}
+
+fun createAppGraph(context: PlatformContext, oauthLauncher: OAuthLauncher): OrbitRoot =
     createGraphFactory<AppGraph.Factory>().create(context, oauthLauncher)

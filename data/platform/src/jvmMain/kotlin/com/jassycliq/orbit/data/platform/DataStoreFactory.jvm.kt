@@ -5,8 +5,8 @@ import androidx.datastore.preferences.core.Preferences
 import java.io.File
 import java.io.IOException
 
-actual fun createDataStore(context: PlatformContext): DataStore<Preferences> =
-    createDataStoreWithPath { File(orbitDataDir(), DATASTORE_FILE).absolutePath }
+actual fun createDataStore(context: PlatformContext, fileName: String): DataStore<Preferences> =
+    createDataStoreWithPath { File(orbitDataDir(), fileName).absolutePath }
 
 /** `~/.orbit`, created on first use. */
 internal fun orbitDataDir(): File {

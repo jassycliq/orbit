@@ -1,10 +1,12 @@
 package com.jassycliq.orbit.data.lemmy
 
 import com.jassycliq.orbit.core.coroutines.AppCoroutineScope
+import com.jassycliq.orbit.core.coroutines.runSuspendCatching
 import com.jassycliq.orbit.core.model.CommentNode
 import com.jassycliq.orbit.core.model.CommentSort
 import com.jassycliq.orbit.core.model.ContentRef
 import com.jassycliq.orbit.core.model.FeedSort
+import com.jassycliq.orbit.core.model.LinkTarget
 import com.jassycliq.orbit.core.model.Friend
 import com.jassycliq.orbit.core.model.Page
 import com.jassycliq.orbit.core.model.Post
@@ -35,13 +37,15 @@ import dev.zacsweers.metro.SingleIn
 import dev.zacsweers.metro.binding
 import io.ktor.http.HttpMethod
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.add
@@ -59,11 +63,25 @@ internal class LemmyContentRepository(
     @AppCoroutineScope appScope: CoroutineScope,
 ) : ContentRepository {
 
-    override val status: StateFlow<SourceStatus> = settings.credentials
-        .map { SourceStatus(SourceKind.Lemmy, lemmySetup(it.lemmyBaseUrl)) }
+    /** The instance (`https://lemmy.world`), kept current for the link calls that can't suspend. */
+    private val baseUrl: StateFlow<String?> = settings.credentials
+        .map { it.lemmyBaseUrl }
+        .distinctUntilChanged()
+        .stateIn(appScope, SharingStarted.Eagerly, null)
+
+    override val status: StateFlow<SourceStatus> = baseUrl
+        .map { SourceStatus(SourceKind.Lemmy, lemmySetup(it)) }
         .stateIn(appScope, SharingStarted.Eagerly, SourceStatus(SourceKind.Lemmy, lemmySetup(null)))
 
-    override val capabilities: StateFlow<SourceCapabilities> = MutableStateFlow(LemmyCapabilities)
+    // Instances can turn downvotes off; the site settings say so. Until they load (or if they can't), assume on.
+    @OptIn(ExperimentalCoroutinesApi::class)
+    override val capabilities: StateFlow<SourceCapabilities> = baseUrl
+        .mapLatest { base -> lemmyCapabilities(base?.let { runSuspendCatching { api.getOrNull("/site") }.getOrNull() }) }
+        .stateIn(appScope, SharingStarted.Eagerly, LemmyCapabilities)
+
+    override fun route(url: String): LinkTarget = LemmyLinks.route(url, baseUrl.value)
+
+    override fun userWebUrl(username: String): String = LemmyLinks.userUrl(baseUrl.value.orEmpty(), username)
 
     override suspend fun feed(community: String?, sort: FeedSort, time: TimeRange?, after: String?): Page<Post> {
         val listing = when (community?.lowercase()) {
@@ -111,7 +129,15 @@ internal class LemmyContentRepository(
         PostWithComments(post.await(), tree, hasMoreParents = rootIndex > 0)
     }
 
-    override suspend fun resolveShareLink(url: String): String = throw UnsupportedBySourceException("Share links")
+    /**
+     * Finds another server's post, comment, community or user on this instance (federation gives them local
+     * ids). Signed out, Lemmy only finds what this instance already has; nothing found hands back [url]
+     * itself, which routes to the browser.
+     */
+    override suspend fun resolveShareLink(url: String): String {
+        val resolved = api.getOrNull("/resolve_object", mapOf("q" to url)) ?: return url
+        return LemmyLinks.resolvedUrl(api.baseUrl(), resolved, api.mapper()) ?: url
+    }
 
     override suspend fun moreComments(postId: String, more: CommentNode.More, sort: CommentSort): List<CommentNode> {
         val mapper = api.mapper()
