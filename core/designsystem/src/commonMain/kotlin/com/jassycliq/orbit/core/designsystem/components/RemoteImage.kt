@@ -14,7 +14,8 @@ import coil3.request.ImageRequest
 
 /**
  * Network image with a tonal placeholder; [blurred] hides NSFW/spoiler previews until tapped. [animate] plays
- * an animated image (GIF) instead of showing its first frame.
+ * an animated image (GIF) instead of showing its first frame. With no [url], [videoFrameUrl] (a video that came
+ * without a poster) shows a frame from that video where the platform can read one.
  */
 @Composable
 fun RemoteImage(
@@ -24,10 +25,15 @@ fun RemoteImage(
     contentScale: ContentScale = ContentScale.Crop,
     blurred: Boolean = false,
     animate: Boolean = false,
+    videoFrameUrl: String? = null,
 ) {
     val context = LocalPlatformContext.current
-    val model = remember(url, animate, context) {
-        if (animate) ImageRequest.Builder(context).data(url).animate(true).build() else url
+    val model = remember(url, animate, videoFrameUrl, context) {
+        when {
+            url == null && videoFrameUrl != null -> VideoFrame(videoFrameUrl)
+            animate -> ImageRequest.Builder(context).data(url).animate(true).build()
+            else -> url
+        }
     }
     AsyncImage(
         model = model,

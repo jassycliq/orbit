@@ -173,6 +173,8 @@ import com.jassycliq.orbit.core.model.SourceFeature
 import com.jassycliq.orbit.core.model.VoteDirection
 import com.jassycliq.orbit.core.model.compactCount
 import com.jassycliq.orbit.core.model.playsInline
+import com.jassycliq.orbit.core.model.posterlessVideoUrl
+import com.jassycliq.orbit.core.model.previewImageUrl
 import com.jassycliq.orbit.core.model.relativeAge
 import com.jassycliq.orbit.core.navigation.PostMediaKey
 import com.jassycliq.orbit.core.navigation.PostTitleKey
@@ -316,13 +318,7 @@ fun PostHeader(
  */
 @Composable
 private fun PostHeaderMedia(post: Post, media: Media, appearance: AppearanceSettings, onOpen: () -> Unit, onEvent: (PostEvent) -> Unit) {
-    val preview = when (media) {
-        is Media.Image -> media.previewUrl ?: media.url
-        is Media.Gallery -> media.images.first().let { it.previewUrl ?: it.url }
-        is Media.Video -> media.posterUrl
-        is Media.Hosted -> media.previewUrl
-        else -> null
-    }
+    val preview = if (media is Media.Link) null else media.previewImageUrl()
     val blurred = (post.isNsfw && appearance.blurNsfw) || (post.isSpoiler && appearance.blurSpoilers)
     val playable = (media is Media.Video && inlineVideoSupported) || (media is Media.Image && media.animated)
     val autoplay = playable && !blurred && appearance.autoplayMedia.allows(rememberOnUnmeteredNetwork())
@@ -372,6 +368,7 @@ private fun PostHeaderMedia(post: Post, media: Media, appearance: AppearanceSett
             val poster = @Composable {
                 RemoteImage(
                     url = preview,
+                    videoFrameUrl = media.posterlessVideoUrl(),
                     contentDescription = post.title,
                     contentScale = ContentScale.Crop,
                     blurred = blurred,
