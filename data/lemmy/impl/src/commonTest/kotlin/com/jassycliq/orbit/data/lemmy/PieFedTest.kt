@@ -162,4 +162,35 @@ class PieFedTest {
         assertNull(media.previewImageUrl())
         assertEquals("https://media.redgifs.com/DrearyIdenticalBighornsheep.mp4", media.posterlessVideoUrl())
     }
+
+    @Test
+    fun aGalleryPostOpensItsImagesNotItsOwnPage() {
+        // PieFed's gallery post: post_type Gallery, url = the post's own page, the images in `gallery`.
+        val view = obj(
+            """
+            {"post": {"id": 1045486, "user_id": 95371, "community_id": 6136, "title": "A gallery", "nsfw": true,
+                      "published": "2026-12-21T16:44:15.466937Z", "post_type": "Gallery",
+                      "url": "https://piefed.example/c/pics/p/1045486/a-gallery",
+                      "thumbnail_url": "https://media.piefed.example/posts/hT/Yd/cover.webp",
+                      "gallery": ["https://media.piefed.example/posts/wp/96/one.jpg",
+                                  "https://media.piefed.example/posts/Bk/Ly/two.jpg",
+                                  "https://media.piefed.example/posts/aB/0t/three.gif"]},
+             "counts": {"post_id": 1045486, "comments": 0, "score": 1},
+             "creator": {"id": 95371, "user_name": "someone", "actor_id": "https://piefed.example/u/someone"},
+             "community": {"id": 6136, "name": "pics", "nsfw": true, "actor_id": "https://piefed.example/c/pics"}}
+            """,
+        )
+        val gallery = assertIs<Media.Gallery>(mapper.post(view).media)
+        assertEquals(
+            listOf(
+                "https://media.piefed.example/posts/wp/96/one.jpg",
+                "https://media.piefed.example/posts/Bk/Ly/two.jpg",
+                "https://media.piefed.example/posts/aB/0t/three.gif",
+            ),
+            gallery.images.map { it.url },
+        )
+        assertEquals("https://media.piefed.example/posts/hT/Yd/cover.webp", gallery.previewImageUrl())
+        assertTrue(gallery.images.last().animated)
+        assertTrue(gallery.captions.isEmpty())
+    }
 }
