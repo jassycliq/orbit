@@ -22,8 +22,7 @@ object Dimens {
     val iconSmall = OrbitTokens.Size.iconSmall
     val iconInline = OrbitTokens.Size.iconInline
     val threadRail = OrbitTokens.Size.rail
-    val squiggleAmplitude = OrbitTokens.Size.squiggleAmplitude
-    val squiggleStroke = OrbitTokens.Size.squiggleStroke
+    val choiceSeparator = OrbitTokens.Size.choiceSeparator
     val loadingIndicator = OrbitTokens.Size.loadingIndicator
     /** Indicator inside a busy button: the size of the icon or one line of label it covers. */
     val buttonIndicator = OrbitTokens.Size.icon

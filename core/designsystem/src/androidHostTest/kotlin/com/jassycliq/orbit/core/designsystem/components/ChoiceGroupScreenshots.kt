@@ -10,7 +10,7 @@ import com.jassycliq.orbit.core.screenshots.ScreenshotTest
 import com.jassycliq.orbit.core.screenshots.screenSnapshot
 import org.junit.Test
 
-/** The connected choice group: rounded outer ends only, squiggly separators, selected fill at each position. */
+/** The connected choice group: rounded outer ends only, full-height separators, selected fill at each position. */
 class ChoiceGroupScreenshots : ScreenshotTest() {
     private val options = listOf("Always", "Wi-Fi only", "Never")
 
