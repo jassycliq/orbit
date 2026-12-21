@@ -1,12 +1,12 @@
 package com.jassycliq.orbit.feature.search
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import com.jassycliq.orbit.core.coroutines.PresenterScopes
 import com.jassycliq.orbit.core.model.Subreddit
 import com.jassycliq.orbit.data.source.ContentRepository
 import com.jassycliq.orbit.feature.feed.screen.FeedScreen
@@ -18,13 +18,13 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 
 @AssistedInject
 class SearchPresenter(
     @Assisted private val navigator: Navigator,
     private val source: ContentRepository,
+    private val scopes: PresenterScopes,
 ) : Presenter<SearchState> {
 
     @CircuitInject(SearchScreen::class, AppScope::class)
@@ -41,26 +41,26 @@ class SearchPresenter(
         var loading by remember { mutableStateOf(false) }
         var error by remember { mutableStateOf<String?>(null) }
 
-        LaunchedEffect(Unit) {
-            subscriptions = runCatching { source.subscriptions() }.getOrDefault(emptyList())
+        val scope = scopes.rememberScope {
+            error = it.message
+            loading = false
         }
-        LaunchedEffect(query) {
+
+        // Subscriptions only seed the empty state, so a failure there stays quiet.
+        scope.LaunchedEffect(Unit, onError = {}) {
+            subscriptions = source.subscriptions()
+        }
+        scope.LaunchedEffect(query) {
             if (query.isBlank()) {
                 results = emptyList()
+                loading = false
                 return@LaunchedEffect
             }
             delay(300) // debounce typing
             loading = true
-            try {
-                results = source.searchCommunities(query)
-                error = null
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                error = e.message
-            } finally {
-                loading = false
-            }
+            results = source.searchCommunities(query)
+            error = null
+            loading = false
         }
 
         return SearchState(query, results, subscriptions, loading, error) { event ->

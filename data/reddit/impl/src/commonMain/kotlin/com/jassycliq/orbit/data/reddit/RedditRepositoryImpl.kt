@@ -1,5 +1,6 @@
 package com.jassycliq.orbit.data.reddit
 
+import com.jassycliq.orbit.core.coroutines.AppCoroutineScope
 import com.jassycliq.orbit.core.model.ApiCredentials
 import com.jassycliq.orbit.core.model.CommentNode
 import com.jassycliq.orbit.core.model.CommentSort
@@ -47,7 +48,7 @@ import kotlinx.serialization.json.put
 internal class RedditRepositoryImpl(
     private val api: RedditApiClient,
     settings: SettingsRepository,
-    appScope: CoroutineScope,
+    @AppCoroutineScope appScope: CoroutineScope,
 ) : ContentRepository {
 
     override val status: StateFlow<SourceStatus> = settings.credentials
