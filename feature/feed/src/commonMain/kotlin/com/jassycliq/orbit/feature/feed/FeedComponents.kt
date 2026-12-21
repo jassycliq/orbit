@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -19,6 +20,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
@@ -28,6 +30,7 @@ import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -41,6 +44,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
@@ -53,10 +57,13 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalUriHandler
@@ -67,6 +74,8 @@ import com.jassycliq.orbit.core.designsystem.components.ErrorState
 import com.jassycliq.orbit.core.designsystem.components.LoadingState
 import com.jassycliq.orbit.core.designsystem.components.PeekableMedia
 import com.jassycliq.orbit.core.designsystem.components.RemoteImage
+import com.jassycliq.orbit.core.designsystem.components.SavedCategoryDialog
+import com.jassycliq.orbit.core.designsystem.components.rememberHideBarsOnScroll
 import com.jassycliq.orbit.core.designsystem.components.SwipeAction
 import com.jassycliq.orbit.core.designsystem.components.SwipeActions
 import com.jassycliq.orbit.core.designsystem.components.VoteControls
@@ -91,7 +100,10 @@ import kotlin.time.ExperimentalTime
 
 @Composable
 fun FeedListPane(state: FeedState, listState: LazyListState, twoPane: Boolean, modifier: Modifier = Modifier) {
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val hideBars = state.feedSettings.hideBarsOnScroll
+    // Hide Bars on Scroll: the top bar slides fully away (and the tab bar with it) while scrolling down.
+    val scrollBehavior = if (hideBars) TopAppBarDefaults.enterAlwaysScrollBehavior() else TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val barsConnection = rememberHideBarsOnScroll(enabled = hideBars)
     val snackbar = remember { SnackbarHostState() }
     val refreshState = rememberPullToRefreshState()
     LaunchedEffect(state.message) {
@@ -104,6 +116,35 @@ fun FeedListPane(state: FeedState, listState: LazyListState, twoPane: Boolean, m
         if (state.posted != null) {
             val result = snackbar.showSnackbar("Posted!", actionLabel = "View", duration = SnackbarDuration.Long)
             state.eventSink(if (result == SnackbarResult.ActionPerformed) FeedEvent.OpenPosted else FeedEvent.PostedShown)
+        }
+    }
+    // Apollo's "Saved!" toast carries a button to file the post under a category.
+    LaunchedEffect(state.savedPrompt) {
+        state.savedPrompt?.let { fullname ->
+            val result = snackbar.showSnackbar("Saved!", actionLabel = "Category", duration = SnackbarDuration.Short)
+            if (result == SnackbarResult.ActionPerformed) state.eventSink(FeedEvent.PickCategory(fullname))
+            state.eventSink(FeedEvent.SavedPromptShown)
+        }
+    }
+    state.categoryPicker?.let { fullname ->
+        SavedCategoryDialog(
+            categories = state.categories,
+            current = state.categoryOf[fullname],
+            onAssign = { state.eventSink(FeedEvent.AssignCategory(fullname, it)) },
+            onDelete = { state.eventSink(FeedEvent.DeleteCategory(it)) },
+            onDismiss = { state.eventSink(FeedEvent.DismissCategoryPicker) },
+        )
+    }
+    // Mark Read on Scroll: rows that leave through the top of the list are marked read. Each post is
+    // exactly one list item, so item indexes are post indexes.
+    if (state.feedSettings.markReadOnScroll) {
+        val sink by rememberUpdatedState(state.eventSink)
+        LaunchedEffect(listState) {
+            var last = listState.firstVisibleItemIndex
+            snapshotFlow { listState.firstVisibleItemIndex }.collect { now ->
+                if (now > last) sink(FeedEvent.ScrolledPast(last, now))
+                last = now
+            }
         }
     }
     // Infinite scroll: ask for the next page when the last few rows come into view.
@@ -125,26 +166,58 @@ fun FeedListPane(state: FeedState, listState: LazyListState, twoPane: Boolean, m
     val playback = FeedPlayback(activeVideoId, unmutedVideoId, state.appearance.showMediaProgress, onToggleMute)
 
     Scaffold(
-        modifier = modifier.fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection),
+        modifier = modifier.fillMaxSize().nestedScroll(barsConnection).nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
-            LargeFlexibleTopAppBar(
-                title = { Text(state.title) },
-                subtitle = { Text(sortLabel(state.sort, state.timeRange)) },
-                navigationIcon = {
-                    if (state.canGoBack) {
-                        IconButton(onClick = { state.eventSink(FeedEvent.Back) }) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back")
-                        }
+            val navigationIcon = @Composable {
+                if (state.canGoBack) {
+                    IconButton(onClick = { state.eventSink(FeedEvent.Back) }) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back")
                     }
-                },
-                actions = {
-                    IconButton(onClick = { state.eventSink(FeedEvent.NewPost) }) { Icon(Icons.Filled.Add, "New post") }
-                    SortMenu(state.sort) { sort, time -> state.eventSink(FeedEvent.ChangeSort(sort, time)) }
-                },
-                scrollBehavior = scrollBehavior,
-            )
+                }
+            }
+            val actions: @Composable RowScope.() -> Unit = {
+                IconButton(onClick = { state.eventSink(FeedEvent.NewPost) }) { Icon(Icons.Filled.Add, "New post") }
+                SortMenu(state.sort) { sort, time -> state.eventSink(FeedEvent.ChangeSort(sort, time)) }
+                FeedMenu(state)
+            }
+            if (hideBars) {
+                // A single-row bar can slide all the way off; the large one only collapses.
+                TopAppBar(
+                    title = {
+                        Column {
+                            Text(state.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(
+                                sortLabel(state.sort, state.timeRange),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    },
+                    navigationIcon = navigationIcon,
+                    actions = actions,
+                    scrollBehavior = scrollBehavior,
+                )
+            } else {
+                LargeFlexibleTopAppBar(
+                    title = { Text(state.title) },
+                    subtitle = { Text(sortLabel(state.sort, state.timeRange)) },
+                    navigationIcon = navigationIcon,
+                    actions = actions,
+                    scrollBehavior = scrollBehavior,
+                )
+            }
         },
         snackbarHost = { SnackbarHost(snackbar) },
+        floatingActionButton = {
+            // Apollo's "Show Hide Read Button".
+            if (state.feedSettings.showHideReadButton && state.hasReadPosts) {
+                ExtendedFloatingActionButton(
+                    onClick = { state.eventSink(FeedEvent.HideRead) },
+                    icon = { Icon(Icons.Filled.Check, contentDescription = null) },
+                    text = { Text("Hide read") },
+                )
+            }
+        },
     ) { padding ->
         when {
             state.isLoading -> LoadingState(Modifier.padding(padding))
@@ -172,6 +245,9 @@ fun FeedListPane(state: FeedState, listState: LazyListState, twoPane: Boolean, m
                         PostRow(
                             post = post,
                             appearance = state.appearance,
+                            layout = state.layout,
+                            isRead = post.id in state.readIds,
+                            canFilterSubreddit = state.canFilterSubreddits,
                             playback = playback,
                             selected = twoPane && state.selectedPost?.postId == post.id,
                             onEvent = state.eventSink,
@@ -193,6 +269,9 @@ fun FeedListPane(state: FeedState, listState: LazyListState, twoPane: Boolean, m
 fun PostRow(
     post: Post,
     appearance: AppearanceSettings,
+    layout: PostLayout,
+    isRead: Boolean,
+    canFilterSubreddit: Boolean,
     playback: FeedPlayback,
     selected: Boolean,
     twoPane: Boolean,
@@ -216,18 +295,31 @@ fun PostRow(
             color = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface,
             modifier = Modifier.fillMaxWidth().clickable { onEvent(FeedEvent.OpenPost(post, inline = twoPane)) },
         ) {
-            when (appearance.postLayout) {
-                PostLayout.Large -> LargePost(post, appearance, playback, onEvent)
-                PostLayout.Compact -> CompactPost(post, appearance, onEvent)
+            val menu = PostMenuOptions(canFilterSubreddit)
+            when (layout) {
+                PostLayout.Large -> LargePost(post, isRead, appearance, playback, menu, onEvent)
+                PostLayout.Compact -> CompactPost(post, isRead, appearance, onEvent)
             }
         }
     }
 }
 
 @Composable
-private fun LargePost(post: Post, appearance: AppearanceSettings, playback: FeedPlayback, onEvent: (FeedEvent) -> Unit) {
+private fun LargePost(
+    post: Post,
+    isRead: Boolean,
+    appearance: AppearanceSettings,
+    playback: FeedPlayback,
+    menu: PostMenuOptions,
+    onEvent: (FeedEvent) -> Unit,
+) {
     Column(Modifier.padding(horizontal = Dimens.pagePadding, vertical = Dimens.space12), verticalArrangement = Arrangement.spacedBy(Dimens.space8)) {
-        Text(post.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+        Text(
+            post.title,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = if (isRead) FontWeight.Normal else FontWeight.SemiBold,
+            color = titleColor(isRead),
+        )
         PostFlags(post)
         PostMediaPreview(post, appearance, playback, onEvent)
         if (post.isSelf && post.selfText.isNotBlank()) {
@@ -239,15 +331,22 @@ private fun LargePost(post: Post, appearance: AppearanceSettings, playback: Feed
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        PostFooter(post, onEvent)
+        PostFooter(post, menu, onEvent)
     }
 }
 
+/** Read posts get a dimmed, regular-weight title, as in Apollo. */
 @Composable
-private fun CompactPost(post: Post, appearance: AppearanceSettings, onEvent: (FeedEvent) -> Unit) {
+private fun titleColor(isRead: Boolean): Color =
+    if (isRead) MaterialTheme.colorScheme.onSurface.copy(alpha = READ_ALPHA) else MaterialTheme.colorScheme.onSurface
+
+private const val READ_ALPHA = 0.5f
+
+@Composable
+private fun CompactPost(post: Post, isRead: Boolean, appearance: AppearanceSettings, onEvent: (FeedEvent) -> Unit) {
     Row(Modifier.padding(horizontal = Dimens.pagePadding, vertical = Dimens.space12), horizontalArrangement = Arrangement.spacedBy(Dimens.space12)) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Dimens.space4)) {
-            Text(post.title, style = MaterialTheme.typography.titleSmall, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            Text(post.title, style = MaterialTheme.typography.titleSmall, color = titleColor(isRead), maxLines = 3, overflow = TextOverflow.Ellipsis)
             PostMeta(post)
             Row(horizontalArrangement = Arrangement.spacedBy(Dimens.space12)) {
                 Text(compactCount(post.score), style = MaterialTheme.typography.labelMedium, color = post.vote.tint(MaterialTheme.colorScheme.onSurfaceVariant))
@@ -345,11 +444,11 @@ private fun MediaBadge(media: Media, playing: Boolean, modifier: Modifier = Modi
 }
 
 @Composable
-private fun PostFooter(post: Post, onEvent: (FeedEvent) -> Unit) {
+private fun PostFooter(post: Post, menu: PostMenuOptions, onEvent: (FeedEvent) -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) { PostMeta(post, showSubreddit = true) { onEvent(FeedEvent.OpenSubreddit(post.subreddit)) } }
         VoteControls(post.score, post.vote, onVote = { onEvent(FeedEvent.Vote(post, it)) })
-        PostOverflowMenu(post, onEvent)
+        PostOverflowMenu(post, menu, onEvent)
     }
 }
 
@@ -391,7 +490,7 @@ private fun PostFlags(post: Post) {
 }
 
 @Composable
-private fun PostOverflowMenu(post: Post, onEvent: (FeedEvent) -> Unit) {
+private fun PostOverflowMenu(post: Post, menu: PostMenuOptions, onEvent: (FeedEvent) -> Unit) {
     var open by remember { mutableStateOf(false) }
     val uriHandler = LocalUriHandler.current
     Box {
@@ -409,9 +508,49 @@ private fun PostOverflowMenu(post: Post, onEvent: (FeedEvent) -> Unit) {
                 text = { Text(if (post.isSaved) "Unsave" else "Save") },
                 onClick = { open = false; onEvent(FeedEvent.ToggleSave(post)) },
             )
+            DropdownMenuItem(text = { Text("Hide") }, onClick = { open = false; onEvent(FeedEvent.Hide(post)) })
+            DropdownMenuItem(text = { Text("Hide posts above") }, onClick = { open = false; onEvent(FeedEvent.HidePostsAbove(post)) })
             DropdownMenuItem(text = { Text("Crosspost") }, onClick = { open = false; onEvent(FeedEvent.Crosspost(post)) })
+            if (menu.canFilterSubreddit) {
+                DropdownMenuItem(
+                    text = { Text("Filter r/${post.subreddit}") },
+                    onClick = { open = false; onEvent(FeedEvent.SetSubredditFiltered(post.subreddit, filtered = true)) },
+                )
+            }
             DropdownMenuItem(text = { Text("Go to r/${post.subreddit}") }, onClick = { open = false; onEvent(FeedEvent.OpenSubreddit(post.subreddit)) })
             DropdownMenuItem(text = { Text("Open in browser") }, onClick = { open = false; uriHandler.openUri("https://www.reddit.com${post.permalink}") })
+        }
+    }
+}
+
+/** What a post's ••• menu offers beyond the defaults, which depends on the feed it's in. */
+@Immutable
+data class PostMenuOptions(val canFilterSubreddit: Boolean)
+
+/** The feed's own ••• menu: Hide Read Posts, the per-subreddit Compact/Large toggle and Filter Subreddit. */
+@Composable
+private fun FeedMenu(state: FeedState) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { open = true }) { Icon(Icons.Filled.MoreVert, "Feed options") }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            DropdownMenuItem(
+                text = { Text("Hide read posts") },
+                enabled = state.hasReadPosts,
+                onClick = { open = false; state.eventSink(FeedEvent.HideRead) },
+            )
+            val other = if (state.layout == PostLayout.Large) PostLayout.Compact else PostLayout.Large
+            DropdownMenuItem(
+                text = { Text(if (other == PostLayout.Compact) "Compact posts" else "Large posts") },
+                onClick = { open = false; state.eventSink(FeedEvent.SetLayout(other)) },
+            )
+            state.subreddit?.let { sub ->
+                val filtered = state.feedSettings.filters.isSubredditFiltered(sub)
+                DropdownMenuItem(
+                    text = { Text(if (filtered) "Unfilter subreddit" else "Filter subreddit") },
+                    onClick = { open = false; state.eventSink(FeedEvent.SetSubredditFiltered(sub, filtered = !filtered)) },
+                )
+            }
         }
     }
 }
@@ -493,7 +632,7 @@ data class FeedPlayback(
 @Composable
 private fun rememberActiveVideoId(state: FeedState, listState: LazyListState): State<String?> {
     val videoIds = remember(state.posts) { state.posts.filter { it.media is Media.Video }.mapTo(HashSet<Any>()) { it.id } }
-    val enabled = state.appearance.autoplayMedia.allows(rememberOnUnmeteredNetwork()) && state.appearance.postLayout == PostLayout.Large
+    val enabled = state.appearance.autoplayMedia.allows(rememberOnUnmeteredNetwork()) && state.layout == PostLayout.Large
     return remember(videoIds, enabled) {
         derivedStateOf {
             if (!enabled || videoIds.isEmpty()) return@derivedStateOf null

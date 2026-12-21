@@ -24,6 +24,8 @@ data class ComposerState(
     /** Shown as a dialog with Retry; the draft is kept. */
     val error: String?,
     val confirmDiscard: Boolean,
+    /** There's unsent text, so system back asks before discarding it (like the Close button). */
+    val guardsBack: Boolean,
     /** Inline r/ or u/ autocomplete for the mention right before the caret. */
     val mentions: MentionSuggestions?,
     /** A photo picked from the markdown bar is uploading; it's inserted as a link when done. */

@@ -25,7 +25,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.jassycliq.orbit.core.designsystem.theme.Dimens
@@ -44,6 +46,10 @@ import dev.zacsweers.metro.AppScope
 fun ComposerUi(state: ComposerState, modifier: Modifier = Modifier) {
     val pickPostImage = rememberImagePicker { state.eventSink(ComposerEvent.ImagePicked(it)) }
     val pickPhoto = rememberImagePicker { state.eventSink(ComposerEvent.InsertPhoto(it)) }
+    // System back (and the predictive-back gesture) asks before throwing a draft away, same as Close.
+    @OptIn(ExperimentalComposeUiApi::class)
+    @Suppress("DEPRECATION")
+    BackHandler(enabled = state.guardsBack && !state.confirmDiscard) { state.eventSink(ComposerEvent.Close) }
     Scaffold(
         modifier = modifier.fillMaxSize(),
         topBar = {
