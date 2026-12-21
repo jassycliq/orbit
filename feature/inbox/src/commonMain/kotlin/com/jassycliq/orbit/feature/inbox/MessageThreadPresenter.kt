@@ -24,26 +24,18 @@ import com.slack.circuit.codegen.annotations.CircuitInject
 import com.slack.circuit.runtime.Navigator
 import com.slack.circuit.runtime.presenter.Presenter
 import dev.zacsweers.metro.AppScope
-import dev.zacsweers.metro.Assisted
-import dev.zacsweers.metro.AssistedFactory
-import dev.zacsweers.metro.AssistedInject
+import dev.zacsweers.metro.Inject
 import org.jetbrains.compose.resources.getString
 
-@AssistedInject
+@CircuitInject(MessageThreadScreen::class, AppScope::class)
+@Inject
 class MessageThreadPresenter(
-    @Assisted private val screen: MessageThreadScreen,
-    @Assisted private val navigator: Navigator,
+    private val screen: MessageThreadScreen,
+    private val navigator: Navigator,
     private val inbox: InboxRepository,
     private val auth: AuthRepository,
     private val scopes: PresenterScopes,
 ) : Presenter<MessageThreadState> {
-
-    @CircuitInject(MessageThreadScreen::class, AppScope::class)
-    @AssistedFactory
-    fun interface Factory {
-        fun create(screen: MessageThreadScreen, navigator: Navigator): MessageThreadPresenter
-    }
-
     @Composable
     override fun present(): MessageThreadState {
         val authState by auth.authState.collectAsState()

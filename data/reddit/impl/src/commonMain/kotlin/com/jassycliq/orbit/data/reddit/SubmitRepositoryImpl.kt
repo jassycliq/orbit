@@ -8,13 +8,11 @@ import com.jassycliq.orbit.data.source.SourceKey
 import com.jassycliq.orbit.data.source.SourceSessionScope
 import com.jassycliq.orbit.data.source.SubmitRepository
 import dev.zacsweers.metro.ContributesIntoMap
-import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import dev.zacsweers.metro.binding
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 
-@Inject
 @SingleIn(SourceSessionScope::class)
 @ContributesIntoMap(SourceSessionScope::class, binding = binding<SubmitRepository>())
 @SourceKey(SourceKind.Reddit)

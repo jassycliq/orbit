@@ -5,8 +5,9 @@ and fast tests. Read README.md for the module map.
 
 ## Conventions
 - Each screen = `:feature:<name>:screen` (the `@CommonParcelize` Circuit `Screen`) + `:feature:<name>` with
-  one class per file: `<Name>State`, `<Name>Event`, `<Name>Presenter` (`@AssistedInject` class with a nested
-  `@CircuitInject @AssistedFactory fun interface Factory`), `<Name>Ui` (`@CircuitInject` composable), and
+  one class per file: `<Name>State`, `<Name>Event`, `<Name>Presenter` (`@CircuitInject(Screen, AppScope) @Inject`
+  class that takes `Navigator`/its `Screen` as plain constructor params, which Metro's Circuit codegen fills from
+  `Presenter.Factory.create()`; no `@Assisted`/`@AssistedFactory`), `<Name>Ui` (`@CircuitInject` composable), and
   `<Name>Components` for helper composables. No central screen factory: Metro aggregates them.
 - Data sources: features talk to `:data:source:api` (`ContentRepository` etc.) and never to Reddit directly, so
   Reddit, Lemmy or another backend can sit behind it. Address items with `ContentRef`, keep API names (fullnames,
@@ -30,11 +31,14 @@ and fast tests. Read README.md for the module map.
 - Coroutines come from DI (`:core:coroutines`): presenters inject `PresenterScopes` and use
   `scopes.rememberScope { message = it.userMessage() }`, then `scope.launch {}` / `scope.LaunchedEffect(keys) {}`;
   a failure goes to that handler (or a call's own `onError`, e.g. to roll back an optimistic edit), never a
-  try/catch. App-lifetime work takes `@AppCoroutineScope CoroutineScope`, dispatchers come from `OrbitDispatchers`
+  try/catch. App-lifetime work takes `@AppCoroutineScope CoroutineScope`; classes `@SingleIn(SourceSessionScope)` take
+  `@SessionCoroutineScope` instead (the session graph cancels it on close, when the user switches source); dispatchers come from `OrbitDispatchers`
   (`LocalOrbitDispatchers` in non-DI composables), and an expected failure uses `runSuspendCatching`.
   The `coroutine-scopes` compile check fails on self-made scopes, raw `Dispatchers`, `rememberCoroutineScope`
   in a presenter and `catch (CancellationException)` (escape: `// coroutines-ok: <why>`); UI code may keep
   `rememberCoroutineScope` for animations.
+- Metro: contributed classes need no `@Inject` (`contributesAsInject`). Profiling builds pass `-Porbit.metroTracing=true`
+  to trace every binding the graph creates (Metro runtime tracing; the AppGraph takes an AndroidX `Tracer`).
 - `:core:model` stays pure (no Compose/DI) and gets unit tests for logic.
 - Lambda style: trailing-lambda syntax is for multi-line UI blocks; a one-line lambda for a `@Composable` slot goes
   in as a named argument (`OrbitButton(onClick = save, content = { Text(label) })`). Non-UI lambdas (`launch`,

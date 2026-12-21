@@ -11,7 +11,6 @@ import com.jassycliq.orbit.data.source.SourceKey
 import com.jassycliq.orbit.data.source.SourceSessionScope
 import com.jassycliq.orbit.data.source.SubmitRepository
 import dev.zacsweers.metro.ContributesIntoMap
-import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.binding
 
 /**
@@ -95,42 +94,34 @@ internal enum class LemmyDialect(
  * The maps hold providers, so only the session's own kind is ever built.
  */
 
-@Inject
 @ContributesIntoMap(SourceSessionScope::class, binding = binding<ContentRepository>())
 @SourceKey(SourceKind.Lemmy)
 internal class LemmyContentEntry(impl: LemmyContentRepository) : ContentRepository by impl
 
-@Inject
 @ContributesIntoMap(SourceSessionScope::class, binding = binding<ContentRepository>())
 @SourceKey(SourceKind.PieFed)
 internal class PieFedContentEntry(impl: LemmyContentRepository) : ContentRepository by impl
 
-@Inject
 @ContributesIntoMap(SourceSessionScope::class, binding = binding<InboxRepository>())
 @SourceKey(SourceKind.Lemmy)
 internal class LemmyInboxEntry(impl: LemmyInboxRepository) : InboxRepository by impl
 
-@Inject
 @ContributesIntoMap(SourceSessionScope::class, binding = binding<InboxRepository>())
 @SourceKey(SourceKind.PieFed)
 internal class PieFedInboxEntry(impl: LemmyInboxRepository) : InboxRepository by impl
 
-@Inject
 @ContributesIntoMap(SourceSessionScope::class, binding = binding<SubmitRepository>())
 @SourceKey(SourceKind.Lemmy)
 internal class LemmySubmitEntry(impl: LemmySubmitRepository) : SubmitRepository by impl
 
-@Inject
 @ContributesIntoMap(SourceSessionScope::class, binding = binding<SubmitRepository>())
 @SourceKey(SourceKind.PieFed)
 internal class PieFedSubmitEntry(impl: LemmySubmitRepository) : SubmitRepository by impl
 
-@Inject
 @ContributesIntoMap(SourceSessionScope::class, binding = binding<AuthRepository>())
 @SourceKey(SourceKind.Lemmy)
 internal class LemmyAuthEntry(impl: LemmyAuthRepository) : AuthRepository by impl
 
-@Inject
 @ContributesIntoMap(SourceSessionScope::class, binding = binding<AuthRepository>())
 @SourceKey(SourceKind.PieFed)
 internal class PieFedAuthEntry(impl: LemmyAuthRepository) : AuthRepository by impl
