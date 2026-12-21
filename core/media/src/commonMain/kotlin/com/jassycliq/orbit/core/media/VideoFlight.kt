@@ -24,6 +24,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
+import com.jassycliq.orbit.core.designsystem.components.onFlightLanded
 import com.jassycliq.orbit.core.model.Media
 import kotlin.math.max
 import kotlin.math.min
@@ -48,8 +49,11 @@ internal class VideoFlight(val layer: GraphicsLayer, private val video: SharedVi
      */
     var page by mutableStateOf(IntSize.Zero)
 
+    /** True once the media has landed in its thumbnail, which from then on shows the video's last frame. */
+    var landed by mutableStateOf(false)
+
     /** There's a moving picture to draw: in flight, and past the video's first frame. */
-    val isLive: Boolean get() = flying && page != IntSize.Zero && video.isDrawing && video.player.aspectRatio != null
+    val isLive: Boolean get() = flying && !landed && page != IntSize.Zero && video.isDrawing && video.player.aspectRatio != null
     val aspectRatio: Float get() = video.player.aspectRatio ?: 1f
 }
 
@@ -65,7 +69,13 @@ fun Modifier.videoFlightSource(video: SharedVideo, flying: Boolean): Modifier {
         players.startFlight(video.key, flight)
         onDispose { players.endFlight(video.key, flight) }
     }
-    return onSizeChanged { flight.page = it }.drawWithContent {
+    // Home: the thumbnail is at rest, but this screen stays for another frame or two, in which its picture may be
+    // empty (on a phone the original poster showed). So the thumbnail gets the frame it landed on right away.
+    val landing = Modifier.onFlightLanded { landed ->
+        if (landed) players.refreshStill(video.key)
+        players.redrawingPosters { flight.landed = landed }
+    }
+    return then(landing).onSizeChanged { flight.page = it }.drawWithContent {
         if (flying) layer.record { this@drawWithContent.drawContent() } else drawContent()
     }
 }
@@ -102,10 +112,9 @@ private fun Modifier.videoInFlight(key: String?, contentScale: ContentScale, liv
         drawContent()
         val flight = if (live) players.flight(key) else null
         val still = players.still(key)
-        when {
-            flight != null -> drawFlight(flight)
-            still != null -> drawStill(still, contentScale)
-        }
+        // The still stays under the moving picture, so a frame where that has nothing to show isn't the poster.
+        if (still != null) drawStill(still, contentScale)
+        if (flight != null) drawFlight(flight)
     }
 }
 

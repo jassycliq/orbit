@@ -139,8 +139,8 @@ class SharedVideoPlayers(private val memory: PlaybackMemory, private val engine:
         refreshStill(key)
     }
 
-    /** A view of [key] is going away: the next view, or its thumbnail, shows the frame it ends on, not an older one. */
-    private fun refreshStill(key: String) {
+    /** A view of [key] has landed or is going away: the next view, or its thumbnail, shows the frame it ends on, not an older one. */
+    internal fun refreshStill(key: String) {
         val frame = streams[key]?.player?.captureFrame() ?: return
         redrawingPosters { stills[key] = frame }
     }

@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import androidx.activity.BackEventCompat
 import androidx.activity.ComponentActivity
 import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.aspectRatio
@@ -14,6 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -30,6 +32,8 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onRoot
@@ -67,6 +71,7 @@ import com.slack.circuit.runtime.CircuitUiState
 import com.slack.circuit.runtime.ExperimentalCircuitApi
 import com.slack.circuit.runtime.Navigator
 import com.slack.circuit.runtime.presenter.presenterOf
+import com.slack.circuit.sharedelements.SharedElementTransitionScope
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -82,7 +87,13 @@ class OverlayVideoScreenshots : ScreenshotTest() {
     val compose = createAndroidComposeRule<ComponentActivity>()
 
     private lateinit var navigator: Navigator
-    private val players = SharedVideoPlayers(PlaybackMemory(), RedEngine, HostedVideoLookup.None)
+    /** False for a row with only a thumbnail (compact rows, autoplay off): no view there takes the video over. */
+    private var rowPlays = true
+    private var shared: SharedTransitionScope? = null
+    private val inFlight get() = shared?.isTransitionActive == true
+    private var thumbnailMiddle = 0
+    private val engine = RedEngine()
+    private val players = SharedVideoPlayers(PlaybackMemory(), engine, HostedVideoLookup.None)
 
     /** The close button, or letting go of a swipe down: both just pop. */
     @Test
@@ -105,6 +116,37 @@ class OverlayVideoScreenshots : ScreenshotTest() {
         val held = film(HELD_FRAMES)
         compose.runOnIdle { back.onBackPressed() }
         assertPlaysOn(held + film(FRAMES))
+    }
+
+    /**
+     * The report (PR 99 didn't cure it): the original thumbnail for a frame or two, right as the video lands on it.
+     * The viewer stays that long after the landing, and on a phone its picture is empty by then. So from the first
+     * frame at rest the thumbnail shows the frame it was handed, never the viewer's picture (tinted blue here).
+     */
+    @Test
+    fun aLandedThumbnailNoLongerNeedsTheViewer() {
+        rowPlays = false
+        engine.tintsLive = true
+        start()
+        val back = compose.activity.onBackPressedDispatcher
+        compose.runOnIdle {
+            back.dispatchOnBackStarted(BackEventCompat(0f, 1_000f, 0f, BackEventCompat.EDGE_LEFT))
+            back.dispatchOnBackProgressed(BackEventCompat(10f, 1_000f, 0.05f, BackEventCompat.EDGE_LEFT))
+        }
+        compose.mainClock.advanceTimeByFrame()
+        compose.runOnIdle { back.onBackPressed() }
+        compose.mainClock.advanceTimeByFrame()
+        compose.runOnIdle { assertTrue("nothing flies", inFlight) }
+        val atRest = List(FRAMES) {
+            compose.mainClock.advanceTimeByFrame()
+            compose.waitForIdle()
+            val image = compose.onRoot().captureToImage().asAndroidBitmap()
+            Color(image.getPixel(image.width / 2, thumbnailMiddle)).takeUnless { inFlight }
+        }.filterNotNull()
+        assertTrue("never landed", atRest.isNotEmpty())
+        atRest.forEachIndexed { frame, color ->
+            assertTrue("frame $frame at rest isn't the video's last frame: $color", color.red > 0.3f && color.green < 0.05f && color.blue < 0.05f)
+        }
     }
 
     /** Never the poster, never standing still for long, never an earlier frame. */
@@ -163,10 +205,11 @@ class OverlayVideoScreenshots : ScreenshotTest() {
 
     @Composable
     private fun Row(modifier: Modifier) {
+        SharedElementTransitionScope(content = { SideEffect { shared = this } })
         Box(modifier.fillMaxSize().padding(16.dp)) {
-            Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f)) {
+            Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).onGloballyPositioned { thumbnailMiddle = it.boundsInRoot().center.y.toInt() }) {
                 Box(Modifier.fillMaxSize().orbitSharedElement(MEDIA_KEY).background(Color.Gray).videoInFlight(SOURCE))
-                InlineVideo(SOURCE, muted = true, onToggleMute = {}, showProgress = false, modifier = Modifier.fillMaxSize())
+                if (rowPlays) InlineVideo(SOURCE, muted = true, onToggleMute = {}, showProgress = false, modifier = Modifier.fillMaxSize())
             }
         }
     }
@@ -190,13 +233,16 @@ class OverlayVideoScreenshots : ScreenshotTest() {
         }
     }
 
-    private object RedEngine : VideoEngine {
-        override fun createPlayer(source: VideoSource, loop: Boolean, muted: Boolean, startPositionMs: Long): VideoPlayer = RedPlayer()
+    private class RedEngine : VideoEngine {
+        /** Tints what the player's own view draws, to tell it from a frame taken from it. */
+        var tintsLive = false
+
+        override fun createPlayer(source: VideoSource, loop: Boolean, muted: Boolean, startPositionMs: Long): VideoPlayer = RedPlayer(tintsLive)
         override fun preload(source: VideoSource, startPositionMs: Long) = VideoPreload.None
     }
 
     /** Brightens by a step every other frame while a view draws it; each new view takes [START_FRAMES] to begin. */
-    private class RedPlayer : VideoPlayer() {
+    private class RedPlayer(private val tintsLive: Boolean) : VideoPlayer() {
         private var frame by mutableIntStateOf(0)
         private var running = true
         private val color get() = Color(red = 80 + (frame - PLAYED).coerceIn(0, 175), green = 0, blue = 0)
@@ -223,7 +269,7 @@ class OverlayVideoScreenshots : ScreenshotTest() {
             Box(
                 modifier.fillMaxSize(),
                 contentAlignment = Alignment.Center,
-                content = { Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).drawBehind { if (ready) drawRect(color) }) },
+                content = { Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).drawBehind { if (ready) drawRect(if (tintsLive) color.copy(blue = 1f) else color) }) },
             )
         }
 
