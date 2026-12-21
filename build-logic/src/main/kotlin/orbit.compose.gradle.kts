@@ -44,4 +44,4 @@ compose.resources {
 // - designsystem: no raw Material components that have a :core:designsystem wrapper (the wrapper's own import
 //   takes `// ds-wrapper`).
 apply(plugin = "orbit.compile-checks")
-extensions.configure<com.jassycliq.orbit.buildlogic.CompileChecksExtension> { ruleSet("compose", "strings") }
+extensions.configure<com.jassycliq.orbit.buildlogic.CompileChecksExtension> { ruleSet("compose", "strings", "designsystem") }

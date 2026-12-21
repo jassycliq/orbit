@@ -1,6 +1,5 @@
 package com.jassycliq.orbit.feature.account
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -18,15 +17,12 @@ import androidx.compose.material.icons.filled.Face
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.ThumbUp
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -39,7 +35,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
+import com.jassycliq.orbit.core.designsystem.components.OrbitButton
+import com.jassycliq.orbit.core.designsystem.components.OrbitOutlinedButton
 import com.jassycliq.orbit.core.designsystem.components.label
+import com.jassycliq.orbit.core.designsystem.components.throttledClickable
+import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
 import com.jassycliq.orbit.core.designsystem.resources.accounts
 import com.jassycliq.orbit.core.designsystem.theme.Dimens
 import com.jassycliq.orbit.core.model.ProfileSection
@@ -56,7 +56,6 @@ import com.jassycliq.orbit.feature.account.resources.account_signed_in
 import com.jassycliq.orbit.feature.account.resources.account_signed_in_count
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
-import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
 
 @Composable
 fun SignedOutCard(working: Boolean, onSignIn: () -> Unit, modifier: Modifier = Modifier, onOpenKeys: () -> Unit) {
@@ -68,9 +67,8 @@ fun SignedOutCard(working: Boolean, onSignIn: () -> Unit, modifier: Modifier = M
                 style = MaterialTheme.typography.bodyMedium,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(Dimens.space8), verticalAlignment = Alignment.CenterVertically) {
-                Button(onClick = onSignIn, enabled = !working, content = { Text(stringResource(Res.string.account_sign_in)) })
-                OutlinedButton(onClick = onOpenKeys, content = { Text(stringResource(Res.string.account_api_keys)) })
-                if (working) LoadingIndicator(Modifier.size(40.dp))
+                OrbitButton(onClick = onSignIn, loading = working, content = { Text(stringResource(Res.string.account_sign_in)) })
+                OrbitOutlinedButton(onClick = onOpenKeys, content = { Text(stringResource(Res.string.account_api_keys)) })
             }
         }
     }
@@ -93,7 +91,7 @@ fun SignedInCard(username: String, accountCount: Int, modifier: Modifier = Modif
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            OutlinedButton(onClick = onOpenSwitcher, content = { Text(stringResource(DsRes.string.accounts)) })
+            OrbitOutlinedButton(onClick = onOpenSwitcher, content = { Text(stringResource(DsRes.string.accounts)) })
         }
     }
 }
@@ -108,7 +106,7 @@ fun ProfileSectionsCard(sections: List<ProfileSection>, modifier: Modifier = Mod
                 leadingContent = { Icon(section.icon(), null) },
                 trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) },
                 colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                modifier = Modifier.clickable { onOpen(section) },
+                modifier = Modifier.throttledClickable { onOpen(section) },
             )
         }
     }
@@ -137,9 +135,10 @@ fun PasteRedirectCard(working: Boolean, modifier: Modifier = Modifier, onSubmit:
                 style = MaterialTheme.typography.bodyMedium,
             )
             OutlinedTextField(url, { url = it }, label = { Text(stringResource(Res.string.account_redirect_url)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            Button(
+            OrbitButton(
                 onClick = { onSubmit(url) },
-                enabled = url.isNotBlank() && !working,
+                enabled = url.isNotBlank(),
+                loading = working,
                 content = { Text(stringResource(Res.string.account_finish)) },
             )
         }

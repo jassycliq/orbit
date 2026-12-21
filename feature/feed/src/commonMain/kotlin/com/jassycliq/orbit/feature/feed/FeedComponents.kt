@@ -1,7 +1,6 @@
 package com.jassycliq.orbit.feature.feed
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -33,10 +32,8 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.AssistChip
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
@@ -61,6 +58,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -80,25 +78,24 @@ import com.jassycliq.orbit.core.designsystem.components.EmptyState
 import com.jassycliq.orbit.core.designsystem.components.ErrorState
 import com.jassycliq.orbit.core.designsystem.components.LoadingState
 import com.jassycliq.orbit.core.designsystem.components.MissingApiKeyState
+import com.jassycliq.orbit.core.designsystem.components.OrbitExtendedFab
+import com.jassycliq.orbit.core.designsystem.components.OrbitIconButton
 import com.jassycliq.orbit.core.designsystem.components.PeekableMedia
 import com.jassycliq.orbit.core.designsystem.components.RemoteImage
 import com.jassycliq.orbit.core.designsystem.components.SavedCategoryDialog
 import com.jassycliq.orbit.core.designsystem.components.SharedElementSources
 import com.jassycliq.orbit.core.designsystem.components.SharedRowElement
-import com.jassycliq.orbit.core.designsystem.components.orbitSharedBounds
-import com.jassycliq.orbit.core.navigation.PostMediaKey
-import com.jassycliq.orbit.core.navigation.PostTitleKey
-import com.jassycliq.orbit.core.navigation.SubredditNameKey
-import androidx.compose.runtime.saveable.rememberSaveable
-import kotlin.random.Random
 import com.jassycliq.orbit.core.designsystem.components.SheetAction
 import com.jassycliq.orbit.core.designsystem.components.SortSheetButton
 import com.jassycliq.orbit.core.designsystem.components.SwipeAction
 import com.jassycliq.orbit.core.designsystem.components.SwipeActions
 import com.jassycliq.orbit.core.designsystem.components.VoteControls
 import com.jassycliq.orbit.core.designsystem.components.label
+import com.jassycliq.orbit.core.designsystem.components.orbitSharedBounds
 import com.jassycliq.orbit.core.designsystem.components.rememberHideBarsOnScroll
+import com.jassycliq.orbit.core.designsystem.components.throttledClickable
 import com.jassycliq.orbit.core.designsystem.components.tint
+import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
 import com.jassycliq.orbit.core.designsystem.resources.action_back
 import com.jassycliq.orbit.core.designsystem.resources.action_category
 import com.jassycliq.orbit.core.designsystem.resources.action_crosspost
@@ -133,14 +130,17 @@ import com.jassycliq.orbit.core.model.Media
 import com.jassycliq.orbit.core.model.MediaHost
 import com.jassycliq.orbit.core.model.MediaLinks
 import com.jassycliq.orbit.core.model.Post
-import com.jassycliq.orbit.core.model.TimeRange
 import com.jassycliq.orbit.core.model.SourceFeature
+import com.jassycliq.orbit.core.model.TimeRange
 import com.jassycliq.orbit.core.model.VoteDirection
 import com.jassycliq.orbit.core.model.aspectRatio
 import com.jassycliq.orbit.core.model.compactCount
 import com.jassycliq.orbit.core.model.peekImageUrl
 import com.jassycliq.orbit.core.model.previewImageUrl
 import com.jassycliq.orbit.core.model.relativeAge
+import com.jassycliq.orbit.core.navigation.PostMediaKey
+import com.jassycliq.orbit.core.navigation.PostTitleKey
+import com.jassycliq.orbit.core.navigation.SubredditNameKey
 import com.jassycliq.orbit.data.settings.AppearanceSettings
 import com.jassycliq.orbit.data.settings.PostLayout
 import com.jassycliq.orbit.feature.feed.resources.Res
@@ -165,12 +165,12 @@ import com.jassycliq.orbit.feature.feed.resources.layout_for_subreddit
 import com.jassycliq.orbit.feature.feed.resources.new_post
 import com.jassycliq.orbit.feature.feed.resources.unfilter_subreddit
 import kotlin.math.abs
+import kotlin.random.Random
 import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
-import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
 
 @Composable
 fun FeedListPane(state: FeedState, listState: LazyListState, twoPane: Boolean, modifier: Modifier = Modifier) {
@@ -244,7 +244,7 @@ fun FeedListPane(state: FeedState, listState: LazyListState, twoPane: Boolean, m
         topBar = {
             val navigationIcon = @Composable {
                 if (state.canGoBack) {
-                    IconButton(
+                    OrbitIconButton(
                         onClick = { state.eventSink(FeedEvent.Back) },
                         content = { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(DsRes.string.action_back)) },
                     )
@@ -294,7 +294,7 @@ fun FeedListPane(state: FeedState, listState: LazyListState, twoPane: Boolean, m
             // Apollo's "Show Hide Read Button".
             if (state.feedSettings.showHideReadButton && state.hasReadPosts) {
                 val hideReadLabel = stringResource(Res.string.feed_hide_read)
-                ExtendedFloatingActionButton(
+                OrbitExtendedFab(
                     onClick = { state.eventSink(FeedEvent.HideRead) },
                     icon = { Icon(Icons.Filled.Check, contentDescription = null) },
                     text = { Text(stringResource(Res.string.feed_hide_read)) },
@@ -404,7 +404,7 @@ fun PostRow(
     ) {
         Surface(
             color = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface,
-            modifier = Modifier.fillMaxWidth().clickable { onEvent(FeedEvent.OpenPost(post, inline = twoPane)) },
+            modifier = Modifier.fillMaxWidth().throttledClickable { onEvent(FeedEvent.OpenPost(post, inline = twoPane)) },
         ) {
             val menu = PostMenuOptions(canFilterSubreddit, canCrosspost)
             // In a two-pane layout the row stays on screen beside the open post; see SharedRowElement.
@@ -503,7 +503,7 @@ private fun PostMediaPreview(
         is Media.Link -> Surface(
             shape = MaterialTheme.shapes.large,
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
-            modifier = Modifier.fillMaxWidth().clickable { uriHandler.openUri(media.url) },
+            modifier = Modifier.fillMaxWidth().throttledClickable { uriHandler.openUri(media.url) },
         ) {
             Row(Modifier.padding(Dimens.space12), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Dimens.space12)) {
                 if (media.previewUrl != null) {
@@ -623,7 +623,7 @@ private fun PostMeta(post: Post, showSubreddit: Boolean = true, subredditSource:
                 modifier = if (onSubredditClick != null) {
                     Modifier
                         .orbitSharedBounds(SubredditNameKey(post.subreddit), source = subredditSource)
-                        .clickable(onClick = onSubredditClick)
+                        .throttledClickable(onClick = onSubredditClick)
                 } else {
                     Modifier
                 },

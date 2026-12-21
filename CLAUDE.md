@@ -59,6 +59,12 @@ and fast tests. Read README.md for the module map.
   no color literals, 48dp minimum touch targets, menus as bottom sheets, and loading/empty/error states
   (`LoadingState`, `EmptyState`, `ErrorState`). Animations take their specs from `OrbitMotion` (the expressive motion
   scheme), never `tween(...)`; lazy list rows use `animateListItem()`. `design/AUDIT.md` lists the UI fixes still open; `design/MOTION_AUDIT.md` the animation ones.
+- Taps: buttons are the designsystem `OrbitButton`/`OrbitFilledTonalButton`/`OrbitOutlinedButton`/`OrbitTextButton`/
+  `OrbitIconButton`/`OrbitFilledTonalIconButton`/`OrbitExtendedFab`, which throttleFirst the click (`ThrottleFirst` in
+  `:core:model`) and take `loading = true` while the action they started waits on the network (send, submit, sign in).
+  Other taps use `Modifier.throttledClickable`/`throttledCombinedClickable` or `rememberThrottleFirst`.
+  The `design-system-imports` compile check fails on raw imports listed in `DesignSystemWrappers.BANNED`
+  (`checks-designsystem`); a wrapper's own import of the raw API takes `// ds-wrapper`.
 - Adaptive: read `LocalWindowAdaptiveInfo` (provided in `OrbitApp`) and feed `calculatePaneScaffoldDirective`.
 - Behavior target: Apollo's UX, catalogued in the project's apollo-behaviors checklist (gestures, media viewer,
   comments). Don't copy Apollo's assets or visual design.

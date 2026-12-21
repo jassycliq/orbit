@@ -3,8 +3,6 @@ package com.jassycliq.orbit.feature.post
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -33,18 +31,16 @@ import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -64,22 +60,25 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.jassycliq.orbit.core.designsystem.components.ActionSheet
 import com.jassycliq.orbit.core.designsystem.components.ActionSheetButton
+import com.jassycliq.orbit.core.designsystem.components.LocalClickThrottleWindow
 import com.jassycliq.orbit.core.designsystem.components.MarkdownText
+import com.jassycliq.orbit.core.designsystem.components.OrbitFilledTonalButton
+import com.jassycliq.orbit.core.designsystem.components.OrbitIconButton
+import com.jassycliq.orbit.core.designsystem.components.OrbitTextButton
 import com.jassycliq.orbit.core.designsystem.components.PeekableMedia
-import com.jassycliq.orbit.core.designsystem.components.SharedElementSources
-import com.jassycliq.orbit.core.designsystem.components.orbitSharedBounds
-import com.jassycliq.orbit.core.designsystem.components.orbitSharedElement
-import com.jassycliq.orbit.core.navigation.PostMediaKey
-import com.jassycliq.orbit.core.navigation.PostTitleKey
-import com.jassycliq.orbit.core.navigation.SubredditNameKey
-import com.jassycliq.orbit.core.navigation.UserNameKey
 import com.jassycliq.orbit.core.designsystem.components.RemoteImage
+import com.jassycliq.orbit.core.designsystem.components.SharedElementSources
 import com.jassycliq.orbit.core.designsystem.components.SheetAction
 import com.jassycliq.orbit.core.designsystem.components.SwipeAction
 import com.jassycliq.orbit.core.designsystem.components.SwipeActions
 import com.jassycliq.orbit.core.designsystem.components.VoteControls
 import com.jassycliq.orbit.core.designsystem.components.label
+import com.jassycliq.orbit.core.designsystem.components.orbitSharedBounds
+import com.jassycliq.orbit.core.designsystem.components.orbitSharedElement
+import com.jassycliq.orbit.core.designsystem.components.throttledClickable
+import com.jassycliq.orbit.core.designsystem.components.throttledCombinedClickable
 import com.jassycliq.orbit.core.designsystem.components.tint
+import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
 import com.jassycliq.orbit.core.designsystem.resources.action_collapse_thread
 import com.jassycliq.orbit.core.designsystem.resources.action_crosspost
 import com.jassycliq.orbit.core.designsystem.resources.action_delete
@@ -109,6 +108,10 @@ import com.jassycliq.orbit.core.model.Post
 import com.jassycliq.orbit.core.model.VoteDirection
 import com.jassycliq.orbit.core.model.compactCount
 import com.jassycliq.orbit.core.model.relativeAge
+import com.jassycliq.orbit.core.navigation.PostMediaKey
+import com.jassycliq.orbit.core.navigation.PostTitleKey
+import com.jassycliq.orbit.core.navigation.SubredditNameKey
+import com.jassycliq.orbit.core.navigation.UserNameKey
 import com.jassycliq.orbit.data.settings.AppearanceSettings
 import com.jassycliq.orbit.feature.post.resources.Res
 import com.jassycliq.orbit.feature.post.resources.collapse_child_comments
@@ -122,10 +125,10 @@ import com.jassycliq.orbit.feature.post.resources.post_previous_comment
 import com.jassycliq.orbit.feature.post.resources.post_view_all_comments
 import com.jassycliq.orbit.feature.post.resources.sort_comments_by
 import kotlin.time.Clock
+import kotlin.time.Duration
 import kotlin.time.ExperimentalTime
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
-import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
 
 @OptIn(ExperimentalTime::class)
 @Composable
@@ -157,7 +160,7 @@ fun PostHeader(
                 color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier
                     .orbitSharedBounds(SubredditNameKey(post.subreddit), source = source)
-                    .clickable {
+                    .throttledClickable {
                         SharedElementSources.claim(SubredditNameKey(post.subreddit), source)
                         onEvent(PostEvent.OpenSubreddit(post.subreddit))
                     },
@@ -173,7 +176,7 @@ fun PostHeader(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier
                     .orbitSharedBounds(UserNameKey(post.author), source = source)
-                    .clickable {
+                    .throttledClickable {
                         SharedElementSources.claim(UserNameKey(post.author), source)
                         onEvent(PostEvent.OpenUser(post.author))
                     },
@@ -189,7 +192,7 @@ fun PostHeader(
             is Media.Link -> Surface(
                 shape = MaterialTheme.shapes.large,
                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                modifier = Modifier.fillMaxWidth().clickable { uriHandler.openUri(media.url) },
+                modifier = Modifier.fillMaxWidth().throttledClickable { uriHandler.openUri(media.url) },
             ) {
                 Column(Modifier.padding(Dimens.space12)) {
                     Text(post.domain, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
@@ -204,11 +207,11 @@ fun PostHeader(
         Row(verticalAlignment = Alignment.CenterVertically) {
             VoteControls(post.score, post.vote, onVote = { onEvent(PostEvent.VotePost(it)) })
             Spacer(Modifier.weight(1f))
-            IconButton(
+            OrbitIconButton(
                 onClick = { onEvent(PostEvent.ToggleSavePost) },
                 content = { Icon(Icons.Filled.Star, stringResource(if (post.isSaved) DsRes.string.action_unsave else DsRes.string.action_save), tint = if (post.isSaved) OrbitColors.Save else MaterialTheme.colorScheme.onSurfaceVariant) },
             )
-            IconButton(
+            OrbitIconButton(
                 onClick = { onEvent(PostEvent.Reply(null)) },
                 content = { Icon(Icons.Filled.Edit, stringResource(DsRes.string.action_reply)) },
             )
@@ -327,7 +330,7 @@ fun CommentItem(
             Modifier
                 .fillMaxWidth()
                 .background(background)
-                .combinedClickable(onLongClick = onLongPress) { onEvent(PostEvent.ToggleCollapse(comment.id)) },
+                .throttledCombinedClickable(onLongClick = onLongPress) { onEvent(PostEvent.ToggleCollapse(comment.id)) },
         ) {
             Row(Modifier.height(IntrinsicSize.Min).padding(start = Dimens.space8)) {
                 ThreadRails(comment.depth)
@@ -343,7 +346,7 @@ fun CommentItem(
                             fontWeight = FontWeight.SemiBold,
                             modifier = Modifier
                                 .orbitSharedBounds(UserNameKey(comment.author), source = "comment:${comment.id}")
-                                .clickable {
+                                .throttledClickable {
                                     SharedElementSources.claim(UserNameKey(comment.author), "comment:${comment.id}")
                                     onEvent(PostEvent.OpenUser(comment.author))
                                 },
@@ -375,13 +378,13 @@ fun CommentItem(
 
 @Composable
 fun MoreItem(more: CommentNode.More, loading: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    Row(modifier.fillMaxWidth().height(IntrinsicSize.Min).padding(start = Dimens.space8).clickable(enabled = !loading, onClick = onClick)) {
+    Row(modifier.fillMaxWidth().height(IntrinsicSize.Min).padding(start = Dimens.space8).throttledClickable(enabled = !loading, onClick = onClick)) {
         ThreadRails(more.depth)
         Box(Modifier.padding(Dimens.space8)) {
             if (loading) {
                 LoadingIndicator(Modifier.size(32.dp))
             } else {
-                TextButton(
+                OrbitTextButton(
                     onClick = onClick,
                     content = { Text(if (more.count > 0) stringResource(Res.string.post_load_more, more.count) else stringResource(Res.string.post_continue_thread)) },
                 )
@@ -397,7 +400,7 @@ fun LoadParentsRow(loading: Boolean, modifier: Modifier = Modifier, onClick: () 
         if (loading) {
             LoadingIndicator(Modifier.size(32.dp).align(Alignment.CenterStart))
         } else {
-            TextButton(onClick = onClick, content = { Text(stringResource(Res.string.post_load_parents)) })
+            OrbitTextButton(onClick = onClick, content = { Text(stringResource(Res.string.post_load_parents)) })
         }
     }
     HorizontalDivider(color = MaterialTheme.colorScheme.surfaceContainerHigh)
@@ -410,7 +413,7 @@ fun ViewAllCommentsRow(commentCount: Int, modifier: Modifier = Modifier, onClick
         modifier.fillMaxWidth().padding(Dimens.space16),
         contentAlignment = Alignment.Center,
     ) {
-        FilledTonalButton(
+        OrbitFilledTonalButton(
             onClick = onClick,
             content = { Text(pluralStringResource(Res.plurals.post_view_all_comments, commentCount, compactCount(commentCount))) },
         )
@@ -424,33 +427,38 @@ fun ViewAllCommentsRow(commentCount: Int, modifier: Modifier = Modifier, onClick
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun JumpButton(newCount: Int, onJump: () -> Unit, onJumpBack: () -> Unit, modifier: Modifier = Modifier) {
-    val haptics = LocalHapticFeedback.current
     BadgedBox(
         badge = { if (newCount > 0) Badge(content = { Text(compactCount(newCount)) }) },
         modifier = modifier,
+        // Tapping through threads quickly is the point of this button, so it sees every tap.
+        content = { CompositionLocalProvider(LocalClickThrottleWindow provides Duration.ZERO, content = { JumpSurface(onJump, onJumpBack) }) },
+    )
+}
+
+@Composable
+private fun JumpSurface(onJump: () -> Unit, onJumpBack: () -> Unit) {
+    val haptics = LocalHapticFeedback.current
+    Surface(
+        shape = FloatingActionButtonDefaults.smallShape,
+        color = MaterialTheme.colorScheme.primaryContainer,
+        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        shadowElevation = 6.dp,
     ) {
-        Surface(
-            shape = FloatingActionButtonDefaults.smallShape,
-            color = MaterialTheme.colorScheme.primaryContainer,
-            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-            shadowElevation = 6.dp,
-        ) {
-            Box(
-                Modifier
-                    .size(48.dp)
-                    .combinedClickable(
-                        onClickLabel = stringResource(Res.string.post_next_comment),
-                        onLongClickLabel = stringResource(Res.string.post_previous_comment),
-                        onLongClick = {
-                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                            onJumpBack()
-                        },
-                        onClick = onJump,
-                    ),
-                contentAlignment = Alignment.Center,
-                content = { Icon(Icons.Filled.KeyboardArrowDown, contentDescription = stringResource(Res.string.post_next_comment)) },
-            )
-        }
+        Box(
+            Modifier
+                .size(48.dp)
+                .throttledCombinedClickable(
+                    onClickLabel = stringResource(Res.string.post_next_comment),
+                    onLongClickLabel = stringResource(Res.string.post_previous_comment),
+                    onLongClick = {
+                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                        onJumpBack()
+                    },
+                    onClick = onJump,
+                ),
+            contentAlignment = Alignment.Center,
+            content = { Icon(Icons.Filled.KeyboardArrowDown, contentDescription = stringResource(Res.string.post_next_comment)) },
+        )
     }
 }
 
@@ -471,7 +479,7 @@ private fun ThreadRails(depth: Int) {
 @Composable
 fun CommentSortMenu(current: CommentSort, options: List<CommentSort>, onSelect: (CommentSort) -> Unit) {
     var open by remember { mutableStateOf(false) }
-    TextButton(onClick = { open = true }, content = { Text(current.label()) })
+    OrbitTextButton(onClick = { open = true }, content = { Text(current.label()) })
     if (open) {
         ActionSheet(
             title = stringResource(Res.string.sort_comments_by),

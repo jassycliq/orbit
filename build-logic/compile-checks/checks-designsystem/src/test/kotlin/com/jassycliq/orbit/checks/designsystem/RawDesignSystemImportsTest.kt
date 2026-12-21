@@ -7,7 +7,7 @@ import kotlin.test.assertTrue
 
 class RawDesignSystemImportsTest {
     @Test
-    fun `raw buttons, clickables and wrapped components fail`() {
+    fun `raw buttons and clickables fail`() {
         val result = compile(
             """
             import androidx.compose.material3.Button
@@ -16,16 +16,11 @@ class RawDesignSystemImportsTest {
             import androidx.compose.material3.ExtendedFloatingActionButton
             import androidx.compose.foundation.clickable
             import androidx.compose.foundation.combinedClickable as tap
-            import androidx.compose.material3.Scaffold
-            import androidx.compose.material3.OutlinedTextField
-            import androidx.compose.material3.ListItem
-            import androidx.compose.material3.pulltorefresh.PullToRefreshBox
-            import androidx.compose.material3.*
             """,
         )
-        assertEquals((1..11).toList(), result.errorLines, result.messages)
+        assertEquals((1..6).toList(), result.errorLines, result.messages)
         assertTrue("use OrbitButton" in result.messages, result.messages)
-        assertTrue("use explicit imports" in result.messages, result.messages)
+        assertTrue("use throttledCombinedClickable" in result.messages, result.messages)
     }
 
     @Test

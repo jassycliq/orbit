@@ -39,7 +39,11 @@ tags:
 - tapOn: "Settings"
 - tapOn: "API keys"
 - assertVisible: "Stored only on this device"
-- tapOn:
-    point: "90%,98%"
-- assertNotVisible: "Stored only on this device"
+# Tabs throttle repeat taps (throttleFirst, 400 ms) and this comes right after the first Settings tap, so retry.
+- retry:
+    maxRetries: 3
+    commands:
+      - tapOn:
+          point: "90%,98%"
+      - assertNotVisible: "Stored only on this device"
 - assertVisible: "API keys"
