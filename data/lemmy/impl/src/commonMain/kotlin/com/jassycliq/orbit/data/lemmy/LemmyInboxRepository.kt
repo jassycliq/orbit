@@ -8,13 +8,10 @@ import com.jassycliq.orbit.core.model.Page
 import com.jassycliq.orbit.core.model.SourceKind
 import com.jassycliq.orbit.data.source.InboxRepository
 import com.jassycliq.orbit.data.source.NotSignedInException
-import com.jassycliq.orbit.data.source.SourceKey
 import com.jassycliq.orbit.data.source.SourceSessionScope
 import com.jassycliq.orbit.data.source.UnsupportedBySourceException
-import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
-import dev.zacsweers.metro.binding
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -32,8 +29,6 @@ import kotlinx.serialization.json.put
  */
 @Inject
 @SingleIn(SourceSessionScope::class)
-@ContributesIntoMap(SourceSessionScope::class, binding = binding<InboxRepository>())
-@SourceKey(SourceKind.Lemmy)
 internal class LemmyInboxRepository(
     private val api: LemmyApiClient,
     private val session: LemmySession,
@@ -62,7 +57,7 @@ internal class LemmyInboxRepository(
         val wantMessages = box in setOf(InboxBox.All, InboxBox.Unread, InboxBox.Messages, InboxBox.Sent)
         val query = mapOf("page" to page, "limit" to LemmyPaging.LIMIT, "sort" to "New", "unread_only" to unreadOnly.takeIf { it })
         val replies = async { if (wantReplies) api.get("/user/replies", query).arr("replies") else emptyList() }
-        val mentions = async { if (wantMentions) api.get("/user/mention", query).arr("mentions") else emptyList() }
+        val mentions = async { if (wantMentions) api.get(api.dialect.mentionsPath, query).arr(api.dialect.mentionsKey) else emptyList() }
         val messages = async { if (wantMessages) api.get("/private_message/list", query - "sort").arr("private_messages") else emptyList() }
         val messageRows = messages.await().filter { view ->
             when (box) {
@@ -107,7 +102,11 @@ internal class LemmyInboxRepository(
                         api.write("/comment/mark_as_read", buildJsonObject { put("comment_reply_id", reply); put("read", read) })
                     }
                     InboxIds.mentionId(ref.id)?.let { mention ->
-                        api.write("/user/mention/mark_as_read", buildJsonObject { put("person_mention_id", mention); put("read", read) })
+                        if (api.dialect.mentionsAreReplies) {
+                            api.write("/comment/mark_as_read", buildJsonObject { put("comment_reply_id", mention); put("read", read) })
+                        } else {
+                            api.write("/user/mention/mark_as_read", buildJsonObject { put("person_mention_id", mention); put("read", read) })
+                        }
                     }
                 }
                 is ContentRef.Post -> Unit
@@ -130,8 +129,8 @@ internal class LemmyInboxRepository(
         }
         is ContentRef.Comment -> {
             val postId = api.get("/comment", mapOf("id" to parent.lemmyId)).obj("comment_view")?.obj("comment")?.long("post_id")
-                ?: throw LemmyApiException(404, "couldnt_find_comment")
-            api.write("/comment", buildJsonObject { put("content", text); put("post_id", postId); put("parent_id", parent.lemmyId) })
+                ?: throw api.failure(404, "couldnt_find_comment")
+            api.write("/comment", buildJsonObject { put(api.dialect.commentTextField, text); put("post_id", postId); put("parent_id", parent.lemmyId) })
             null
         }
         is ContentRef.Post -> throw UnsupportedBySourceException("Replying to posts from the inbox")
@@ -139,8 +138,8 @@ internal class LemmyInboxRepository(
 
     override suspend fun sendMessage(to: String, subject: String, text: String) {
         val recipient = api.get("/user", mapOf("username" to to, "limit" to 1)).obj("person_view")?.obj("person")?.long("id")
-            ?: throw LemmyApiException(404, "couldnt_find_person")
-        // Lemmy messages have no subject line, so it leads the message instead.
+            ?: throw api.failure(404, "couldnt_find_person")
+        // Lemmy and PieFed messages have no subject line, so it leads the message instead.
         val content = if (subject.isBlank()) text else "**${subject.trim()}**\n\n$text"
         api.write("/private_message", buildJsonObject { put("content", content); put("recipient_id", recipient) })
     }

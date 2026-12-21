@@ -41,7 +41,7 @@ class LemmyParamsTest {
     fun buildsApiUrls() {
         assertEquals(
             "https://lemmy.world/api/v3/post/list?sort=Hot&community_name=linux%40lemmy.ml",
-            LemmyApiClient.buildUrl("https://lemmy.world", "/post/list", mapOf("sort" to "Hot", "page" to null, "community_name" to "linux@lemmy.ml")),
+            LemmyApiClient.buildUrl("https://lemmy.world", LemmyDialect.Lemmy.apiPath, "/post/list", mapOf("sort" to "Hot", "page" to null, "community_name" to "linux@lemmy.ml")),
         )
     }
 }
