@@ -14,6 +14,8 @@ data class CommunitiesState(
     val favorites: List<Subreddit>,
     val favoriteNames: Set<String>,
     val multireddits: List<Multireddit>,
+    /** Apollo's Moderator section: the communities you moderate, A-Z, filtered by [query]. */
+    val moderated: List<Subreddit> = emptyList(),
     /** Subscriptions A-Z under their index letters, filtered by [query]. */
     val sections: List<Pair<Char, List<Subreddit>>>,
     val isLoading: Boolean,

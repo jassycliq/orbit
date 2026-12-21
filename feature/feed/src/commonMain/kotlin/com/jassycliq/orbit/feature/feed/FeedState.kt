@@ -1,5 +1,6 @@
 package com.jassycliq.orbit.feature.feed
 
+import com.jassycliq.orbit.core.designsystem.components.FlairPicker
 import com.jassycliq.orbit.core.model.CommunityInfo
 import com.jassycliq.orbit.core.model.FeedSort
 import com.jassycliq.orbit.core.model.Multireddit
@@ -59,6 +60,10 @@ data class FeedState(
     /** Subscribe/Unsubscribe is waiting on the source. */
     val subscribing: Boolean = false,
     val signedIn: Boolean = false,
+    /** The signed-in username, so your own posts get Edit, Delete and Mark NSFW / Spoiler. */
+    val username: String? = null,
+    /** Set Flair / Set User Flair, while its sheet is open. */
+    val flairPicker: FlairPicker? = null,
     /** Popular or All, where "Exclude Subscriptions" applies. */
     val isAggregate: Boolean = false,
     /** The multireddits to add this community to, while that picker is open. */

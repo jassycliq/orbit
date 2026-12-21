@@ -61,6 +61,7 @@ class CommunitiesPresenter(
         var editing by rememberSaveable { mutableStateOf(false) }
         var subscriptions by remember { mutableStateOf(emptyList<Subreddit>()) }
         var multireddits by remember { mutableStateOf(emptyList<Multireddit>()) }
+        var moderated by remember { mutableStateOf(emptyList<Subreddit>()) }
         var loading by remember { mutableStateOf(true) }
         var error by remember { mutableStateOf<String?>(null) }
         var message by remember { mutableStateOf<String?>(null) }
@@ -94,6 +95,10 @@ class CommunitiesPresenter(
             multireddits = if (signedIn && capabilities.hasMultireddits) source.multireddits() else emptyList()
             loading = false
         }
+        // The Moderator section is extra: if it can't load, the rest of the list still shows.
+        scope.LaunchedEffect(accounts.active, credentials, reloadKey, capabilities.hasModeratedCommunities, onError = { moderated = emptyList() }) {
+            moderated = if (signedIn && capabilities.hasModeratedCommunities) source.moderatedCommunities() else emptyList()
+        }
 
         val filtered = CommunityList.filter(subscriptions, query)
         val known = subscriptions.associateBy { it.name.lowercase() }
@@ -108,6 +113,7 @@ class CommunitiesPresenter(
             favorites = favorites,
             favoriteNames = favoriteNames.mapTo(HashSet()) { it.lowercase() },
             multireddits = shownMultis,
+            moderated = CommunityList.filter(moderated, query),
             sections = CommunityList.sections(filtered),
             isLoading = loading,
             error = error,

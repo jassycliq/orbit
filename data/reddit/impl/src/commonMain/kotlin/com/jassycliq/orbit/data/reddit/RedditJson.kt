@@ -248,6 +248,8 @@ internal object RedditJson {
             replies = replies,
             permalink = data.str("permalink").orEmpty(),
             authorBlocked = data.bool("author_is_blocked") ?: false,
+            // `edited` is false, or the edit time in seconds.
+            editedUtcSeconds = data.long("edited")?.takeIf { it > 0 },
         )
 
     private fun more(data: JsonObject, depth: Int) = CommentNode.More(

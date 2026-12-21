@@ -12,6 +12,8 @@ import com.jassycliq.orbit.core.keyboard.KeyCommand
 import com.jassycliq.orbit.core.designsystem.components.keyboardCursor
 import com.jassycliq.orbit.core.designsystem.components.rememberKeyboardList
 import com.jassycliq.orbit.core.navigation.OrbitBackHandler
+import com.jassycliq.orbit.core.designsystem.components.DeletePostDialog
+import com.jassycliq.orbit.core.designsystem.components.FlairPickerSheet
 import com.jassycliq.orbit.core.designsystem.components.ScrollToTopEffect
 import com.jassycliq.orbit.core.designsystem.components.ReportDialog
 import com.jassycliq.orbit.core.designsystem.components.SelectTextSheet
@@ -78,7 +80,6 @@ import com.jassycliq.orbit.feature.post.resources.Res
 import com.jassycliq.orbit.feature.post.resources.comment_sheet_title
 import com.jassycliq.orbit.feature.post.resources.post_delete_comment_title
 import com.jassycliq.orbit.feature.post.resources.post_delete_message
-import com.jassycliq.orbit.feature.post.resources.post_delete_post_title
 import com.jassycliq.orbit.feature.post.resources.post_not_found
 import com.jassycliq.orbit.feature.post.resources.post_single_thread
 import com.jassycliq.orbit.feature.post.screen.PostScreen
@@ -119,6 +120,14 @@ fun PostUi(state: PostState, modifier: Modifier = Modifier) {
             onAssign = { state.eventSink(PostEvent.AssignCategory(key, it)) },
             onDelete = { state.eventSink(PostEvent.DeleteCategory(it)) },
             onDismiss = { state.eventSink(PostEvent.DismissCategoryPicker) },
+        )
+    }
+    state.flairPicker?.let { picker ->
+        FlairPickerSheet(
+            picker = picker,
+            onPick = { state.eventSink(PostEvent.PickFlair(it)) },
+            onDismiss = { state.eventSink(PostEvent.DismissFlairPicker) },
+            current = state.post?.flair,
         )
     }
     val uriHandler = LocalUriHandler.current
@@ -367,8 +376,7 @@ fun PostUi(state: PostState, modifier: Modifier = Modifier) {
         )
     }
     if (confirmDeletePost) {
-        DeleteDialog(
-            title = stringResource(Res.string.post_delete_post_title),
+        DeletePostDialog(
             onConfirm = {
                 confirmDeletePost = false
                 state.eventSink(PostEvent.DeletePost)

@@ -42,6 +42,17 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import com.jassycliq.orbit.core.designsystem.resources.delete_post_text
+import com.jassycliq.orbit.core.designsystem.resources.delete_comment_title
+import com.jassycliq.orbit.core.designsystem.resources.action_edit
+import com.jassycliq.orbit.core.designsystem.resources.action_delete
+import com.jassycliq.orbit.core.designsystem.components.throttledCombinedClickable
+import com.jassycliq.orbit.core.designsystem.components.ownPostActions
+import com.jassycliq.orbit.core.designsystem.components.OwnPostAction
+import com.jassycliq.orbit.core.designsystem.components.DeletePostDialog
+import com.jassycliq.orbit.core.designsystem.components.ActionSheet
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -86,7 +97,6 @@ import com.jassycliq.orbit.core.designsystem.components.label
 import com.jassycliq.orbit.core.designsystem.components.orbitSharedBounds
 import com.jassycliq.orbit.core.designsystem.components.rememberOrbitTopBarScroll
 import com.jassycliq.orbit.core.designsystem.components.rememberShareText
-import com.jassycliq.orbit.core.designsystem.components.throttledClickable
 import com.jassycliq.orbit.core.designsystem.components.tint
 import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
 import com.jassycliq.orbit.core.designsystem.resources.action_block
@@ -299,9 +309,9 @@ fun ProfileListPane(state: ProfileState, listState: LazyListState, twoPane: Bool
                         Column(animateListItem().keyboardCursor(keyboard.isAt(firstRow + index))) {
                             when (item) {
                                 is ProfileItem.PostItem ->
-                                    ProfilePostRow(item, state.appearance, selected, twoPane, state.categoryOf[item.ref.key], state.capabilities, state.eventSink)
+                                    ProfilePostRow(item, state.appearance, selected, twoPane, state.categoryOf[item.ref.key], state.capabilities, state.eventSink, me = state.me)
                                 is ProfileItem.CommentItem ->
-                                    ProfileCommentRow(item, selected, twoPane, state.categoryOf[item.ref.key], state.capabilities, state.eventSink)
+                                    ProfileCommentRow(item, selected, twoPane, state.categoryOf[item.ref.key], state.capabilities, state.eventSink, me = state.me)
                             }
                             OrbitDivider(style = OrbitDividerStyle.ListRow)
                         }
@@ -391,8 +401,11 @@ fun ProfilePostRow(
     category: String?,
     capabilities: SourceCapabilities = SourceCapabilities.All,
     onEvent: (ProfileEvent) -> Unit,
+    me: String? = null,
 ) {
     val post = item.post
+    // The ••• sheet opens from the button and from a long-press anywhere on the row (media keeps its peek).
+    var menuOpen by remember { mutableStateOf(false) }
     SwipeActions(
         list = SwipeList.ProfilePosts,
         actionFor = { command ->
@@ -408,7 +421,9 @@ fun ProfilePostRow(
     ) {
         Surface(
             color = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface,
-            modifier = Modifier.fillMaxWidth().throttledClickable { onEvent(ProfileEvent.OpenPost(post, inline = twoPane)) },
+            modifier = Modifier.fillMaxWidth().throttledCombinedClickable(onLongClick = { menuOpen = true }) {
+                onEvent(ProfileEvent.OpenPost(post, inline = twoPane))
+            },
         ) {
             Row(
                 Modifier.padding(start = Dimens.pagePadding, top = Dimens.space12, bottom = Dimens.space12),
@@ -444,7 +459,7 @@ fun ProfilePostRow(
                         )
                     }
                 }
-                ItemMenu(item, capabilities, onEvent)
+                ItemMenu(item, capabilities, isMine = me != null && item.author.equals(me, ignoreCase = true), open = menuOpen, onOpenChange = { menuOpen = it }, onEvent = onEvent)
             }
         }
     }
@@ -462,8 +477,11 @@ fun ProfileCommentRow(
     category: String?,
     capabilities: SourceCapabilities = SourceCapabilities.All,
     onEvent: (ProfileEvent) -> Unit,
+    me: String? = null,
 ) {
     val comment = item.comment
+    // The ••• sheet opens from the button and from a long-press anywhere on the row.
+    var menuOpen by remember { mutableStateOf(false) }
     SwipeActions(
         list = SwipeList.ProfileComments,
         actionFor = { command ->
@@ -478,7 +496,9 @@ fun ProfileCommentRow(
     ) {
         Surface(
             color = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface,
-            modifier = Modifier.fillMaxWidth().throttledClickable { onEvent(ProfileEvent.OpenComment(comment, inline = twoPane)) },
+            modifier = Modifier.fillMaxWidth().throttledCombinedClickable(onLongClick = { menuOpen = true }) {
+                onEvent(ProfileEvent.OpenComment(comment, inline = twoPane))
+            },
         ) {
             Row(Modifier.padding(start = Dimens.pagePadding, top = Dimens.space12, bottom = Dimens.space12)) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Dimens.space4)) {
@@ -496,7 +516,7 @@ fun ProfileCommentRow(
                         if (item.isSaved) SavedLabel(category)
                     }
                 }
-                ItemMenu(item, capabilities, onEvent)
+                ItemMenu(item, capabilities, isMine = me != null && item.author.equals(me, ignoreCase = true), open = menuOpen, onOpenChange = { menuOpen = it }, onEvent = onEvent)
             }
         }
     }
@@ -519,33 +539,71 @@ private fun ItemMeta(subreddit: String, author: String, createdUtcSeconds: Long,
     }
 }
 
-/** Post/comment ••• sheet. Toggle rows flip their label (Save ↔ Unsave, Hide ↔ Unhide). */
+private val ProfileItem.author: String
+    get() = when (this) {
+        is ProfileItem.PostItem -> post.author
+        is ProfileItem.CommentItem -> comment.author
+    }
+
+/**
+ * Post/comment ••• sheet, from its button or a long-press on the row. Toggle rows flip their label (Save ↔
+ * Unsave, Hide ↔ Unhide); your own items add Edit, Mark NSFW / Spoiler (posts) and Delete.
+ */
 @Composable
-private fun ItemMenu(item: ProfileItem, capabilities: SourceCapabilities, onEvent: (ProfileEvent) -> Unit) {
+private fun ItemMenu(
+    item: ProfileItem,
+    capabilities: SourceCapabilities,
+    isMine: Boolean,
+    open: Boolean,
+    onOpenChange: (Boolean) -> Unit,
+    onEvent: (ProfileEvent) -> Unit,
+) {
+    OrbitIconButton(onClick = { onOpenChange(true) }, content = { Icon(Icons.Filled.MoreVert, stringResource(DsRes.string.action_more)) })
+    if (open) ActionSheet(actions = itemActions(item, capabilities, isMine, onEvent), onDismiss = { onOpenChange(false) })
+}
+
+@Composable
+private fun itemActions(item: ProfileItem, capabilities: SourceCapabilities, isMine: Boolean, onEvent: (ProfileEvent) -> Unit): List<SheetAction> {
     val uriHandler = LocalUriHandler.current
     val (subreddit, permalink) = when (item) {
         is ProfileItem.PostItem -> item.post.subreddit to item.post.permalink
         is ProfileItem.CommentItem -> item.comment.subreddit to item.comment.permalink
     }
-    ActionSheetButton(contentDescription = stringResource(DsRes.string.action_more)) {
-        buildList {
-            if (capabilities.canVote) add(
-                SheetAction(if (item.vote == VoteDirection.Up) stringResource(DsRes.string.action_undo_upvote) else stringResource(DsRes.string.action_upvote), Icons.Filled.KeyboardArrowUp) {
-                    onEvent(ProfileEvent.Vote(item, item.vote.toggled(VoteDirection.Up)))
+    return buildList {
+        if (capabilities.canVote) add(
+            SheetAction(if (item.vote == VoteDirection.Up) stringResource(DsRes.string.action_undo_upvote) else stringResource(DsRes.string.action_upvote), Icons.Filled.KeyboardArrowUp) {
+                onEvent(ProfileEvent.Vote(item, item.vote.toggled(VoteDirection.Up)))
+            },
+        )
+        if (capabilities.canDownvote) add(
+            SheetAction(if (item.vote == VoteDirection.Down) stringResource(DsRes.string.action_undo_downvote) else stringResource(DsRes.string.action_downvote), Icons.Filled.KeyboardArrowDown) {
+                onEvent(ProfileEvent.Vote(item, item.vote.toggled(VoteDirection.Down)))
+            },
+        )
+        if (capabilities.canSave) add(SheetAction(if (item.isSaved) stringResource(DsRes.string.action_unsave) else stringResource(DsRes.string.action_save), Icons.Filled.Star) { onEvent(ProfileEvent.ToggleSave(item)) })
+        if (item.isSaved) add(SheetAction(stringResource(Res.string.profile_saved_category), Icons.Filled.Edit) { onEvent(ProfileEvent.PickCategory(item.ref.key)) })
+        if (item is ProfileItem.PostItem && capabilities.canHide) {
+            add(SheetAction(if (item.isHidden) stringResource(DsRes.string.action_unhide) else stringResource(DsRes.string.action_hide), Icons.Filled.Close) { onEvent(ProfileEvent.ToggleHidden(item)) })
+        }
+        add(SheetAction(stringResource(DsRes.string.action_go_to_subreddit, subreddit), Icons.AutoMirrored.Filled.ArrowForward) { onEvent(ProfileEvent.OpenSubreddit(subreddit)) })
+        add(SheetAction(stringResource(DsRes.string.action_open_in_browser), Icons.AutoMirrored.Filled.ExitToApp) { uriHandler.openUri(webUrlOf(permalink)) })
+        when (item) {
+            is ProfileItem.PostItem -> addAll(
+                // Set Flair stays on the post page and the feed, where the post's community is loaded.
+                ownPostActions(item.post, isMine, capabilities.without(listOf(SourceFeature.PostFlair))) { action ->
+                    when (action) {
+                        OwnPostAction.Edit -> onEvent(ProfileEvent.EditItem(item))
+                        OwnPostAction.RequestDelete -> onEvent(ProfileEvent.RequestDelete(item))
+                        is OwnPostAction.SetNsfw -> onEvent(ProfileEvent.SetNsfw(item, action.nsfw))
+                        is OwnPostAction.SetSpoiler -> onEvent(ProfileEvent.SetSpoiler(item, action.spoiler))
+                        OwnPostAction.SetFlair -> Unit
+                    }
                 },
             )
-            if (capabilities.canDownvote) add(
-                SheetAction(if (item.vote == VoteDirection.Down) stringResource(DsRes.string.action_undo_downvote) else stringResource(DsRes.string.action_downvote), Icons.Filled.KeyboardArrowDown) {
-                    onEvent(ProfileEvent.Vote(item, item.vote.toggled(VoteDirection.Down)))
-                },
-            )
-            if (capabilities.canSave) add(SheetAction(if (item.isSaved) stringResource(DsRes.string.action_unsave) else stringResource(DsRes.string.action_save), Icons.Filled.Star) { onEvent(ProfileEvent.ToggleSave(item)) })
-            if (item.isSaved) add(SheetAction(stringResource(Res.string.profile_saved_category), Icons.Filled.Edit) { onEvent(ProfileEvent.PickCategory(item.ref.key)) })
-            if (item is ProfileItem.PostItem && capabilities.canHide) {
-                add(SheetAction(if (item.isHidden) stringResource(DsRes.string.action_unhide) else stringResource(DsRes.string.action_hide), Icons.Filled.Close) { onEvent(ProfileEvent.ToggleHidden(item)) })
+            is ProfileItem.CommentItem -> if (isMine && capabilities.canEditOwn) {
+                add(SheetAction(stringResource(DsRes.string.action_edit), Icons.Filled.Edit) { onEvent(ProfileEvent.EditItem(item)) })
+                add(SheetAction(stringResource(DsRes.string.action_delete), Icons.Filled.Delete, destructive = true) { onEvent(ProfileEvent.RequestDelete(item)) })
             }
-            add(SheetAction(stringResource(DsRes.string.action_go_to_subreddit, subreddit), Icons.AutoMirrored.Filled.ArrowForward) { onEvent(ProfileEvent.OpenSubreddit(subreddit)) })
-            add(SheetAction(stringResource(DsRes.string.action_open_in_browser), Icons.AutoMirrored.Filled.ExitToApp) { uriHandler.openUri(webUrlOf(permalink)) })
         }
     }
 }
@@ -632,6 +690,21 @@ private fun ProfileDialogs(state: ProfileState) {
             onDismiss = { state.eventSink(ProfileEvent.DismissDialog) },
             destructive = true,
         )
+        is ProfileDialog.ConfirmDelete -> when (dialog.item) {
+            is ProfileItem.PostItem -> DeletePostDialog(
+                onConfirm = { state.eventSink(ProfileEvent.DeleteItem(dialog.item)) },
+                onDismiss = { state.eventSink(ProfileEvent.DismissDialog) },
+            )
+            is ProfileItem.CommentItem -> OrbitAlertDialog(
+                title = stringResource(DsRes.string.delete_comment_title),
+                message = stringResource(DsRes.string.delete_post_text),
+                confirmLabel = stringResource(DsRes.string.action_delete),
+                onConfirm = { state.eventSink(ProfileEvent.DeleteItem(dialog.item)) },
+                dismissLabel = stringResource(DsRes.string.action_cancel),
+                onDismiss = { state.eventSink(ProfileEvent.DismissDialog) },
+                destructive = true,
+            )
+        }
         is ProfileDialog.CategoryPicker ->
             SavedCategoryDialog(
                 categories = state.categories,

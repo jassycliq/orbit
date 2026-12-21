@@ -387,6 +387,16 @@ internal class LemmyContentRepository(
         }
     }
 
+    override suspend fun setNsfw(target: ContentRef.Post, nsfw: Boolean) {
+        api.write("/post", buildJsonObject { put("post_id", target.lemmyId); put("nsfw", nsfw) }, HttpMethod.Put)
+    }
+
+    // `my_user.moderates` on the site answer: one entry per community, with the community beside you.
+    override suspend fun moderatedCommunities(): List<Subreddit> {
+        if (!api.isSignedIn()) return emptyList()
+        return api.mapper().moderatedCommunities(api.get("/site"))
+    }
+
     override suspend fun submitPost(submission: PostSubmission): String {
         submission.problem?.let { throw IllegalArgumentException("Not ready to submit: $it") }
         val name = PostSubmission.normalizeSubreddit(submission.subreddit).removePrefix("c/").removePrefix("!")

@@ -158,4 +158,33 @@
     <string name="saved_category_none">None</string>
     <string name="saved_category_new">New category</string>
     <string name="saved_category_delete">Delete %1$s</string>
+    <!-- Apollo's "% upvoted" and edited pencil, and the details they open. -->
+    <string name="stats_upvote_ratio">%1$d%</string>
+    <string name="stats_edited">Edited</string>
+    <string name="stats_post_details">Post details</string>
+    <string name="stats_comment_details">Comment details</string>
+    <string name="stats_details_hint">Show details</string>
+    <string name="stats_posted">Posted %1$s ago</string>
+    <string name="stats_edited_ago">Edited %1$s ago</string>
+    <string name="stats_ratio">%1$d% upvoted</string>
+    <string name="stats_score">%1$s points</string>
+    <!-- Your own post's ••• rows. -->
+    <string name="action_mark_nsfw">Mark NSFW</string>
+    <string name="action_unmark_nsfw">Unmark NSFW</string>
+    <string name="action_mark_spoiler">Mark as spoiler</string>
+    <string name="action_unmark_spoiler">Unmark spoiler</string>
+    <string name="delete_post_title">Delete this post?</string>
+    <string name="delete_post_text">This can't be undone.</string>
+    <string name="toast_post_deleted">Post deleted</string>
+    <string name="action_set_flair">Set flair</string>
+    <string name="action_set_user_flair">Set user flair</string>
+    <string name="flair_picker_title">Choose flair</string>
+    <string name="toast_flair_set">Flair set</string>
+    <string name="toast_no_flair">This community has no flair to choose from</string>
+    <string name="delete_comment_title">Delete this comment?</string>
+    <string name="toast_comment_deleted">Comment deleted</string>
+    <string name="toast_marked_nsfw">Marked NSFW</string>
+    <string name="toast_unmarked_nsfw">No longer marked NSFW</string>
+    <string name="toast_marked_spoiler">Marked as spoiler</string>
+    <string name="toast_unmarked_spoiler">No longer marked as spoiler</string>
 </resources>

@@ -23,12 +23,13 @@ class CommunitiesScreenshots : ScreenshotTest() {
         Subreddit("worldnews", "World News", 40_000_000, null, false, ""),
     )
 
-    private fun list(editing: Boolean = false, query: String = "", signedIn: Boolean = true) = CommunitiesState(
+    private fun list(editing: Boolean = false, query: String = "", signedIn: Boolean = true, moderator: Boolean = false) = CommunitiesState(
         isReddit = true,
         query = query,
         favorites = if (signedIn) subscriptions.filter { it.name in setOf("Kotlin", "androiddev") } else emptyList(),
         favoriteNames = setOf("kotlin", "androiddev"),
         multireddits = if (signedIn) listOf(Multireddit("/user/me/m/tech/", "tech", listOf("Kotlin", "androiddev"))) else emptyList(),
+        moderated = if (moderator) subscriptions.filter { it.name == "androiddev" } else emptyList(),
         sections = if (signedIn) CommunityList.sections(CommunityList.filter(subscriptions, query)) else emptyList(),
         isLoading = false,
         error = null,
@@ -45,6 +46,14 @@ class CommunitiesScreenshots : ScreenshotTest() {
 
     @Test
     fun subredditListDark() = snapshot("communities_list_dark", dark = true, content = { CommunitiesUi(list()) })
+
+    /** Apollo's Moderator section, for an account that moderates communities. */
+    @Test
+    fun moderatorSection() = snapshot("communities_moderator", content = { CommunitiesUi(list(moderator = true)) })
+
+    @Test
+    @Config(qualifiers = Devices.TABLET)
+    fun moderatorSectionTablet() = snapshot("communities_moderator_tablet", content = { CommunitiesUi(list(moderator = true)) })
 
     @Test
     fun editing() = snapshot("communities_editing", content = { CommunitiesUi(list(editing = true)) })

@@ -60,6 +60,7 @@ import com.jassycliq.orbit.feature.communities.resources.communities_empty_title
 import com.jassycliq.orbit.feature.communities.resources.communities_favorites
 import com.jassycliq.orbit.feature.communities.resources.communities_go_to
 import com.jassycliq.orbit.feature.communities.resources.communities_is_default
+import com.jassycliq.orbit.feature.communities.resources.communities_moderator
 import com.jassycliq.orbit.feature.communities.resources.communities_multireddits
 import com.jassycliq.orbit.feature.communities.resources.communities_search_hint
 import com.jassycliq.orbit.feature.communities.resources.communities_set_default
@@ -157,9 +158,11 @@ fun CommunitiesUi(state: CommunitiesState, modifier: Modifier = Modifier) {
                     }
                     favorites(state) { menu = it }
                     multireddits(state) { menu = it }
+                    moderated(state) { menu = it }
                     headerIndex.clear()
                     var index = 2 + (if (state.favorites.isNotEmpty()) 1 + state.favorites.size else 0) +
-                        (if (state.multireddits.isNotEmpty()) 1 + state.multireddits.size else 0)
+                        (if (state.multireddits.isNotEmpty()) 1 + state.multireddits.size else 0) +
+                        (if (state.moderated.isNotEmpty()) 1 + state.moderated.size else 0)
                     state.sections.forEach { (letter, communities) ->
                         headerIndex[letter] = index
                         index += 1 + communities.size
@@ -233,6 +236,25 @@ private fun LazyListScope.multireddits(state: CommunitiesState, onMenu: (RowMenu
             onOpen = { state.eventSink(CommunitiesEvent.Open(multi.feed, multi.name)) },
             onMenu = { onMenu(RowMenu.Multi(multi)) },
             onDelete = { state.eventSink(CommunitiesEvent.DeleteMultireddit(multi)) },
+            modifier = animateListItem(),
+        )
+    }
+}
+
+/** Apollo's Moderator section, between multireddits and the A-Z subscriptions. */
+private fun LazyListScope.moderated(state: CommunitiesState, onMenu: (RowMenu) -> Unit) {
+    if (state.moderated.isEmpty()) return
+    item(key = "mod-header", contentType = "header", content = { SectionHeader(stringResource(Res.string.communities_moderator)) })
+    itemsIndexed(state.moderated, key = { _, c -> "mod-" + c.name }, contentType = { _, _ -> "community" }) { _, community ->
+        CommunityRow(
+            community = community,
+            favorite = state.isFavorite(community.name),
+            onOpen = { state.eventSink(CommunitiesEvent.Open(community.name)) },
+            onMenu = {
+                val subscribed = state.sections.any { (_, list) -> list.any { it.name.equals(community.name, ignoreCase = true) } }
+                onMenu(RowMenu.Community(community, subscribed = subscribed))
+            },
+            onFavorite = { state.eventSink(CommunitiesEvent.SetFavorite(community.name, it)) },
             modifier = animateListItem(),
         )
     }

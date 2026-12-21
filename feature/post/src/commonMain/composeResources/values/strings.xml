@@ -18,7 +18,6 @@
     <string name="post_single_thread">Single comment thread</string>
     <string name="post_not_found">Post not found.</string>
     <string name="post_delete_comment_title">Delete this comment?</string>
-    <string name="post_delete_post_title">Delete this post?</string>
     <string name="post_delete_message">This can't be undone.</string>
     <string name="post_load_failed">Couldn't load comments.</string>
     <string name="post_load_more_failed">Couldn't load more comments.</string>

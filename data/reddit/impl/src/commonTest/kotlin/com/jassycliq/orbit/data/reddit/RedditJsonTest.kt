@@ -118,6 +118,9 @@ class RedditJsonTest {
         assertTrue(top.isSubmitter)
         val reply = assertIs<CommentNode.Comment>(top.replies[0])
         assertEquals(1, reply.depth)
+        // `edited` is the edit time, or false when never edited.
+        assertEquals(1_700_000_100L, top.editedUtcSeconds)
+        assertEquals(null, reply.editedUtcSeconds)
         val more = assertIs<CommentNode.More>(comments[1])
         assertEquals(listOf("x1", "x2"), more.childIds)
     }
@@ -207,9 +210,9 @@ class RedditJsonTest {
         [{"kind":"Listing","data":{"after":null,"children":[{"kind":"t3","data":{"id":"p1","title":"T","author":"op",
           "subreddit":"s","score":1,"num_comments":3,"created_utc":1,"permalink":"/p","url":"https://x","is_self":true,"selftext":"hi"}}]}},
          {"kind":"Listing","data":{"children":[
-           {"kind":"t1","data":{"id":"c1","parent_id":"t1_up","author":"op","body":"top","score":3,"created_utc":1,"depth":0,
+           {"kind":"t1","data":{"id":"c1","parent_id":"t1_up","author":"op","body":"top","score":3,"created_utc":1,"edited":1700000100.0,"depth":0,
              "replies":{"kind":"Listing","data":{"children":[
-               {"kind":"t1","data":{"id":"c2","author":"r","body":"reply","score":1,"created_utc":2,"depth":1,"replies":""}}]}}}},
+               {"kind":"t1","data":{"id":"c2","author":"r","body":"reply","score":1,"created_utc":2,"edited":false,"depth":1,"replies":""}}]}}}},
            {"kind":"more","data":{"id":"m1","parent_id":"t3_p1","count":2,"depth":0,"children":["x1","x2"]}}
          ]}}]
         """.trimIndent()

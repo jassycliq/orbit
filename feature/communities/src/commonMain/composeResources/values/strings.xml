@@ -8,6 +8,7 @@
     <string name="communities_popular">Popular</string>
     <string name="communities_all">All</string>
     <string name="communities_favorites">Favorites</string>
+    <string name="communities_moderator">Moderator</string>
     <string name="communities_multireddits">Multireddits</string>
     <string name="communities_subscriptions">Subscriptions</string>
     <string name="communities_go_to">Go to %1$s</string>

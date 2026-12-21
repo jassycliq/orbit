@@ -25,6 +25,8 @@ sealed interface CommentNode {
         val permalink: String = "",
         /** You blocked the author; their comments start collapsed (Apollo's Blocked Users "Collapse"). */
         val authorBlocked: Boolean = false,
+        /** When the comment was last edited (epoch seconds), or null if never; shown as the edited pencil. */
+        val editedUtcSeconds: Long? = null,
     ) : CommentNode {
         val ref: ContentRef.Comment get() = ContentRef.Comment(id)
 

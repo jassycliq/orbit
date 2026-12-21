@@ -210,6 +210,35 @@ class FeedPresenterTest {
     }
 
     @Test
+    fun deletingYourPostTakesItOffTheFeed() = runTest {
+        val source = FakeContent()
+        presenter(source).test(LocalDensity provides Density(1f)) {
+            val loaded = awaitLoaded()
+            loaded.eventSink(FeedEvent.DeletePost(loaded.posts.first()))
+            var state = awaitItem()
+            while (state.posts.size != 1) state = awaitItem()
+            assertEquals(listOf("b"), state.posts.map { it.id })
+            testScheduler.advanceUntilIdle()
+            cancelAndIgnoreRemainingEvents()
+        }
+        assertEquals(listOf<ContentRef>(ContentRef.Post("a")), source.deleted)
+    }
+
+    @Test
+    fun markingNsfwShowsAtOnceAndReachesTheSource() = runTest {
+        val source = FakeContent()
+        presenter(source).test(LocalDensity provides Density(1f)) {
+            val loaded = awaitLoaded()
+            loaded.eventSink(FeedEvent.SetNsfw(loaded.posts.first(), nsfw = true))
+            var state = awaitItem()
+            while (!state.posts.first().isNsfw) state = awaitItem()
+            testScheduler.advanceUntilIdle()
+            cancelAndIgnoreRemainingEvents()
+        }
+        assertEquals(listOf(ContentRef.Post("a") to true), source.nsfw)
+    }
+
+    @Test
     fun predictionsPostsNeverShow() = runTest {
         val source = FakeContent(extra = listOf(post("p").copy(url = "https://www.reddit.com/r/pics/predictions?tournament=1")))
         presenter(source).test(LocalDensity provides Density(1f)) {
@@ -294,7 +323,14 @@ class FeedPresenterTest {
         override suspend fun subscriptions(): List<Subreddit> = emptyList()
         override suspend fun reply(parent: ContentRef, markdown: String): CommentNode.Comment = unused()
         override suspend fun editText(target: ContentRef, markdown: String): String = unused()
-        override suspend fun delete(target: ContentRef) = unused()
+        val deleted = mutableListOf<ContentRef>()
+        val nsfw = mutableListOf<Pair<ContentRef.Post, Boolean>>()
+        override suspend fun delete(target: ContentRef) {
+            deleted += target
+        }
+        override suspend fun setNsfw(target: ContentRef.Post, nsfw: Boolean) {
+            this.nsfw += target to nsfw
+        }
         override suspend fun submitPost(submission: PostSubmission): String = unused()
     }
 
