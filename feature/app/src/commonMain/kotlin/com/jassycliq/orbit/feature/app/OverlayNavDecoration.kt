@@ -26,6 +26,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
+import com.jassycliq.orbit.core.designsystem.components.LeavingScreenGuard
 import com.jassycliq.orbit.core.designsystem.components.LocalNavigationGesture
 import com.jassycliq.orbit.core.designsystem.components.OverlayUnderlay
 import com.jassycliq.orbit.core.designsystem.theme.OrbitMotion
@@ -115,7 +116,12 @@ internal class OverlayNavDecoration(private val base: NavDecoration) : NavDecora
                 ) { state ->
                     val record = state.record
                     if (record != null) {
-                        ProvideAnimatedTransitionScope(Navigation, this, content = { content(record) })
+                        val overlay = this
+                        ProvideAnimatedTransitionScope(
+                            Navigation,
+                            overlay,
+                            content = { LeavingScreenGuard(overlay, content = { content(record) }) },
+                        )
                     }
                 }
             }

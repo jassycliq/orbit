@@ -4,7 +4,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import com.jassycliq.orbit.core.coroutines.PresenterScopes
@@ -14,6 +13,7 @@ import com.jassycliq.orbit.data.source.InboxRepository
 import com.jassycliq.orbit.feature.home.screen.HomeScreen
 import com.slack.circuit.codegen.annotations.CircuitInject
 import com.slack.circuit.foundation.onNavEvent
+import com.slack.circuit.retained.rememberRetained
 import com.slack.circuit.runtime.Navigator
 import com.slack.circuit.runtime.presenter.Presenter
 import dev.zacsweers.metro.AppScope
@@ -34,8 +34,8 @@ class HomePresenter(
         val scope = scopes.rememberScope()
         val accounts by auth.accounts.collectAsState()
         var tab by rememberSaveable { mutableStateOf(HomeTab.Posts) }
-        var showSwitcher by remember { mutableStateOf(false) }
-        var showFeedSwitcher by remember { mutableStateOf(false) }
+        var showSwitcher by rememberRetained { mutableStateOf(false) }
+        var showFeedSwitcher by rememberRetained { mutableStateOf(false) }
         val unread by inbox.unreadCount.collectAsState()
 
         // Keep the Inbox badge fresh while the app is open; restarts on sign-in/out and account switches.

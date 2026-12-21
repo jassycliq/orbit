@@ -218,6 +218,7 @@ import com.jassycliq.orbit.core.model.peekImageUrl
 import com.jassycliq.orbit.core.model.playsInline
 import com.jassycliq.orbit.core.model.posterlessVideoUrl
 import com.jassycliq.orbit.core.model.previewImageUrl
+import com.jassycliq.orbit.core.model.rowThumbnailUrl
 import com.jassycliq.orbit.core.model.relativeAge
 import com.jassycliq.orbit.core.navigation.PostMediaKey
 import com.jassycliq.orbit.core.navigation.PostTitleKey
@@ -724,7 +725,7 @@ private fun CompactPost(
 ) {
     // Apollo's Compact Posts options: thumbnail size and side, a text icon for self posts, and vote buttons.
     val thumbSize = compactThumbnailSize(appearance.compactThumbnailSize)
-    val thumb = post.thumbnailUrl ?: post.media.previewImageUrl()
+    val thumb = post.media.rowThumbnailUrl(post.thumbnailUrl)
     // A video with no poster (common on Lemmy/PieFed) shows a frame from the video instead of no thumbnail.
     val frame = post.media.posterlessVideoUrl()
     val thumbnail: (@Composable () -> Unit)? = when {

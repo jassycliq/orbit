@@ -162,21 +162,21 @@ class FeedPresenter(
         var after by rememberRetained { mutableStateOf<String?>(null) }
         var endReached by rememberRetained { mutableStateOf(false) }
         var loading by rememberRetained { mutableStateOf(true) }
-        var refreshing by remember { mutableStateOf(false) }
-        var appending by remember { mutableStateOf(false) }
+        var refreshing by remember { mutableStateOf(false) } // presenter-state-ok: in flight, cancelled with the screen
+        var appending by remember { mutableStateOf(false) } // presenter-state-ok: in flight, cancelled with the screen
         var error by rememberRetained { mutableStateOf<String?>(null) }
         var missingKeyFor by rememberRetained { mutableStateOf<String?>(null) }
         var missingRequirement by rememberRetained { mutableStateOf(SourceRequirement.ClientId) }
-        var message by remember { mutableStateOf<String?>(null) }
+        var message by rememberRetained { mutableStateOf<String?>(null) }
         val scope = scopes.rememberScope { message = it.userMessage() }
-        var savingMedia by remember { mutableStateOf(false) }
+        var savingMedia by remember { mutableStateOf(false) } // presenter-state-ok: in flight, cancelled with the screen
         var selected by rememberSaveable { mutableStateOf<String?>(null) }
         // Optimistic vote/save edits layered over the loaded pages.
         val overrides = rememberRetained { mutableStateMapOf<String, Post>() }
-        var posted by remember { mutableStateOf<PostScreen?>(null) }
-        var savedPrompt by remember { mutableStateOf<String?>(null) }
-        var categoryPicker by remember { mutableStateOf<String?>(null) }
-        var flairPicker by remember { mutableStateOf<FlairPicker?>(null) }
+        var posted by rememberRetained { mutableStateOf<PostScreen?>(null) }
+        var savedPrompt by rememberRetained { mutableStateOf<String?>(null) }
+        var categoryPicker by rememberRetained { mutableStateOf<String?>(null) }
+        var flairPicker by rememberRetained { mutableStateOf<FlairPicker?>(null) }
         // Posts hidden this session (Hide, Hide Posts Above, Hide Read). Signed in, they're hidden on Reddit
         // too, so they stay gone after a reload.
         var hiddenIds by rememberRetained { mutableStateOf(emptySet<String>()) }
@@ -185,9 +185,9 @@ class FeedPresenter(
         val isAggregate = FeedTarget.isAggregate(screen.subreddit)
         val favorites by communityPrefs.favorites.collectAsRetainedState(emptyList())
         var community by rememberRetained { mutableStateOf<CommunityInfo?>(null) }
-        var subscribing by remember { mutableStateOf(false) }
-        var multiPicker by remember { mutableStateOf<List<Multireddit>?>(null) }
-        var showSwitcher by remember { mutableStateOf(false) }
+        var subscribing by remember { mutableStateOf(false) } // presenter-state-ok: in flight, cancelled with the screen
+        var multiPicker by rememberRetained { mutableStateOf<List<Multireddit>?>(null) }
+        var showSwitcher by rememberRetained { mutableStateOf(false) }
         // Names (lowercase) of your subscriptions, for "Exclude Subscriptions" on Popular/All.
         var subscribedNames by rememberRetained { mutableStateOf(emptySet<String>()) }
 

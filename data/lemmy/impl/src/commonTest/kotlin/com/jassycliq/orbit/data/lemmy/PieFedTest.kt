@@ -7,6 +7,7 @@ import com.jassycliq.orbit.core.model.Media
 import com.jassycliq.orbit.core.model.ProfileSort
 import com.jassycliq.orbit.core.model.posterlessVideoUrl
 import com.jassycliq.orbit.core.model.previewImageUrl
+import com.jassycliq.orbit.core.model.rowThumbnailUrl
 import com.jassycliq.orbit.core.model.SourceFeature
 import com.jassycliq.orbit.core.model.SourceKind
 import kotlin.test.Test
@@ -180,7 +181,8 @@ class PieFedTest {
              "community": {"id": 6136, "name": "pics", "nsfw": true, "actor_id": "https://piefed.example/c/pics"}}
             """,
         )
-        val gallery = assertIs<Media.Gallery>(mapper.post(view).media)
+        val post = mapper.post(view)
+        val gallery = assertIs<Media.Gallery>(post.media)
         assertEquals(
             listOf(
                 "https://media.piefed.example/posts/wp/96/one.jpg",
@@ -189,7 +191,9 @@ class PieFedTest {
             ),
             gallery.images.map { it.url },
         )
-        assertEquals("https://media.piefed.example/posts/hT/Yd/cover.webp", gallery.previewImageUrl())
+        // The thumbnail is a stitched collage: it is no image's preview, so neither the row nor the viewer opens on it.
+        assertTrue(gallery.images.all { it.previewUrl == null })
+        assertEquals("https://media.piefed.example/posts/wp/96/one.jpg", gallery.rowThumbnailUrl(post.thumbnailUrl))
         assertTrue(gallery.images.last().animated)
         assertTrue(gallery.captions.isEmpty())
     }

@@ -5,7 +5,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import com.jassycliq.orbit.core.coroutines.PresenterScopes
@@ -32,6 +31,7 @@ import com.jassycliq.orbit.feature.communities.screen.CommunityInfoScreen
 import com.jassycliq.orbit.feature.feed.screen.FeedScreen
 import com.slack.circuit.codegen.annotations.CircuitInject
 import com.slack.circuit.retained.collectAsRetainedState
+import com.slack.circuit.retained.rememberRetained
 import com.slack.circuit.runtime.Navigator
 import com.slack.circuit.runtime.presenter.Presenter
 import dev.zacsweers.metro.AppScope
@@ -60,13 +60,13 @@ class CommunitiesPresenter(
         val defaultFeed by prefs.defaultFeed.collectAsRetainedState(DefaultFeed())
         var query by rememberSaveable { mutableStateOf("") }
         var editing by rememberSaveable { mutableStateOf(false) }
-        var subscriptions by remember { mutableStateOf(emptyList<Subreddit>()) }
-        var multireddits by remember { mutableStateOf(emptyList<Multireddit>()) }
-        var moderated by remember { mutableStateOf(emptyList<Subreddit>()) }
-        var loading by remember { mutableStateOf(true) }
-        var error by remember { mutableStateOf<String?>(null) }
-        var message by remember { mutableStateOf<String?>(null) }
-        var reloadKey by remember { mutableIntStateOf(0) }
+        var subscriptions by rememberRetained { mutableStateOf(emptyList<Subreddit>()) }
+        var multireddits by rememberRetained { mutableStateOf(emptyList<Multireddit>()) }
+        var moderated by rememberRetained { mutableStateOf(emptyList<Subreddit>()) }
+        var loading by rememberRetained { mutableStateOf(true) }
+        var error by rememberRetained { mutableStateOf<String?>(null) }
+        var message by rememberRetained { mutableStateOf<String?>(null) }
+        var reloadKey by rememberRetained { mutableIntStateOf(0) }
         val scope = scopes.rememberScope { message = it.userMessage() }
         val signedIn = accounts.active != null
 
@@ -81,7 +81,7 @@ class CommunitiesPresenter(
             }
         }
 
-        scope.LaunchedEffect(
+        scope.LaunchedRetainedEffect(
             accounts.active,
             credentials,
             reloadKey,
@@ -97,7 +97,7 @@ class CommunitiesPresenter(
             loading = false
         }
         // The Moderator section is extra: if it can't load, the rest of the list still shows.
-        scope.LaunchedEffect(accounts.active, credentials, reloadKey, capabilities.hasModeratedCommunities, onError = { moderated = emptyList() }) {
+        scope.LaunchedRetainedEffect(accounts.active, credentials, reloadKey, capabilities.hasModeratedCommunities, onError = { moderated = emptyList() }) {
             moderated = if (signedIn && capabilities.hasModeratedCommunities) source.moderatedCommunities() else emptyList()
         }
 

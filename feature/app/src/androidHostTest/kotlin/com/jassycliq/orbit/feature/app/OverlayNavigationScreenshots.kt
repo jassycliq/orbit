@@ -44,7 +44,7 @@ import com.slack.circuit.runtime.CircuitUiState
 import com.slack.circuit.runtime.ExperimentalCircuitApi
 import com.slack.circuit.runtime.Navigator
 import com.slack.circuit.runtime.presenter.presenterOf
-import com.slack.circuit.sharedelements.SharedElementTransitionLayout
+import com.jassycliq.orbit.core.designsystem.components.OrbitSharedElementLayout
 import kotlin.math.roundToInt
 import org.junit.Rule
 import org.junit.Test
@@ -145,7 +145,7 @@ class OverlayNavigationScreenshots : ScreenshotTest() {
             OrbitSurface(dark = false, pureBlack = false) {
                 ProvideNavigationBackDispatcher {
                     CircuitCompositionLocals(circuit) {
-                        SharedElementTransitionLayout {
+                        OrbitSharedElementLayout {
                             val stack = rememberSaveableNavStack(HomeScreen)
                             navigator = rememberCircuitNavigator(stack, onRootPop = {}, enableBackHandler = false)
                             val decoration = OverlayNavDecoration(AnimatedNavDecoration(emptyMap(), NavigatorDefaults.DefaultDecoratorFactory))
