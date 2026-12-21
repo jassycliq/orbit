@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import com.jassycliq.orbit.core.coroutines.runSuspendCatching
 import com.jassycliq.orbit.core.model.MentionKind
 import com.jassycliq.orbit.core.model.MentionQuery
 import com.jassycliq.orbit.core.model.Mentions
@@ -11,7 +12,6 @@ import com.jassycliq.orbit.core.model.SubmitOptions
 import com.jassycliq.orbit.core.model.Subreddit
 import com.jassycliq.orbit.data.source.ContentRepository
 import com.jassycliq.orbit.data.source.SubmitRepository
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 
 /*
@@ -28,7 +28,7 @@ private const val MAX_SUGGESTIONS = 8
 @Composable
 internal fun rememberSubscriptions(source: ContentRepository, needed: Boolean): State<List<Subreddit>> =
     produceState(emptyList(), needed) {
-        if (needed && value.isEmpty()) value = quietly { source.subscriptions() }.orEmpty()
+        if (needed && value.isEmpty()) value = runSuspendCatching { source.subscriptions() }.getOrNull().orEmpty()
     }
 
 /** Suggestions for the mention before the caret: matching subscriptions first, then Reddit's autocomplete. */
@@ -45,8 +45,8 @@ internal fun rememberMentionSuggestions(
         if (kind == null || query.isEmpty()) return@produceState
         delay(TYPING_DEBOUNCE_MS)
         value = when (kind) {
-            MentionKind.Subreddit -> quietly { submit.autocompleteCommunities(query) }.orEmpty().map { it.toSuggestion() }
-            MentionKind.User -> quietly { submit.searchUsers(query) }.orEmpty().map { Suggestion(it, null, null) }
+            MentionKind.Subreddit -> runSuspendCatching { submit.autocompleteCommunities(query) }.getOrNull().orEmpty().map { it.toSuggestion() }
+            MentionKind.User -> runSuspendCatching { submit.searchUsers(query) }.getOrNull().orEmpty().map { Suggestion(it, null, null) }
         }
     }
     if (kind == null) return null
@@ -67,7 +67,7 @@ internal fun rememberSubredditSuggestions(
         value = emptyList()
         if (!enabled || query.isBlank()) return@produceState
         delay(TYPING_DEBOUNCE_MS)
-        value = quietly { submit.autocompleteCommunities(query) }.orEmpty().map { it.toSuggestion() }
+        value = runSuspendCatching { submit.autocompleteCommunities(query) }.getOrNull().orEmpty().map { it.toSuggestion() }
     }
     if (!enabled || query.isBlank()) return emptyList()
     return merge(subscriptions.ranked(query), remote)
@@ -80,7 +80,7 @@ internal fun rememberSubmitOptions(subreddit: String, immediate: Boolean, submit
         value = null
         if (subreddit.isBlank()) return@produceState
         if (!immediate) delay(SUBREDDIT_SETTLE_MS)
-        value = quietly { submit.submitOptions(subreddit) } ?: SubmitOptions.None
+        value = runSuspendCatching { submit.submitOptions(subreddit) }.getOrNull() ?: SubmitOptions.None
     }
 
 private fun List<Subreddit>.ranked(query: String): List<Suggestion> {
@@ -96,11 +96,3 @@ private fun Subreddit.toSuggestion() = Suggestion(
     memberCount = subscribers.takeIf { it > 0 }?.coerceAtMost(Int.MAX_VALUE.toLong())?.toInt(),
     iconUrl = iconUrl,
 )
-
-internal suspend fun <T> quietly(block: suspend () -> T): T? = try {
-    block()
-} catch (e: CancellationException) {
-    throw e
-} catch (e: Exception) {
-    null
-}

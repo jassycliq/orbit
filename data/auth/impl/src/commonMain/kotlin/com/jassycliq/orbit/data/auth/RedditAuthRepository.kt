@@ -4,6 +4,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
+import com.jassycliq.orbit.core.coroutines.AppCoroutineScope
 import com.jassycliq.orbit.core.model.Accounts
 import com.jassycliq.orbit.core.model.ApiCredentials
 import com.jassycliq.orbit.core.model.AuthState
@@ -59,7 +60,7 @@ internal class RedditAuthRepository(
     private val settings: SettingsRepository,
     private val json: Json,
     private val cipher: SecretCipher,
-    appScope: CoroutineScope,
+    @AppCoroutineScope appScope: CoroutineScope,
 ) : AuthRepository, AccessTokenProvider {
 
     private val mutex = Mutex()

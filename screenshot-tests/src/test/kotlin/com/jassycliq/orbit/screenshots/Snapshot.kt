@@ -52,7 +52,7 @@ fun screenSnapshot(name: String, dark: Boolean = false, content: @Composable () 
 private const val SETTLE_MS = 2_000L
 
 @Composable
-private fun OrbitSurface(dark: Boolean, pureBlack: Boolean, content: @Composable () -> Unit) {
+internal fun OrbitSurface(dark: Boolean, pureBlack: Boolean, content: @Composable () -> Unit) {
     // Orbit's own palette (design/orbit.tokens.json), not Robolectric's stock Material You colors,
     // so the goldens catch token changes.
     OrbitTheme(darkTheme = dark, dynamicColor = false, pureBlack = pureBlack) {

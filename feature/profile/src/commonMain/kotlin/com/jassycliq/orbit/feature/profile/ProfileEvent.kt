@@ -7,7 +7,6 @@ import com.jassycliq.orbit.core.model.ProfileSort
 import com.jassycliq.orbit.core.model.TimeRange
 import com.jassycliq.orbit.core.model.UserComment
 import com.jassycliq.orbit.core.model.VoteDirection
-import com.jassycliq.orbit.feature.media.screen.MediaOrigin
 import com.slack.circuit.foundation.NavEvent
 import com.slack.circuit.runtime.CircuitUiEvent
 
@@ -21,8 +20,7 @@ sealed interface ProfileEvent : CircuitUiEvent {
     data class OpenPost(val post: Post, val inline: Boolean) : ProfileEvent
     data class OpenComment(val comment: UserComment, val inline: Boolean) : ProfileEvent
     data object ClosePostPane : ProfileEvent
-    /** [origin] is the tapped thumbnail, which the viewer zooms out of. */
-    data class OpenMedia(val post: Post, val origin: MediaOrigin? = null) : ProfileEvent
+    data class OpenMedia(val post: Post) : ProfileEvent
     data class OpenSubreddit(val name: String) : ProfileEvent
     data class Vote(val item: ProfileItem, val direction: VoteDirection) : ProfileEvent
     data class ToggleSave(val item: ProfileItem) : ProfileEvent

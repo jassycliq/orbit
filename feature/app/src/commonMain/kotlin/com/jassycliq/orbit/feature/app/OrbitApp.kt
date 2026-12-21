@@ -16,6 +16,8 @@ import androidx.compose.ui.platform.LocalUriHandler
 import coil3.ImageLoader
 import coil3.compose.setSingletonImageLoaderFactory
 import coil3.request.crossfade
+import com.jassycliq.orbit.core.coroutines.LocalOrbitDispatchers
+import com.jassycliq.orbit.core.coroutines.OrbitDispatchers
 import com.jassycliq.orbit.core.designsystem.components.LocalLongSwipeTrigger
 import com.jassycliq.orbit.core.designsystem.components.LocalWindowAdaptiveInfo
 import com.jassycliq.orbit.core.designsystem.components.windowSizeClassFor
@@ -38,7 +40,11 @@ import dev.zacsweers.metro.SingleIn
  */
 @Inject
 @SingleIn(AppScope::class)
-class OrbitApp(private val settings: SettingsRepository, private val navHost: OrbitNavHost) {
+class OrbitApp(
+    private val settings: SettingsRepository,
+    private val navHost: OrbitNavHost,
+    private val dispatchers: OrbitDispatchers,
+) {
     @Composable
     operator fun invoke(root: Screen = HomeScreen, onRootPop: () -> Unit = {}) {
         setSingletonImageLoaderFactory { context -> ImageLoader.Builder(context).crossfade(true).build() }
@@ -61,6 +67,7 @@ class OrbitApp(private val settings: SettingsRepository, private val navHost: Or
                         LocalWindowAdaptiveInfo provides info,
                         LocalLongSwipeTrigger provides appearance.longSwipeTrigger,
                         LocalUriHandler provides links,
+                        LocalOrbitDispatchers provides dispatchers,
                     ) {
                         navHost(root = root, onRootPop = onRootPop)
                     }

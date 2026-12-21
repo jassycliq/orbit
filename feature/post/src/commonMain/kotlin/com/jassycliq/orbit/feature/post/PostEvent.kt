@@ -3,7 +3,6 @@ package com.jassycliq.orbit.feature.post
 import com.jassycliq.orbit.core.model.CommentNode
 import com.jassycliq.orbit.core.model.CommentSort
 import com.jassycliq.orbit.core.model.VoteDirection
-import com.jassycliq.orbit.feature.media.screen.MediaOrigin
 import com.slack.circuit.runtime.CircuitUiEvent
 
 sealed interface PostEvent : CircuitUiEvent {
@@ -41,8 +40,7 @@ sealed interface PostEvent : CircuitUiEvent {
     /** A link tapped in rendered markdown. */
     data class OpenLink(val url: String) : PostEvent
     data object ExternalLinkOpened : PostEvent
-    /** [origin] is the tapped header media, which the viewer zooms out of. */
-    data class OpenMedia(val index: Int = 0, val origin: MediaOrigin? = null) : PostEvent
+    data class OpenMedia(val index: Int = 0) : PostEvent
     data class OpenSubreddit(val name: String) : PostEvent
     data object Crosspost : PostEvent
 

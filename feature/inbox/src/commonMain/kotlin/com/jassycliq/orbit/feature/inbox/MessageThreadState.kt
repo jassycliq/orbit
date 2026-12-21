@@ -4,6 +4,8 @@ import com.jassycliq.orbit.core.model.InboxItem
 import com.slack.circuit.runtime.CircuitUiState
 
 data class MessageThreadState(
+    /** The conversation's id; its subject is a shared element with the inbox row that opened it. */
+    val threadId: String,
     val subject: String,
     /** The other person in the conversation, once loaded. */
     val partner: String?,

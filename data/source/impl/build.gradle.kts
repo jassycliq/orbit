@@ -11,6 +11,7 @@ kotlin {
         api(project(":data:source:api"))
         implementation(project(":data:auth:api"))
         implementation(project(":data:settings:api"))
+        implementation(project(":core:coroutines"))
     }
     sourceSets.commonTest.dependencies {
         implementation(libs.kotlinx.coroutinesTest)

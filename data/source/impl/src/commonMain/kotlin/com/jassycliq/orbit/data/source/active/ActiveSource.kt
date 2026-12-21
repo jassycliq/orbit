@@ -1,5 +1,6 @@
 package com.jassycliq.orbit.data.source.active
 
+import com.jassycliq.orbit.core.coroutines.AppCoroutineScope
 import com.jassycliq.orbit.core.model.SourceKind
 import com.jassycliq.orbit.data.settings.SettingsRepository
 import dev.zacsweers.metro.AppScope
@@ -19,7 +20,7 @@ import kotlinx.coroutines.flow.stateIn
 /** Which source the user picked in Settings › API keys, for the routing repositories in this package. */
 @Inject
 @SingleIn(AppScope::class)
-internal class ActiveSource(private val settings: SettingsRepository, private val appScope: CoroutineScope) {
+internal class ActiveSource(private val settings: SettingsRepository, @AppCoroutineScope private val appScope: CoroutineScope) {
 
     val kind: Flow<SourceKind> = settings.credentials.map { it.source }.distinctUntilChanged()
 

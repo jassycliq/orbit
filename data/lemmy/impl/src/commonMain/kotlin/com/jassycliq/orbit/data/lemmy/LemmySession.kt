@@ -4,6 +4,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
+import com.jassycliq.orbit.core.coroutines.AppCoroutineScope
 import com.jassycliq.orbit.core.model.Accounts
 import com.jassycliq.orbit.data.platform.SecretCipher
 import com.jassycliq.orbit.data.platform.open
@@ -36,7 +37,7 @@ internal class LemmySession(
     private val cipher: SecretCipher,
     private val settings: SettingsRepository,
     private val json: Json,
-    appScope: CoroutineScope,
+    @AppCoroutineScope appScope: CoroutineScope,
 ) {
     private val mutex = Mutex()
     private var loaded = false

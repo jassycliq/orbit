@@ -1,5 +1,6 @@
 package com.jassycliq.orbit.data.lemmy
 
+import com.jassycliq.orbit.core.coroutines.AppCoroutineScope
 import com.jassycliq.orbit.core.model.CommentNode
 import com.jassycliq.orbit.core.model.CommentSort
 import com.jassycliq.orbit.core.model.ContentRef
@@ -55,7 +56,7 @@ import kotlinx.serialization.json.putJsonArray
 internal class LemmyContentRepository(
     private val api: LemmyApiClient,
     settings: SettingsRepository,
-    appScope: CoroutineScope,
+    @AppCoroutineScope appScope: CoroutineScope,
 ) : ContentRepository {
 
     override val status: StateFlow<SourceStatus> = settings.credentials

@@ -1,14 +1,14 @@
 package com.jassycliq.orbit.feature.home
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import com.jassycliq.orbit.core.coroutines.PresenterScopes
+import com.jassycliq.orbit.core.coroutines.runSuspendCatching
 import com.jassycliq.orbit.data.auth.AuthRepository
 import com.jassycliq.orbit.data.source.InboxRepository
 import com.jassycliq.orbit.feature.home.screen.HomeScreen
@@ -21,15 +21,14 @@ import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
 import kotlin.time.Duration.Companion.minutes
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 
 @AssistedInject
 class HomePresenter(
     @Assisted private val navigator: Navigator,
     private val inbox: InboxRepository,
     private val auth: AuthRepository,
+    private val scopes: PresenterScopes,
 ) : Presenter<HomeState> {
 
     @CircuitInject(HomeScreen::class, AppScope::class)
@@ -40,22 +39,17 @@ class HomePresenter(
 
     @Composable
     override fun present(): HomeState {
-        val scope = rememberCoroutineScope()
+        val scope = scopes.rememberScope()
         val accounts by auth.accounts.collectAsState()
         var tab by rememberSaveable { mutableStateOf(HomeTab.Posts) }
         var showSwitcher by remember { mutableStateOf(false) }
         val unread by inbox.unreadCount.collectAsState()
 
         // Keep the Inbox badge fresh while the app is open; restarts on sign-in/out and account switches.
-        LaunchedEffect(accounts.active) {
+        scope.LaunchedEffect(accounts.active) {
             while (true) {
-                try {
-                    inbox.refreshUnreadCount()
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    // Offline or rate-limited: keep the last count and try again next tick.
-                }
+                // Offline or rate-limited: keep the last count and try again next tick.
+                runSuspendCatching { inbox.refreshUnreadCount() }
                 if (accounts.active == null) break
                 delay(UNREAD_POLL)
             }

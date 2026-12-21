@@ -1,5 +1,7 @@
 package com.jassycliq.orbit.data.lemmy
 
+import com.jassycliq.orbit.core.coroutines.AppCoroutineScope
+import com.jassycliq.orbit.core.coroutines.runSuspendCatching
 import com.jassycliq.orbit.core.model.Accounts
 import com.jassycliq.orbit.core.model.AuthState
 import com.jassycliq.orbit.core.model.SourceKind
@@ -13,7 +15,6 @@ import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import dev.zacsweers.metro.binding
 import io.ktor.http.HttpMethod
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -33,7 +34,7 @@ import kotlinx.serialization.json.put
 internal class LemmyAuthRepository(
     private val api: LemmyApiClient,
     private val session: LemmySession,
-    appScope: CoroutineScope,
+    @AppCoroutineScope appScope: CoroutineScope,
 ) : AuthRepository {
 
     override val accounts: StateFlow<Accounts> = session.accounts
@@ -48,7 +49,7 @@ internal class LemmyAuthRepository(
         Result.failure(UnsupportedBySourceException("Browser sign-in"))
 
     override suspend fun signInWithPassword(username: String, password: String, twoFactorCode: String?): Result<AuthState.SignedIn> =
-        resultOf {
+        runSuspendCatching {
             val base = api.baseUrl()
             val login = api.anonymous(
                 HttpMethod.Post,
@@ -77,7 +78,4 @@ internal class LemmyAuthRepository(
     override suspend fun signOut() {
         session.accounts.value.active?.let { session.remove(it) }
     }
-
-    /** [runCatching] that lets cancellation through. */
-    private inline fun <T> resultOf(block: () -> T): Result<T> = runCatching(block).onFailure { if (it is CancellationException) throw it }
 }

@@ -11,7 +11,6 @@ import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import dev.zacsweers.metro.binding
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 
@@ -44,11 +43,10 @@ internal class SubmitRepositoryImpl(private val api: RedditApiClient) : SubmitRe
         return SubmitJson.userNames(api.get("/users/search", mapOf("q" to query, "limit" to "10", "typeahead_active" to "true")))
     }
 
+    /** Lookups Reddit refuses (private or banned communities) read as "none". */
     private suspend fun <T> orNull(block: suspend () -> T): T? = try {
         block()
-    } catch (e: CancellationException) {
-        throw e
-    } catch (e: RedditApiException) {
+    } catch (_: RedditApiException) {
         null
     }
 }
