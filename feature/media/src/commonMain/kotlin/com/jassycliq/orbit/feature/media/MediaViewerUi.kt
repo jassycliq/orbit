@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -39,6 +38,7 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import com.jassycliq.orbit.core.designsystem.components.OrbitSnackbarHost
 import com.jassycliq.orbit.core.designsystem.components.isScreenTransitionRunning
 import com.jassycliq.orbit.core.designsystem.components.rememberShareText
 import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
@@ -198,7 +198,7 @@ fun MediaViewerUi(state: MediaViewerState, modifier: Modifier = Modifier) {
             )
         }
         // Apollo's "Saved!" banner, above the video controls and the Comments button.
-        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 128.dp))
+        OrbitSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 128.dp))
     }
 }
 

@@ -1,6 +1,5 @@
 package com.jassycliq.orbit.core.designsystem.components
 
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -14,14 +13,8 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -29,7 +22,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import com.jassycliq.orbit.core.designsystem.resources.Res
 import com.jassycliq.orbit.core.designsystem.resources.account_active
 import com.jassycliq.orbit.core.designsystem.resources.account_add
@@ -60,25 +52,20 @@ fun AccountSwitcherSheet(
     onRemove: (String) -> Unit,
 ) {
     var confirmRemove by remember { mutableStateOf<String?>(null) }
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    OrbitBottomSheet(onDismiss = onDismiss, title = stringResource(Res.string.accounts)) {
         Column(Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = Dimens.space16)) {
-            Text(
-                stringResource(Res.string.accounts),
-                style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.padding(horizontal = Dimens.pagePadding, vertical = Dimens.space8),
-            )
             accounts.usernames.forEachIndexed { index, name ->
                 val active = name == accounts.active
-                ListItem(
-                    headlineContent = { Text("u/$name") },
-                    leadingContent = {
+                OrbitListItem(
+                    headline = "u/$name",
+                    leading = {
                         Icon(
                             Icons.Filled.AccountCircle,
                             null,
                             tint = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     },
-                    trailingContent = {
+                    trailing = {
                         AccountRowMenu(
                             active = active,
                             canMoveUp = index > 0,
@@ -88,35 +75,30 @@ fun AccountSwitcherSheet(
                             onRemove = { confirmRemove = name },
                         )
                     },
-                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                    modifier = Modifier.throttledClickable { onSwitch(name) },
+                    transparent = true,
+                    onClick = { onSwitch(name) },
                 )
             }
-            ListItem(
-                headlineContent = { Text(stringResource(Res.string.account_add)) },
-                leadingContent = { Icon(Icons.Filled.Add, null) },
-                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                modifier = Modifier.throttledClickable(onClick = onAdd),
+            OrbitListItem(
+                headline = stringResource(Res.string.account_add),
+                leading = { Icon(Icons.Filled.Add, contentDescription = null) },
+                transparent = true,
+                onClick = onAdd,
             )
         }
     }
     confirmRemove?.let { name ->
-        AlertDialog(
-            onDismissRequest = { confirmRemove = null },
-            title = { Text(stringResource(Res.string.account_sign_out_title, name)) },
-            text = { Text(stringResource(Res.string.account_sign_out_message)) },
-            confirmButton = {
-                OrbitTextButton(
-                    onClick = { confirmRemove = null; onRemove(name) },
-                    content = { Text(stringResource(Res.string.account_sign_out)) },
-                )
+        OrbitAlertDialog(
+            title = stringResource(Res.string.account_sign_out_title, name),
+            message = stringResource(Res.string.account_sign_out_message),
+            confirmLabel = stringResource(Res.string.account_sign_out),
+            onConfirm = {
+                confirmRemove = null
+                onRemove(name)
             },
-            dismissButton = {
-                OrbitTextButton(
-                    onClick = { confirmRemove = null },
-                    content = { Text(stringResource(Res.string.action_cancel)) },
-                )
-            },
+            dismissLabel = stringResource(Res.string.action_cancel),
+            onDismiss = { confirmRemove = null },
+            destructive = true,
         )
     }
 }

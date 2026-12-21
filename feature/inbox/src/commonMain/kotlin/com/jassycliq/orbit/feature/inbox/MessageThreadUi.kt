@@ -2,7 +2,6 @@ package com.jassycliq.orbit.feature.inbox
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -13,26 +12,17 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.style.TextOverflow
 import com.jassycliq.orbit.core.designsystem.components.ErrorState
 import com.jassycliq.orbit.core.designsystem.components.LoadingState
-import com.jassycliq.orbit.core.designsystem.components.OrbitIconButton
+import com.jassycliq.orbit.core.designsystem.components.OrbitScaffold
+import com.jassycliq.orbit.core.designsystem.components.OrbitTopBar
 import com.jassycliq.orbit.core.designsystem.components.orbitSharedElement
-import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
-import com.jassycliq.orbit.core.designsystem.resources.action_back
 import com.jassycliq.orbit.core.designsystem.theme.Dimens
 import com.jassycliq.orbit.core.navigation.MessageSubjectKey
 import com.jassycliq.orbit.feature.inbox.resources.Res
@@ -59,34 +49,16 @@ fun MessageThreadUi(state: MessageThreadState, modifier: Modifier = Modifier) {
         if (state.messages.isNotEmpty()) listState.animateScrollToItem(state.messages.lastIndex)
     }
 
-    Scaffold(
+    OrbitScaffold(
         modifier = modifier.fillMaxSize(),
+        snackbar = snackbar,
         topBar = {
-            TopAppBar(
-                title = {
-                    Column {
-                        Text(
-                            state.subject.ifBlank { stringResource(Res.string.inbox_message) },
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            // Where the inbox row's subject lands.
-                            modifier = Modifier.orbitSharedElement(MessageSubjectKey(state.threadId), shape = null),
-                        )
-                        state.partner?.let {
-                            Text(
-                                stringResource(Res.string.inbox_with_user, it),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                },
-                navigationIcon = {
-                    OrbitIconButton(
-                        onClick = { state.eventSink(MessageThreadEvent.Back) },
-                        content = { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(DsRes.string.action_back)) },
-                    )
-                },
+            OrbitTopBar(
+                title = state.subject.ifBlank { stringResource(Res.string.inbox_message) },
+                subtitle = state.partner?.let { stringResource(Res.string.inbox_with_user, it) },
+                // Where the inbox row's subject lands.
+                titleModifier = Modifier.orbitSharedElement(MessageSubjectKey(state.threadId), shape = null),
+                onNavigate = { state.eventSink(MessageThreadEvent.Back) },
             )
         },
         bottomBar = {
@@ -98,7 +70,6 @@ fun MessageThreadUi(state: MessageThreadState, modifier: Modifier = Modifier) {
                 )
             }
         },
-        snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
         when {
             state.isLoading -> LoadingState(Modifier.padding(padding))

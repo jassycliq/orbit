@@ -10,26 +10,22 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.backhandler.BackHandler
+import com.jassycliq.orbit.core.designsystem.components.OrbitAlertDialog
 import com.jassycliq.orbit.core.designsystem.components.OrbitButton
-import com.jassycliq.orbit.core.designsystem.components.OrbitIconButton
-import com.jassycliq.orbit.core.designsystem.components.OrbitTextButton
+import com.jassycliq.orbit.core.designsystem.components.OrbitDivider
+import com.jassycliq.orbit.core.designsystem.components.OrbitNavigation
+import com.jassycliq.orbit.core.designsystem.components.OrbitScaffold
+import com.jassycliq.orbit.core.designsystem.components.OrbitTopBar
 import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
 import com.jassycliq.orbit.core.designsystem.resources.action_cancel
-import com.jassycliq.orbit.core.designsystem.resources.action_close
 import com.jassycliq.orbit.core.designsystem.resources.action_discard
 import com.jassycliq.orbit.core.designsystem.resources.action_ok
 import com.jassycliq.orbit.core.designsystem.resources.action_retry
@@ -59,17 +55,13 @@ fun ComposerUi(state: ComposerState, modifier: Modifier = Modifier) {
     @OptIn(ExperimentalComposeUiApi::class)
     @Suppress("DEPRECATION")
     BackHandler(enabled = state.guardsBack && !state.confirmDiscard) { state.eventSink(ComposerEvent.Close) }
-    Scaffold(
+    OrbitScaffold(
         modifier = modifier.fillMaxSize(),
         topBar = {
-            TopAppBar(
-                title = { Text(state.title, maxLines = 1) },
-                navigationIcon = {
-                    OrbitIconButton(
-                        onClick = { state.eventSink(ComposerEvent.Close) },
-                        content = { Icon(Icons.Filled.Close, stringResource(DsRes.string.action_close)) },
-                    )
-                },
+            OrbitTopBar(
+                title = state.title,
+                navigation = OrbitNavigation.Close,
+                onNavigate = { state.eventSink(ComposerEvent.Close) },
                 actions = {
                     OrbitButton(
                         onClick = { state.eventSink(ComposerEvent.Submit) },
@@ -85,10 +77,10 @@ fun ComposerUi(state: ComposerState, modifier: Modifier = Modifier) {
             if (state.hasBody) {
                 Column(Modifier.imePadding()) {
                     state.mentions?.let { mentions ->
-                        HorizontalDivider()
+                        OrbitDivider()
                         MentionSuggestionRow(mentions) { state.eventSink(ComposerEvent.CompleteMention(it)) }
                     }
-                    HorizontalDivider()
+                    OrbitDivider()
                     MarkdownBar(
                         enabled = !state.isSubmitting && !state.showPreview,
                         isUploadingPhoto = state.isUploadingPhoto,
@@ -122,53 +114,32 @@ fun ComposerUi(state: ComposerState, modifier: Modifier = Modifier) {
     }
 
     state.error?.let { message ->
-        AlertDialog(
-            onDismissRequest = { state.eventSink(ComposerEvent.DismissError) },
-            title = { Text(stringResource(Res.string.composer_send_failed)) },
-            text = { Text(message) },
-            confirmButton = {
-                OrbitTextButton(
-                    onClick = { state.eventSink(ComposerEvent.Submit) },
-                    content = { Text(stringResource(DsRes.string.action_retry)) },
-                )
-            },
-            dismissButton = {
-                OrbitTextButton(
-                    onClick = { state.eventSink(ComposerEvent.DismissError) },
-                    content = { Text(stringResource(DsRes.string.action_cancel)) },
-                )
-            },
+        OrbitAlertDialog(
+            title = stringResource(Res.string.composer_send_failed),
+            message = message,
+            confirmLabel = stringResource(DsRes.string.action_retry),
+            onConfirm = { state.eventSink(ComposerEvent.Submit) },
+            dismissLabel = stringResource(DsRes.string.action_cancel),
+            onDismiss = { state.eventSink(ComposerEvent.DismissError) },
         )
     }
     state.uploadError?.let { message ->
-        AlertDialog(
-            onDismissRequest = { state.eventSink(ComposerEvent.DismissUploadError) },
-            title = { Text(stringResource(Res.string.composer_upload_failed_title)) },
-            text = { Text(message) },
-            confirmButton = {
-                OrbitTextButton(
-                    onClick = { state.eventSink(ComposerEvent.DismissUploadError) },
-                    content = { Text(stringResource(DsRes.string.action_ok)) },
-                )
-            },
+        OrbitAlertDialog(
+            title = stringResource(Res.string.composer_upload_failed_title),
+            message = message,
+            confirmLabel = stringResource(DsRes.string.action_ok),
+            onConfirm = { state.eventSink(ComposerEvent.DismissUploadError) },
+            onDismiss = { state.eventSink(ComposerEvent.DismissUploadError) },
         )
     }
     if (state.confirmDiscard) {
-        AlertDialog(
-            onDismissRequest = { state.eventSink(ComposerEvent.KeepEditing) },
-            title = { Text(stringResource(Res.string.composer_discard_title)) },
-            confirmButton = {
-                OrbitTextButton(
-                    onClick = { state.eventSink(ComposerEvent.ConfirmDiscard) },
-                    content = { Text(stringResource(DsRes.string.action_discard)) },
-                )
-            },
-            dismissButton = {
-                OrbitTextButton(
-                    onClick = { state.eventSink(ComposerEvent.KeepEditing) },
-                    content = { Text(stringResource(Res.string.composer_keep_editing)) },
-                )
-            },
+        OrbitAlertDialog(
+            title = stringResource(Res.string.composer_discard_title),
+            confirmLabel = stringResource(DsRes.string.action_discard),
+            onConfirm = { state.eventSink(ComposerEvent.ConfirmDiscard) },
+            dismissLabel = stringResource(Res.string.composer_keep_editing),
+            onDismiss = { state.eventSink(ComposerEvent.KeepEditing) },
+            destructive = true,
         )
     }
 }

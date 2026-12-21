@@ -8,10 +8,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -48,10 +46,14 @@ fun SavedCategoryDialog(
 ) {
     var newName by rememberSaveable { mutableStateOf("") }
     val normalized = SavedCategories.normalize(newName)
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(Res.string.saved_category)) },
-        text = {
+    OrbitAlertDialog(
+        title = stringResource(Res.string.saved_category),
+        confirmLabel = stringResource(Res.string.action_add),
+        onConfirm = { onAssign(normalized) },
+        confirmEnabled = normalized != null,
+        dismissLabel = stringResource(Res.string.action_cancel),
+        onDismiss = onDismiss,
+        content = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 CategoryOption(stringResource(Res.string.saved_category_none), selected = current == null) { onAssign(null) }
                 categories.forEach { category ->
@@ -61,23 +63,15 @@ fun SavedCategoryDialog(
                         onDelete = { onDelete(category) },
                     ) { onAssign(category) }
                 }
-                OutlinedTextField(
+                OrbitTextField(
                     value = newName,
                     onValueChange = { newName = it.take(SavedCategories.MAX_LENGTH) },
-                    label = { Text(stringResource(Res.string.saved_category_new)) },
+                    label = stringResource(Res.string.saved_category_new),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth().padding(top = Dimens.space12),
                 )
             }
         },
-        confirmButton = {
-            OrbitTextButton(
-                enabled = normalized != null,
-                onClick = { onAssign(normalized) },
-                content = { Text(stringResource(Res.string.action_add)) },
-            )
-        },
-        dismissButton = { OrbitTextButton(onClick = onDismiss, content = { Text(stringResource(Res.string.action_cancel)) }) },
     )
 }
 

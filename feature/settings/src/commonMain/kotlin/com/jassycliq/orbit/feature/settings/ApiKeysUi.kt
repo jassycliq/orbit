@@ -12,28 +12,24 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import com.jassycliq.orbit.core.designsystem.components.OrbitExtendedFab
-import com.jassycliq.orbit.core.designsystem.components.OrbitIconButton
+import com.jassycliq.orbit.core.designsystem.components.OrbitScaffold
+import com.jassycliq.orbit.core.designsystem.components.OrbitTopBar
+import com.jassycliq.orbit.core.designsystem.components.OrbitTopBarSize
+import com.jassycliq.orbit.core.designsystem.components.rememberOrbitTopBarScroll
 import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
-import com.jassycliq.orbit.core.designsystem.resources.action_back
 import com.jassycliq.orbit.core.designsystem.resources.action_save
 import com.jassycliq.orbit.core.designsystem.theme.Dimens
 import com.jassycliq.orbit.feature.settings.resources.Res
@@ -47,7 +43,7 @@ import org.jetbrains.compose.resources.stringResource
 @CircuitInject(ApiKeysScreen::class, AppScope::class)
 @Composable
 fun ApiKeysUi(state: ApiKeysState, modifier: Modifier = Modifier) {
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val scrollBehavior = rememberOrbitTopBarScroll()
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(state.savedMessage) {
         state.savedMessage?.let {
@@ -55,18 +51,16 @@ fun ApiKeysUi(state: ApiKeysState, modifier: Modifier = Modifier) {
             state.eventSink(ApiKeysEvent.MessageShown)
         }
     }
-    Scaffold(
-        modifier = modifier.fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection),
+    OrbitScaffold(
+        modifier = modifier.fillMaxSize(),
+        scrollBehavior = scrollBehavior,
+        snackbar = snackbar,
         topBar = {
-            LargeFlexibleTopAppBar(
-                title = { Text(stringResource(Res.string.api_keys)) },
-                subtitle = { Text(stringResource(Res.string.api_keys_stored_locally)) },
-                navigationIcon = {
-                    OrbitIconButton(
-                        onClick = { state.eventSink(ApiKeysEvent.Back) },
-                        content = { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(DsRes.string.action_back)) },
-                    )
-                },
+            OrbitTopBar(
+                title = stringResource(Res.string.api_keys),
+                subtitle = stringResource(Res.string.api_keys_stored_locally),
+                size = OrbitTopBarSize.Large,
+                onNavigate = { state.eventSink(ApiKeysEvent.Back) },
                 scrollBehavior = scrollBehavior,
             )
         },
@@ -83,7 +77,6 @@ fun ApiKeysUi(state: ApiKeysState, modifier: Modifier = Modifier) {
                 )
             }
         },
-        snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
         Box(
             Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(padding),
