@@ -42,6 +42,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -53,6 +54,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -81,8 +84,9 @@ import com.jassycliq.orbit.core.designsystem.resources.unmute
 import com.jassycliq.orbit.core.designsystem.theme.Dimens
 import com.jassycliq.orbit.core.designsystem.theme.OrbitMotion
 import com.jassycliq.orbit.core.media.MediaIcons
-import com.jassycliq.orbit.core.media.LocalPlaybackMemory
+import com.jassycliq.orbit.core.media.HOLD_SPEED
 import com.jassycliq.orbit.core.media.PlaybackSpeeds
+import com.jassycliq.orbit.core.media.isFastHoldZone
 import com.jassycliq.orbit.core.media.VideoPlayer
 import com.jassycliq.orbit.core.media.VideoSource
 import com.jassycliq.orbit.core.media.VideoSurface
@@ -113,6 +117,7 @@ import com.jassycliq.orbit.feature.media.resources.hosted_error_unreachable
 import com.jassycliq.orbit.feature.media.resources.hosted_open_in_browser
 import com.jassycliq.orbit.feature.media.resources.hosted_try_again
 import com.jassycliq.orbit.feature.media.resources.hosted_video_failed_title
+import com.jassycliq.orbit.feature.media.resources.media_hold_speed
 import com.jassycliq.orbit.feature.media.resources.media_host_error
 import com.jassycliq.orbit.feature.media.resources.media_page_position
 import com.jassycliq.orbit.feature.media.resources.media_pause
@@ -125,6 +130,26 @@ import com.jassycliq.orbit.feature.media.resources.media_speed_normal
 import com.jassycliq.orbit.feature.media.resources.media_tap_to_open
 import com.jassycliq.orbit.feature.media.screen.HostedSource
 import com.jassycliq.orbit.feature.media.screen.MediaItem
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.material.icons.filled.Star
+import com.jassycliq.orbit.core.designsystem.components.OrbitBottomSheet
+import com.jassycliq.orbit.core.designsystem.components.OrbitTextButton
+import com.jassycliq.orbit.core.designsystem.resources.comment_count
+import com.jassycliq.orbit.core.model.compactCount
+import org.jetbrains.compose.resources.pluralStringResource
+import com.jassycliq.orbit.core.designsystem.components.ShareSheet
+import com.jassycliq.orbit.core.designsystem.components.VoteControls
+import com.jassycliq.orbit.core.designsystem.components.shareContent
+import com.jassycliq.orbit.core.designsystem.resources.action_save
+import com.jassycliq.orbit.core.designsystem.resources.action_share
+import com.jassycliq.orbit.core.designsystem.resources.action_unsave
+import com.jassycliq.orbit.core.designsystem.theme.OrbitColors
+import com.jassycliq.orbit.core.model.Post
+import com.jassycliq.orbit.core.model.SourceCapabilities
+import com.jassycliq.orbit.feature.post.screen.PostScreen
+import com.slack.circuit.foundation.CircuitContent
+import com.slack.circuit.foundation.NavEvent
+import com.slack.circuit.runtime.screen.Screen
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
@@ -134,7 +159,9 @@ import org.jetbrains.compose.resources.stringResource
  * dismiss gesture are disabled by the host). Double-tap zooms to 2.5x around the tapped spot, or back to 1x, animated. Videos zoom like images, play
  * while their page is [active], and scrub with a horizontal press-drag anywhere on the frame. Long-press
  * opens Apollo's media menu: Save/Download, Share link, the playback speed choices (videos) and Open in
- * browser. Each bump of [unmuteRequests] (a volume-up key press) unmutes the active video.
+ * browser, except on a video's right third, where holding plays it at 2× until you let go. Each bump of
+ * [unmuteRequests] (a volume-up key press) unmutes the active video. [playback] decides whether videos start
+ * muted and whether ones with sound loop; [onMuteChosen] reports a mute choice so the viewer can remember it.
  */
 @Composable
 fun MediaPage(
@@ -142,7 +169,9 @@ fun MediaPage(
     active: Boolean,
     controlsVisible: Boolean,
     speed: Float,
+    playback: ViewerPlayback,
     onSpeedChange: (Float) -> Unit,
+    onMuteChosen: (Boolean) -> Unit,
     onZoomChanged: (Boolean) -> Unit,
     unmuteRequests: Int,
     onSave: () -> Unit,
@@ -184,15 +213,18 @@ fun MediaPage(
         animateZoom(target, if (target <= 1f) Offset.Zero else offset * (target / scale))
     }
     val uriHandler = LocalUriHandler.current
-    val player = if (item.isVideo && inlineVideoSupported) rememberViewerPlayer(item, active, speed) else null
+    val player = if (item.isVideo && inlineVideoSupported) rememberViewerPlayer(item, active, speed, playback) else null
     var menuOpen by remember { mutableStateOf(false) }
     var scrubbing by remember { mutableStateOf(false) }
-    val playbackMemory = LocalPlaybackMemory.current
+    // Apollo-Reborn's hold for 2×: only while the finger stays down on the video's right third.
+    var holdingFast by remember { mutableStateOf(false) }
+    val currentSpeed by rememberUpdatedState(speed)
+    val haptics = LocalHapticFeedback.current
     // Apollo: the volume buttons unmute a fullscreen video (and that choice is remembered for the viewer).
     LaunchedEffect(unmuteRequests) {
         if (unmuteRequests > 0 && active && player != null && !item.isGif && player.isMuted) {
             player.updateMuted(false)
-            playbackMemory.viewerMuted = false
+            onMuteChosen(false)
         }
     }
 
@@ -213,7 +245,22 @@ fun MediaPage(
                             animateZoom(DOUBLE_TAP_SCALE, (tap - center) * (1f - DOUBLE_TAP_SCALE))
                         }
                     },
-                    onLongPress = { menuOpen = true },
+                    onLongPress = { press ->
+                        if (player != null && isFastHoldZone(press.x, size.width.toFloat())) {
+                            holdingFast = true
+                            player.updateSpeed(HOLD_SPEED)
+                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                        } else {
+                            menuOpen = true
+                        }
+                    },
+                    onPress = {
+                        tryAwaitRelease()
+                        if (holdingFast) {
+                            holdingFast = false
+                            player?.updateSpeed(currentSpeed)
+                        }
+                    },
                 )
             }
             .pointerInput(item.url) {
@@ -263,6 +310,21 @@ fun MediaPage(
                     player.error != null -> MediaErrorCard(item.url) { uriHandler.openUri(item.url) }
                     player.isBuffering && !player.hasFirstFrame -> OrbitLoadingIndicator()
                 }
+                // The 2× badge shows while the right third is held.
+                AnimatedVisibility(
+                    visible = holdingFast,
+                    enter = fadeIn(OrbitMotion.fastEffects()),
+                    exit = fadeOut(OrbitMotion.fastEffects()),
+                    modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = HOLD_BADGE_TOP),
+                ) {
+                    Surface(shape = MaterialTheme.shapes.extraLarge, color = Color.Black.copy(alpha = 0.7f), contentColor = Color.White) {
+                        Text(
+                            stringResource(Res.string.media_hold_speed, speedLabel(HOLD_SPEED)),
+                            Modifier.padding(horizontal = Dimens.space16, vertical = Dimens.space8),
+                            style = MaterialTheme.typography.titleMedium,
+                        )
+                    }
+                }
                 // The scrub time fades in as the drag starts and out once it ends, on the fast spec both ways.
                 AnimatedVisibility(
                     visible = scrubbing,
@@ -291,7 +353,7 @@ fun MediaPage(
                         hasAudio = !item.isGif,
                         onToggleMute = {
                             player.updateMuted(!player.isMuted)
-                            playbackMemory.viewerMuted = player.isMuted
+                            onMuteChosen(player.isMuted)
                         },
                     )
                 }
@@ -323,13 +385,13 @@ fun MediaPage(
 
 /**
  * The viewer's player for [item]: plays only while its page is current, at the viewer-wide [speed], and
- * starts with the viewer's remembered mute choice (GIFs have no audio, so they stay muted and never take
- * audio focus). GIFs and videos both loop.
+ * starts muted or not per Unmute Videos When Opened (GIFs have no audio, so they stay muted and never take
+ * audio focus). GIFs always loop; videos with sound loop when Loop Videos with Audio is on.
  */
 @Composable
-private fun rememberViewerPlayer(item: MediaItem, active: Boolean, speed: Float): VideoPlayer {
+private fun rememberViewerPlayer(item: MediaItem, active: Boolean, speed: Float, playback: ViewerPlayback): VideoPlayer {
     val source = remember(item) { VideoSource(item.url, item.hlsUrl, item.isGif) }
-    val player = rememberVideoPlayer(source, loop = true, muted = item.isGif || LocalPlaybackMemory.current.viewerMuted)
+    val player = rememberVideoPlayer(source, loop = item.isGif || playback.loopWithAudio, muted = item.isGif || playback.startMuted)
     LaunchedEffect(player, active) { if (active) player.play() else player.pause() }
     LaunchedEffect(player, speed) { player.updateSpeed(speed) }
     return player
@@ -449,6 +511,9 @@ private fun MediaErrorCard(url: String, onOpen: () -> Unit) {
 /** Keeps the video controls above the chrome's caption/Comments row. */
 private val CONTROLS_BOTTOM_INSET = 72.dp
 
+/** The 2× badge sits below the top bar's buttons. */
+private val HOLD_BADGE_TOP = 72.dp
+
 @Composable
 fun BoxScope.ViewerChrome(
     current: Int,
@@ -456,6 +521,9 @@ fun BoxScope.ViewerChrome(
     item: MediaItem?,
     hasComments: Boolean,
     isSaving: Boolean,
+    linkedPost: Post? = null,
+    capabilities: SourceCapabilities = SourceCapabilities.All,
+    onLinkedPostEvent: (MediaViewerEvent) -> Unit = {},
     onClose: () -> Unit,
     onComments: () -> Unit,
     onSave: () -> Unit,
@@ -512,9 +580,71 @@ fun BoxScope.ViewerChrome(
                 content = { Text(it, Modifier.padding(Dimens.space12), color = Color.White) },
             )
         }
-        if (hasComments) OrbitFilledTonalButton(onClick = onComments, content = { Text(stringResource(DsRes.string.comments)) })
+        when {
+            linkedPost != null -> LinkedPostToolbar(linkedPost, capabilities, onComments, onLinkedPostEvent)
+            hasComments -> OrbitFilledTonalButton(onClick = onComments, content = { Text(stringResource(DsRes.string.comments)) })
+        }
     }
 }
+
+/**
+ * Apollo's linked-album toolbar: media opened from a link in a post's self text keeps that post's votes,
+ * Save, Comments (back to the post) and Share.
+ */
+@Composable
+private fun LinkedPostToolbar(post: Post, capabilities: SourceCapabilities, onComments: () -> Unit, onEvent: (MediaViewerEvent) -> Unit) {
+    var sharing by remember { mutableStateOf(false) }
+    Surface(shape = MaterialTheme.shapes.extraLarge, color = Color.Black.copy(alpha = 0.6f), contentColor = Color.White) {
+        Row(Modifier.padding(horizontal = Dimens.space4), verticalAlignment = Alignment.CenterVertically) {
+            VoteControls(
+                post.score,
+                post.vote,
+                canVote = capabilities.canVote,
+                canDownvote = capabilities.canDownvote,
+                onVote = { onEvent(MediaViewerEvent.VoteLinkedPost(it)) },
+            )
+            if (capabilities.canSave) {
+                OrbitIconButton(
+                    onClick = { onEvent(MediaViewerEvent.ToggleSaveLinkedPost) },
+                    content = { Icon(Icons.Filled.Star, stringResource(if (post.isSaved) DsRes.string.action_unsave else DsRes.string.action_save), tint = if (post.isSaved) OrbitColors.Save else Color.White) },
+                )
+            }
+            OrbitTextButton(
+                onClick = onComments,
+                content = { Text(pluralStringResource(DsRes.plurals.comment_count, post.commentCount, compactCount(post.commentCount)), color = Color.White) },
+            )
+            OrbitIconButton(onClick = { sharing = true }, content = { Icon(Icons.Filled.Share, stringResource(DsRes.string.action_share)) })
+        }
+    }
+    if (sharing) {
+        ShareSheet(post.shareContent(), onDismiss = { sharing = false }, onCopied = { onEvent(MediaViewerEvent.LinkCopied) }, title = post.title)
+    }
+}
+
+/**
+ * Apollo-Reborn's upward flick: the post's comments in a sheet over the still-playing media. The sheet runs
+ * the post screen without its header media (the media is right behind it). Opening anything from it closes
+ * the viewer, and its back closes the sheet.
+ */
+@Composable
+fun CommentsSheet(postId: String, onGoTo: (Screen) -> Unit, onDismiss: () -> Unit) {
+    OrbitBottomSheet(onDismiss = onDismiss) {
+        CircuitContent(
+            screen = PostScreen(postId, showMedia = false),
+            modifier = Modifier.fillMaxWidth().fillMaxHeight(COMMENTS_SHEET_HEIGHT),
+            onNavEvent = { event ->
+                when (event) {
+                    is NavEvent.GoTo -> onGoTo(event.screen)
+                    is NavEvent.Pop -> onDismiss()
+                    else -> Unit
+                }
+            },
+        )
+    }
+}
+
+/** The comments sheet's height, as a share of the window (Apollo's "large" detent). */
+private const val COMMENTS_SHEET_HEIGHT = 0.9f
 
 /**
  * A full-size image on the black backdrop. The feed's preview ([MediaItem.posterUrl], usually already

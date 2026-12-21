@@ -219,6 +219,8 @@ fun PostUi(state: PostState, modifier: Modifier = Modifier) {
                                     onEvent = state.eventSink,
                                     onRequestDelete = { confirmDeletePost = true },
                                     onFollowUp = { followUp = it },
+                                    showMedia = state.showMedia,
+                                    isSavingMedia = state.isSavingMedia,
                                 )
                                 OrbitDivider()
                                 if (state.isContextView && state.hasMoreParents) {

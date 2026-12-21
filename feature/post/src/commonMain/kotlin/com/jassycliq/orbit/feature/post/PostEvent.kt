@@ -44,10 +44,13 @@ sealed interface PostEvent : CircuitUiEvent {
     data object EditPost : PostEvent
     data object DeletePost : PostEvent
 
-    /** A link tapped in rendered markdown. */
-    data class OpenLink(val url: String) : PostEvent
+    /** A link tapped in rendered markdown; [fromSelfText] when it's in the post's own text. */
+    data class OpenLink(val url: String, val fromSelfText: Boolean = false) : PostEvent
     data object ExternalLinkOpened : PostEvent
     data class OpenMedia(val index: Int = 0) : PostEvent
+
+    /** Save the post's media to the gallery (all of an album's images). */
+    data object SaveMedia : PostEvent
     data class OpenSubreddit(val name: String) : PostEvent
     data object Crosspost : PostEvent
 

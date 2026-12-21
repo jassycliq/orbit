@@ -12,6 +12,7 @@ import com.jassycliq.orbit.core.model.JumpHorizontal
 import com.jassycliq.orbit.core.model.JumpMode
 import com.jassycliq.orbit.core.model.JumpVertical
 import com.jassycliq.orbit.core.model.LongSwipeTrigger
+import com.jassycliq.orbit.core.model.UnmuteVideos
 import kotlinx.coroutines.flow.Flow
 
 enum class ThemeMode { System, Light, Dark }
@@ -79,6 +80,14 @@ data class AppearanceSettings(
      * follows the device into landscape.
      */
     val smartRotationLock: Boolean = false,
+    /** Apollo's "Show Controls When Opened": the viewer opens with its chrome and video controls showing. */
+    val showControlsWhenOpened: Boolean = true,
+    /** Apollo's "Unmute Videos When Opened" (default Remember, which uses [viewerMuted]). */
+    val unmuteVideos: UnmuteVideos = UnmuteVideos.Remember,
+    /** The last mute choice made in the viewer, kept across launches for Unmute Videos When Opened: Remember. */
+    val viewerMuted: Boolean = false,
+    /** Apollo's "Loop Videos with Audio"; GIFs and silent videos always loop. */
+    val loopVideosWithAudio: Boolean = true,
     /** Apollo's General › Other "Haptic Feedback": the taps felt on votes, swipe thresholds, long-presses and toggles. */
     val hapticFeedback: Boolean = true,
 )
