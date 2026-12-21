@@ -1,38 +1,5 @@
 package com.jassycliq.orbit.feature.feed
 
-import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
-import com.jassycliq.orbit.core.designsystem.resources.action_crosspost
-import com.jassycliq.orbit.core.designsystem.resources.action_downvote
-import com.jassycliq.orbit.core.designsystem.resources.action_go_to_subreddit
-import com.jassycliq.orbit.core.designsystem.resources.action_hide
-import com.jassycliq.orbit.core.designsystem.resources.action_more
-import com.jassycliq.orbit.core.designsystem.resources.action_open_in_browser
-import com.jassycliq.orbit.core.designsystem.resources.action_refresh
-import com.jassycliq.orbit.core.designsystem.resources.action_reply
-import com.jassycliq.orbit.core.designsystem.resources.action_save
-import com.jassycliq.orbit.core.designsystem.resources.action_undo_downvote
-import com.jassycliq.orbit.core.designsystem.resources.action_undo_upvote
-import com.jassycliq.orbit.core.designsystem.resources.action_unsave
-import com.jassycliq.orbit.core.designsystem.resources.action_upvote
-import com.jassycliq.orbit.core.designsystem.theme.animateListItem
-import com.jassycliq.orbit.feature.feed.resources.Res
-import com.jassycliq.orbit.feature.feed.resources.compact_posts
-import com.jassycliq.orbit.feature.feed.resources.feed_empty_message
-import com.jassycliq.orbit.feature.feed.resources.feed_empty_title
-import com.jassycliq.orbit.feature.feed.resources.feed_options
-import com.jassycliq.orbit.feature.feed.resources.filter_named_subreddit
-import com.jassycliq.orbit.feature.feed.resources.filter_subreddit
-import com.jassycliq.orbit.feature.feed.resources.filter_subreddit_summary
-import com.jassycliq.orbit.feature.feed.resources.hide_posts_above
-import com.jassycliq.orbit.feature.feed.resources.hide_read_posts
-import com.jassycliq.orbit.feature.feed.resources.large_posts
-import com.jassycliq.orbit.feature.feed.resources.layout_for_home
-import com.jassycliq.orbit.feature.feed.resources.layout_for_subreddit
-import com.jassycliq.orbit.feature.feed.resources.new_post
-import com.jassycliq.orbit.feature.feed.resources.unfilter_subreddit
-import org.jetbrains.compose.resources.stringResource
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -94,8 +61,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -103,14 +70,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.jassycliq.orbit.core.designsystem.components.ActionSheetButton
 import com.jassycliq.orbit.core.designsystem.components.EmptyState
 import com.jassycliq.orbit.core.designsystem.components.ErrorState
-import com.jassycliq.orbit.core.designsystem.components.SheetAction
-import com.jassycliq.orbit.core.designsystem.components.SortSheetButton
 import com.jassycliq.orbit.core.designsystem.components.LoadingState
 import com.jassycliq.orbit.core.designsystem.components.PeekableMedia
 import com.jassycliq.orbit.core.designsystem.components.RemoteImage
@@ -123,32 +90,85 @@ import com.jassycliq.orbit.core.navigation.PostTitleKey
 import com.jassycliq.orbit.core.navigation.SubredditNameKey
 import androidx.compose.runtime.saveable.rememberSaveable
 import kotlin.random.Random
-import com.jassycliq.orbit.core.designsystem.components.rememberHideBarsOnScroll
+import com.jassycliq.orbit.core.designsystem.components.SheetAction
+import com.jassycliq.orbit.core.designsystem.components.SortSheetButton
 import com.jassycliq.orbit.core.designsystem.components.SwipeAction
 import com.jassycliq.orbit.core.designsystem.components.SwipeActions
 import com.jassycliq.orbit.core.designsystem.components.VoteControls
+import com.jassycliq.orbit.core.designsystem.components.label
+import com.jassycliq.orbit.core.designsystem.components.rememberHideBarsOnScroll
 import com.jassycliq.orbit.core.designsystem.components.tint
+import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
+import com.jassycliq.orbit.core.designsystem.resources.action_back
+import com.jassycliq.orbit.core.designsystem.resources.action_category
+import com.jassycliq.orbit.core.designsystem.resources.action_crosspost
+import com.jassycliq.orbit.core.designsystem.resources.action_downvote
+import com.jassycliq.orbit.core.designsystem.resources.action_go_to_subreddit
+import com.jassycliq.orbit.core.designsystem.resources.action_hide
+import com.jassycliq.orbit.core.designsystem.resources.action_more
+import com.jassycliq.orbit.core.designsystem.resources.action_open_in_browser
+import com.jassycliq.orbit.core.designsystem.resources.action_refresh
+import com.jassycliq.orbit.core.designsystem.resources.action_reply
+import com.jassycliq.orbit.core.designsystem.resources.action_save
+import com.jassycliq.orbit.core.designsystem.resources.action_undo_downvote
+import com.jassycliq.orbit.core.designsystem.resources.action_undo_upvote
+import com.jassycliq.orbit.core.designsystem.resources.action_unsave
+import com.jassycliq.orbit.core.designsystem.resources.action_upvote
+import com.jassycliq.orbit.core.designsystem.resources.action_view
+import com.jassycliq.orbit.core.designsystem.resources.comment_count
+import com.jassycliq.orbit.core.designsystem.resources.nsfw
+import com.jassycliq.orbit.core.designsystem.resources.pinned
+import com.jassycliq.orbit.core.designsystem.resources.sort_with_time_range
+import com.jassycliq.orbit.core.designsystem.resources.spoiler
+import com.jassycliq.orbit.core.designsystem.resources.toast_saved
+import com.jassycliq.orbit.core.designsystem.resources.video
 import com.jassycliq.orbit.core.designsystem.theme.Dimens
 import com.jassycliq.orbit.core.designsystem.theme.OrbitColors
+import com.jassycliq.orbit.core.designsystem.theme.animateListItem
 import com.jassycliq.orbit.core.media.InlineVideo
-import com.jassycliq.orbit.core.media.rememberOnUnmeteredNetwork
 import com.jassycliq.orbit.core.media.VideoSource
+import com.jassycliq.orbit.core.media.rememberOnUnmeteredNetwork
 import com.jassycliq.orbit.core.model.FeedSort
 import com.jassycliq.orbit.core.model.Media
 import com.jassycliq.orbit.core.model.MediaHost
 import com.jassycliq.orbit.core.model.MediaLinks
-import com.jassycliq.orbit.feature.feed.resources.feed_badge_album
-import com.jassycliq.orbit.feature.feed.resources.feed_youtube_video
 import com.jassycliq.orbit.core.model.Post
 import com.jassycliq.orbit.core.model.TimeRange
 import com.jassycliq.orbit.core.model.VoteDirection
+import com.jassycliq.orbit.core.model.aspectRatio
 import com.jassycliq.orbit.core.model.compactCount
+import com.jassycliq.orbit.core.model.peekImageUrl
+import com.jassycliq.orbit.core.model.previewImageUrl
 import com.jassycliq.orbit.core.model.relativeAge
 import com.jassycliq.orbit.data.settings.AppearanceSettings
 import com.jassycliq.orbit.data.settings.PostLayout
+import com.jassycliq.orbit.feature.feed.resources.Res
+import com.jassycliq.orbit.feature.feed.resources.compact_posts
+import com.jassycliq.orbit.feature.feed.resources.feed_badge_album
+import com.jassycliq.orbit.feature.feed.resources.feed_badge_gif
+import com.jassycliq.orbit.feature.feed.resources.feed_empty_message
+import com.jassycliq.orbit.feature.feed.resources.feed_empty_title
+import com.jassycliq.orbit.feature.feed.resources.feed_hide_read
+import com.jassycliq.orbit.feature.feed.resources.feed_image_count
+import com.jassycliq.orbit.feature.feed.resources.feed_options
+import com.jassycliq.orbit.feature.feed.resources.feed_posted
+import com.jassycliq.orbit.feature.feed.resources.feed_youtube_video
+import com.jassycliq.orbit.feature.feed.resources.filter_named_subreddit
+import com.jassycliq.orbit.feature.feed.resources.filter_subreddit
+import com.jassycliq.orbit.feature.feed.resources.filter_subreddit_summary
+import com.jassycliq.orbit.feature.feed.resources.hide_posts_above
+import com.jassycliq.orbit.feature.feed.resources.hide_read_posts
+import com.jassycliq.orbit.feature.feed.resources.large_posts
+import com.jassycliq.orbit.feature.feed.resources.layout_for_home
+import com.jassycliq.orbit.feature.feed.resources.layout_for_subreddit
+import com.jassycliq.orbit.feature.feed.resources.new_post
+import com.jassycliq.orbit.feature.feed.resources.unfilter_subreddit
 import kotlin.math.abs
 import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
+import org.jetbrains.compose.resources.getString
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun FeedListPane(state: FeedState, listState: LazyListState, twoPane: Boolean, modifier: Modifier = Modifier) {
@@ -166,14 +186,14 @@ fun FeedListPane(state: FeedState, listState: LazyListState, twoPane: Boolean, m
     }
     LaunchedEffect(state.posted) {
         if (state.posted != null) {
-            val result = snackbar.showSnackbar("Posted!", actionLabel = "View", duration = SnackbarDuration.Long)
+            val result = snackbar.showSnackbar(getString(Res.string.feed_posted), actionLabel = getString(DsRes.string.action_view), duration = SnackbarDuration.Long)
             state.eventSink(if (result == SnackbarResult.ActionPerformed) FeedEvent.OpenPosted else FeedEvent.PostedShown)
         }
     }
     // Apollo's "Saved!" toast carries a button to file the post under a category.
     LaunchedEffect(state.savedPrompt) {
         state.savedPrompt?.let { fullname ->
-            val result = snackbar.showSnackbar("Saved!", actionLabel = "Category", duration = SnackbarDuration.Short)
+            val result = snackbar.showSnackbar(getString(DsRes.string.toast_saved), actionLabel = getString(DsRes.string.action_category), duration = SnackbarDuration.Short)
             if (result == SnackbarResult.ActionPerformed) state.eventSink(FeedEvent.PickCategory(fullname))
             state.eventSink(FeedEvent.SavedPromptShown)
         }
@@ -223,7 +243,7 @@ fun FeedListPane(state: FeedState, listState: LazyListState, twoPane: Boolean, m
             val navigationIcon = @Composable {
                 if (state.canGoBack) {
                     IconButton(onClick = { state.eventSink(FeedEvent.Back) }) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(DsRes.string.action_back))
                     }
                 }
             }
@@ -231,7 +251,7 @@ fun FeedListPane(state: FeedState, listState: LazyListState, twoPane: Boolean, m
                 SortSheetButton(
                     options = FeedSort.entries,
                     current = state.sort,
-                    label = { it.label },
+                    label = { it.label() },
                     currentTimeRange = state.timeRange,
                     needsTimeRange = { it.supportsTimeRange },
                     onSelect = { sort, time -> state.eventSink(FeedEvent.ChangeSort(sort, time)) },
@@ -269,13 +289,14 @@ fun FeedListPane(state: FeedState, listState: LazyListState, twoPane: Boolean, m
         floatingActionButton = {
             // Apollo's "Show Hide Read Button".
             if (state.feedSettings.showHideReadButton && state.hasReadPosts) {
+                val hideReadLabel = stringResource(Res.string.feed_hide_read)
                 ExtendedFloatingActionButton(
                     onClick = { state.eventSink(FeedEvent.HideRead) },
                     icon = { Icon(Icons.Filled.Check, contentDescription = null) },
-                    text = { Text("Hide read") },
+                    text = { Text(stringResource(Res.string.feed_hide_read)) },
                     // The extended FAB's label doesn't reach the accessibility tree (TalkBack and UI tests
                     // saw an unnamed button), so name the button itself.
-                    modifier = Modifier.semantics { contentDescription = "Hide read" },
+                    modifier = Modifier.semantics { contentDescription = hideReadLabel },
                 )
             }
         },
@@ -356,14 +377,14 @@ fun PostRow(
 ) {
     SwipeActions(
         modifier = modifier,
-        leadingShort = SwipeAction(Icons.Filled.KeyboardArrowUp, "Upvote", OrbitColors.Upvote) {
+        leadingShort = SwipeAction(Icons.Filled.KeyboardArrowUp, stringResource(DsRes.string.action_upvote), OrbitColors.Upvote) {
             onEvent(FeedEvent.Vote(post, post.vote.toggled(VoteDirection.Up)))
         },
-        leadingLong = SwipeAction(Icons.Filled.KeyboardArrowDown, "Downvote", OrbitColors.Downvote) {
+        leadingLong = SwipeAction(Icons.Filled.KeyboardArrowDown, stringResource(DsRes.string.action_downvote), OrbitColors.Downvote) {
             onEvent(FeedEvent.Vote(post, post.vote.toggled(VoteDirection.Down)))
         },
-        trailingShort = SwipeAction(Icons.Filled.Edit, "Reply", OrbitColors.Reply) { onEvent(FeedEvent.Reply(post)) },
-        trailingLong = SwipeAction(Icons.Filled.Star, if (post.isSaved) "Unsave" else "Save", OrbitColors.Save) {
+        trailingShort = SwipeAction(Icons.Filled.Edit, stringResource(DsRes.string.action_reply), OrbitColors.Reply) { onEvent(FeedEvent.Reply(post)) },
+        trailingLong = SwipeAction(Icons.Filled.Star, stringResource(if (post.isSaved) DsRes.string.action_unsave else DsRes.string.action_save), OrbitColors.Save) {
             onEvent(FeedEvent.ToggleSave(post))
         },
     ) {
@@ -435,12 +456,12 @@ private fun CompactPost(post: Post, isRead: Boolean, appearance: AppearanceSetti
             PostMeta(post)
             Row(horizontalArrangement = Arrangement.spacedBy(Dimens.space12)) {
                 Text(compactCount(post.score), style = MaterialTheme.typography.labelMedium, color = post.vote.tint(MaterialTheme.colorScheme.onSurfaceVariant))
-                Text("${compactCount(post.commentCount)} comments", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(pluralStringResource(DsRes.plurals.comment_count, post.commentCount, compactCount(post.commentCount)), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        val thumb = post.thumbnailUrl ?: previewUrl(post.media)
+        val thumb = post.thumbnailUrl ?: post.media.previewImageUrl()
         if (thumb != null) {
-            PeekableMedia(peekUrl = fullUrl(post.media) ?: thumb, onOpen = { openMedia(post, onEvent) }) {
+            PeekableMedia(peekUrl = post.media.peekImageUrl() ?: thumb, onOpen = { openMedia(post, onEvent) }) {
                 val blurred = shouldBlur(post, appearance)
                 SharedRowElement(
                     key = PostMediaKey(post.id, blurred),
@@ -493,15 +514,15 @@ private fun PostMediaPreview(
             }
         }
         else -> {
-            val aspect = aspectOf(media).coerceIn(0.6f, 2.2f)
+            val aspect = media.aspectRatio().coerceIn(0.6f, 2.2f)
             val blurred = shouldBlur(post, appearance)
             // Blurred (NSFW/spoiler) media never autoplays: it stays hidden until opened.
             val playing = media is Media.Video && playback.activeId == post.id && !blurred
-            PeekableMedia(peekUrl = fullUrl(media), onOpen = { openMedia(post, onEvent) }) {
+            PeekableMedia(peekUrl = media.peekImageUrl(), onOpen = { openMedia(post, onEvent) }) {
                 Box(Modifier.fillMaxWidth().heightIn(max = 520.dp).aspectRatio(aspect).clip(MaterialTheme.shapes.large)) {
                     val poster = @Composable {
                         RemoteImage(
-                            url = previewUrl(media),
+                            url = media.previewImageUrl(),
                             contentDescription = post.title,
                             contentScale = ContentScale.Crop,
                             blurred = blurred,
@@ -537,15 +558,15 @@ private fun PostMediaPreview(
 @Composable
 private fun MediaBadge(media: Media, playing: Boolean, modifier: Modifier = Modifier) {
     val label = when (media) {
-        is Media.Gallery -> "${media.images.size} images"
-        is Media.Video -> if (media.isGif) "GIF" else null
+        is Media.Gallery -> pluralStringResource(Res.plurals.feed_image_count, media.images.size, media.images.size)
+        is Media.Video -> if (media.isGif) stringResource(Res.string.feed_badge_gif) else null
         is Media.Hosted -> if (media.host == MediaHost.ImgurAlbum) stringResource(Res.string.feed_badge_album) else null
         else -> null
     }
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(Dimens.space4)) {
         if ((media is Media.Video && !media.isGif && !playing) || (media is Media.Hosted && media.host != MediaHost.ImgurAlbum)) {
             Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.inverseSurface.copy(alpha = 0.8f)) {
-                Icon(Icons.Filled.PlayArrow, "Video", Modifier.padding(Dimens.space8), tint = MaterialTheme.colorScheme.inverseOnSurface)
+                Icon(Icons.Filled.PlayArrow, stringResource(DsRes.string.video), Modifier.padding(Dimens.space8), tint = MaterialTheme.colorScheme.inverseOnSurface)
             }
         }
         if (label != null) {
@@ -603,10 +624,13 @@ private fun PostMeta(post: Post, showSubreddit: Boolean = true, subredditSource:
 
 @Composable
 private fun PostFlags(post: Post) {
+    val pinned = stringResource(DsRes.string.pinned)
+    val nsfw = stringResource(DsRes.string.nsfw)
+    val spoiler = stringResource(DsRes.string.spoiler)
     val flags = buildList {
-        if (post.isStickied) add("Pinned")
-        if (post.isNsfw) add("NSFW")
-        if (post.isSpoiler) add("Spoiler")
+        if (post.isStickied) add(pinned)
+        if (post.isNsfw) add(nsfw)
+        if (post.isSpoiler) add(spoiler)
         post.flair?.let(::add)
     }
     if (flags.isEmpty()) return
@@ -680,6 +704,13 @@ private fun FeedMenu(state: FeedState) {
     }
 }
 
+@Composable
+private fun sortLabel(sort: FeedSort, time: TimeRange?): String =
+    if (time != null && sort.supportsTimeRange) stringResource(DsRes.string.sort_with_time_range, sort.label(), time.label()) else sort.label()
+
+private fun shouldBlur(post: Post, appearance: AppearanceSettings): Boolean =
+    (post.isNsfw && appearance.blurNsfw) || (post.isSpoiler && appearance.blurSpoilers)
+
 /** A subreddit's feed title is where the tapped r/ name (or search result) lands. */
 @Composable
 private fun sharedFeedTitle(subreddit: String?): Modifier =
@@ -690,12 +721,6 @@ private fun sharedFeedTitle(subreddit: String?): Modifier =
 private fun sharedTitle(post: Post, detailShowsThis: Boolean?): Modifier =
     if (detailShowsThis == null) Modifier.orbitSharedBounds(PostTitleKey(post.id)) else Modifier
 
-private fun sortLabel(sort: FeedSort, time: TimeRange?): String =
-    if (time != null && sort.supportsTimeRange) "${sort.label} · ${time.label}" else sort.label
-
-private fun shouldBlur(post: Post, appearance: AppearanceSettings): Boolean =
-    (post.isNsfw && appearance.blurNsfw) || (post.isSpoiler && appearance.blurSpoilers)
-
 private fun openMedia(post: Post, onEvent: (FeedEvent) -> Unit) {
     if (post.media is Media.Link || post.media == Media.None) {
         onEvent(FeedEvent.OpenPost(post, inline = false))
@@ -704,33 +729,8 @@ private fun openMedia(post: Post, onEvent: (FeedEvent) -> Unit) {
     }
 }
 
-private fun previewUrl(media: Media): String? = when (media) {
-    is Media.Image -> media.previewUrl ?: media.url
-    is Media.Gallery -> media.images.firstOrNull()?.let { it.previewUrl ?: it.url }
-    is Media.Video -> media.posterUrl
-    is Media.Link -> media.previewUrl
-    is Media.Hosted -> media.previewUrl
-    Media.None -> null
-}
 
-private fun fullUrl(media: Media): String? = when (media) {
-    is Media.Image -> media.url
-    is Media.Gallery -> media.images.firstOrNull()?.url
-    is Media.Video -> media.posterUrl
-    is Media.Hosted -> media.previewUrl
-    else -> null
-}
 
-private fun aspectOf(media: Media): Float {
-    val (w, h) = when (media) {
-        is Media.Image -> media.width to media.height
-        is Media.Gallery -> media.images.firstOrNull()?.let { it.width to it.height } ?: (0 to 0)
-        is Media.Video -> media.width to media.height
-        is Media.Hosted -> media.width to media.height
-        else -> 0 to 0
-    }
-    return if (w > 0 && h > 0) w.toFloat() / h else 16f / 9f
-}
 
 /** Which feed video plays inline and which one (if any) has its sound on. */
 @Immutable

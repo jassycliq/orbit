@@ -8,20 +8,20 @@ class PostSubmissionTest {
 
     @Test
     fun imagePostsNeedAnUploadedImage() {
-        assertEquals("Add an image.", PostSubmission("a", "t", PostKind.Image).problem)
+        assertEquals(SubmissionProblem.NoImage, PostSubmission("a", "t", PostKind.Image).problem)
         assertNull(PostSubmission("a", "t", PostKind.Image, imageUrl = "https://i.imgur.com/x.jpg").problem)
     }
 
     @Test
     fun crosspostsNeedAPost() {
-        assertEquals("Pick a post to crosspost.", PostSubmission("a", "t", PostKind.Crosspost).problem)
+        assertEquals(SubmissionProblem.NoCrosspost, PostSubmission("a", "t", PostKind.Crosspost).problem)
         assertNull(PostSubmission("a", "t", PostKind.Crosspost, crosspostFullname = "t3_abc").problem)
     }
 
     @Test
     fun requiredFlairIsChecked() {
         val post = PostSubmission("r/pics", "t", PostKind.Text, isFlairRequired = true)
-        assertEquals("r/pics requires flair.", post.problem)
+        assertEquals(SubmissionProblem.FlairRequired, post.problem)
         assertNull(post.copy(flair = PostFlair("id", "OC")).problem)
     }
 

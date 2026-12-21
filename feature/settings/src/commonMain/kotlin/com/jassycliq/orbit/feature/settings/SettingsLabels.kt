@@ -1,0 +1,82 @@
+package com.jassycliq.orbit.feature.settings
+
+import androidx.compose.runtime.Composable
+import com.jassycliq.orbit.core.model.AutoplayMode
+import com.jassycliq.orbit.core.model.JumpHorizontal
+import com.jassycliq.orbit.core.model.JumpMode
+import com.jassycliq.orbit.core.model.JumpVertical
+import com.jassycliq.orbit.data.settings.PostLayout
+import com.jassycliq.orbit.data.settings.ThemeMode
+import com.jassycliq.orbit.feature.settings.resources.Res
+import com.jassycliq.orbit.feature.settings.resources.autoplay_always
+import com.jassycliq.orbit.feature.settings.resources.autoplay_never
+import com.jassycliq.orbit.feature.settings.resources.autoplay_wifi_only
+import com.jassycliq.orbit.feature.settings.resources.jump_bottom
+import com.jassycliq.orbit.feature.settings.resources.jump_center
+import com.jassycliq.orbit.feature.settings.resources.jump_left
+import com.jassycliq.orbit.feature.settings.resources.jump_middle
+import com.jassycliq.orbit.feature.settings.resources.jump_mode_new_comments
+import com.jassycliq.orbit.feature.settings.resources.jump_mode_threads
+import com.jassycliq.orbit.feature.settings.resources.jump_right
+import com.jassycliq.orbit.feature.settings.resources.jump_top
+import com.jassycliq.orbit.feature.settings.resources.post_layout_compact
+import com.jassycliq.orbit.feature.settings.resources.post_layout_large
+import com.jassycliq.orbit.feature.settings.resources.theme_dark
+import com.jassycliq.orbit.feature.settings.resources.theme_light
+import com.jassycliq.orbit.feature.settings.resources.theme_system
+import org.jetbrains.compose.resources.stringResource
+
+// Display names for the setting enums. The enums live in :core:model and :data:settings:api, which
+// carry no UI text.
+
+@Composable
+fun ThemeMode.label(): String = stringResource(
+    when (this) {
+        ThemeMode.System -> Res.string.theme_system
+        ThemeMode.Light -> Res.string.theme_light
+        ThemeMode.Dark -> Res.string.theme_dark
+    },
+)
+
+@Composable
+fun PostLayout.label(): String = stringResource(
+    when (this) {
+        PostLayout.Large -> Res.string.post_layout_large
+        PostLayout.Compact -> Res.string.post_layout_compact
+    },
+)
+
+@Composable
+fun AutoplayMode.label(): String = stringResource(
+    when (this) {
+        AutoplayMode.Always -> Res.string.autoplay_always
+        AutoplayMode.WifiOnly -> Res.string.autoplay_wifi_only
+        AutoplayMode.Never -> Res.string.autoplay_never
+    },
+)
+
+@Composable
+fun JumpMode.label(): String = stringResource(
+    when (this) {
+        JumpMode.Threads -> Res.string.jump_mode_threads
+        JumpMode.NewComments -> Res.string.jump_mode_new_comments
+    },
+)
+
+@Composable
+fun JumpHorizontal.label(): String = stringResource(
+    when (this) {
+        JumpHorizontal.Left -> Res.string.jump_left
+        JumpHorizontal.Center -> Res.string.jump_center
+        JumpHorizontal.Right -> Res.string.jump_right
+    },
+)
+
+@Composable
+fun JumpVertical.label(): String = stringResource(
+    when (this) {
+        JumpVertical.Top -> Res.string.jump_top
+        JumpVertical.Middle -> Res.string.jump_middle
+        JumpVertical.Bottom -> Res.string.jump_bottom
+    },
+)

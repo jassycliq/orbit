@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="composer_send_failed">Couldn't send</string>
+    <string name="composer_upload_failed_title">Couldn't upload image</string>
+    <string name="composer_discard_title">Discard this draft?</string>
+    <string name="composer_keep_editing">Keep editing</string>
+    <string name="composer_crossposting_from">Crossposting from r/%1$s · u/%2$s</string>
+    <string name="composer_crosspost_to">Crosspost to</string>
+    <string name="composer_subreddit">Subreddit</string>
+    <string name="composer_title">Title</string>
+    <string name="composer_char_count">%1$d/%2$d</string>
+    <string name="composer_link">Link</string>
+    <string name="composer_choose_image">Choose an image</string>
+    <string name="composer_selected_image">Selected image</string>
+    <string name="composer_uploading_to_imgur">Uploading to Imgur…</string>
+    <string name="composer_uploaded">Uploaded</string>
+    <string name="composer_change">Change</string>
+    <string name="composer_remove_image">Remove image</string>
+    <string name="composer_flair">Flair</string>
+    <string name="composer_flair_required">Flair (required)</string>
+    <string name="composer_post_flair">Post flair</string>
+    <string name="composer_flair_text">Flair text</string>
+    <string name="composer_use_flair">Use flair</string>
+    <string name="composer_no_flair">No flair</string>
+    <string name="composer_flair_editable">Editable</string>
+    <string name="composer_no_text">(no text)</string>
+    <string name="composer_write">Write</string>
+    <string name="composer_nothing_to_preview">Nothing to preview</string>
+    <string name="composer_text_optional">Text (optional)</string>
+    <string name="composer_write_something">Write something…</string>
+    <string name="composer_add_photo">Add photo</string>
+    <plurals name="composer_members">
+        <item quantity="one">%1$s member</item>
+        <item quantity="other">%1$s members</item>
+    </plurals>
+    <string name="composer_uploading_image">Uploading image…</string>
+    <string name="composer_image_upload_failed">Couldn't upload the image.</string>
+    <string name="composer_image_link_label">image</string>
+    <string name="composer_reddit_refused">Reddit couldn't take that right now.</string>
+    <string name="composer_reply_to">Reply to %1$s</string>
+    <string name="composer_edit_post">Edit post</string>
+    <string name="composer_edit_comment">Edit comment</string>
+    <string name="composer_new_post">New post</string>
+    <string name="composer_post">Post</string>
+
+    <!-- Why a post cannot be submitted yet -->
+    <string name="problem_no_subreddit">Choose a subreddit.</string>
+    <string name="problem_no_title">Add a title.</string>
+    <string name="problem_title_too_long">Titles can be up to %1$d characters.</string>
+    <string name="problem_bad_link">Add a link that starts with http:// or https://.</string>
+    <string name="problem_no_image">Add an image.</string>
+    <string name="problem_no_crosspost">Pick a post to crosspost.</string>
+    <string name="problem_flair_required">r/%1$s requires flair.</string>
+
+    <!-- Markdown bar buttons -->
+    <string name="markdown_bold">Bold</string>
+    <string name="markdown_italic">Italic</string>
+    <string name="markdown_link">Link</string>
+    <string name="markdown_subreddit_mention">Mention a subreddit</string>
+    <string name="markdown_user_mention">Mention a user</string>
+    <string name="markdown_strikethrough">Strikethrough</string>
+    <string name="markdown_spoiler">Spoiler</string>
+    <string name="markdown_superscript">Superscript</string>
+    <string name="markdown_code">Code</string>
+    <string name="markdown_heading">Heading</string>
+    <string name="markdown_quote">Quote</string>
+    <string name="markdown_bulleted_list">Bulleted list</string>
+    <string name="markdown_numbered_list">Numbered list</string>
+    <string name="markdown_code_block">Code block</string>
+</resources>

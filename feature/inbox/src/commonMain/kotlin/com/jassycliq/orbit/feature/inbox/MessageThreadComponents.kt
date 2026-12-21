@@ -1,10 +1,5 @@
 package com.jassycliq.orbit.feature.inbox
 
-import com.jassycliq.orbit.feature.inbox.resources.Res
-import com.jassycliq.orbit.feature.inbox.resources.message_done_selecting
-import com.jassycliq.orbit.feature.inbox.resources.message_mark_unread
-import com.jassycliq.orbit.feature.inbox.resources.message_select_text
-import org.jetbrains.compose.resources.stringResource
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -38,11 +33,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.jassycliq.orbit.core.designsystem.components.ActionSheet
 import com.jassycliq.orbit.core.designsystem.components.SheetAction
+import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
+import com.jassycliq.orbit.core.designsystem.resources.action_send
 import com.jassycliq.orbit.core.designsystem.theme.Dimens
 import com.jassycliq.orbit.core.model.InboxItem
 import com.jassycliq.orbit.core.model.relativeAge
+import com.jassycliq.orbit.feature.inbox.resources.Res
+import com.jassycliq.orbit.feature.inbox.resources.inbox_message
+import com.jassycliq.orbit.feature.inbox.resources.inbox_message_author_prefix
+import com.jassycliq.orbit.feature.inbox.resources.message_done_selecting
+import com.jassycliq.orbit.feature.inbox.resources.message_mark_unread
+import com.jassycliq.orbit.feature.inbox.resources.message_select_text
 import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * One chat bubble: yours on the right, theirs on the left. Long-press for actions (Select Text, and
@@ -82,7 +86,9 @@ fun MessageBubble(message: InboxItem, mine: Boolean, onMarkUnread: () -> Unit, m
                 }
             }
             Text(
-                text = (if (mine) "" else "u/${message.author} · ") + relativeAge(message.createdUtcSeconds, now),
+                text = relativeAge(message.createdUtcSeconds, now).let { age ->
+                    if (mine) age else stringResource(Res.string.inbox_message_author_prefix, message.author, age)
+                },
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = Dimens.space8, vertical = Dimens.space2),
@@ -104,7 +110,7 @@ fun MessageReplyBar(sending: Boolean, onSend: (text: String, onSent: () -> Unit)
             OutlinedTextField(
                 value = text,
                 onValueChange = { text = it },
-                placeholder = { Text("Message") },
+                placeholder = { Text(stringResource(Res.string.inbox_message)) },
                 maxLines = 5,
                 enabled = !sending,
                 modifier = Modifier.weight(1f),
@@ -113,7 +119,7 @@ fun MessageReplyBar(sending: Boolean, onSend: (text: String, onSent: () -> Unit)
                 LoadingIndicator(Modifier.size(48.dp))
             } else {
                 IconButton(onClick = { onSend(text) { text = "" } }, enabled = text.isNotBlank()) {
-                    Icon(Icons.AutoMirrored.Filled.Send, "Send")
+                    Icon(Icons.AutoMirrored.Filled.Send, stringResource(DsRes.string.action_send))
                 }
             }
         }

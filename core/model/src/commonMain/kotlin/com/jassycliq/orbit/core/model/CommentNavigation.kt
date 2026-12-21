@@ -1,12 +1,12 @@
 package com.jassycliq.orbit.core.model
 
 /** What the floating jump button on the comments screen steps through. */
-enum class JumpMode(val label: String) {
+enum class JumpMode {
     /** Next top-level thread (Apollo's default). */
-    Threads("Threads"),
+    Threads,
 
     /** Comments posted since your last visit, falling back to threads when there are none. */
-    NewComments("New comments"),
+    NewComments,
 }
 
 /** The nine places the jump button can sit: Left/Center/Right by Top/Middle/Bottom. */

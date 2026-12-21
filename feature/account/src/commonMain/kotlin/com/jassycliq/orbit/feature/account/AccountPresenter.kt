@@ -10,6 +10,9 @@ import androidx.compose.runtime.setValue
 import com.jassycliq.orbit.data.auth.AuthRepository
 import com.jassycliq.orbit.data.auth.OAuthLaunchResult
 import com.jassycliq.orbit.data.auth.OAuthLauncher
+import com.jassycliq.orbit.feature.account.resources.Res
+import com.jassycliq.orbit.feature.account.resources.account_sign_in_failed
+import com.jassycliq.orbit.feature.account.resources.account_sign_in_start_failed
 import com.jassycliq.orbit.feature.account.screen.AccountScreen
 import com.jassycliq.orbit.feature.profile.screen.ProfileScreen
 import com.jassycliq.orbit.feature.settings.screen.ApiKeysScreen
@@ -22,6 +25,7 @@ import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.getString
 
 @AssistedInject
 class AccountPresenter(
@@ -49,7 +53,7 @@ class AccountPresenter(
         suspend fun complete(url: String) {
             auth.completeAuthorization(url)
                 .onSuccess { awaitingPaste = false }
-                .onFailure { error = it.message ?: "Sign-in failed." }
+                .onFailure { error = it.message ?: getString(Res.string.account_sign_in_failed) }
         }
 
         return AccountState(authState, accounts, working, awaitingPaste, showSwitcher, error) { event ->
@@ -67,7 +71,7 @@ class AccountPresenter(
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
-                        error = e.message ?: "Couldn't start sign-in."
+                        error = e.message ?: getString(Res.string.account_sign_in_start_failed)
                     } finally {
                         working = false
                     }

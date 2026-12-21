@@ -10,6 +10,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
+import com.jassycliq.orbit.core.designsystem.resources.error_generic
+import com.jassycliq.orbit.core.designsystem.resources.error_load_more
 import com.jassycliq.orbit.core.model.AuthState
 import com.jassycliq.orbit.core.model.InboxBox
 import com.jassycliq.orbit.core.model.InboxItem
@@ -18,6 +21,11 @@ import com.jassycliq.orbit.data.auth.AuthRepository
 import com.jassycliq.orbit.data.reddit.InboxRepository
 import com.jassycliq.orbit.data.reddit.RedditRepository
 import com.jassycliq.orbit.feature.account.screen.AccountScreen
+import com.jassycliq.orbit.feature.inbox.resources.Res
+import com.jassycliq.orbit.feature.inbox.resources.inbox_cant_open
+import com.jassycliq.orbit.feature.inbox.resources.inbox_load_failed
+import com.jassycliq.orbit.feature.inbox.resources.inbox_reply_failed
+import com.jassycliq.orbit.feature.inbox.resources.inbox_reply_sent
 import com.jassycliq.orbit.feature.inbox.screen.InboxScreen
 import com.jassycliq.orbit.feature.inbox.screen.MessageThreadScreen
 import com.jassycliq.orbit.feature.post.screen.PostScreen
@@ -33,6 +41,7 @@ import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.getString
 
 @AssistedInject
 class InboxPresenter(
@@ -85,7 +94,7 @@ class InboxPresenter(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                error = e.message ?: "Couldn't load your inbox."
+                error = e.message ?: getString(Res.string.inbox_load_failed)
             } finally {
                 loading = false
                 refreshing = false
@@ -100,7 +109,7 @@ class InboxPresenter(
                     throw e
                 } catch (e: Exception) {
                     rollback()
-                    message = e.message ?: "That didn't go through."
+                    message = e.message ?: getString(DsRes.string.error_generic)
                 }
             }
         }
@@ -160,7 +169,7 @@ class InboxPresenter(
                             } catch (e: CancellationException) {
                                 throw e
                             } catch (e: Exception) {
-                                message = e.message ?: "Couldn't load more."
+                                message = e.message ?: getString(DsRes.string.error_load_more)
                             } finally {
                                 appending = false
                             }
@@ -172,7 +181,7 @@ class InboxPresenter(
                     setRead(event.item, read = true)
                     val screen = detailFor(event.item)
                     when {
-                        screen == null -> message = "Can't open this item."
+                        screen == null -> scope.launch { message = getString(Res.string.inbox_cant_open) }
                         event.inline -> selectedId = event.item.fullname
                         else -> navigator.goTo(screen)
                     }
@@ -207,12 +216,12 @@ class InboxPresenter(
                             try {
                                 inbox.reply(target.fullname, event.text.trim())
                                 replyingTo = null
-                                message = "Reply sent."
+                                message = getString(Res.string.inbox_reply_sent)
                                 setRead(target, read = true)
                             } catch (e: CancellationException) {
                                 throw e
                             } catch (e: Exception) {
-                                message = e.message ?: "Couldn't send the reply."
+                                message = e.message ?: getString(Res.string.inbox_reply_failed)
                             } finally {
                                 sending = false
                             }

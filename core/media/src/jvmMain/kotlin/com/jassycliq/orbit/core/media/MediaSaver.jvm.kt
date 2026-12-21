@@ -17,7 +17,7 @@ actual fun rememberMediaSaver(): MediaSaver = remember {
             val dir = File(System.getProperty("user.home"), "Pictures/Orbit").apply { mkdirs() }
             val connection = URI(request.url).toURL().openConnection() as HttpURLConnection
             try {
-                connection.setRequestProperty("User-Agent", "Orbit")
+                connection.setRequestProperty("User-Agent", "Orbit") // not-ui-text: HTTP header
                 val code = connection.responseCode
                 if (code !in 200..299) throw IOException("${hostOf(request.url)} answered $code")
                 val name = mediaFileName(request.url, request.kind, connection.contentType)

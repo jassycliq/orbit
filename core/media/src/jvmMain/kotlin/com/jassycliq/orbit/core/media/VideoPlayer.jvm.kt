@@ -23,7 +23,7 @@ private class UnsupportedVideoPlayer(muted: Boolean) : VideoPlayer() {
     init {
         isMuted = muted
         isBuffering = false
-        error = "Inline video isn't supported on desktop"
+        error = "Inline video isn't supported on desktop" // not-ui-text: diagnostic, never shown
     }
 
     override fun play() = Unit

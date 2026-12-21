@@ -7,9 +7,8 @@ import androidx.compose.runtime.produceState
 import com.jassycliq.orbit.core.model.MentionKind
 import com.jassycliq.orbit.core.model.MentionQuery
 import com.jassycliq.orbit.core.model.Mentions
-import com.jassycliq.orbit.core.model.Subreddit
 import com.jassycliq.orbit.core.model.SubmitOptions
-import com.jassycliq.orbit.core.model.compactCount
+import com.jassycliq.orbit.core.model.Subreddit
 import com.jassycliq.orbit.data.reddit.RedditRepository
 import com.jassycliq.orbit.data.reddit.SubmitRepository
 import kotlinx.coroutines.CancellationException
@@ -94,7 +93,7 @@ private fun merge(first: List<Suggestion>, second: List<Suggestion>): List<Sugge
 
 private fun Subreddit.toSuggestion() = Suggestion(
     name = name,
-    detail = subscribers.takeIf { it > 0 }?.let { "${compactCount(it.coerceAtMost(Int.MAX_VALUE.toLong()).toInt())} members" },
+    memberCount = subscribers.takeIf { it > 0 }?.coerceAtMost(Int.MAX_VALUE.toLong())?.toInt(),
     iconUrl = iconUrl,
 )
 

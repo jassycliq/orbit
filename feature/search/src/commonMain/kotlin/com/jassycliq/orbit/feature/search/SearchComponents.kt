@@ -32,6 +32,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import kotlin.random.Random
 import com.jassycliq.orbit.core.designsystem.theme.Dimens
 import com.jassycliq.orbit.core.model.Subreddit
+import com.jassycliq.orbit.feature.search.resources.Res
+import com.jassycliq.orbit.feature.search.resources.search_all
+import com.jassycliq.orbit.feature.search.resources.search_front_page
+import com.jassycliq.orbit.feature.search.resources.search_hint
+import com.jassycliq.orbit.feature.search.resources.search_popular
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun SubredditSearchField(
@@ -44,7 +50,7 @@ fun SubredditSearchField(
         value = query,
         onValueChange = onQueryChange,
         leadingIcon = { Icon(Icons.Filled.Search, null) },
-        placeholder = { Text("Search or go to a subreddit") },
+        placeholder = { Text(stringResource(Res.string.search_hint)) },
         singleLine = true,
         shape = MaterialTheme.shapes.extraLarge,
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go, autoCorrectEnabled = false),
@@ -56,10 +62,10 @@ fun SubredditSearchField(
 @Composable
 fun ShortcutRows(modifier: Modifier = Modifier, onOpen: (String?) -> Unit) {
     Column(modifier) {
-        Shortcut("Front page", Icons.Filled.Home) { onOpen(null) }
-        Shortcut("Popular", Icons.Filled.Star) { onOpen("popular") }
+        Shortcut(stringResource(Res.string.search_front_page), Icons.Filled.Home) { onOpen(null) }
+        Shortcut(stringResource(Res.string.search_popular), Icons.Filled.Star) { onOpen("popular") }
         @Suppress("DEPRECATION")
-        Shortcut("All", Icons.Filled.List) { onOpen("all") }
+        Shortcut(stringResource(Res.string.search_all), Icons.Filled.List) { onOpen("all") }
     }
 }
 

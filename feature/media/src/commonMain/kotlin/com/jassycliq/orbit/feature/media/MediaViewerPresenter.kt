@@ -2,12 +2,14 @@ package com.jassycliq.orbit.feature.media
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
+import com.jassycliq.orbit.core.designsystem.resources.toast_saved
 import com.jassycliq.orbit.core.media.MediaSaver
 import com.jassycliq.orbit.core.media.SaveKind
 import com.jassycliq.orbit.core.media.SaveRequest
@@ -18,6 +20,13 @@ import com.jassycliq.orbit.data.media.MediaFailure
 import com.jassycliq.orbit.data.media.MediaResolveException
 import com.jassycliq.orbit.data.media.MediaResolver
 import com.jassycliq.orbit.data.media.ResolvedMedia
+import com.jassycliq.orbit.feature.media.resources.Res
+import com.jassycliq.orbit.feature.media.resources.media_download_video
+import com.jassycliq.orbit.feature.media.resources.media_save_failed
+import com.jassycliq.orbit.feature.media.resources.media_save_failed_reason
+import com.jassycliq.orbit.feature.media.resources.media_save_gif
+import com.jassycliq.orbit.feature.media.resources.media_save_image
+import com.jassycliq.orbit.feature.media.resources.media_saved_some
 import com.jassycliq.orbit.feature.media.screen.MediaItem
 import com.jassycliq.orbit.feature.media.screen.MediaViewerScreen
 import com.jassycliq.orbit.feature.post.screen.PostScreen
@@ -31,6 +40,8 @@ import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.getString
+import org.jetbrains.compose.resources.stringResource
 
 @AssistedInject
 class MediaViewerPresenter(
@@ -117,9 +128,9 @@ private suspend fun saveAll(saver: MediaSaver, items: List<MediaItem>): String {
         }
     }
     return when {
-        saved == items.size -> "Saved!"
-        saved > 0 -> "Saved $saved of ${items.size}"
-        else -> "Couldn't save" + (lastError?.let { ": $it" } ?: "")
+        saved == items.size -> getString(DsRes.string.toast_saved)
+        saved > 0 -> getString(Res.string.media_saved_some, saved, items.size)
+        else -> lastError?.let { getString(Res.string.media_save_failed_reason, it) } ?: getString(Res.string.media_save_failed)
     }
 }
 
@@ -144,8 +155,11 @@ internal fun MediaItem.toSaveRequest() = SaveRequest(
 )
 
 /** The menu label for saving [item]: Apollo's Save Image / Save GIF / Download Video. */
-internal fun saveLabel(item: MediaItem): String = when {
-    !item.isVideo -> "Save image"
-    item.isGif -> "Save GIF"
-    else -> "Download video"
-}
+@Composable
+internal fun saveLabel(item: MediaItem): String = stringResource(
+    when {
+        !item.isVideo -> Res.string.media_save_image
+        item.isGif -> Res.string.media_save_gif
+        else -> Res.string.media_download_video
+    },
+)

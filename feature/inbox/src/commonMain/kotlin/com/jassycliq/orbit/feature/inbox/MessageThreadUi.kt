@@ -1,5 +1,7 @@
 package com.jassycliq.orbit.feature.inbox
 
+import com.jassycliq.orbit.core.designsystem.components.orbitSharedElement
+import com.jassycliq.orbit.core.navigation.MessageSubjectKey
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -28,14 +30,18 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
-import com.jassycliq.orbit.core.designsystem.components.orbitSharedElement
-import com.jassycliq.orbit.core.navigation.MessageSubjectKey
 import com.jassycliq.orbit.core.designsystem.components.ErrorState
 import com.jassycliq.orbit.core.designsystem.components.LoadingState
+import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
+import com.jassycliq.orbit.core.designsystem.resources.action_back
 import com.jassycliq.orbit.core.designsystem.theme.Dimens
+import com.jassycliq.orbit.feature.inbox.resources.Res
+import com.jassycliq.orbit.feature.inbox.resources.inbox_message
+import com.jassycliq.orbit.feature.inbox.resources.inbox_with_user
 import com.jassycliq.orbit.feature.inbox.screen.MessageThreadScreen
 import com.slack.circuit.codegen.annotations.CircuitInject
 import dev.zacsweers.metro.AppScope
+import org.jetbrains.compose.resources.stringResource
 
 /** A private-message conversation as a chat: bubbles, newest at the bottom, reply bar above the keyboard. */
 @CircuitInject(MessageThreadScreen::class, AppScope::class)
@@ -60,7 +66,7 @@ fun MessageThreadUi(state: MessageThreadState, modifier: Modifier = Modifier) {
                 title = {
                     Column {
                         Text(
-                            state.subject.ifBlank { "Message" },
+                            state.subject.ifBlank { stringResource(Res.string.inbox_message) },
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             // Where the inbox row's subject lands.
@@ -68,7 +74,7 @@ fun MessageThreadUi(state: MessageThreadState, modifier: Modifier = Modifier) {
                         )
                         state.partner?.let {
                             Text(
-                                "with u/$it",
+                                stringResource(Res.string.inbox_with_user, it),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -77,7 +83,7 @@ fun MessageThreadUi(state: MessageThreadState, modifier: Modifier = Modifier) {
                 },
                 navigationIcon = {
                     IconButton(onClick = { state.eventSink(MessageThreadEvent.Back) }) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(DsRes.string.action_back))
                     }
                 },
             )

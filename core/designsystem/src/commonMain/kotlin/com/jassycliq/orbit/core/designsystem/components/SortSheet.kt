@@ -28,7 +28,7 @@ import org.jetbrains.compose.resources.stringResource
 fun <S> SortSheetButton(
     options: List<S>,
     current: S,
-    label: (S) -> String,
+    label: @Composable (S) -> String,
     onSelect: (S, TimeRange?) -> Unit,
     modifier: Modifier = Modifier,
     currentTimeRange: TimeRange? = null,
@@ -61,7 +61,7 @@ fun <S> SortSheetButton(
             onDismiss = { timeFor = null },
             actions = TimeRange.entries.map { range ->
                 SheetAction(
-                    label = range.label,
+                    label = range.label(),
                     icon = Icons.Filled.DateRange,
                     selected = sort == current && range == currentTimeRange,
                 ) { onSelect(sort, range) }

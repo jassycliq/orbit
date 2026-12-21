@@ -14,6 +14,11 @@ and fast tests. Read README.md for the module map.
   app root, nav host and DI wiring.
   Android resource processing runs only in modules that have `res/` or `composeResources/`, so add those
   folders only where a module really ships resources.
+- No hard-coded user-facing text: it goes in the module's `src/commonMain/composeResources/values/strings.xml`
+  (`stringResource` in UI, `getString` in presenter coroutines). Labels shared across features (actions, sorts,
+  profile sections) live in `:core:designsystem` (`DsRes`, `ModelLabels.kt`); model enums carry no display text,
+  so map them to resources in the module that shows them. `checkUiStrings` (runs with `jvmTest`) fails on new
+  literals; a line that really isn't UI text (icon vector name, HTTP header) takes `// not-ui-text`.
 - `:core:model` stays pure (no Compose/DI) and gets unit tests for logic.
 - Material 3 Expressive everywhere (`MaterialExpressiveTheme`, flexible app bars, LoadingIndicator, button
   groups). Expressive/experimental opt-ins are set project-wide in `orbit.compose`.

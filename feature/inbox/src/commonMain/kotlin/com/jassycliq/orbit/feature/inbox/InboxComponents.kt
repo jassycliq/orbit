@@ -1,11 +1,5 @@
 package com.jassycliq.orbit.feature.inbox
 
-import com.jassycliq.orbit.core.designsystem.theme.animateListItem
-import com.jassycliq.orbit.feature.inbox.resources.Res
-import com.jassycliq.orbit.feature.inbox.resources.inbox_empty_box
-import com.jassycliq.orbit.feature.inbox.resources.inbox_empty_unread
-import com.jassycliq.orbit.feature.inbox.resources.inbox_empty_unread_message
-import org.jetbrains.compose.resources.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -55,10 +49,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -66,6 +60,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.jassycliq.orbit.core.designsystem.components.EmptyState
 import com.jassycliq.orbit.core.designsystem.components.SharedRowElement
 import com.jassycliq.orbit.core.navigation.MessageSubjectKey
 import com.jassycliq.orbit.core.designsystem.components.ErrorState
@@ -73,16 +68,45 @@ import com.jassycliq.orbit.core.designsystem.components.LoadingState
 import com.jassycliq.orbit.core.designsystem.components.SwipeAction
 import com.jassycliq.orbit.core.designsystem.components.SwipeActions
 import com.jassycliq.orbit.core.designsystem.components.tint
-import com.jassycliq.orbit.core.designsystem.components.EmptyState
+import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
+import com.jassycliq.orbit.core.designsystem.resources.action_cancel
+import com.jassycliq.orbit.core.designsystem.resources.action_downvote
+import com.jassycliq.orbit.core.designsystem.resources.action_mark_read
+import com.jassycliq.orbit.core.designsystem.resources.action_mark_unread
+import com.jassycliq.orbit.core.designsystem.resources.action_refresh
+import com.jassycliq.orbit.core.designsystem.resources.action_reply
+import com.jassycliq.orbit.core.designsystem.resources.action_send
+import com.jassycliq.orbit.core.designsystem.resources.action_upvote
 import com.jassycliq.orbit.core.designsystem.theme.Dimens
 import com.jassycliq.orbit.core.designsystem.theme.OrbitColors
+import com.jassycliq.orbit.core.designsystem.theme.animateListItem
 import com.jassycliq.orbit.core.model.InboxBox
 import com.jassycliq.orbit.core.model.InboxItem
 import com.jassycliq.orbit.core.model.VoteDirection
 import com.jassycliq.orbit.core.model.compactCount
 import com.jassycliq.orbit.core.model.relativeAge
+import com.jassycliq.orbit.feature.inbox.resources.Res
+import com.jassycliq.orbit.feature.inbox.resources.inbox_all_caught_up
+import com.jassycliq.orbit.feature.inbox.resources.inbox_empty_box
+import com.jassycliq.orbit.feature.inbox.resources.inbox_empty_unread
+import com.jassycliq.orbit.feature.inbox.resources.inbox_empty_unread_message
+import com.jassycliq.orbit.feature.inbox.resources.inbox_kind_comment_reply
+import com.jassycliq.orbit.feature.inbox.resources.inbox_kind_mention
+import com.jassycliq.orbit.feature.inbox.resources.inbox_kind_message
+import com.jassycliq.orbit.feature.inbox.resources.inbox_kind_post_reply
+import com.jassycliq.orbit.feature.inbox.resources.inbox_mark_all_read
+import com.jassycliq.orbit.feature.inbox.resources.inbox_points
+import com.jassycliq.orbit.feature.inbox.resources.inbox_reply_placeholder
+import com.jassycliq.orbit.feature.inbox.resources.inbox_reply_to
+import com.jassycliq.orbit.feature.inbox.resources.inbox_sign_in
+import com.jassycliq.orbit.feature.inbox.resources.inbox_signed_out_message
+import com.jassycliq.orbit.feature.inbox.resources.inbox_signed_out_title
+import com.jassycliq.orbit.feature.inbox.resources.inbox_to_user
+import com.jassycliq.orbit.feature.inbox.resources.inbox_unread_count
 import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun InboxListPane(state: InboxState, listState: LazyListState, twoPane: Boolean, modifier: Modifier = Modifier) {
@@ -109,17 +133,17 @@ fun InboxListPane(state: InboxState, listState: LazyListState, twoPane: Boolean,
         modifier = modifier.fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
             LargeFlexibleTopAppBar(
-                title = { Text(state.box.label) },
-                subtitle = { Text(if (state.unreadCount > 0) "${state.unreadCount} unread" else "All caught up") },
+                title = { Text(state.box.label()) },
+                subtitle = { Text(if (state.unreadCount > 0) stringResource(Res.string.inbox_unread_count, state.unreadCount) else stringResource(Res.string.inbox_all_caught_up)) },
                 actions = {
                     IconButton(onClick = { state.eventSink(InboxEvent.Refresh) }) {
-                        Icon(Icons.Filled.Refresh, "Refresh")
+                        Icon(Icons.Filled.Refresh, stringResource(DsRes.string.action_refresh))
                     }
                     IconButton(
                         onClick = { state.eventSink(InboxEvent.MarkAllRead) },
                         enabled = state.unreadCount > 0 || state.items.any { it.isUnread },
                     ) {
-                        Icon(Icons.Filled.Done, "Mark all read")
+                        Icon(Icons.Filled.Done, stringResource(Res.string.inbox_mark_all_read))
                     }
                 },
                 scrollBehavior = scrollBehavior,
@@ -188,7 +212,7 @@ fun BoxChips(selected: InboxBox, onSelect: (InboxBox) -> Unit, modifier: Modifie
         horizontalArrangement = Arrangement.spacedBy(Dimens.space8),
     ) {
         items(InboxBox.entries) { box ->
-            FilterChip(selected = box == selected, onClick = { onSelect(box) }, label = { Text(box.label) })
+            FilterChip(selected = box == selected, onClick = { onSelect(box) }, label = { Text(box.label()) })
         }
     }
 }
@@ -209,23 +233,23 @@ fun InboxRow(
     SwipeActions(
         modifier = modifier,
         leadingShort = if (item.isComment) {
-            SwipeAction(Icons.Filled.KeyboardArrowUp, "Upvote", OrbitColors.Upvote) {
+            SwipeAction(Icons.Filled.KeyboardArrowUp, stringResource(DsRes.string.action_upvote), OrbitColors.Upvote) {
                 onEvent(InboxEvent.Vote(item, item.vote.toggled(VoteDirection.Up)))
             }
         } else {
             null
         },
         leadingLong = if (item.isComment) {
-            SwipeAction(Icons.Filled.KeyboardArrowDown, "Downvote", OrbitColors.Downvote) {
+            SwipeAction(Icons.Filled.KeyboardArrowDown, stringResource(DsRes.string.action_downvote), OrbitColors.Downvote) {
                 onEvent(InboxEvent.Vote(item, item.vote.toggled(VoteDirection.Down)))
             }
         } else {
             null
         },
-        trailingShort = SwipeAction(Icons.Filled.Done, if (item.isUnread) "Mark read" else "Mark unread", OrbitColors.Save) {
+        trailingShort = SwipeAction(Icons.Filled.Done, stringResource(if (item.isUnread) DsRes.string.action_mark_read else DsRes.string.action_mark_unread), OrbitColors.Save) {
             onEvent(InboxEvent.ToggleRead(item))
         },
-        trailingLong = SwipeAction(Icons.Filled.Edit, "Reply", OrbitColors.Reply) { onEvent(InboxEvent.StartReply(item)) },
+        trailingLong = SwipeAction(Icons.Filled.Edit, stringResource(DsRes.string.action_reply), OrbitColors.Reply) { onEvent(InboxEvent.StartReply(item)) },
     ) {
         Surface(
             color = when {
@@ -264,11 +288,14 @@ private fun InboxRowContent(item: InboxItem, sent: Boolean, detailShowsThis: Boo
             } else {
                 headline()
             }
+            val kind = kindLabel(item.kind)
+            val recipient = item.recipient
+            val who = if (sent && recipient != null) stringResource(Res.string.inbox_to_user, recipient) else "u/${item.author}"
             Text(
                 text = buildString {
-                    append(kindLabel(item.kind))
+                    append(kind)
                     append(" · ")
-                    append(if (sent && item.recipient != null) "to u/${item.recipient}" else "u/${item.author}")
+                    append(who)
                     item.subreddit?.let { append(" · r/").append(it) }
                     append(" · ")
                     append(relativeAge(item.createdUtcSeconds, now))
@@ -281,7 +308,7 @@ private fun InboxRowContent(item: InboxItem, sent: Boolean, detailShowsThis: Boo
             Text(item.body, style = MaterialTheme.typography.bodyMedium, maxLines = 4, overflow = TextOverflow.Ellipsis)
             if (item.isComment) {
                 Text(
-                    compactCount(item.score) + " points",
+                    pluralStringResource(Res.plurals.inbox_points, item.score, compactCount(item.score)),
                     style = MaterialTheme.typography.labelMedium,
                     color = item.vote.tint(MaterialTheme.colorScheme.onSurfaceVariant),
                 )
@@ -295,17 +322,20 @@ private fun InboxItem.headline(): String = when (kind) {
     else -> postTitle ?: subject
 }
 
-private fun kindLabel(kind: InboxItem.Kind): String = when (kind) {
-    InboxItem.Kind.Message -> "Message"
-    InboxItem.Kind.CommentReply -> "Comment reply"
-    InboxItem.Kind.PostReply -> "Post reply"
-    InboxItem.Kind.Mention -> "Mention"
-}
+@Composable
+private fun kindLabel(kind: InboxItem.Kind): String = stringResource(
+    when (kind) {
+        InboxItem.Kind.Message -> Res.string.inbox_kind_message
+        InboxItem.Kind.CommentReply -> Res.string.inbox_kind_comment_reply
+        InboxItem.Kind.PostReply -> Res.string.inbox_kind_post_reply
+        InboxItem.Kind.Mention -> Res.string.inbox_kind_mention
+    },
+)
 
 @Composable
 private fun EmptyBox(box: InboxBox) {
     EmptyState(
-        title = if (box == InboxBox.Unread) stringResource(Res.string.inbox_empty_unread) else stringResource(Res.string.inbox_empty_box, box.label),
+        title = if (box == InboxBox.Unread) stringResource(Res.string.inbox_empty_unread) else stringResource(Res.string.inbox_empty_box, box.label()),
         message = if (box == InboxBox.Unread) stringResource(Res.string.inbox_empty_unread_message) else null,
     )
 }
@@ -319,7 +349,7 @@ fun ReplySheet(target: InboxItem, sending: Boolean, onSend: (String) -> Unit, on
             Modifier.fillMaxWidth().imePadding().padding(horizontal = Dimens.space16).padding(bottom = Dimens.space16),
             verticalArrangement = Arrangement.spacedBy(Dimens.space12),
         ) {
-            Text("Reply to u/${target.author}", style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(Res.string.inbox_reply_to, target.author), style = MaterialTheme.typography.titleMedium)
             Text(
                 target.body,
                 style = MaterialTheme.typography.bodyMedium,
@@ -330,15 +360,15 @@ fun ReplySheet(target: InboxItem, sending: Boolean, onSend: (String) -> Unit, on
             OutlinedTextField(
                 value = text,
                 onValueChange = { text = it },
-                placeholder = { Text("Your reply (Markdown)") },
+                placeholder = { Text(stringResource(Res.string.inbox_reply_placeholder)) },
                 minLines = 4,
                 enabled = !sending,
                 modifier = Modifier.fillMaxWidth(),
             )
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
                 if (sending) LoadingIndicator(Modifier.size(40.dp))
-                TextButton(onClick = onDismiss, enabled = !sending) { Text("Cancel") }
-                Button(onClick = { onSend(text) }, enabled = text.isNotBlank() && !sending) { Text("Send") }
+                TextButton(onClick = onDismiss, enabled = !sending) { Text(stringResource(DsRes.string.action_cancel)) }
+                Button(onClick = { onSend(text) }, enabled = text.isNotBlank() && !sending) { Text(stringResource(DsRes.string.action_send)) }
             }
         }
     }
@@ -353,13 +383,13 @@ fun SignedOutInbox(onSignIn: () -> Unit, modifier: Modifier = Modifier) {
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Icon(Icons.Filled.Email, null, Modifier.size(72.dp), tint = MaterialTheme.colorScheme.primary)
-        Text("Your inbox", style = MaterialTheme.typography.headlineSmall)
+        Text(stringResource(Res.string.inbox_signed_out_title), style = MaterialTheme.typography.headlineSmall)
         Text(
-            "Sign in to see replies, mentions and private messages.",
+            stringResource(Res.string.inbox_signed_out_message),
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
         )
-        Button(onClick = onSignIn) { Text("Sign In with Reddit") }
+        Button(onClick = onSignIn) { Text(stringResource(Res.string.inbox_sign_in)) }
     }
 }

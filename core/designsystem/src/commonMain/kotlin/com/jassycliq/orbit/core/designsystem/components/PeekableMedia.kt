@@ -18,6 +18,9 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
+import com.jassycliq.orbit.core.designsystem.resources.Res
+import com.jassycliq.orbit.core.designsystem.resources.preview
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * Tap opens the media viewer (the thumbnail flies into it as a shared element, see [orbitSharedElement]);
@@ -48,7 +51,7 @@ fun PeekableMedia(
             Popup(alignment = Alignment.Center, properties = PopupProperties(focusable = false)) {
                 RemoteImage(
                     url = peekUrl,
-                    contentDescription = "Preview",
+                    contentDescription = stringResource(Res.string.preview),
                     contentScale = ContentScale.Fit,
                     modifier = Modifier.fillMaxWidth().padding(16.dp).clip(RoundedCornerShape(28.dp)),
                 )

@@ -9,6 +9,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import com.jassycliq.orbit.core.model.ApiCredentials
 import com.jassycliq.orbit.data.settings.SettingsRepository
+import com.jassycliq.orbit.feature.settings.resources.Res
+import com.jassycliq.orbit.feature.settings.resources.api_keys_saved
 import com.jassycliq.orbit.feature.settings.screen.ApiKeysScreen
 import com.slack.circuit.codegen.annotations.CircuitInject
 import com.slack.circuit.runtime.Navigator
@@ -19,6 +21,7 @@ import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.getString
 
 @AssistedInject
 class ApiKeysPresenter(
@@ -49,7 +52,7 @@ class ApiKeysPresenter(
                 ApiKeysEvent.Save -> scope.launch {
                     settings.updateCredentials(draft)
                     saved = draft
-                    message = "Saved. Sign in again from the Account tab if you changed the Reddit key."
+                    message = getString(Res.string.api_keys_saved)
                 }
                 ApiKeysEvent.MessageShown -> message = null
                 ApiKeysEvent.Back -> navigator.pop()

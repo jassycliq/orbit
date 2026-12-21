@@ -6,11 +6,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import com.jassycliq.orbit.core.model.PickedImage
+import com.jassycliq.orbit.feature.composer.resources.Res
+import com.jassycliq.orbit.feature.composer.resources.composer_choose_image
 import java.awt.FileDialog
 import java.awt.Frame
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.jetbrains.compose.resources.stringResource
 
 private val imageExtensions = setOf("jpg", "jpeg", "png", "gif", "webp")
 
@@ -18,9 +21,10 @@ private val imageExtensions = setOf("jpg", "jpeg", "png", "gif", "webp")
 actual fun rememberImagePicker(onPicked: (PickedImage) -> Unit): () -> Unit {
     val scope = rememberCoroutineScope()
     val currentOnPicked by rememberUpdatedState(onPicked)
-    return remember(scope) {
+    val title = stringResource(Res.string.composer_choose_image)
+    return remember(scope, title) {
         {
-            val dialog = FileDialog(null as Frame?, "Choose an image", FileDialog.LOAD).apply {
+            val dialog = FileDialog(null as Frame?, title, FileDialog.LOAD).apply {
                 setFilenameFilter { _, name -> name.substringAfterLast('.', "").lowercase() in imageExtensions }
                 isVisible = true // modal: returns once the user picks or cancels
             }

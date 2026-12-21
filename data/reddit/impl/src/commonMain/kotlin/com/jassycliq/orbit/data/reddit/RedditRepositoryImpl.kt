@@ -103,7 +103,7 @@ internal class RedditRepositoryImpl(private val api: RedditApiClient) : RedditRe
         time: TimeRange?,
         after: String?,
     ): Page<ProfileItem> {
-        require(section.isUserListing) { "${section.label} isn't a user listing" }
+        require(section.isUserListing) { "${section.name} isn't a user listing" }
         if (section.selfOnly && !api.isSignedIn()) throw NotSignedInException()
         val root = api.get(
             "/user/$username/${section.path}",
@@ -185,7 +185,7 @@ internal class RedditRepositoryImpl(private val api: RedditApiClient) : RedditRe
     }
 
     override suspend fun submitPost(submission: PostSubmission): String {
-        submission.problem?.let { throw IllegalArgumentException(it) }
+        submission.problem?.let { throw IllegalArgumentException("Not ready to submit: $it") }
         val form = buildMap {
             put("api_type", "json")
             put("sr", PostSubmission.normalizeSubreddit(submission.subreddit))

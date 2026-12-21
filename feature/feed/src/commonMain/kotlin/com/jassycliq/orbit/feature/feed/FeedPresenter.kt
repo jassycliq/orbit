@@ -12,8 +12,11 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import com.jassycliq.orbit.core.model.FeedSort
+import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
+import com.jassycliq.orbit.core.designsystem.resources.error_generic
+import com.jassycliq.orbit.core.designsystem.resources.toast_reply_posted
 import com.jassycliq.orbit.core.model.FeedFilters
+import com.jassycliq.orbit.core.model.FeedSort
 import com.jassycliq.orbit.core.model.Post
 import com.jassycliq.orbit.core.model.ReadMarking
 import com.jassycliq.orbit.core.model.TimeRange
@@ -25,6 +28,18 @@ import com.jassycliq.orbit.data.settings.ReadHistoryRepository
 import com.jassycliq.orbit.data.settings.SavedCategoryRepository
 import com.jassycliq.orbit.data.settings.SettingsRepository
 import com.jassycliq.orbit.feature.composer.screen.ComposerScreen
+import com.jassycliq.orbit.feature.feed.resources.Res
+import com.jassycliq.orbit.feature.feed.resources.feed_hide_not_synced
+import com.jassycliq.orbit.feature.feed.resources.feed_load_failed
+import com.jassycliq.orbit.feature.feed.resources.feed_load_more_failed
+import com.jassycliq.orbit.feature.feed.resources.feed_post_hidden
+import com.jassycliq.orbit.feature.feed.resources.feed_posts_hidden
+import com.jassycliq.orbit.feature.feed.resources.feed_subreddit_filtered
+import com.jassycliq.orbit.feature.feed.resources.feed_subreddit_unfiltered
+import com.jassycliq.orbit.feature.feed.resources.feed_title_all
+import com.jassycliq.orbit.feature.feed.resources.feed_title_home
+import com.jassycliq.orbit.feature.feed.resources.feed_title_popular
+import com.jassycliq.orbit.feature.feed.resources.feed_unknown_error
 import com.jassycliq.orbit.feature.feed.screen.FeedScreen
 import com.jassycliq.orbit.feature.media.screen.toViewerScreen
 import com.jassycliq.orbit.feature.post.screen.PostScreen
@@ -32,14 +47,17 @@ import com.slack.circuit.codegen.annotations.CircuitInject
 import com.slack.circuit.foundation.NavEvent
 import com.slack.circuit.foundation.onNavEvent
 import com.slack.circuit.runtime.Navigator
-import com.slack.circuit.runtime.rememberAnsweringNavigator
 import com.slack.circuit.runtime.presenter.Presenter
+import com.slack.circuit.runtime.rememberAnsweringNavigator
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.getPluralString
+import org.jetbrains.compose.resources.getString
+import org.jetbrains.compose.resources.stringResource
 
 @AssistedInject
 class FeedPresenter(
@@ -97,7 +115,11 @@ class FeedPresenter(
         fun hide(toHide: List<Post>, announce: Boolean = true) {
             if (toHide.isEmpty()) return
             hiddenIds = hiddenIds + toHide.map { it.id }
-            if (announce) message = if (toHide.size == 1) "Post hidden" else "Hid ${toHide.size} posts"
+            if (announce) {
+                scope.launch {
+                    message = if (toHide.size == 1) getString(Res.string.feed_post_hidden) else getPluralString(Res.plurals.feed_posts_hidden, toHide.size, toHide.size)
+                }
+            }
             if (signedIn) {
                 scope.launch {
                     try {
@@ -105,7 +127,7 @@ class FeedPresenter(
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
-                        message = "Hidden here, but Reddit didn't save it: ${e.message ?: "unknown error"}"
+                        message = getString(Res.string.feed_hide_not_synced, e.message ?: getString(Res.string.feed_unknown_error))
                     }
                 }
             }
@@ -129,7 +151,7 @@ class FeedPresenter(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                error = e.message ?: "Couldn't load posts."
+                error = e.message ?: getString(Res.string.feed_load_failed)
             } finally {
                 loading = false
                 refreshing = false
@@ -152,7 +174,7 @@ class FeedPresenter(
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    message = e.message ?: "Couldn't load more posts."
+                    message = e.message ?: getString(Res.string.feed_load_more_failed)
                 } finally {
                     appending = false
                 }
@@ -172,7 +194,7 @@ class FeedPresenter(
                     throw e
                 } catch (e: Exception) {
                     overrides[post.id] = before
-                    message = e.message ?: "That didn't go through."
+                    message = e.message ?: getString(DsRes.string.error_generic)
                 }
             }
         }
@@ -185,7 +207,7 @@ class FeedPresenter(
                         val now = current(p)
                         overrides[p.id] = now.copy(commentCount = now.commentCount + 1)
                     }
-                    message = "Reply posted"
+                    scope.launch { message = getString(DsRes.string.toast_reply_posted) }
                 }
                 is ComposerScreen.Submitted -> posted = PostScreen(result.postId, result.subreddit)
                 is ComposerScreen.Edited -> Unit
@@ -201,8 +223,9 @@ class FeedPresenter(
 
         return FeedState(
             title = when (val sub = screen.subreddit) {
-                null -> "Home"
-                "all", "popular" -> sub.replaceFirstChar { it.uppercase() }
+                null -> stringResource(Res.string.feed_title_home)
+                "all" -> stringResource(Res.string.feed_title_all)
+                "popular" -> stringResource(Res.string.feed_title_popular)
                 else -> "r/$sub"
             },
             sort = sort,
@@ -276,7 +299,9 @@ class FeedPresenter(
                             it.copy(filters = if (event.filtered) it.filters.withSubreddit(event.subreddit) else it.filters.withoutSubreddit(event.subreddit))
                         }
                     }
-                    message = if (event.filtered) "r/${event.subreddit} is filtered from All and Popular" else "r/${event.subreddit} is no longer filtered"
+                    scope.launch {
+                        message = getString(if (event.filtered) Res.string.feed_subreddit_filtered else Res.string.feed_subreddit_unfiltered, event.subreddit)
+                    }
                 }
                 is FeedEvent.PickCategory -> categoryPicker = event.fullname
                 is FeedEvent.AssignCategory -> {

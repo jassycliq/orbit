@@ -78,15 +78,15 @@ sealed interface ProfileItem {
  * [Friends] and [RecentlyRead] aren't user listings: friends come from `/api/v1/me/friends` and recently read
  * posts from the on-device read history (see [isUserListing]).
  */
-enum class ProfileSection(val label: String, val path: String, val selfOnly: Boolean, val sortable: Boolean) {
-    Overview("Overview", "overview", selfOnly = false, sortable = true),
-    Posts("Posts", "submitted", selfOnly = false, sortable = true),
-    Comments("Comments", "comments", selfOnly = false, sortable = true),
-    Saved("Saved", "saved", selfOnly = true, sortable = false),
-    Upvoted("Upvoted", "upvoted", selfOnly = true, sortable = false),
-    Hidden("Hidden", "hidden", selfOnly = true, sortable = false),
-    Friends("Friends", "friends", selfOnly = true, sortable = false),
-    RecentlyRead("Recently Read", "recently_read", selfOnly = true, sortable = false),
+enum class ProfileSection(val path: String, val selfOnly: Boolean, val sortable: Boolean) {
+    Overview("overview", selfOnly = false, sortable = true),
+    Posts("submitted", selfOnly = false, sortable = true),
+    Comments("comments", selfOnly = false, sortable = true),
+    Saved("saved", selfOnly = true, sortable = false),
+    Upvoted("upvoted", selfOnly = true, sortable = false),
+    Hidden("hidden", selfOnly = true, sortable = false),
+    Friends("friends", selfOnly = true, sortable = false),
+    RecentlyRead("recently_read", selfOnly = true, sortable = false),
     ;
 
     /** True for sections served by `/user/{name}/{path}`. */
@@ -99,9 +99,9 @@ enum class ProfileSection(val label: String, val path: String, val selfOnly: Boo
 }
 
 /** Sorts Reddit offers on user listings. */
-enum class ProfileSort(val label: String, val apiValue: String, val supportsTimeRange: Boolean) {
-    New("New", "new", supportsTimeRange = false),
-    Hot("Hot", "hot", supportsTimeRange = false),
-    Top("Top", "top", supportsTimeRange = true),
-    Controversial("Controversial", "controversial", supportsTimeRange = true),
+enum class ProfileSort(val apiValue: String, val supportsTimeRange: Boolean) {
+    New("new", supportsTimeRange = false),
+    Hot("hot", supportsTimeRange = false),
+    Top("top", supportsTimeRange = true),
+    Controversial("controversial", supportsTimeRange = true),
 }

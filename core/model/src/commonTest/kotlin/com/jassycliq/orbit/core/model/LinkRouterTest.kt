@@ -45,9 +45,9 @@ class LinkRouterTest {
 
     @Test
     fun submissionValidation() {
-        assertEquals("Add a title.", PostSubmission("a", "", PostKind.Text).problem)
+        assertEquals(SubmissionProblem.NoTitle, PostSubmission("a", "", PostKind.Text).problem)
         assertEquals(null, PostSubmission("a", "t", PostKind.Text).problem)
-        assertEquals("Add a link that starts with http:// or https://.", PostSubmission("a", "t", PostKind.Link, url = "x").problem)
+        assertEquals(SubmissionProblem.BadLink, PostSubmission("a", "t", PostKind.Link, url = "x").problem)
         assertEquals("Android", PostSubmission.normalizeSubreddit(" /r/Android/ "))
     }
 
