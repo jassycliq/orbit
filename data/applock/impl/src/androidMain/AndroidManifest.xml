@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- BiometricManager.canAuthenticate and BiometricPrompt (the app lock) throw a SecurityException without it.
+         A normal permission: granted at install, no runtime prompt. -->
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+</manifest>
