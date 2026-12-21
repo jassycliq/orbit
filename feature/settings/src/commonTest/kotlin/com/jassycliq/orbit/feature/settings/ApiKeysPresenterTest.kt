@@ -13,9 +13,12 @@ import com.slack.circuit.test.FakeNavigator
 import com.slack.circuit.test.test
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
@@ -41,6 +44,29 @@ class ApiKeysPresenterTest {
         testScheduler.advanceTimeBy(2_000)
         testScheduler.runCurrent()
         assertEquals(lemmy, settings.credentials.value)
+    }
+
+    @Test
+    fun formWaitsForTheStoredKeys() = runTest {
+        val stored = ApiCredentials(redditClientId = "stored-id")
+        val settings = object : SettingsRepository by SlowSettings() {
+            // A cold DataStore read on a slow device: the screen is up well before the keys are.
+            override val credentials: Flow<ApiCredentials> = flow {
+                delay(500)
+                emit(stored)
+            }
+        }
+        val scopes = PresenterScopes.forTest(OrbitDispatchers.single(StandardTestDispatcher(testScheduler)))
+        ApiKeysPresenter(ApiKeysScreen(), FakeNavigator(ApiKeysScreen()), settings, scopes, appScope = backgroundScope).test {
+            var state = awaitItem()
+            // Nothing to edit yet, so an early tap can't be overwritten by (or save over) the stored keys.
+            assertFalse(state.isLoaded)
+            while (!state.isLoaded) state = awaitItem()
+            assertEquals(stored, state.draft)
+            assertFalse(state.isDirty)
+            assertTrue(state.isLoaded)
+            cancelAndIgnoreRemainingEvents()
+        }
     }
 
     /** Settings whose credential write takes a while, like a DataStore write on a busy disk. */

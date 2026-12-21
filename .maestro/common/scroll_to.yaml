@@ -1,0 +1,10 @@
+# Shared by every flow that scrolls: scroll down until ${TARGET} is on screen, then let the list stop.
+# The runner's scroll is a quick swipe, so the list keeps flinging after the target shows up. Flings run even with
+# animations off (Compose scrolls at full speed whatever the animator scale), and a tap on a moving list only stops
+# it, so the next step's tap was lost now and then. Use this instead of a bare scrollUntilVisible.
+appId: com.jassycliq.orbit
+---
+- scrollUntilVisible:
+    element: ${TARGET}
+    direction: DOWN
+- waitForAnimationToEnd

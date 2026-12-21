@@ -40,10 +40,17 @@ class ApiKeysPresenter(
         val scope = scopes.rememberScope { message = it.userMessage() }
         scope.LaunchedEffect(Unit) {
             val current = settings.credentials.first()
-            saved = current
+            // Draft first: `saved` is what marks the screen loaded, so the form never shows the empty default.
             draft = current
+            saved = current
         }
-        return ApiKeysState(draft, isDirty = saved != null && draft != saved, savedMessage = message, inPane = screen.inPane) { event ->
+        return ApiKeysState(
+            draft = draft,
+            isDirty = saved != null && draft != saved,
+            savedMessage = message,
+            isLoaded = saved != null,
+            inPane = screen.inPane,
+        ) { event ->
             when (event) {
                 is ApiKeysEvent.Edit -> draft = event.credentials
                 ApiKeysEvent.Save -> {

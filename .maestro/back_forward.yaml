@@ -34,6 +34,7 @@ tags:
 - assertVisible: "Search settings"
 - tapOn: "Gestures"
 # The swipe-action slots come first; the navigation switch is further down the page.
-- scrollUntilVisible:
-    element: "Disable navigation gestures"
-    direction: DOWN
+- runFlow:
+    file: common/scroll_to.yaml
+    env:
+      TARGET: "Disable navigation gestures"

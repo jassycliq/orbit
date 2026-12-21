@@ -16,10 +16,9 @@ tags:
 - tapOn: "Right short swipe"
 - tapOn: "Hide"
 - assertVisible: "Hide"
-- scrollUntilVisible:
-    element: "Restore default swipe actions"
-    direction: DOWN
-# A tap while the list is still settling only stops the scroll.
-- waitForAnimationToEnd
+- runFlow:
+    file: common/scroll_to.yaml
+    env:
+      TARGET: "Restore default swipe actions"
 - tapOn: "Restore default swipe actions"
 - assertVisible: "Every list has its original swipes"

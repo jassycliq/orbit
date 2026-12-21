@@ -16,8 +16,6 @@ tags:
     visible: "Subreddits"
     timeout: 10000
 - assertVisible: "Search or go to a community"
-# A tap while the pop animation is still running is dropped.
-- waitForAnimationToEnd
 - tapOn: "Popular"
 - extendedWaitUntil:
     visible: "Reddit needs an API key"
@@ -26,7 +24,6 @@ tags:
 - extendedWaitUntil:
     visible: "Subreddits"
     timeout: 10000
-- waitForAnimationToEnd
 # Long-press the Posts tab: the Jump Bar sheet with its search field.
 - longPressOn: "Posts"
 - extendedWaitUntil:

@@ -11,11 +11,9 @@ tags:
     visible: "Reddit needs an API key"
     timeout: 60000
 - tapOn: "Open API keys"
-# Let the screen finish sliding in, or the tap lands while the picker is still moving.
 - extendedWaitUntil:
     visible: "Browse"
     timeout: 10000
-- waitForAnimationToEnd
 - tapOn: "Lemmy"
 # The Save button appears once the draft differs from what's stored.
 - extendedWaitUntil:

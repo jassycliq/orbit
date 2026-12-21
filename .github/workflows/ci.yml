@@ -231,10 +231,12 @@ jobs:
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
 
       # Flows tagged `network` need reddit.com, which tends to block datacenter IPs: run those locally.
+      # --disable-animations: the runner taps where it found an element, so a tap during a slide or sheet animation hit
+      # the wrong row now and then (see .maestro/config.yaml; the runner ignores that file's key on droidsim).
       - name: Run Maestro flows
         run: |
           android --sdk="$ANDROID_HOME" --no-metrics apksim -- --version
-          ~/tools/maestro-runner --start-droidsim --app-file apk/*.apk --output maestro-out \
+          ~/tools/maestro-runner --start-droidsim --disable-animations --app-file apk/*.apk --output maestro-out \
             test .maestro --exclude-tags network
 
       - name: Upload Maestro results
