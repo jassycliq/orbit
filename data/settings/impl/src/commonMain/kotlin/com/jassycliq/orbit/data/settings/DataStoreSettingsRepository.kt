@@ -69,6 +69,8 @@ internal class DataStoreSettingsRepository(
             dynamicColor = this[DYNAMIC_COLOR] ?: d.dynamicColor,
             pureBlack = this[PURE_BLACK] ?: d.pureBlack,
             longSwipeTrigger = enumOrNull<LongSwipeTrigger>(this[LONG_SWIPE_TRIGGER]) ?: d.longSwipeTrigger,
+            openYouTubeInApp = this[OPEN_YOUTUBE_IN_APP] ?: d.openYouTubeInApp,
+            smartRotationLock = this[SMART_ROTATION_LOCK] ?: d.smartRotationLock,
         )
     }
 
@@ -161,6 +163,8 @@ internal class DataStoreSettingsRepository(
             prefs[DYNAMIC_COLOR] = next.dynamicColor
             prefs[PURE_BLACK] = next.pureBlack
             prefs[LONG_SWIPE_TRIGGER] = next.longSwipeTrigger.name
+            prefs[OPEN_YOUTUBE_IN_APP] = next.openYouTubeInApp
+            prefs[SMART_ROTATION_LOCK] = next.smartRotationLock
         }
     }
 
@@ -184,6 +188,8 @@ internal class DataStoreSettingsRepository(
         val PURE_BLACK = booleanPreferencesKey("pure_black")
         val LONG_SWIPE_TRIGGER = stringPreferencesKey("long_swipe_trigger")
         val SHOW_MEDIA_PROGRESS = booleanPreferencesKey("show_media_progress")
+        val OPEN_YOUTUBE_IN_APP = booleanPreferencesKey("open_youtube_in_app")
+        val SMART_ROTATION_LOCK = booleanPreferencesKey("smart_rotation_lock")
         val SHOW_JUMP = booleanPreferencesKey("comments_show_jump")
         val JUMP_MODE = stringPreferencesKey("comments_jump_mode")
         val JUMP_H = stringPreferencesKey("comments_jump_horizontal")

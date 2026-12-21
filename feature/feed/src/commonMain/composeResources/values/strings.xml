@@ -14,4 +14,6 @@
     <string name="unfilter_subreddit">Unfilter subreddit</string>
     <string name="filter_subreddit_summary">Leave r/%1$s out of r/all and r/popular</string>
     <string name="filter_named_subreddit">Filter r/%1$s</string>
+    <string name="feed_badge_album">Album</string>
+    <string name="feed_youtube_video">YouTube video</string>
 </resources>

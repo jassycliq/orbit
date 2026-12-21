@@ -109,6 +109,8 @@ import com.jassycliq.orbit.core.model.relativeAge
 import com.jassycliq.orbit.data.settings.AppearanceSettings
 import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
+import com.jassycliq.orbit.feature.media.screen.MediaOrigin
+import androidx.compose.ui.geometry.Rect
 
 @OptIn(ExperimentalTime::class)
 @Composable
@@ -156,7 +158,7 @@ fun PostHeader(
                     Text(media.url, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
             }
-            else -> PostHeaderMedia(post, media, appearance, onOpen = { onEvent(PostEvent.OpenMedia()) })
+            else -> PostHeaderMedia(post, media, appearance, onOpen = { onEvent(PostEvent.OpenMedia(origin = it.toMediaOrigin())) })
         }
         if (post.selfText.isNotBlank()) {
             MarkdownText(post.selfText, style = MaterialTheme.typography.bodyLarge, onLinkClick = { onEvent(PostEvent.OpenLink(it)) })
@@ -179,11 +181,12 @@ fun PostHeader(
  * viewer, which continues from the same spot. Blurred (NSFW/spoiler) media never autoplays.
  */
 @Composable
-private fun PostHeaderMedia(post: Post, media: Media, appearance: AppearanceSettings, onOpen: () -> Unit) {
+private fun PostHeaderMedia(post: Post, media: Media, appearance: AppearanceSettings, onOpen: (thumbnail: Rect) -> Unit) {
     val preview = when (media) {
         is Media.Image -> media.previewUrl ?: media.url
         is Media.Gallery -> media.images.first().let { it.previewUrl ?: it.url }
         is Media.Video -> media.posterUrl
+        is Media.Hosted -> media.previewUrl
         else -> null
     }
     val blurred = (post.isNsfw && appearance.blurNsfw) || (post.isSpoiler && appearance.blurSpoilers)
@@ -469,3 +472,4 @@ fun commentActions(
     }
 }
 
+private fun Rect.toMediaOrigin() = MediaOrigin(left, top, width, height)

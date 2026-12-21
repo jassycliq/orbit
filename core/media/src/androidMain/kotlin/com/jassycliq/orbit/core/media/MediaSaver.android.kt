@@ -13,6 +13,7 @@ import androidx.annotation.RequiresApi
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
+import com.jassycliq.orbit.core.model.MediaLinks
 import java.io.File
 import java.io.IOException
 import java.net.HttpURLConnection
@@ -88,7 +89,7 @@ private fun download(url: String, into: File): String? {
     try {
         connection.connectTimeout = 15_000
         connection.readTimeout = 30_000
-        connection.setRequestProperty("User-Agent", "Orbit")
+        connection.setRequestProperty("User-Agent", MediaLinks.MEDIA_USER_AGENT)
         val code = connection.responseCode
         if (code !in 200..299) throw IOException("${hostOf(url)} answered $code")
         connection.inputStream.use { input -> into.outputStream().use { input.copyTo(it) } }

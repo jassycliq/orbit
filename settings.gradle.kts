@@ -53,6 +53,8 @@ include(":data:reddit:api")
 include(":data:reddit:impl")
 include(":data:imgur:api")
 include(":data:imgur:impl")
+include(":data:media:api")
+include(":data:media:impl")
 
 include(":feature:home")
 include(":feature:home:screen")

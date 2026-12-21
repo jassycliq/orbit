@@ -2,6 +2,7 @@ package com.jassycliq.orbit.data.reddit
 
 import com.jassycliq.orbit.core.model.CommentNode
 import com.jassycliq.orbit.core.model.Media
+import com.jassycliq.orbit.core.model.MediaHost
 import com.jassycliq.orbit.core.model.VoteDirection
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -49,6 +50,45 @@ class RedditJsonTest {
         assertEquals("https://v.redd.it/t/DASH_480.mp4", video.url)
         assertEquals("https://v.redd.it/t/HLS.m3u8", video.hlsUrl)
         assertTrue(video.isGif)
+    }
+
+    @Test
+    fun imgurAlbumsBecomeAlbumsWithTheCoverPreview() {
+        val data = json.parseToJsonElement(
+            """
+            {"url":"https://imgur.com/a/AbC12dE","preview":{"images":[{"source":{"url":"https://external-preview.redd.it/cover.jpg",
+              "width":1200,"height":800},"resolutions":[]}]}}
+            """.trimIndent(),
+        ).jsonObject
+        val album = assertIs<Media.Hosted>(RedditJson.media(data, "https://imgur.com/a/AbC12dE", isSelf = false))
+        assertEquals(MediaHost.ImgurAlbum, album.host)
+        assertEquals("AbC12dE", album.id)
+        assertEquals(1200, album.width)
+        assertEquals(800, album.height)
+    }
+
+    @Test
+    fun redGifsWithoutATranscodeLoadFromRedGifs() {
+        val data = json.parseToJsonElement("""{"url":"https://www.redgifs.com/watch/happyfluffycat"}""").jsonObject
+        val hosted = assertIs<Media.Hosted>(RedditJson.media(data, "https://www.redgifs.com/watch/happyfluffycat", isSelf = false))
+        assertEquals(MediaHost.RedGifs, hosted.host)
+        assertEquals("happyfluffycat", hosted.id)
+    }
+
+    @Test
+    fun crosspostsShowTheOriginalsMedia() {
+        val data = json.parseToJsonElement(
+            """{"url":"/r/a/comments/x/t/","crosspost_parent_list":[{"url":"https://i.redd.it/orig.png","is_self":false,"post_hint":"image"}]}""",
+        ).jsonObject
+        assertEquals("https://i.redd.it/orig.png", assertIs<Media.Image>(RedditJson.media(data, "/r/a/comments/x/t/", isSelf = false)).url)
+    }
+
+    @Test
+    fun imgurPagesAndGiphyPlayDirectly() {
+        val page = RedditJson.media(json.parseToJsonElement("{}").jsonObject, "https://imgur.com/AbC12dE", isSelf = false)
+        assertEquals("https://i.imgur.com/AbC12dE.jpg", assertIs<Media.Image>(page).url)
+        val giphy = RedditJson.media(json.parseToJsonElement("{}").jsonObject, "https://giphy.com/gifs/cat-3o7TKSjRrfIPjeiVyM", isSelf = false)
+        assertTrue(assertIs<Media.Video>(giphy).isGif)
     }
 
     @Test

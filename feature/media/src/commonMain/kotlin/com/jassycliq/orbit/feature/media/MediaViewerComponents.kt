@@ -38,6 +38,7 @@ import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.HorizontalDivider
@@ -45,6 +46,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -64,11 +66,33 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.jassycliq.orbit.core.designsystem.components.ActionSheet
 import com.jassycliq.orbit.core.designsystem.components.SheetAction
+import coil3.compose.AsyncImage
+import coil3.compose.rememberAsyncImagePainter
 import com.jassycliq.orbit.core.designsystem.components.RemoteImage
 import com.jassycliq.orbit.core.designsystem.theme.Dimens
+import com.jassycliq.orbit.core.model.MediaHost
+import com.jassycliq.orbit.data.media.MediaError
+import com.jassycliq.orbit.data.media.MediaFailure
+import com.jassycliq.orbit.feature.media.resources.host_imgur
+import com.jassycliq.orbit.feature.media.resources.host_redgifs
+import com.jassycliq.orbit.feature.media.resources.host_streamable
+import com.jassycliq.orbit.feature.media.resources.hosted_album_failed_title
+import com.jassycliq.orbit.feature.media.resources.hosted_error_empty
+import com.jassycliq.orbit.feature.media.resources.hosted_error_failed
+import com.jassycliq.orbit.feature.media.resources.hosted_error_failed_status
+import com.jassycliq.orbit.feature.media.resources.hosted_error_key_rejected
+import com.jassycliq.orbit.feature.media.resources.hosted_error_missing_imgur_key
+import com.jassycliq.orbit.feature.media.resources.hosted_error_rate_limited
+import com.jassycliq.orbit.feature.media.resources.hosted_error_removed
+import com.jassycliq.orbit.feature.media.resources.hosted_error_still_processing
+import com.jassycliq.orbit.feature.media.resources.hosted_error_unreachable
+import com.jassycliq.orbit.feature.media.resources.hosted_open_in_browser
+import com.jassycliq.orbit.feature.media.resources.hosted_try_again
+import com.jassycliq.orbit.feature.media.resources.hosted_video_failed_title
 import com.jassycliq.orbit.core.media.MediaIcons
 import com.jassycliq.orbit.core.media.PlaybackMemory
 import com.jassycliq.orbit.core.media.PlaybackSpeeds
@@ -207,7 +231,7 @@ fun MediaPage(
                     Text("Play video")
                 }
             }
-            else -> RemoteImage(item.url, item.caption, contentModifier, contentScale = ContentScale.Fit)
+            else -> ViewerImage(item, contentModifier)
         }
         Box(Modifier.align(Alignment.Center)) {
             MediaMenu(
@@ -409,5 +433,88 @@ fun BoxScope.ViewerChrome(
             }
         }
         if (hasComments) FilledTonalButton(onClick = onComments) { Text("Comments") }
+    }
+}
+
+/**
+ * A full-size image on the black backdrop. The feed's preview ([MediaItem.posterUrl], usually already
+ * cached) stands in until the full image arrives, so the opening zoom never shows an empty frame.
+ */
+@Composable
+private fun ViewerImage(item: MediaItem, modifier: Modifier) {
+    AsyncImage(
+        model = item.url,
+        contentDescription = item.caption,
+        placeholder = item.posterUrl?.let { rememberAsyncImagePainter(it) },
+        contentScale = ContentScale.Fit,
+        modifier = modifier,
+    )
+}
+
+/**
+ * What hosted media (an Imgur album, RedGIFs, Streamable) shows before its files arrive: Reddit's cover
+ * preview under a loading indicator, or why it couldn't load (no Imgur client ID, a removed video) with
+ * Try again and Open in browser.
+ */
+@Composable
+fun HostedPlaceholder(state: MediaViewerState, modifier: Modifier = Modifier) {
+    val source = state.hosted ?: return
+    val uriHandler = LocalUriHandler.current
+    Box(modifier, contentAlignment = Alignment.Center) {
+        if (source.coverUrl != null) {
+            AsyncImage(source.coverUrl, null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit, alpha = if (state.hostedFailure != null) 0.3f else 1f)
+        }
+        when {
+            state.hostedFailure != null -> Surface(
+                shape = MaterialTheme.shapes.large,
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                modifier = Modifier.padding(Dimens.space24).widthIn(max = 480.dp),
+            ) {
+                Column(
+                    Modifier.padding(Dimens.space16),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(Dimens.space12),
+                ) {
+                    Text(
+                        stringResource(if (source.host == MediaHost.ImgurAlbum) Res.string.hosted_album_failed_title else Res.string.hosted_video_failed_title),
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    Text(
+                        failureMessage(state.hostedFailure),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(Dimens.space8)) {
+                        OutlinedButton(onClick = { uriHandler.openUri(source.url) }) { Text(stringResource(Res.string.hosted_open_in_browser)) }
+                        Button(onClick = { state.eventSink(MediaViewerEvent.RetryHosted) }) { Text(stringResource(Res.string.hosted_try_again)) }
+                    }
+                }
+            }
+            state.hostedLoading -> LoadingIndicator(Modifier.size(Dimens.loadingIndicator))
+        }
+    }
+}
+
+/** What the user is told about a failed lookup. */
+@Composable
+private fun failureMessage(failure: MediaFailure): String {
+    val host = stringResource(
+        when (failure.host) {
+            MediaHost.ImgurAlbum -> Res.string.host_imgur
+            MediaHost.RedGifs -> Res.string.host_redgifs
+            MediaHost.Streamable -> Res.string.host_streamable
+        },
+    )
+    return when (failure.error) {
+        MediaError.MissingImgurKey -> stringResource(Res.string.hosted_error_missing_imgur_key)
+        MediaError.KeyRejected -> stringResource(Res.string.hosted_error_key_rejected)
+        MediaError.Removed -> stringResource(Res.string.hosted_error_removed, host)
+        MediaError.RateLimited -> stringResource(Res.string.hosted_error_rate_limited, host)
+        MediaError.StillProcessing -> stringResource(Res.string.hosted_error_still_processing, host)
+        MediaError.Unreachable -> stringResource(Res.string.hosted_error_unreachable, host)
+        MediaError.Empty -> stringResource(Res.string.hosted_error_empty, host)
+        MediaError.Failed -> failure.status?.let { stringResource(Res.string.hosted_error_failed_status, host, it) }
+            ?: stringResource(Res.string.hosted_error_failed, host)
     }
 }

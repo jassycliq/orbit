@@ -28,8 +28,7 @@ import com.jassycliq.orbit.data.settings.ReadHistoryRepository
 import com.jassycliq.orbit.data.settings.SavedCategoryRepository
 import com.jassycliq.orbit.data.settings.SettingsRepository
 import com.jassycliq.orbit.feature.feed.screen.FeedScreen
-import com.jassycliq.orbit.feature.media.screen.MediaViewerScreen
-import com.jassycliq.orbit.feature.media.screen.toViewerItems
+import com.jassycliq.orbit.feature.media.screen.toViewerScreen
 import com.jassycliq.orbit.feature.post.screen.PostScreen
 import com.jassycliq.orbit.feature.profile.screen.ProfileScreen
 import com.slack.circuit.codegen.annotations.CircuitInject
@@ -289,10 +288,8 @@ class ProfilePresenter(
                     }
                 }
                 ProfileEvent.ClosePostPane -> selected = null
-                is ProfileEvent.OpenMedia -> {
-                    val viewerItems = event.post.media.toViewerItems()
-                    if (viewerItems != null) navigator.goTo(MediaViewerScreen(viewerItems, 0, event.post.id))
-                }
+                is ProfileEvent.OpenMedia ->
+                    event.post.media.toViewerScreen(postId = event.post.id, origin = event.origin)?.let { navigator.goTo(it) }
                 is ProfileEvent.OpenSubreddit -> navigator.goTo(FeedScreen(event.name))
                 is ProfileEvent.Vote -> mutate(
                     event.item,

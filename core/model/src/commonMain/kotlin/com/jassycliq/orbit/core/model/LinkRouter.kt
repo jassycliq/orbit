@@ -6,6 +6,12 @@ sealed interface LinkTarget {
     data class Post(val postId: String, val commentId: String? = null) : LinkTarget
     data class User(val name: String) : LinkTarget
     data class Image(val url: String) : LinkTarget
+
+    /** A video or GIF file (Imgur gifv, Giphy, a bare mp4): plays in the viewer. */
+    data class Video(val url: String, val isGif: Boolean) : LinkTarget
+
+    /** A page that loads in the viewer after a lookup: an Imgur album, RedGIFs or Streamable. */
+    data class Hosted(val media: HostedMedia, val url: String) : LinkTarget
     data class External(val url: String) : LinkTarget
 }
 
@@ -29,6 +35,8 @@ object LinkRouter {
         if (host == "i.redd.it" || host == "preview.redd.it" || host == "i.imgur.com" && imageExtensions.any { path.lowercase().endsWith(it) }) {
             return LinkTarget.Image(absolute)
         }
+        MediaLinks.hosted(absolute)?.let { return LinkTarget.Hosted(it, absolute) }
+        MediaLinks.direct(absolute)?.let { return it }
         if (host == "redd.it" && segments.size == 1) return LinkTarget.Post(segments[0])
         if (host in redditHosts) {
             when {

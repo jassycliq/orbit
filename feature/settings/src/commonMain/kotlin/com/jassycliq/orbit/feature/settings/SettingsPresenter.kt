@@ -52,6 +52,7 @@ class SettingsPresenter(
                 is SettingsEvent.SetDynamicColor -> scope.launch { settings.updateAppearance { it.copy(dynamicColor = event.enabled) } }
                 is SettingsEvent.SetPureBlack -> scope.launch { settings.updateAppearance { it.copy(pureBlack = event.enabled) } }
                 is SettingsEvent.SetLongSwipeTrigger -> scope.launch { settings.updateAppearance { it.copy(longSwipeTrigger = event.trigger) } }
+                is SettingsEvent.UpdateAppearance -> scope.launch { settings.updateAppearance(event.transform) }
                 is SettingsEvent.UpdateComments -> scope.launch { settings.updateComments(event.transform) }
                 is SettingsEvent.UpdateFeed -> scope.launch { settings.updateFeed(event.transform) }
             }
