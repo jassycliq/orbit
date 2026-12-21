@@ -59,6 +59,7 @@ dependencies {
     testImplementation(projects.core.designsystem)
     testImplementation(projects.data.settings.api)
     testImplementation(projects.feature.settings)
+    testImplementation(projects.feature.link)
     testImplementation(projects.feature.feed)
     testImplementation(projects.feature.media)
     testImplementation(projects.feature.media.screen)

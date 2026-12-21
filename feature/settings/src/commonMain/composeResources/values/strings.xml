@@ -12,4 +12,8 @@
     <string name="settings_open_youtube_in_app">Open videos in YouTube app</string>
     <string name="settings_smart_rotation_lock">Smart rotation lock</string>
     <string name="settings_smart_rotation_lock_summary">Keeps phones in portrait, except in the media viewer</string>
+    <string name="settings_links_title">Open Reddit links in Orbit</string>
+    <string name="settings_links_off">Off. Tap, choose Add link and select every link.</string>
+    <string name="settings_links_partial">On for %1$d of %2$d kinds of link. Tap to add the rest.</string>
+    <string name="settings_links_on">On</string>
 </resources>

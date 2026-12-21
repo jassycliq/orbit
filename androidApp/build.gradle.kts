@@ -50,6 +50,7 @@ android {
 dependencies {
     implementation(projects.shared)
     implementation(libs.androidx.activity.compose)
+    implementation(libs.circuit.runtime)
     implementation(libs.kotlinx.coroutinesCore)
     debugImplementation(libs.compose.uiTooling)
 }

@@ -29,6 +29,7 @@ import com.jassycliq.orbit.data.settings.SavedCategoryRepository
 import com.jassycliq.orbit.data.settings.SettingsRepository
 import com.jassycliq.orbit.feature.composer.screen.ComposerScreen
 import com.jassycliq.orbit.feature.feed.screen.FeedScreen
+import com.jassycliq.orbit.feature.link.screen.LinkScreen
 import com.jassycliq.orbit.feature.media.screen.mediaViewerScreenFor
 import com.jassycliq.orbit.feature.media.screen.toViewerScreen
 import com.jassycliq.orbit.feature.post.screen.PostScreen
@@ -331,6 +332,7 @@ class PostPresenter(
                     // Images, Imgur, Giphy, RedGIFs and Streamable links open in the viewer.
                     is LinkTarget.Image, is LinkTarget.Video, is LinkTarget.Hosted -> mediaViewerScreenFor(event.url)?.let { navigator.goTo(it) }
                     is LinkTarget.User -> externalUrl = "https://www.reddit.com/user/${target.name}"
+                    is LinkTarget.ShareLink -> navigator.goTo(LinkScreen(target.url))
                     is LinkTarget.External -> externalUrl = target.url
                 }
                 PostEvent.ExternalLinkOpened -> externalUrl = null
