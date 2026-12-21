@@ -127,6 +127,12 @@ internal object RedditJson {
         return post to comments
     }
 
+    /** `parent_id` of the first comment in a `/comments/{id}/_/{commentId}` response (`t1_` = not top-level). */
+    fun firstCommentParentId(root: JsonElement): String? =
+        root.jsonArray.getOrNull(1)?.obj("data")?.arr("children")
+            ?.firstOrNull { (it as? JsonObject)?.str("kind") == "t1" }
+            ?.let { (it as JsonObject).obj("data")?.str("parent_id") }
+
     /** `/api/morechildren` returns a flat list; rebuild the tree by parent id. */
     fun moreChildren(root: JsonElement, baseDepth: Int, opAuthor: String): List<CommentNode> {
         val things = root.obj("json")?.obj("data")?.arr("things").orEmpty().mapNotNull { it as? JsonObject }

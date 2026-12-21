@@ -12,6 +12,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import com.jassycliq.orbit.core.model.AuthState
 import com.jassycliq.orbit.core.model.CommentNode
+import com.jassycliq.orbit.core.model.CommentMarks
 import com.jassycliq.orbit.core.model.CommentSort
 import com.jassycliq.orbit.core.model.CommentTree
 import com.jassycliq.orbit.core.model.LinkRouter
@@ -20,7 +21,10 @@ import com.jassycliq.orbit.core.model.Post
 import com.jassycliq.orbit.core.model.VoteDirection
 import com.jassycliq.orbit.data.auth.AuthRepository
 import com.jassycliq.orbit.data.reddit.RedditRepository
+import com.jassycliq.orbit.data.settings.CommentSettings
+import com.jassycliq.orbit.data.settings.PostVisitRepository
 import com.jassycliq.orbit.data.settings.ReadHistoryRepository
+import com.jassycliq.orbit.data.settings.SettingsRepository
 import com.jassycliq.orbit.feature.composer.screen.ComposerScreen
 import com.jassycliq.orbit.feature.feed.screen.FeedScreen
 import com.jassycliq.orbit.feature.media.screen.MediaItem
@@ -39,6 +43,8 @@ import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import kotlin.time.Clock
+import kotlin.time.ExperimentalTime
 
 @AssistedInject
 class PostPresenter(
@@ -46,6 +52,8 @@ class PostPresenter(
     @Assisted private val navigator: Navigator,
     private val reddit: RedditRepository,
     private val auth: AuthRepository,
+    private val settings: SettingsRepository,
+    private val visits: PostVisitRepository,
     private val readHistory: ReadHistoryRepository,
 ) : Presenter<PostState> {
 
@@ -55,6 +63,7 @@ class PostPresenter(
         fun create(screen: PostScreen, navigator: Navigator): PostPresenter
     }
 
+    @OptIn(ExperimentalTime::class)
     @Composable
     override fun present(): PostState {
         val scope = rememberCoroutineScope()
@@ -62,7 +71,12 @@ class PostPresenter(
         // Retained so returning from the composer or media viewer keeps the thread (and the reply we
         // just inserted) instead of refetching it.
         var reloadKey by rememberRetained { mutableIntStateOf(0) }
-        var loadedKey by rememberRetained { mutableStateOf<Pair<CommentSort, Int>?>(null) }
+        // Context view: the comment the request is anchored on and how many parents to fetch above it.
+        // "Load parent comments" re-anchors on the topmost one, so any depth can be reached.
+        var anchor by rememberRetained { mutableStateOf(screen.commentId?.let { Anchor(it, screen.context) }) }
+        var loadedKey by rememberRetained { mutableStateOf<LoadKey?>(null) }
+        var hasMoreParents by rememberRetained { mutableStateOf(false) }
+        var loadingParents by remember { mutableStateOf(false) }
         var post by rememberRetained { mutableStateOf<Post?>(null) }
         var tree by rememberRetained { mutableStateOf(emptyList<CommentNode>()) }
         var collapsed by rememberSaveable { mutableStateOf(emptySet<String>()) }
@@ -74,19 +88,33 @@ class PostPresenter(
         var externalUrl by remember { mutableStateOf<String?>(null) }
         val authState by auth.authState.collectAsState()
         val username = (authState as? AuthState.SignedIn)?.username
+        val commentSettings by settings.comments.collectAsState(null)
+        val isContextView = screen.commentId != null
+
+        // New Comments Highlightifier: snapshot the previous visit once per screen, then record this one.
+        // The context view doesn't count as a visit, so opening the full thread afterwards still highlights.
+        var previousVisit by rememberRetained { mutableStateOf<Long?>(null) }
+        var visitRecorded by rememberRetained { mutableStateOf(false) }
+        LaunchedEffect(Unit) {
+            if (visitRecorded || isContextView) return@LaunchedEffect
+            previousVisit = runCatching { visits.recordVisit(screen.postId, Clock.System.now().epochSeconds) }.getOrNull()
+            visitRecorded = true
+        }
 
         // Opening a post's comments counts as reading it (feeds Recently Read and, later, read dimming).
         LaunchedEffect(screen.postId) {
             runCatching { readHistory.markRead(screen.postId) }
         }
 
-        LaunchedEffect(sort, reloadKey) {
-            val key = sort to reloadKey
+        LaunchedEffect(sort, reloadKey, anchor) {
+            val key = LoadKey(sort, reloadKey, anchor)
             if (loadedKey == key) return@LaunchedEffect
             try {
-                val result = reddit.postWithComments(screen.postId, sort)
+                val at = anchor
+                val result = reddit.postWithComments(screen.postId, sort, at?.commentId, at?.context ?: 0)
                 post = result.post
                 tree = result.comments
+                hasMoreParents = result.hasMoreParents
                 loadedKey = key
                 error = null
             } catch (e: CancellationException) {
@@ -96,7 +124,19 @@ class PostPresenter(
             } finally {
                 loading = false
                 refreshing = false
+                loadingParents = false
             }
+        }
+
+        // Apollo's auto-collapse settings apply once, when the full thread first loads.
+        var autoCollapsed by rememberSaveable { mutableStateOf(false) }
+        LaunchedEffect(loadedKey, commentSettings) {
+            val cs = commentSettings ?: return@LaunchedEffect
+            if (autoCollapsed || loadedKey == null || isContextView) return@LaunchedEffect
+            collapsed = collapsed +
+                CommentTree.autoCollapsedIds(tree, cs.collapseAutoModerator, cs.collapseStickied) +
+                (if (cs.autoCollapseChildren) CommentTree.topLevelParentIds(tree) else emptySet())
+            autoCollapsed = true
         }
 
         val composer = rememberAnsweringNavigator<ComposerScreen.Result>(navigator) { result ->
@@ -146,9 +186,36 @@ class PostPresenter(
             }
         }
 
-        val rows = remember(tree, collapsed) { CommentTree.flatten(tree, collapsed) }
+        val cs = commentSettings ?: CommentSettings()
+        val marks = CommentMarks(
+            newSinceSeconds = previousVisit.takeIf { cs.highlightNewComments },
+            me = username,
+            focusedId = screen.commentId,
+        )
+        val rows = remember(tree, collapsed, marks) { CommentTree.flatten(tree, collapsed, marks) }
+        val newCount = remember(tree, marks) { CommentTree.flatten(tree, emptySet(), marks).count { it.isNew } }
+        val parentIds = remember(tree) { CommentTree.topLevelParentIds(tree) }
+        val allCollapsed = parentIds.isNotEmpty() && collapsed.containsAll(parentIds)
 
-        return PostState(post, rows, sort, loading, refreshing, loadingMore, error, message, username, externalUrl) { event ->
+        return PostState(
+            post = post,
+            rows = rows,
+            sort = sort,
+            isLoading = loading,
+            isRefreshing = refreshing,
+            loadingMoreIds = loadingMore,
+            error = error,
+            message = message,
+            username = username,
+            externalUrl = externalUrl,
+            isContextView = isContextView,
+            hasMoreParents = hasMoreParents,
+            isLoadingParents = loadingParents,
+            focusedIndex = rows.indexOfFirst { it.isFocused }.takeIf { it >= 0 },
+            allCollapsed = allCollapsed,
+            newCount = newCount,
+            commentSettings = cs,
+        ) { event ->
             when (event) {
                 PostEvent.Refresh -> {
                     refreshing = true
@@ -161,6 +228,15 @@ class PostPresenter(
                 is PostEvent.ToggleCollapse ->
                     collapsed = if (event.commentId in collapsed) collapsed - event.commentId else collapsed + event.commentId
                 is PostEvent.CollapseToTop -> collapsed = collapsed + event.topLevelId
+                PostEvent.ToggleCollapseAll -> collapsed = if (allCollapsed) collapsed - parentIds else collapsed + parentIds
+                PostEvent.LoadParents -> {
+                    val top = tree.firstOrNull { it is CommentNode.Comment }
+                    if (top != null && !loadingParents) {
+                        loadingParents = true
+                        anchor = Anchor(top.id, MAX_CONTEXT)
+                    }
+                }
+                PostEvent.ViewAllComments -> navigator.goTo(PostScreen(screen.postId, screen.subreddit))
                 is PostEvent.LoadMore -> {
                     val more = event.more
                     loadingMore = loadingMore + more.id
@@ -232,7 +308,7 @@ class PostPresenter(
                 }
                 is PostEvent.OpenLink -> when (val target = LinkRouter.route(event.url)) {
                     is LinkTarget.Subreddit -> navigator.goTo(FeedScreen(target.name))
-                    is LinkTarget.Post -> navigator.goTo(PostScreen(target.postId))
+                    is LinkTarget.Post -> navigator.goTo(PostScreen(target.postId, commentId = target.commentId))
                     is LinkTarget.Image -> navigator.goTo(MediaViewerScreen(listOf(MediaItem(target.url, isVideo = false, width = 0, height = 0))))
                     is LinkTarget.User -> externalUrl = "https://www.reddit.com/user/${target.name}"
                     is LinkTarget.External -> externalUrl = target.url
@@ -251,3 +327,11 @@ class PostPresenter(
         }
     }
 }
+
+/** Where a context-view request is anchored: a comment and how many parents to fetch above it. */
+private data class Anchor(val commentId: String, val context: Int)
+
+private data class LoadKey(val sort: CommentSort, val reload: Int, val anchor: Anchor?)
+
+/** Reddit's cap on `context`. */
+private const val MAX_CONTEXT = 8
