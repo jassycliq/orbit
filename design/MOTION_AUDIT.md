@@ -25,6 +25,13 @@ the window with a post open showed the panes already in their final place one fr
 `animateBounds` on the panes or not, so fold, unfold, rotation and resize keep the instant relayout. The
 avatar part of M32 has no source (posts don't show avatars).
 
+Since the tab stacks moved to CircuitX's `SlideOverNavDecoration` (swipe back/forward), screens pushed or popped
+inside a tab slide with no shared element flight (M31, M32, M33 on phones, and settings titles). Under that
+decoration Compose measured each element's resting place off by the distance between its two ends, more every
+frame, so titles jumped across the screen, hung mid-screen during a swipe and doubled up on landing.
+`NestedNavigation` turns those flights off; flights to the media viewer (outer stack, M30) and into a detail
+pane (M35–M37) still run. Revisit if a later CircuitX or Compose release fixes lookahead under the slide-over.
+
 Done (polish PR): the remaining P2/P3s, on new helpers in designsystem `OrbitTransitions.kt` (`OrbitCrossfade`,
 `OrbitPopVisibility`, `Modifier.pressScale`, `LazyListState.jumpToItem`, `animateListItem(insertOrder)` with
 `rememberInsertOrder`, `BodyPhase`) and pure math in `:core:model` `MotionMath.kt` (`rubberBand`, `ZoomLimits`,
