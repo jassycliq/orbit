@@ -158,6 +158,7 @@ import com.jassycliq.orbit.core.designsystem.theme.OrbitPopVisibility
 import com.jassycliq.orbit.core.designsystem.theme.pressScale
 import com.jassycliq.orbit.core.media.InlineVideo
 import com.jassycliq.orbit.core.media.MediaHoldSheet
+import com.jassycliq.orbit.core.media.PreloadVideo
 import com.jassycliq.orbit.core.media.postMediaActions
 import com.jassycliq.orbit.core.model.MediaHost
 import com.jassycliq.orbit.core.model.albumLink
@@ -178,7 +179,7 @@ import com.jassycliq.orbit.core.model.SourceFeature
 import com.jassycliq.orbit.core.model.VoteDirection
 import com.jassycliq.orbit.core.model.compactCount
 import com.jassycliq.orbit.core.model.playsInline
-import com.jassycliq.orbit.core.model.posterlessVideoUrl
+import com.jassycliq.orbit.core.model.posterlessStill
 import com.jassycliq.orbit.core.model.previewImageUrl
 import com.jassycliq.orbit.core.model.relativeAge
 import com.jassycliq.orbit.core.navigation.PostMediaKey
@@ -325,8 +326,11 @@ fun PostHeader(
 private fun PostHeaderMedia(post: Post, media: Media, appearance: AppearanceSettings, onOpen: () -> Unit, onEvent: (PostEvent) -> Unit) {
     val preview = if (media is Media.Link) null else media.previewImageUrl()
     val blurred = (post.isNsfw && appearance.blurNsfw) || (post.isSpoiler && appearance.blurSpoilers)
+    val autoplayAllowed = !blurred && appearance.autoplayMedia.allows(rememberOnUnmeteredNetwork())
+    // A video behind a host's page doesn't play here: fetch its start now, so the viewer doesn't begin from nothing.
+    if (autoplayAllowed && media is Media.Hosted) PreloadVideo(media)
     val playable = (media is Media.Video && inlineVideoSupported) || (media is Media.Image && media.animated)
-    val autoplay = playable && !blurred && appearance.autoplayMedia.allows(rememberOnUnmeteredNetwork())
+    val autoplay = playable && autoplayAllowed
     val aspect = when {
         media is Media.Video && media.width > 0 && media.height > 0 -> (media.width.toFloat() / media.height).coerceIn(0.6f, 2.2f)
         media is Media.Image && media.animated && media.width > 0 && media.height > 0 -> (media.width.toFloat() / media.height).coerceIn(0.6f, 2.2f)
@@ -379,7 +383,7 @@ private fun PostHeaderMedia(post: Post, media: Media, appearance: AppearanceSett
                 content = {
                     RemoteImage(
                         url = preview,
-                        videoFrameUrl = media.posterlessVideoUrl(),
+                        still = media.posterlessStill(),
                         contentDescription = post.title,
                         contentScale = ContentScale.Crop,
                         blurred = blurred,

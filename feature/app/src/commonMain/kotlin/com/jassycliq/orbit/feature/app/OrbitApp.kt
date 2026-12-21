@@ -31,6 +31,7 @@ import com.jassycliq.orbit.core.navigation.LocalNavigationGestures
 import com.jassycliq.orbit.core.designsystem.components.LocalWindowAdaptiveInfo
 import com.jassycliq.orbit.core.designsystem.components.windowSizeClassFor
 import com.jassycliq.orbit.core.designsystem.theme.OrbitTheme
+import com.jassycliq.orbit.core.media.HostedCovers
 import com.jassycliq.orbit.core.media.LocalSharedVideoPlayers
 import com.jassycliq.orbit.core.media.LocalRotationRequests
 import com.jassycliq.orbit.core.media.SharedVideoPlayers
@@ -71,6 +72,7 @@ class OrbitApp(
     private val permissions: Permissions,
     private val imageDiskCache: ImageDiskCache,
     private val videoStills: VideoStillComponents,
+    private val hostedCovers: HostedCovers,
 ) {
     @Composable
     operator fun invoke(root: Screen = HomeScreen, onRootPop: () -> Unit = {}) {
@@ -82,6 +84,7 @@ class OrbitApp(
                 .components {
                     animatedImages()
                     videoStills.addTo(this)
+                    add(hostedCovers)
                 }
                 .build()
         }

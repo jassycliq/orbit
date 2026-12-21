@@ -139,7 +139,7 @@ import com.jassycliq.orbit.core.model.UserProfile
 import com.jassycliq.orbit.core.model.VoteDirection
 import com.jassycliq.orbit.core.model.compactCount
 import com.jassycliq.orbit.core.model.peekImageUrl
-import com.jassycliq.orbit.core.model.posterlessVideoUrl
+import com.jassycliq.orbit.core.model.posterlessStill
 import com.jassycliq.orbit.core.model.rowThumbnailUrl
 import com.jassycliq.orbit.core.model.relativeAge
 import com.jassycliq.orbit.core.model.webUrlOf
@@ -454,9 +454,9 @@ fun ProfilePostRow(
                     }
                 }
                 val thumb = post.media.rowThumbnailUrl(post.thumbnailUrl)
-                // A video with no poster shows a frame from the video.
-                val frame = post.media.posterlessVideoUrl()
-                if (thumb != null || frame != null) {
+                // Media with no poster shows a frame from the video or its host's cover.
+                val still = post.media.posterlessStill()
+                if (thumb != null || still != null) {
                     val blurred = (post.isNsfw && appearance.blurNsfw) || (post.isSpoiler && appearance.blurSpoilers)
                     // The row's video opens playing: its start is fetched with the row, its player built on the press.
                     if (!blurred && appearance.autoplayMedia.allows(rememberOnUnmeteredNetwork())) PreloadVideo(post.media)
@@ -470,7 +470,7 @@ fun ProfilePostRow(
                             detailShowsThis = if (twoPane) selected else null,
                             shape = MaterialTheme.shapes.medium,
                             modifier = Modifier.size(Dimens.compactThumbnail).clip(MaterialTheme.shapes.medium),
-                            content = { RemoteImage(url = thumb, contentDescription = null, blurred = blurred, videoFrameUrl = frame, modifier = Modifier.fillMaxSize().videoInFlight(post.media.takeIf { !blurred })) },
+                            content = { RemoteImage(url = thumb, contentDescription = null, blurred = blurred, still = still, modifier = Modifier.fillMaxSize().videoInFlight(post.media.takeIf { !blurred })) },
                         )
                     }
                 }
