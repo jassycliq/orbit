@@ -1,8 +1,8 @@
 package com.jassycliq.orbit.core.designsystem.components
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
@@ -17,8 +17,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.Stable
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -33,17 +31,17 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import com.jassycliq.orbit.core.designsystem.theme.Dimens
 import com.jassycliq.orbit.core.designsystem.theme.OrbitMotion
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.max
-import kotlin.math.min
 import kotlin.math.sin
 
 /**
@@ -64,16 +62,82 @@ fun <T> OrbitChoiceGroup(
     fillWidth: Boolean = true,
 ) {
     val selectedIndex = options.indexOf(selected).coerceAtLeast(0)
-    val indicator = remember(options.size) { ChoiceIndicator(options.size) }
+    val indicator = remember(options.size) { SlidingIndicator(options.size) }
     val leadSpec = OrbitMotion.fastSpatial<Float>()
     val trailSpec = OrbitMotion.defaultSpatial<Float>()
     val wiggleSpec = OrbitMotion.fastSpatial<Float>()
     LaunchedEffect(indicator, selectedIndex, indicator.measured) {
         if (indicator.measured) indicator.moveTo(selectedIndex, leadSpec, trailSpec, wiggleSpec)
     }
+    ChoiceSegments(
+        options = options,
+        selectedIndex = selectedIndex,
+        indicator = indicator,
+        label = label,
+        onSelect = onSelect,
+        enabled = enabled,
+        fillWidth = fillWidth,
+        modifier = if (fillWidth) modifier.fillMaxWidth() else modifier,
+    )
+}
+
+/**
+ * [OrbitChoiceGroup] for more options than fit across the screen (inbox boxes): the same connected control,
+ * scrolling sideways, with the selected segment scrolled toward the middle. It's switched often, so the fill
+ * only stretches; the separators stay still.
+ */
+@Composable
+fun <T> OrbitScrollingChoiceGroup(
+    options: List<T>,
+    selected: T,
+    label: @Composable (T) -> String,
+    onSelect: (T) -> Unit,
+    modifier: Modifier = Modifier,
+    contentPadding: Dp = Dimens.pagePadding,
+) {
+    val selectedIndex = options.indexOf(selected).coerceAtLeast(0)
+    val indicator = remember(options.size) { SlidingIndicator(options.size) }
+    val scroll = rememberScrollState()
+    val leadSpec = OrbitMotion.fastSpatial<Float>()
+    val trailSpec = OrbitMotion.defaultSpatial<Float>()
+    val scrollSpec = OrbitMotion.defaultSpatial<Float>()
+    val padding = with(LocalDensity.current) { contentPadding.toPx() }
+    LaunchedEffect(indicator, selectedIndex, indicator.measured) {
+        if (!indicator.measured) return@LaunchedEffect
+        val animate = indicator.total > 0f && indicator.left.value != indicator.right.value
+        launch { indicator.reveal(selectedIndex, scroll, padding, scrollSpec, animate) }
+        indicator.moveTo(selectedIndex, leadSpec, trailSpec)
+    }
+    ChoiceSegments(
+        options = options,
+        selectedIndex = selectedIndex,
+        indicator = indicator,
+        label = label,
+        onSelect = onSelect,
+        enabled = true,
+        fillWidth = false,
+        modifier = modifier
+            .fillMaxWidth()
+            .horizontalScroll(scroll)
+            .padding(horizontal = contentPadding),
+    )
+}
+
+/** The connected row itself: pill background, separators and fill drawn behind the segments. */
+@Composable
+private fun <T> ChoiceSegments(
+    options: List<T>,
+    selectedIndex: Int,
+    indicator: SlidingIndicator,
+    label: @Composable (T) -> String,
+    onSelect: (T) -> Unit,
+    enabled: Boolean,
+    fillWidth: Boolean,
+    modifier: Modifier,
+) {
     val colors = MaterialTheme.colorScheme
     Row(
-        (if (fillWidth) modifier.fillMaxWidth() else modifier)
+        modifier
             .height(IntrinsicSize.Min)
             .alpha(if (enabled) 1f else DisabledAlpha)
             .clip(CircleShape)
@@ -109,63 +173,7 @@ fun <T> OrbitChoiceGroup(
     }
 }
 
-private const val DisabledAlpha = 0.38f
-
-/** Where the selected fill is (its two edges, animated separately) and how lively its squiggles are. */
-@Stable
-private class ChoiceIndicator(count: Int) {
-    private val starts = mutableStateListOf(*Array(count) { -1f })
-    private val widths = mutableStateListOf(*Array(count) { 0f })
-    val left = Animatable(0f)
-    val right = Animatable(0f)
-    val phase = Animatable(0f)
-    val swing = Animatable(1f)
-    private var placedOnce = false
-
-    val measured: Boolean get() = widths.isNotEmpty() && widths.all { it > 0f }
-    val total: Float get() = starts.last() + widths.last()
-    val seams: List<Float> get() = starts.drop(1)
-
-    fun place(index: Int, x: Float, width: Float) {
-        starts[index] = x
-        widths[index] = width
-    }
-
-    suspend fun moveTo(
-        index: Int,
-        lead: AnimationSpec<Float>,
-        trail: AnimationSpec<Float>,
-        wiggle: AnimationSpec<Float>,
-    ) = coroutineScope {
-        val newLeft = starts[index]
-        val newRight = starts[index] + widths[index]
-        if (!placedOnce) {
-            placedOnce = true
-            left.snapTo(newLeft)
-            right.snapTo(newRight)
-            return@coroutineScope
-        }
-        val goingRight = newLeft > left.value
-        launch { (if (goingRight) right else left).animateTo(if (goingRight) newRight else newLeft, lead) }
-        launch { (if (goingRight) left else right).animateTo(if (goingRight) newLeft else newRight, trail) }
-        launch { phase.animateTo(phase.value + (if (goingRight) 1f else -1f), wiggle) }
-        launch {
-            swing.snapTo(WiggleSwing)
-            swing.animateTo(1f, wiggle)
-        }
-    }
-
-    /** How much of segment [index] the fill covers (0..1), which tints its label. */
-    fun coverage(index: Int, selected: Boolean): Float {
-        if (!measured || widths[index] <= 0f) return if (selected) 1f else 0f
-        val start = starts[index]
-        val end = start + widths[index]
-        return ((min(end, right.value) - max(start, left.value)) / widths[index]).coerceIn(0f, 1f)
-    }
-}
-
-/** A tap makes the squiggles swing this much wider, then they settle back. */
-private const val WiggleSwing = 1.8f
+internal const val DisabledAlpha = 0.38f
 
 /** Waves per separator: one soft S over the full height, not a zigzag. */
 private const val SquiggleWaves = 1
@@ -175,7 +183,7 @@ private fun DrawScope.squiggleX(centerX: Float, y: Float, amplitude: Float, phas
     centerX + amplitude * sin(2 * PI * (SquiggleWaves * y / size.height + phase)).toFloat()
 
 /** The selected fill: full height, its inner edges following the same squiggle as the separators. */
-private fun DrawScope.drawFill(indicator: ChoiceIndicator, color: Color) {
+private fun DrawScope.drawFill(indicator: SlidingIndicator, color: Color) {
     val amplitude = Dimens.squiggleAmplitude.toPx() * indicator.swing.value
     val phase = indicator.phase.value
     val total = indicator.total
@@ -206,7 +214,7 @@ private fun DrawScope.drawFill(indicator: ChoiceIndicator, color: Color) {
 }
 
 /** A squiggle down the full height of each seam, fading out where the fill reaches it. */
-private fun DrawScope.drawSeparators(indicator: ChoiceIndicator, color: Color) {
+private fun DrawScope.drawSeparators(indicator: SlidingIndicator, color: Color) {
     val amplitude = Dimens.squiggleAmplitude.toPx() * indicator.swing.value
     val phase = indicator.phase.value
     val inset = Dimens.squiggleStroke.toPx() / 2

@@ -15,10 +15,10 @@ class ChoiceGroupScreenshots : ScreenshotTest() {
     private val options = listOf("Always", "Wi-Fi only", "Never")
 
     @Test
-    fun choiceGroups() = screenSnapshot("choice_group") { ChoiceGroups() }
+    fun choiceGroups() = screenSnapshot("choice_group", content = { ChoiceGroups() })
 
     @Test
-    fun choiceGroupsDark() = screenSnapshot("choice_group_dark", dark = true) { ChoiceGroups() }
+    fun choiceGroupsDark() = screenSnapshot("choice_group_dark", dark = true, content = { ChoiceGroups() })
 
     @Composable
     private fun ChoiceGroups() {

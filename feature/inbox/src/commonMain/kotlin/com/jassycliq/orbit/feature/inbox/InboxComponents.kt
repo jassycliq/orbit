@@ -4,7 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -14,7 +13,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
@@ -50,7 +48,7 @@ import com.jassycliq.orbit.core.designsystem.components.OrbitBottomSheet
 import com.jassycliq.orbit.core.designsystem.components.OrbitButton
 import com.jassycliq.orbit.core.designsystem.components.OrbitDivider
 import com.jassycliq.orbit.core.designsystem.components.OrbitDividerStyle
-import com.jassycliq.orbit.core.designsystem.components.OrbitFilterChip
+import com.jassycliq.orbit.core.designsystem.components.OrbitScrollingChoiceGroup
 import com.jassycliq.orbit.core.designsystem.components.OrbitIconButton
 import com.jassycliq.orbit.core.designsystem.components.OrbitLoadingRow
 import com.jassycliq.orbit.core.designsystem.components.OrbitPullToRefresh
@@ -196,19 +194,16 @@ fun InboxListPane(state: InboxState, listState: LazyListState, twoPane: Boolean,
     }
 }
 
-/** Apollo's "Boxes", as a scrollable row of filter chips. */
+/** Apollo's "Boxes", as one connected control that scrolls sideways. */
 @Composable
 fun BoxChips(selected: InboxBox, boxes: List<InboxBox>, onSelect: (InboxBox) -> Unit, modifier: Modifier = Modifier) {
-    LazyRow(
-        modifier = modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(horizontal = Dimens.space16, vertical = Dimens.space4),
-        horizontalArrangement = Arrangement.spacedBy(Dimens.space8),
-    ) {
-        items(
-            boxes,
-            itemContent = { box -> OrbitFilterChip(label = box.label(), selected = box == selected, onClick = { onSelect(box) }) },
-        )
-    }
+    OrbitScrollingChoiceGroup(
+        options = boxes,
+        selected = selected,
+        label = { it.label() },
+        onSelect = onSelect,
+        modifier = modifier.padding(vertical = Dimens.space4),
+    )
 }
 
 /**
