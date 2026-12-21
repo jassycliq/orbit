@@ -12,8 +12,11 @@ plugins {
 
 val libs = the<VersionCatalogsExtension>().named("libs")
 
+// Core modules that contribute bindings (rather than only types) are listed by name.
+val coreContributors = setOf(":core:coroutines")
+
 val contributors = rootProject.subprojects
-    .filter { it.path.startsWith(":feature:") || it.path.startsWith(":data:") }
+    .filter { it.path.startsWith(":feature:") || it.path.startsWith(":data:") || it.path in coreContributors }
     .filterNot { it.path.endsWith(":api") || it.path.endsWith(":screen") }
     // Folders like :data:settings are only parents of api/impl modules.
     .filter { it.projectDir.resolve("build.gradle.kts").isFile }

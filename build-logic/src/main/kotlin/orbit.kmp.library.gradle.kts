@@ -16,7 +16,12 @@ kotlin {
     android {
         // ":feature:feed:screen" -> "com.jassycliq.orbit.feature.feed.screen"
         namespace = "com.jassycliq.orbit." + path.removePrefix(":").replace(':', '.').replace('-', '.')
-        compileSdk = libs.findVersion("android-compileSdk").get().requiredVersion.toInt()
+        // Compose 1.13 and Coil 3.7 AARs require compileSdk 37.1+ (checked when host tests merge resources).
+        compileSdk {
+            version = release(libs.findVersion("android-compileSdk").get().requiredVersion.toInt()) {
+                minorApiLevel = libs.findVersion("android-compileSdkMinor").get().requiredVersion.toInt()
+            }
+        }
         minSdk = libs.findVersion("android-minSdk").get().requiredVersion.toInt()
         compilerOptions {
             jvmTarget = JvmTarget.JVM_11
@@ -39,4 +44,17 @@ fun hasAndroidResources(): Boolean {
     val sourceSets = layout.projectDirectory.dir("src").asFile.listFiles().orEmpty().filter { it.isDirectory }
     return sourceSets.any { it.resolve("composeResources").isDirectory } ||
         layout.projectDirectory.dir("src/androidMain/res").asFile.isDirectory
+}
+
+// Coroutine scopes, dispatchers and failure handling come from :core:coroutines via DI. The check runs with
+// the module's unit tests, like checkUiStrings, so `./gradlew jvmTest` (and CI) catches a new ad hoc scope.
+if (path != ":core:coroutines") {
+    val checkCoroutineScopes = tasks.register<com.jassycliq.orbit.buildlogic.CheckCoroutineScopesTask>("checkCoroutineScopes") {
+        group = "verification"
+        description = "Fails on self-made coroutine scopes, raw Dispatchers and hand-rolled coroutine try/catch."
+        sources.from(fileTree("src") { include("*Main/kotlin/**/*.kt") })
+        projectDir.set(layout.projectDirectory)
+        report.set(layout.buildDirectory.file("reports/checkCoroutineScopes.txt"))
+    }
+    tasks.matching { it.name == "jvmTest" || it.name == "check" }.configureEach { dependsOn(checkCoroutineScopes) }
 }

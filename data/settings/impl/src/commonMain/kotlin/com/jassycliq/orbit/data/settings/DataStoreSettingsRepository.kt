@@ -7,6 +7,8 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
+import com.jassycliq.orbit.core.coroutines.AppCoroutineScope
+import com.jassycliq.orbit.core.coroutines.OrbitDispatchers
 import com.jassycliq.orbit.core.model.ApiCredentials
 import com.jassycliq.orbit.core.model.AutoplayMode
 import com.jassycliq.orbit.core.model.FeedFilters
@@ -22,7 +24,6 @@ import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
@@ -35,12 +36,14 @@ import kotlinx.coroutines.launch
 internal class DataStoreSettingsRepository(
     private val dataStore: DataStore<Preferences>,
     private val cipher: SecretCipher,
-    appScope: CoroutineScope,
+    @AppCoroutineScope appScope: CoroutineScope,
+    dispatchers: OrbitDispatchers,
 ) : SettingsRepository {
 
     init {
-        // Client ids saved before encryption existed are re-written encrypted.
-        appScope.launch { runCatching { dataStore.encryptLegacySecrets(cipher, SECRET_KEYS) } }
+        // Client ids saved before encryption existed are re-written encrypted. A failure is logged by the app
+        // scope's handler and retried on the next launch.
+        appScope.launch { dataStore.encryptLegacySecrets(cipher, SECRET_KEYS) }
     }
 
     override val credentials: Flow<ApiCredentials> = dataStore.data.map { prefs ->
@@ -50,7 +53,7 @@ internal class DataStoreSettingsRepository(
             redditUserAgent = prefs[REDDIT_USER_AGENT].orEmpty(),
             imgurClientId = cipher.open(prefs[IMGUR_CLIENT_ID]).orEmpty(),
         )
-    }.distinctUntilChanged().flowOn(Dispatchers.Default) // Keystore calls stay off the main thread.
+    }.distinctUntilChanged().flowOn(dispatchers.default) // Keystore calls stay off the main thread.
 
     override val appearance: Flow<AppearanceSettings> = dataStore.data.map { it.appearanceSettings() }.distinctUntilChanged()
 

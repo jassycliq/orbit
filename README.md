@@ -28,6 +28,7 @@ that opens Settings › API keys.
 | `design/` | `DESIGN.md` (design spec), `orbit.tokens.json` (W3C DTCG tokens, the source of truth), `AUDIT.md` |
 | `:core:designsystem` | M3 Expressive theme generated from the design tokens, swipe actions, vote controls, state views, peek-able media, window-size local |
 | `:core:navigation` | `@CommonParcelize`, predictive-back bridge, `DeepLinkResolver` |
+| `:core:coroutines` | Coroutine plumbing from DI: `OrbitDispatchers`, the `@AppCoroutineScope` app scope, `PresenterScopes` (presenter scopes whose failures go to the screen's `onError` instead of crashing) and the shared `CoroutineErrors` handler |
 | `:core:media` | Inline video/GIF player (Media3 ExoPlayer on Android, poster fallback on desktop) and playback memory |
 | `:data:platform` | DataStore + Ktor engine per platform, app-wide singletons contributed to `AppScope` (`InfraBindings`), `SecretCipher` (tokens and API keys are AES-GCM encrypted at rest; Android Keystore key on Android) |
 | `:data:source:api` | The source-neutral content API features use: `ContentRepository`, `InboxRepository`, `SubmitRepository`, plus `SourceCapabilities` (what the source can do) and `SourceStatus` (which source, and what it still needs set up). Items are addressed by `ContentRef`, never by a source's own ids. |
@@ -36,9 +37,9 @@ that opens Settings › API keys.
 | `:data:imgur:{api,impl}` | Image uploads for posts and comments, with the user's own Imgur client id |
 | `:feature:<name>` + `:feature:<name>:screen` | One feature each; other features navigate via the `:screen` module only |
 | `:feature:app` | Root UI: `OrbitApp` (theme, window info, app-wide locals), the Circuit nav host, the `Circuit` built from every feature's factories |
-| `:shared` | Composition root: only the Metro `AppGraph`. `orbit.app-root` depends on every `:feature:*`/`:data:*` module that isn't `:api`/`:screen`, so new modules join the graph without editing it |
+| `:shared` | Composition root: only the Metro `AppGraph`. `orbit.app-root` depends on every `:feature:*`/`:data:*` module that isn't `:api`/`:screen`, so new modules join the graph without editing it. The only module allowed to depend on feature and data implementations (`ModuleGraph` in build-logic fails the build otherwise) |
 | `:androidApp`, `:desktopApp` | Entry points |
-| `:screenshot-tests` | Roborazzi screenshot tests of the feature UIs (Robolectric, no emulator); goldens in `src/test/screenshots` |
+| `:core:screenshots` | Shared helpers for screenshot tests (runner setup, `snapshot()`, sample data in `Fixtures.kt`); used from test sources only |
 | `.maestro/` | Maestro end-to-end flows run against the debug APK |
 
 ## Reddit links
@@ -73,8 +74,9 @@ configuration cache between runs.
 ## Tests
 
 ```bash
-./gradlew :screenshot-tests:verifyRoborazziDebug   # screenshot tests: fail if a screen changed
-./gradlew :screenshot-tests:recordRoborazziDebug   # accept a UI change: rewrite the goldens, then commit them
+./gradlew verifyRoborazziAndroidHostTest           # screenshot tests in every module: fail if a screen changed
+./gradlew :feature:feed:verifyRoborazziAndroidHostTest   # just one module's screenshots
+./gradlew :feature:feed:recordRoborazziAndroidHostTest   # accept a UI change: rewrite that module's goldens, then commit them
 maestro test .maestro                              # e2e flows on an emulator/phone with the debug APK installed
 maestro-runner --start-droidsim --app-file androidApp/build/outputs/apk/debug/androidApp-debug.apk \
   test .maestro --exclude-tags network             # what CI runs: same flows in apksim, no emulator (see below)
@@ -82,8 +84,11 @@ ANDROID_CLI_APKSIM=1 android apksim -- androidApp/build/outputs/apk/debug/androi
                                                    # launch smoke test in apksim (no emulator); exit 124 = no crash
 ```
 
-Screenshot tests build a screen's `<Name>Ui` from a hand-made State (see `Fixtures.kt`), so add one per new
-screen or notable state. On a failed run, CI uploads `screenshot-diffs` with the `_compare.png` side-by-sides.
+Screenshot tests live in the module they cover: apply `orbit.screenshots`, put `<Thing>Screenshots` classes
+(extending `ScreenshotTest`) in `src/androidHostTest/kotlin` and their goldens land in
+`src/androidHostTest/screenshots`. They build a screen's `<Name>Ui` from a hand-made State (sample data in
+`:core:screenshots`' `Fixtures.kt`) and render it with Robolectric, so a change to one feature only re-runs that
+feature's screenshots. Add one per new screen or notable state. On a failed run, CI uploads `screenshot-diffs` with the `_compare.png` side-by-sides.
 CI's `e2e` job runs the Maestro flows in apksim (droidsim, the in-process simulator in Google's `android` CLI, run
 with `ANDROID_CLI_APKSIM=1`): about 10 seconds, no emulator or KVM. Stock Maestro can't drive apksim yet, so it
 uses the unofficial [maestro-runner-droidsim](https://github.com/tajchert/maestro-runner-droidsim), built from the

@@ -84,10 +84,12 @@ jobs:
           cache-read-only: false
           cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
 
-      # Fails when a screen no longer matches its golden. Intended UI change? Record the goldens and commit the PNGs
-      # (see README). Both tasks share the Android compiles, so one call builds them once.
+      # Every module's screenshot tests (orbit.screenshots). Fails when a screen no longer matches its golden in
+      # <module>/src/androidHostTest/screenshots. Intended UI change? Run
+      # ./gradlew :<module>:recordRoborazziAndroidHostTest and commit the PNGs.
+      # Both share the Android compiles, so one call builds them once.
       - name: Debug APK and screenshot tests
-        run: ./gradlew :androidApp:assembleDebug :screenshot-tests:verifyRoborazziDebug --continue
+        run: ./gradlew :androidApp:assembleDebug verifyRoborazziAndroidHostTest --continue
 
       - name: Upload APK
         if: ${{ !cancelled() && hashFiles('androidApp/build/outputs/apk/debug/*.apk') != '' }}
@@ -104,8 +106,8 @@ jobs:
         with:
           name: screenshot-diffs
           path: |
-            **/src/*/screenshots/*_actual.png
-            **/src/*/screenshots/*_compare.png
+            **/src/androidHostTest/screenshots/*_actual.png
+            **/src/androidHostTest/screenshots/*_compare.png
             **/build/outputs/roborazzi/
             **/build/reports/roborazzi/
           retention-days: 7

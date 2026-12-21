@@ -15,6 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.jassycliq.orbit.core.designsystem.components.DetailPaneContent
 import com.jassycliq.orbit.core.designsystem.components.LocalWindowAdaptiveInfo
 import com.jassycliq.orbit.core.designsystem.theme.Dimens
 import com.jassycliq.orbit.feature.inbox.resources.Res
@@ -61,22 +62,24 @@ fun InboxUi(state: InboxState, modifier: Modifier = Modifier) {
             },
             detailPane = {
                 AnimatedPane {
-                    val selected = state.selected
-                    if (selected != null) {
-                        CircuitContent(
-                            screen = selected,
-                            onNavEvent = { state.eventSink(InboxEvent.PaneNavigation(it)) },
-                        )
-                    } else {
-                        Box(
-                            Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainerLow),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(
-                                stringResource(Res.string.inbox_pick_message),
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    // Each newly picked conversation crossfades in while its subject flies in from its row.
+                    DetailPaneContent(state.selected) { selected ->
+                        if (selected != null) {
+                            CircuitContent(
+                                screen = selected,
+                                onNavEvent = { state.eventSink(InboxEvent.PaneNavigation(it)) },
                             )
+                        } else {
+                            Box(
+                                Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainerLow),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    stringResource(Res.string.inbox_pick_message),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
                         }
                     }
                 }
