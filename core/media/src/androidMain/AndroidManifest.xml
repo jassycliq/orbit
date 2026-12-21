@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!--
+        Saving media on Android 9 (Permission.SaveToGallery). Android 10+ saves through MediaStore without it, so
+        the declaration stops at SDK 28 and newer phones never see a storage permission.
+    -->
+    <uses-permission
+        android:name="android.permission.WRITE_EXTERNAL_STORAGE"
+        android:maxSdkVersion="28" />
+    <!-- Declared to cap it too: the manifest merger otherwise adds READ_EXTERNAL_STORAGE for every SDK. -->
+    <uses-permission
+        android:name="android.permission.READ_EXTERNAL_STORAGE"
+        android:maxSdkVersion="28" />
+</manifest>

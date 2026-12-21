@@ -1,7 +1,7 @@
 package com.jassycliq.orbit.core.media
 
+import android.app.Application
 import android.content.ContentValues
-import android.content.Context
 import android.media.MediaCodec
 import android.media.MediaExtractor
 import android.media.MediaFormat
@@ -9,11 +9,10 @@ import android.media.MediaMuxer
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
-import androidx.annotation.RequiresApi
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
-import androidx.compose.ui.platform.LocalContext
-import com.jassycliq.orbit.core.coroutines.LocalOrbitDispatchers
+import com.jassycliq.orbit.core.coroutines.OrbitDispatchers
+import com.jassycliq.orbit.core.permissions.Permission
+import com.jassycliq.orbit.core.permissions.Permissions
+import com.jassycliq.orbit.core.permissions.isGranted
 import com.jassycliq.orbit.core.model.MediaLinks
 import com.jassycliq.orbit.core.model.SaveKind
 import com.jassycliq.orbit.core.model.SaveRequest
@@ -22,21 +21,30 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import java.nio.ByteBuffer
-import kotlinx.coroutines.CoroutineDispatcher
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.withContext
 
-@Composable
-actual fun rememberMediaSaver(): MediaSaver {
-    val context = LocalContext.current.applicationContext
-    val io = LocalOrbitDispatchers.current.io
-    return remember(context, io) { AndroidMediaSaver(context, io) }
-}
+/**
+ * Saves into MediaStore: Pictures/Orbit and Movies/Orbit on Android 10+, which needs no permission. Android 9
+ * has no per-app folders in MediaStore, so files land in Pictures and Movies, after the user allows storage
+ * (Permission.SaveToGallery; WRITE_EXTERNAL_STORAGE, declared up to SDK 28 in this module's manifest).
+ */
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
+internal class AndroidMediaSaver(
+    private val context: Application,
+    private val dispatchers: OrbitDispatchers,
+    private val permissions: Permissions,
+) : MediaSaver {
 
-/** Saves into MediaStore (Pictures/Orbit, Movies/Orbit), which needs no storage permission on Android 10+. */
-private class AndroidMediaSaver(private val context: Context, private val io: CoroutineDispatcher) : MediaSaver {
+    override suspend fun save(request: SaveRequest) {
+        if (!permissions.request(Permission.SaveToGallery).isGranted) throw SaveNotAllowedException()
+        saveFile(request)
+    }
 
-    override suspend fun save(request: SaveRequest) = withContext(io) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) throw IOException("Saving media needs Android 10 or newer")
+    private suspend fun saveFile(request: SaveRequest) = withContext(dispatchers.io) {
         val dir = File(context.cacheDir, "media-save").apply { mkdirs() }
         val temps = ArrayList<File>()
         fun temp(prefix: String) = File.createTempFile(prefix, ".tmp", dir).also(temps::add)
@@ -59,27 +67,29 @@ private class AndroidMediaSaver(private val context: Context, private val io: Co
         }
     }
 
-    @RequiresApi(Build.VERSION_CODES.Q)
     private fun publish(file: File, name: String) {
         val mime = mimeTypeOf(name)
         val isImage = mime.startsWith("image/")
-        val collection = if (isImage) {
-            MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
-        } else {
-            MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+        val scoped = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
+        val collection = when {
+            !scoped -> if (isImage) MediaStore.Images.Media.EXTERNAL_CONTENT_URI else MediaStore.Video.Media.EXTERNAL_CONTENT_URI
+            isImage -> MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+            else -> MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
         }
         val values = ContentValues().apply {
             put(MediaStore.MediaColumns.DISPLAY_NAME, name)
             put(MediaStore.MediaColumns.MIME_TYPE, mime)
-            put(MediaStore.MediaColumns.RELATIVE_PATH, (if (isImage) Environment.DIRECTORY_PICTURES else Environment.DIRECTORY_MOVIES) + "/Orbit")
-            put(MediaStore.MediaColumns.IS_PENDING, 1)
+            if (scoped) {
+                put(MediaStore.MediaColumns.RELATIVE_PATH, (if (isImage) Environment.DIRECTORY_PICTURES else Environment.DIRECTORY_MOVIES) + "/Orbit")
+                put(MediaStore.MediaColumns.IS_PENDING, 1)
+            }
         }
         val resolver = context.contentResolver
         val uri = resolver.insert(collection, values) ?: throw IOException("Couldn't create $name")
         try {
             val out = resolver.openOutputStream(uri) ?: throw IOException("Couldn't write $name")
             out.use { sink -> file.inputStream().use { it.copyTo(sink) } }
-            resolver.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
+            if (scoped) resolver.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
         } catch (e: Exception) {
             resolver.delete(uri, null, null)
             throw e

@@ -4,8 +4,10 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Autoplay "Wi-Fi only" watches whether the current network is metered. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
-    <!-- Self-updates: installs the newer APK from the release manifest (data/update). -->
-    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!--
+        Other permissions are declared by the module that uses them (USE_BIOMETRIC in data/applock/impl,
+        REQUEST_INSTALL_PACKAGES in data/update/impl, ...) and merged in; :core:permissions explains the rule.
+    -->
 
     <application
         android:name=".OrbitApplication"

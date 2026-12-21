@@ -9,6 +9,7 @@ plugins {
 kotlin {
     sourceSets.commonMain.dependencies {
         implementation(project(":core:media"))
+        implementation(project(":core:permissions"))
         implementation(project(":data:settings:api"))
         implementation(project(":data:diagnostics:api"))
         implementation(project(":data:update:api"))

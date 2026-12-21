@@ -22,6 +22,7 @@ object CheckHarness {
      * @param header lines put before [code] (package, imports, stubs); reported lines count from [code]'s first.
      * @param fileName the snippet's file name, for rules that look at it.
      * @param tests compile as a test compilation.
+     * @param facts module facts as `key=value` (see ModuleFacts), as the Gradle plugin passes them.
      */
     fun compile(
         code: String,
@@ -29,6 +30,7 @@ object CheckHarness {
         fileName: String = "Test.kt",
         disable: List<String> = emptyList(),
         tests: Boolean = false,
+        facts: List<String> = emptyList(),
     ): Result {
         val dir = createTempDirectory("checks").toFile()
         val prelude = header.trimIndent().let { if (it.isEmpty()) "" else it + "\n" }
@@ -54,6 +56,7 @@ object CheckHarness {
             add("-Xplugin=" + pluginPath())
             disable.forEach { add("-P"); add("plugin:$PLUGIN_ID:disable=$it") }
             if (tests) { add("-P"); add("plugin:$PLUGIN_ID:tests=true") }
+            facts.forEach { add("-P"); add("plugin:$PLUGIN_ID:fact=$it") }
         }
         val exit = K2JVMCompiler().exec(collector, Services.EMPTY, K2JVMCompiler().createArguments().also {
             K2JVMCompiler().parseArguments(args.toTypedArray(), it)

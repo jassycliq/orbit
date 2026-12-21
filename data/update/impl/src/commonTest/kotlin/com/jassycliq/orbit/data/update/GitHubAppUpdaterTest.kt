@@ -10,10 +10,17 @@ import io.ktor.client.engine.mock.respondError
 import io.ktor.http.HttpStatusCode
 import io.ktor.utils.io.ByteReadChannel
 import io.ktor.utils.io.readRemaining
+import com.jassycliq.orbit.core.permissions.Permission
+import com.jassycliq.orbit.core.permissions.PermissionPrompt
+import com.jassycliq.orbit.core.permissions.PermissionStatus
+import com.jassycliq.orbit.core.permissions.Permissions
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.io.readByteArray
@@ -65,8 +72,21 @@ class GitHubAppUpdaterTest {
         }
     }
 
-    private fun TestScope.updater(app: InstalledApp, http: HttpClient = client(), store: DataStore<Preferences> = MemoryStore()) =
-        GitHubAppUpdater(http, Json { ignoreUnknownKeys = true }, app, store, backgroundScope)
+    /** Answers every request with [answer], counting the requests. */
+    private class FakePermissions(private val answer: PermissionStatus = PermissionStatus.Granted) : Permissions {
+        var requests = 0
+        override fun status(permission: Permission) = answer
+        override fun observe(permission: Permission): Flow<PermissionStatus> = flowOf(answer)
+        override suspend fun request(permission: Permission) = answer.also { requests++ }
+        override val prompt: StateFlow<PermissionPrompt?> = MutableStateFlow(null)
+    }
+
+    private fun TestScope.updater(
+        app: InstalledApp,
+        http: HttpClient = client(),
+        store: DataStore<Preferences> = MemoryStore(),
+        permissions: Permissions = FakePermissions(),
+    ) = GitHubAppUpdater(http, Json { ignoreUnknownKeys = true }, app, permissions, store, backgroundScope)
 
     @Test
     fun offersNewerBuild() = runTest {
@@ -152,7 +172,7 @@ class GitHubAppUpdaterTest {
         updater.checkOnLaunch()
         updater.state.first { it is UpdateState.Available }
         updater.install()
-        updater.state.first { it !is UpdateState.Downloading }
+        updater.state.first { it is UpdateState.Idle || it is UpdateState.Failed }
         assertEquals(listOf<Byte>(1, 2, 3), app.installed?.toList())
         assertEquals("abc", app.checksum)
         assertEquals(UpdateState.Idle, updater.state.value)
@@ -169,7 +189,22 @@ class GitHubAppUpdaterTest {
         updater.checkOnLaunch()
         updater.state.first { it is UpdateState.Available }
         updater.install()
-        updater.state.first { it !is UpdateState.Downloading }
+        updater.state.first { it is UpdateState.Idle || it is UpdateState.Failed }
         assertIs<UpdateState.Failed>(updater.state.value)
+    }
+
+    @Test
+    fun installWaitsForInstallPermission() = runTest {
+        val app = FakeApp(code = 41)
+        val permissions = FakePermissions(PermissionStatus.Denied(canAsk = false))
+        val updater = updater(app, permissions = permissions)
+        updater.checkOnLaunch()
+        updater.state.first { it is UpdateState.Available }
+        updater.install()
+        // The updater works in the app scope (backgroundScope here), which only runCurrent drives.
+        runCurrent()
+        assertEquals(1, permissions.requests)
+        assertEquals(null, app.installed)
+        assertIs<UpdateState.Available>(updater.state.value)
     }
 }

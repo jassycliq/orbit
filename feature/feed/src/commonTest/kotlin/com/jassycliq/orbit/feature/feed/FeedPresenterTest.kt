@@ -263,6 +263,7 @@ class FeedPresenterTest {
         savedCategories = FakeSavedCategories(),
         communityPrefs = prefs,
         mediaResolver = NoMediaLookups,
+        mediaSaver = { },
         scopes = PresenterScopes.forTest(OrbitDispatchers.single(UnconfinedTestDispatcher(testScheduler))),
     )
 

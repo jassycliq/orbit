@@ -85,8 +85,8 @@ import com.slack.circuit.retained.rememberRetained
 import com.slack.circuit.runtime.Navigator
 import com.slack.circuit.runtime.presenter.Presenter
 import com.slack.circuit.runtime.rememberAnsweringNavigator
+import com.jassycliq.orbit.core.media.MediaSaver
 import com.jassycliq.orbit.core.media.message
-import com.jassycliq.orbit.core.media.rememberMediaSaver
 import com.jassycliq.orbit.core.media.saveAll
 import com.jassycliq.orbit.data.media.MediaResolver
 import com.jassycliq.orbit.data.media.saveRequests
@@ -109,6 +109,7 @@ class FeedPresenter(
     private val savedCategories: SavedCategoryRepository,
     private val communityPrefs: CommunityPrefsRepository,
     private val mediaResolver: MediaResolver,
+    private val mediaSaver: MediaSaver,
     private val scopes: PresenterScopes,
 ) : Presenter<FeedState> {
     @Composable
@@ -167,7 +168,6 @@ class FeedPresenter(
         var missingRequirement by rememberRetained { mutableStateOf(SourceRequirement.ClientId) }
         var message by remember { mutableStateOf<String?>(null) }
         val scope = scopes.rememberScope { message = it.userMessage() }
-        val mediaSaver = rememberMediaSaver()
         var savingMedia by remember { mutableStateOf(false) }
         var selected by rememberSaveable { mutableStateOf<String?>(null) }
         // Optimistic vote/save edits layered over the loaded pages.
