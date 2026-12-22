@@ -65,6 +65,9 @@ jobs:
           cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
 
       - name: Unit tests and desktop compile
+        env:
+          ORBIT_BUILD_CACHE_URL: ${{ secrets.ORBIT_BUILD_CACHE_URL }}
+          ORBIT_BUILD_CACHE_PASSWORD: ${{ secrets.ORBIT_BUILD_CACHE_PASSWORD }}
         run: ./gradlew jvmTest :desktopApp:compileKotlin --continue
 
       - name: Upload test reports on failure
@@ -95,6 +98,9 @@ jobs:
 
       # ubuntu-latest ships the Android SDK (ANDROID_HOME) with its licenses accepted; AGP downloads what's missing.
       - name: Debug APK
+        env:
+          ORBIT_BUILD_CACHE_URL: ${{ secrets.ORBIT_BUILD_CACHE_URL }}
+          ORBIT_BUILD_CACHE_PASSWORD: ${{ secrets.ORBIT_BUILD_CACHE_PASSWORD }}
         run: ./gradlew :androidApp:assembleDebug
 
       - name: Upload APK
@@ -138,6 +144,9 @@ jobs:
           cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
 
       - name: Screenshot and Robolectric tests
+        env:
+          ORBIT_BUILD_CACHE_URL: ${{ secrets.ORBIT_BUILD_CACHE_URL }}
+          ORBIT_BUILD_CACHE_PASSWORD: ${{ secrets.ORBIT_BUILD_CACHE_PASSWORD }}
         run: ./gradlew verifyScreenshotsShard${{ matrix.shard }} ${{ matrix.extra }} --continue
 
       # The new rendering of each changed screen (*_actual.png) and a side-by-side diff (*_compare.png).
@@ -299,8 +308,9 @@ jobs:
     env:
       VERSION_CODE: ${{ github.run_number }}
       VERSION_NAME: 0.1.${{ github.run_number }}
-      # Read the cache the apk job saved; the newest one of any job could be a screenshot shard's, which has less in it.
-      GRADLE_BUILD_ACTION_CACHE_KEY_JOB: apk
+      # What ships is built only from what this job compiled itself: it never gets the shared build cache's variables, and
+      # it keeps its own GitHub cache, because the other jobs' caches hold results they took from the shared one.
+      GRADLE_BUILD_ACTION_CACHE_KEY_PREFIX: release-
     steps:
       - uses: actions/checkout@v5
 
@@ -312,8 +322,8 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v6
         with:
-          # Reads main's cache; release builds don't need to save their own.
-          cache-read-only: true
+          cache-read-only: false
+          gradle-home-cache-strict-match: true
           cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
 
       - name: Decode signing key
