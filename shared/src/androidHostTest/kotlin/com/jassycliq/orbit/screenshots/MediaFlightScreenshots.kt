@@ -6,7 +6,9 @@ import android.graphics.Bitmap
 import androidx.activity.BackEventCompat
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -46,6 +48,9 @@ import com.jassycliq.orbit.core.designsystem.components.LocalMediaFlight
 import com.jassycliq.orbit.core.designsystem.components.MediaFlight
 import com.jassycliq.orbit.core.designsystem.components.OrbitSharedElementLayout
 import com.jassycliq.orbit.core.designsystem.components.orbitSharedElement
+import com.jassycliq.orbit.core.keyboard.KeyCommand
+import com.jassycliq.orbit.core.keyboard.KeyCommandDispatcher
+import com.jassycliq.orbit.core.keyboard.LocalKeyCommands
 import com.jassycliq.orbit.core.media.HostedVideoLookup
 import com.jassycliq.orbit.core.media.LocalRotationRequests
 import com.jassycliq.orbit.core.media.LocalSharedVideoPlayers
@@ -99,16 +104,26 @@ class MediaFlightScreenshots : ScreenshotTest() {
     val compose = createAndroidComposeRule<ComponentActivity>()
 
     @get:Rule
-    val pictures = PlainPictures(160, 90) { if ("green" in it) Color.Green else Color.Red }
+    val pictures = PlainPictures(160, 90) {
+        when {
+            "green" in it -> Color.Green
+            "blue" in it -> Color.Blue
+            else -> Color.Red
+        }
+    }
 
     private val engine = LogEngine()
     private val players = SharedVideoPlayers(PlaybackMemory(), engine, HostedVideoLookup.None)
     private val rotation = RotationRequests()
+    private val keys = KeyCommandDispatcher()
     private lateinit var navigator: Navigator
     private var depth = { -1 }
 
     /** Whether the first thumbnail is in the list. */
     private var firstRow by mutableStateOf(true)
+
+    /** The pictures the first row shows, each in a tile of its own; empty for just its video's thumbnail. */
+    private var tiles by mutableStateOf(emptyList<Color>())
 
     /** Where the first thumbnail is, once it shows a red frame of its own. */
     private var thumbnail: Rect? = null
@@ -447,6 +462,294 @@ class MediaFlightScreenshots : ScreenshotTest() {
         assertFades(full, ::back)
     }
 
+    @Test
+    fun closesFromItsZoomOnPhone() = closesFromItsZoom()
+
+    @Test
+    @Config(qualifiers = Devices.FOLDABLE)
+    fun closesFromItsZoomOnFoldable() = closesFromItsZoom()
+
+    @Test
+    @Config(qualifiers = Devices.TABLET)
+    fun closesFromItsZoomOnTablet() = closesFromItsZoom()
+
+    /** Closed while zoomed in, the media flies home from the size it had. */
+    private fun closesFromItsZoom() {
+        start()
+        for (video in listOf(false, true)) {
+            tiles = if (video) emptyList() else listOf(Color.Red)
+            frames(SETTLE)
+            open("p0", "red", video)
+            val full = assertNotNull(picture())
+            pinch()
+            endPinch()
+            frames(SETTLE)
+            val zoomed = assertNotNull(picture())
+            // On a landscape tablet it reaches the edges sooner.
+            assertTrue(zoomed.height > minOf(full.height * 1.5f, root.height - PIXEL_STEP * 2f), "zoomed from $full to $zoomed")
+            back()
+            assertGlides(zoomed) { frames(1) }
+            assertEquals(1, depth())
+        }
+    }
+
+    /** A back swipe shrinks it from there, and gives it back as it was. */
+    @Test
+    fun backSwipeKeepsItsZoom() {
+        start()
+        tiles = listOf(Color.Red)
+        frames(SETTLE)
+        open("p0", "red")
+        pinch()
+        endPinch()
+        frames(SETTLE)
+        val zoomed = assertNotNull(picture())
+        val back = compose.activity.onBackPressedDispatcher
+        act { back.dispatchOnBackStarted(event(0f)) }
+        var last = zoomed
+        for (step in 1..12) {
+            act { back.dispatchOnBackProgressed(event(step * 0.05f)) }
+            frames(1)
+            val now = assertNotNull(picture())
+            assertTrue(now.height <= last.height + PIXEL_STEP && now.height > last.height * 0.7f, "step $step: $last to $now")
+            last = now
+        }
+        assertTrue(last.height < zoomed.height * 0.9f, "it follows: $last")
+        act { back.dispatchOnBackCancelled() }
+        frames(SETTLE)
+        assertEquals(FlightPhase.Open, phase)
+        assertEquals(zoomed, picture())
+    }
+
+    /** Its row went while it was zoomed in: it shrinks and fades from there. */
+    @Test
+    fun endsFromItsZoomWithoutItsRow() {
+        start()
+        open("p0", "red", video = true)
+        pinch()
+        endPinch()
+        act { firstRow = false }
+        frames(SETTLE)
+        assertFades(assertNotNull(picture()), ::back)
+    }
+
+    /** The same when the row goes while it's on its way there. */
+    @Test
+    fun endsFromItsZoomInTheAir() {
+        start()
+        open("p0", "red", video = true)
+        back()
+        frames(SETTLE)
+        thumbnail = picture()
+        open("p0", "red", video = true)
+        pinch()
+        endPinch()
+        frames(SETTLE)
+        back()
+        frames(4)
+        assertFades(assertNotNull(picture())) { act { firstRow = false } }
+    }
+
+    /** A pinch shows at once while the media is still on its way in, and nothing jumps when it arrives. */
+    @Test
+    fun zoomsWhileOpening() {
+        start()
+        tiles = listOf(Color.Red)
+        frames(SETTLE)
+        open("p0", "red")
+        val full = assertNotNull(picture())
+        back()
+        frames(SETTLE)
+        open("p0", "red", settle = false)
+        frames(12)
+        assertEquals(FlightPhase.Opening, phase)
+        val before = assertNotNull(picture())
+        pinch(steps = 4)
+        frames(1)
+        assertEquals(FlightPhase.Opening, phase)
+        var last = assertNotNull(picture())
+        assertTrue(last.height > before.height * 1.3f, "pinched from $before to $last")
+        endPinch()
+        repeat(SETTLE) {
+            frames(1)
+            val now = assertNotNull(picture())
+            assertTrue(abs(now.height - last.height) < full.height * 0.15f, "frame $it: $last to $now, $phase")
+            last = now
+        }
+        assertEquals(FlightPhase.Open, phase)
+        assertTrue(last.height > full.height * 1.3f, "still zoomed: $last")
+    }
+
+    /** An album's picture flies out of its own tile. */
+    @Test
+    fun opensFromItsOwnTile() {
+        start()
+        tiles = listOf(Color.Red, Color.Green, Color.Blue)
+        frames(SETTLE)
+        val tile = assertNotNull(picture(Color.Green))
+        openAlbum(startIndex = 1, frames = 2)
+        val taken = assertNotNull(picture(Color.Green))
+        assertTrue(taken.center.x - tile.center.x < root.width / 6f && taken.width < root.width * 0.7f, "from $tile, at $taken")
+        assertNotNull(picture(Color.Red))
+        frames(SETTLE)
+        back()
+        assertGlides(assertNotNull(picture(Color.Green)), Color.Green, tile) { frames(1) }
+    }
+
+    @Test
+    fun landsOnItsOwnTileOnPhone() = landsOnItsOwnTile()
+
+    @Test
+    @Config(qualifiers = Devices.FOLDABLE)
+    fun landsOnItsOwnTileOnFoldable() = landsOnItsOwnTile()
+
+    /** Closed on another page, it lands on that picture's tile; the one it was opened from is just there. */
+    private fun landsOnItsOwnTile() {
+        start()
+        tiles = listOf(Color.Red, Color.Green, Color.Blue)
+        frames(SETTLE)
+        val green = assertNotNull(picture(Color.Green))
+        val red = assertNotNull(picture())
+        openAlbum()
+        swipeToNextPage()
+        // Nothing may fly while it's being paged.
+        repeat(SETTLE) {
+            frames(1)
+            assertEquals(FlightPhase.Open, phase)
+        }
+        val full = assertNotNull(picture(Color.Green))
+        assertEquals(root.width.toFloat(), full.width, PIXEL_STEP * 2f)
+        back()
+        assertGlides(full, Color.Green, green) { frames(1) }
+        assertEquals(red, picture())
+    }
+
+    /** Without a tile of its own it lands on the album's cover, and turns into it only on the way. */
+    @Test
+    fun fadesIntoTheCoverAsItLands() {
+        start()
+        tiles = listOf(Color.Red)
+        frames(SETTLE)
+        val cover = assertNotNull(picture())
+        openAlbum()
+        swipeToNextPage()
+        frames(SETTLE)
+        val full = assertNotNull(picture(Color.Green))
+        back()
+        frames(1)
+        val first = assertNotNull(picture(Color.Green), "it's still the same picture")
+        assertTrue(first.width > full.width * 0.8f)
+        assertEquals(null, picture())
+        var blended = 0
+        repeat(SETTLE) {
+            frames(1)
+            if (isBlending()) blended++
+        }
+        assertTrue(blended >= 3, "faded over $blended frames")
+        assertHome(cover)
+    }
+
+    @Test
+    fun commentsTakeAnAlbumToItsCoverOnPhone() = commentsTakeAnAlbumToItsCover()
+
+    @Test
+    @Config(qualifiers = Devices.FOLDABLE)
+    fun commentsTakeAnAlbumToItsCoverOnFoldable() = commentsTakeAnAlbumToItsCover()
+
+    /** The post's page only has the album's cover, so another picture goes there, though its own tile is in the list. */
+    private fun commentsTakeAnAlbumToItsCover() {
+        start()
+        tiles = listOf(Color.Red, Color.Green)
+        frames(SETTLE)
+        openAlbum()
+        swipeToNextPage()
+        frames(SETTLE)
+        act { keys.dispatch(KeyCommand.Open) }
+        var blended = 0
+        repeat(SETTLE) {
+            frames(1)
+            if (isBlending()) blended++
+        }
+        assertTrue(blended >= 3, "faded over $blended frames")
+        assertEquals(2, depth())
+        val header = assertNotNull(picture())
+        assertEquals(with(compose.density) { HEADER.toPx() }, header.height, PIXEL_STEP * 2f)
+    }
+
+    /** Closed halfway to the next page, it takes off from there. */
+    @Test
+    fun closesBetweenPages() {
+        start()
+        tiles = listOf(Color.Red, Color.Green)
+        frames(SETTLE)
+        val home = assertNotNull(picture())
+        openAlbum()
+        compose.onRoot().performTouchInput {
+            down(Offset(width * 0.9f, height / 2f))
+            repeat(4) { moveBy(Offset(-width * 0.09f, 0f), delayMillis = 8) }
+        }
+        frames(1)
+        val aside = assertNotNull(picture())
+        assertTrue(aside.right < root.width * 0.85f, "$aside")
+        back()
+        var last = aside
+        repeat(8) {
+            frames(1)
+            val now = assertNotNull(picture())
+            assertTrue(now.right < last.right + PIXEL_STEP, "from $aside, $last to $now")
+            last = now
+        }
+        compose.onRoot().performTouchInput { up() }
+        frames(SETTLE)
+        assertHome(home)
+    }
+
+    /** Paging on while the media is still opening slides the pictures along like at any other time. */
+    @Test
+    fun pagesWhileOpening() {
+        start()
+        tiles = listOf(Color.Red, Color.Green)
+        frames(SETTLE)
+        openAlbum(frames = 14)
+        assertEquals(FlightPhase.Opening, phase)
+        compose.onRoot().performTouchInput {
+            down(Offset(width * 0.9f, height / 2f))
+            repeat(4) { moveBy(Offset(-width * 0.09f, 0f), delayMillis = 4) }
+        }
+        frames(1)
+        assertEquals(FlightPhase.Opening, phase)
+        val red = assertNotNull(picture())
+        val green = assertNotNull(picture(Color.Green), "the next one comes in beside it")
+        assertTrue(abs(red.right - green.left) < root.width * 0.1f, "$red, $green")
+        compose.onRoot().performTouchInput { up() }
+        frames(SETTLE)
+        assertEquals(FlightPhase.Open, phase)
+    }
+
+    /** A picture is showing between red and green. */
+    private fun isBlending(): Boolean {
+        val pixels = compose.onRoot().captureToImage().toPixelMap()
+        return (0 until pixels.height step PIXEL_STEP).any { y ->
+            (0 until pixels.width step PIXEL_STEP).any { x -> pixels[x, y].let { it.blue < 0.05f && it.red > 0.1f && it.green > 0.1f } }
+        }
+    }
+
+    /** From [from], the [color] picture shrinks into [home] (its thumbnail) without a jump. */
+    private fun assertGlides(from: Rect, color: Color = Color.Red, home: Rect? = null, step: () -> Unit) {
+        val film = mutableListOf(from)
+        repeat(SETTLE) {
+            step()
+            film += assertNotNull(picture(color), "gone after $film")
+        }
+        val jump = film.zipWithNext().firstOrNull { (one, next) -> next.height < one.height * 0.65f || next.height > one.height * 1.1f + PIXEL_STEP }
+        assertEquals(null, jump, "$film")
+        assertTrue(film.last().height < from.height / 2f, "it lands: $film")
+        if (home != null) {
+            val off = maxOf(abs(film.last().left - home.left), abs(film.last().top - home.top), abs(film.last().right - home.right))
+            assertTrue(off <= PIXEL_STEP, "landed at ${film.last()}, not $home")
+        }
+    }
+
     /** After [cut], the media last seen at [from] shrinks and fades there over a few frames. */
     private fun assertFades(from: Rect, cut: () -> Unit) {
         val before = redAround(from)
@@ -477,19 +780,30 @@ class MediaFlightScreenshots : ScreenshotTest() {
     private fun start() {
         compose.mainClock.autoAdvance = false
         val circuit = Circuit.Builder()
-            .addPresenter<PostScreen, PageState> { screen, _, _ -> presenterOf { PageState(screen.postId == EMPTY) } }
-            .addUi<PostScreen, PageState> { state, modifier -> if (state.isEmpty) Box(modifier.fillMaxSize().background(Color.White)) else Rows(modifier) }
+            .addPresenter<PostScreen, PageState> { screen, _, _ -> presenterOf { PageState(screen.postId) } }
+            .addUi<PostScreen, PageState> { state, modifier ->
+                when (state.id) {
+                    EMPTY -> Box(modifier.fillMaxSize().background(Color.White))
+                    "p0" -> Box(modifier.fillMaxSize().background(Color.White).padding(top = 200.dp)) {
+                        Box(Modifier.fillMaxWidth().height(HEADER).orbitSharedElement(PostMediaKey("p0")).background(Color.Red))
+                    }
+                    else -> Rows(modifier)
+                }
+            }
             .addPresenter<MediaViewerScreen, MediaViewerState> { screen, navigator, _ ->
                 presenterOf {
                     MediaViewerState(
                         items = screen.items,
-                        startIndex = 0,
+                        startIndex = screen.startIndex,
                         isSaving = false,
-                        hasComments = false,
+                        hasComments = true,
                         message = null,
                         sharedKey = screen.postId?.let { PostMediaKey(it) },
                         playback = ViewerPlayback(showControls = false),
-                        eventSink = { if (it == MediaViewerEvent.Dismiss) navigator.pop() },
+                        eventSink = {
+                            if (it == MediaViewerEvent.Dismiss || it == MediaViewerEvent.OpenComments) navigator.pop()
+                            if (it == MediaViewerEvent.OpenComments) navigator.goTo(PostScreen("p0"))
+                        },
                     )
                 }
             }
@@ -503,7 +817,7 @@ class MediaFlightScreenshots : ScreenshotTest() {
             OrbitSurface(dark = false, pureBlack = false) {
                 ProvideNavigationBackDispatcher {
                     CircuitCompositionLocals(circuit) {
-                        CompositionLocalProvider(LocalSharedVideoPlayers provides players, LocalRotationRequests provides rotation) {
+                        CompositionLocalProvider(LocalSharedVideoPlayers provides players, LocalRotationRequests provides rotation, LocalKeyCommands provides keys) {
                             OrbitSharedElementLayout {
                                 val stack = rememberSaveableNavStack(PostScreen("root"))
                                 navigator = rememberCircuitNavigator(stack, onRootPop = {}, enableBackHandler = false)
@@ -525,6 +839,12 @@ class MediaFlightScreenshots : ScreenshotTest() {
         LazyColumn(modifier.fillMaxSize().background(Color.White)) {
             items(if (firstRow) listOf(0, 1) else listOf(1), key = { it }) { index ->
                 Box(Modifier.fillMaxWidth().height(260.dp).padding(16.dp)) {
+                    if (index == 0 && tiles.isNotEmpty()) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                            tiles.forEachIndexed { image, color -> Box(Modifier.size(100.dp, 90.dp).orbitSharedElement(PostMediaKey("p0", image = image)).background(color)) }
+                        }
+                        return@Box
+                    }
                     Box(
                         Modifier
                             .size(160.dp, 90.dp)
@@ -541,6 +861,35 @@ class MediaFlightScreenshots : ScreenshotTest() {
         val url = if (!video) "https://i/$name.png" else if (name == "red") RED else GREEN
         act { navigator.goTo(MediaViewerScreen(listOf(MediaItem(url, video, 1600, 900)), postId = id, fromPostMedia = id != null)) }
         frames(frames)
+    }
+
+    /** An album of a red, a green and a blue picture. */
+    private fun openAlbum(startIndex: Int = 0, frames: Int = SETTLE) {
+        val items = listOf("red", "green", "blue").map { MediaItem("https://i/$it.png", false, 1600, 900) }
+        act { navigator.goTo(MediaViewerScreen(items, startIndex, postId = "p0", fromPostMedia = true)) }
+        frames(frames)
+    }
+
+    private fun swipeToNextPage() = compose.onRoot().performTouchInput {
+        down(Offset(width * 0.9f, height / 2f))
+        repeat(8) { moveBy(Offset(-width * 0.09f, 0f), delayMillis = 8) }
+        up()
+    }
+
+    /** Two fingers apart from the middle, left on the screen. */
+    private fun pinch(steps: Int = 8) = compose.onRoot().performTouchInput {
+        down(0, center + Offset(-40f, 0f))
+        down(1, center + Offset(40f, 0f))
+        repeat(steps) {
+            updatePointerBy(0, Offset(-10f, 0f))
+            updatePointerBy(1, Offset(10f, 0f))
+            move()
+        }
+    }
+
+    private fun endPinch() = compose.onRoot().performTouchInput {
+        up(0)
+        up(1)
     }
 
     private fun go(screen: PostScreen) {
@@ -598,20 +947,21 @@ class MediaFlightScreenshots : ScreenshotTest() {
         assertTrue(off <= PIXEL_STEP, "landed at $at, not $home")
     }
 
-    /** Where the red picture is, in pixels. */
-    private fun picture(): Rect? {
+    /** Where the red picture is, or the one in another plain [color], in pixels. */
+    private fun picture(wanted: Color = Color.Red): Rect? {
         val pixels = compose.onRoot().captureToImage().toPixelMap()
         var found: Rect? = null
         for (y in 0 until pixels.height step PIXEL_STEP) for (x in 0 until pixels.width step PIXEL_STEP) {
             val color = pixels[x, y]
-            if (color.red < 0.4f || color.green > 0.1f || color.blue > 0.1f) continue
+            val shown = color.red * wanted.red + color.green * wanted.green + color.blue * wanted.blue
+            if (shown < 0.4f || color.red + color.green + color.blue - shown > 0.2f) continue
             val at = Rect(Offset(x.toFloat(), y.toFloat()), Size(1f, 1f))
             found = found?.let { Rect(minOf(it.left, at.left), minOf(it.top, at.top), maxOf(it.right, at.right), maxOf(it.bottom, at.bottom)) } ?: at
         }
         return found
     }
 
-    private data class PageState(val isEmpty: Boolean) : CircuitUiState
+    private data class PageState(val id: String) : CircuitUiState
 
     private companion object {
         const val RED = "https://v/red.mp4"
@@ -619,6 +969,9 @@ class MediaFlightScreenshots : ScreenshotTest() {
 
         /** The post whose page has no thumbnails. */
         const val EMPTY = "empty"
+
+        /** How high that post's page shows its media. */
+        val HEADER = 240.dp
 
         /** Frames in which media that can't land is gone. */
         const val ENDS_WITHIN = 24

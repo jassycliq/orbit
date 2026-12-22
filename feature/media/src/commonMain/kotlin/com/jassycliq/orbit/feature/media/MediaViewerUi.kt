@@ -30,6 +30,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -51,9 +52,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toOffset
 import com.jassycliq.orbit.core.designsystem.components.drawAboveFlights
 import com.jassycliq.orbit.core.designsystem.components.FlightPhase
+import com.jassycliq.orbit.core.designsystem.components.MediaLook
 import com.jassycliq.orbit.core.designsystem.components.OrbitSnackbarHost
 import com.jassycliq.orbit.core.designsystem.components.currentMediaFlight
 import com.jassycliq.orbit.core.designsystem.components.rememberFlightDrag
+import com.jassycliq.orbit.core.designsystem.components.rememberFlightKey
 import com.jassycliq.orbit.core.designsystem.components.rememberShareText
 import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
 import com.jassycliq.orbit.core.designsystem.resources.toast_link_copied
@@ -98,11 +101,18 @@ fun MediaViewerUi(state: MediaViewerState, modifier: Modifier = Modifier) {
     if (!closed) AllowRotation()
     // Apollo's opening: the media flies out of the tapped thumbnail (a shared element) while the backdrop
     // fades in, and flies back into it on close. While it flies, it stands in for the pager's media.
-    val sharedKey = state.sharedKey
+    // An album's picture flies between here and its own tile. One without a tile goes home to the album's cover.
+    var toCover by remember { mutableStateOf(false) }
+    val sharedKey = rememberFlightKey(own = if (toCover) state.sharedKey else state.sharedKeyOf(pager.currentPage), shared = state.sharedKey)
     // A drag starts the same flight: the media shrinks toward its thumbnail under the finger, and goes on from there.
     val drag = rememberFlightDrag(sharedKey)
     val flying = sharedKey != null && phase != FlightPhase.Open
     var zoomed by remember { mutableStateOf(false) }
+    // The flight takes the media as it's shown: zoomed in, or between two pages.
+    var zoom by remember { mutableStateOf(PageZoom()) }
+    SideEffect {
+        flight.carry { MediaLook(zoom.scale, zoom.offset - Offset(pager.currentPageOffsetFraction * pager.layoutInfo.pageSize, 0f)) }
+    }
     // "Show Controls When Opened": chrome (and video controls) start visible or hidden per the setting once
     // it loads; a tap toggles them.
     val playback = state.playback
@@ -172,7 +182,15 @@ fun MediaViewerUi(state: MediaViewerState, modifier: Modifier = Modifier) {
         flight.close { state.eventSink(event) }
     }
     fun dismiss() = close(MediaViewerEvent.Dismiss)
-    fun openComments() = close(MediaViewerEvent.OpenComments)
+    fun openComments() {
+        // The post's page shows the album's cover, so that's where the picture goes: it changes keys a frame before it leaves.
+        if (sharedKey != null && sharedKey != state.sharedKey && !dismissing) toCover = true else close(MediaViewerEvent.OpenComments)
+    }
+    LaunchedEffect(toCover) {
+        if (!toCover) return@LaunchedEffect
+        withFrameNanos {}
+        close(MediaViewerEvent.OpenComments)
+    }
     KeyCommandHandler { command ->
         val target = when (command) {
             KeyCommand.Forward, KeyCommand.NextItem -> pager.currentPage + 1
@@ -262,6 +280,7 @@ fun MediaViewerUi(state: MediaViewerState, modifier: Modifier = Modifier) {
                 hosted = state.hosted,
                 visible = flying,
                 drag = drag,
+                isOneOfSeveral = state.items.size > 1,
                 modifier = pageModifier,
             )
         }
@@ -273,9 +292,13 @@ fun MediaViewerUi(state: MediaViewerState, modifier: Modifier = Modifier) {
                 beyondViewportPageCount = 1,
                 modifier = pageModifier,
             ) { page ->
+                val pageZoom = remember { PageZoom() }
+                val isCurrent = page == pager.currentPage
+                SideEffect { if (isCurrent) zoom = pageZoom }
                 MediaPage(
+                    zoom = pageZoom,
                     item = state.items[page],
-                    active = page == pager.currentPage,
+                    active = isCurrent,
                     controlsVisible = chromeVisible && progress < 0.2f && !leaving,
                     speed = speed,
                     playback = playback,
@@ -289,7 +312,8 @@ fun MediaViewerUi(state: MediaViewerState, modifier: Modifier = Modifier) {
                     onWatchingChanged = { watching = it },
                     controlsExit = controlsExit,
                     bottomInset = controlsInset,
-                    flying = flying,
+                    // The pages beside it slide by as usual.
+                    flying = flying && isCurrent,
                     leaving = leaving,
                     onTap = {
                         timedOut = false

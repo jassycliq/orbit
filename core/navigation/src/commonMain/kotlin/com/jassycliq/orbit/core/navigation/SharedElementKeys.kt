@@ -16,9 +16,10 @@ sealed interface OpenedItemKey
 /**
  * A post's media: feed and profile thumbnails, the post page's header media and the media viewer.
  * [blurred] media (NSFW/spoiler previews) only matches other blurred media, so a blurred thumbnail never
- * morphs into the revealed image in the viewer; that one crossfades instead.
+ * morphs into the revealed image in the viewer; that one crossfades instead. [image] is a picture of an album where each
+ * has its own place (the feed's mosaic); the first one also stands for the whole album.
  */
-data class PostMediaKey(val postId: String, val blurred: Boolean = false) : OpenedItemKey
+data class PostMediaKey(val postId: String, val blurred: Boolean = false, val image: Int = 0) : OpenedItemKey
 
 /**
  * Media that a comment or a post's text ([ownerId]) links to: where it shows in that text and the media viewer. [index]

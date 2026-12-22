@@ -49,6 +49,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -206,6 +207,7 @@ import org.jetbrains.compose.resources.stringResource
  */
 @Composable
 fun MediaPage(
+    zoom: PageZoom,
     item: MediaItem,
     active: Boolean,
     controlsVisible: Boolean,
@@ -226,8 +228,8 @@ fun MediaPage(
     leaving: Boolean = false,
     onTap: () -> Unit,
 ) {
-    var scale by remember { mutableFloatStateOf(1f) }
-    var offset by remember { mutableStateOf(Offset.Zero) }
+    var scale by zoom::scale
+    var offset by zoom::offset
     val scope = rememberCoroutineScope()
     val zoomSpec = OrbitMotion.defaultSpatial<Float>()
     var zoomAnimation by remember { mutableStateOf<Job?>(null) }
@@ -470,6 +472,13 @@ fun MediaPage(
             )
         }
     }
+}
+
+/** How far a page is zoomed in, and where it's been moved to. The flight home starts from there. */
+@Stable
+class PageZoom {
+    var scale by mutableFloatStateOf(1f)
+    var offset by mutableStateOf(Offset.Zero)
 }
 
 /** Taps that skip one way, each soon after the last. [taps] tells one tap from the next, so each restarts the wait. */
@@ -883,10 +892,10 @@ private val ZOOM_LIMITS = ZoomLimits(min = 1f, max = 5f, underTravel = 0.2f, ove
  * starting one); at rest
  * the pager shows the real media in the same place. When the source gives no size (Lemmy and PieFed often
  * don't), the shape comes from the image itself once it loads, so the flight lands where the page shows the
- * media instead of filling the screen and then shrinking.
+ * media instead of filling the screen and then shrinking. [isOneOfSeveral]: a picture of an album ([OrbitFlyingMedia]).
  */
 @Composable
-fun FlightImage(key: Any, item: MediaItem?, hosted: HostedSource?, visible: Boolean, drag: FlightDrag, modifier: Modifier = Modifier) {
+fun FlightImage(key: Any, item: MediaItem?, hosted: HostedSource?, visible: Boolean, drag: FlightDrag, modifier: Modifier = Modifier, isOneOfSeveral: Boolean = false) {
     val source = item?.takeIf { it.isVideo }?.videoSource()
     HoldVideoStill(source)
     val url = item?.posterUrl ?: item?.url?.takeUnless { item.isVideo } ?: hosted?.coverUrl
@@ -907,6 +916,7 @@ fun FlightImage(key: Any, item: MediaItem?, hosted: HostedSource?, visible: Bool
             drag = drag,
             visible = visible,
             modifier = fit,
+            isOneOfSeveral = isOneOfSeveral,
             content = {
                 RemoteImage(
                     url,

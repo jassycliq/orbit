@@ -31,7 +31,10 @@ import androidx.compose.ui.graphics.PathOperation
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.addOutline
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -40,6 +43,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.toSize
 import kotlin.math.abs
+import kotlin.math.max
 
 /*
  * Flights that land under the app's bars.
@@ -75,18 +79,48 @@ internal fun Modifier.flightCorners(shared: SharedTransitionScope, end: FlightEn
     }.drawWithContent {
         val host = end.host?.takeIf { it.isAttached }
         val here = place?.takeIf { it.isAttached }
-        if (!shared.isTransitionActive || host == null || here == null) {
-            drawContent()
-        } else {
-            val bounds = Rect(host.localPositionOf(here), size)
-            val corners = flightOutline(end, shape, bounds, layoutDirection, this)
-            // Noted in case the flight home can't end there ([FlightEnding]).
-            end.landing = if (end.isCovered && end.ends.landing(end.key) != null) FlightFrame(host, bounds, corners, flightWindow(end, bounds)) else null
-            outline.reset()
-            outline.addOutline(corners)
-            clipPath(outline) { this@drawWithContent.drawContent() }
+        val flies = shared.isTransitionActive && host != null && here != null
+        val flight = if (flies || end.overlay != null) end.ends.flightOf(end) else null
+        val look = flight?.currentLook ?: MediaLook.AtRest
+        drawWithLook(look) {
+            if (!flies) {
+                this@drawWithContent.drawContent()
+            } else {
+                val bounds = Rect(host.localPositionOf(here), this@drawWithContent.size)
+                val corners = flightOutline(end, shape, bounds, layoutDirection, this)
+                // Noted in case the flight home can't end there ([FlightEnding]).
+                end.landing = if (end.isCovered && end.ends.landing(end.key) != null) FlightFrame(host, bounds, corners, flightWindow(end, bounds), look) else null
+                outline.reset()
+                outline.addOutline(corners)
+                clipPath(outline) {
+                    this@drawWithContent.drawContent()
+                    if (end.overlay == null && flight != null) drawCarriedPicture(flight)
+                }
+            }
         }
     }
+}
+
+private inline fun DrawScope.drawWithLook(look: MediaLook, draw: DrawScope.() -> Unit) {
+    if (look == MediaLook.AtRest) return draw()
+    withTransform({
+        translate(look.offset.x, look.offset.y)
+        scale(look.scale, look.scale)
+    }) { draw() }
+}
+
+/** What the overlay was showing, over the picture at home and cropped like it, for as much as is left of it. */
+private fun DrawScope.drawCarriedPicture(flight: MediaFlight) {
+    val picture = flight.picture ?: return
+    val alpha = flight.pictureAlpha
+    val full = picture.size
+    if (alpha <= 0f || full.width == 0 || full.height == 0) return
+    picture.alpha = alpha
+    val fill = max(size.width / full.width, size.height / full.height)
+    withTransform({
+        translate((size.width - full.width) / 2f, (size.height - full.height) / 2f)
+        scale(fill, fill, pivot = Offset(full.width / 2f, full.height / 2f))
+    }) { drawLayer(picture) }
 }
 
 /**
@@ -113,6 +147,13 @@ internal class FlightEnds {
     fun moved(end: FlightEnd) {
         for (index in listeners.indices.reversed()) listeners[index](end)
     }
+
+    /** The flight [end] draws: the one it's in the overlay of, or the one it's the other end of. */
+    fun flightOf(end: FlightEnd): MediaFlight? =
+        end.overlay ?: if (end.isCovered) flights.lastOrNull { it.key == end.key && it.ending == null && !it.hasEnded } else null
+
+    /** Whether something with [key] is there to fly into an overlay and back. */
+    fun canFly(key: Any?): Boolean = key != null && of(key).any { it.overlay == null && it.rest != null && !it.isAside }
 
     fun add(flight: MediaFlight) {
         flights += flight
@@ -148,7 +189,7 @@ internal class FlightEnds {
         val frame = home.landing ?: return
         home.landing = null
         val rest = home.rest
-        val isHome = rest != null && distance(frame.bounds, rest) <= AS_GOOD_AS_HOME * (rest.width + rest.height)
+        val isHome = rest != null && frame.look.scale < 1f + AS_GOOD_AS_HOME && distance(frame.bounds, rest) <= AS_GOOD_AS_HOME * (rest.width + rest.height)
         flight.ending = FlightEnding(frame.takeUnless { isHome })
         // Compose only announces a write made while it applies changes once their frame has drawn.
         Snapshot.sendApplyNotifications()
@@ -212,6 +253,12 @@ internal class FlightEnd(val key: Any, val shape: Shape?, val ends: FlightEnds, 
 
     /** Under an overlay: it's what flew into it, and where that lands. */
     var isCovered = false
+
+    /** The flight of the overlay it's in; null for everything else. */
+    var overlay: MediaFlight? = null
+
+    /** Part of a row whose item is open beside it, so the copy there flies instead. */
+    var isAside = false
 
     /**
      * What flew home to it has landed, though the window's flights go on. It's part of its page again: drawn there, under

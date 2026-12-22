@@ -490,10 +490,7 @@ class FeedPresenter(
                 is FeedEvent.OpenPost -> openDetail.open(PostScreen(event.post.id, event.post.subreddit), navigator)
                 FeedEvent.ClosePostPane -> openDetail.screen = null
                 is FeedEvent.OpenMedia ->
-                    // Only the first image flies from its tile; a later mosaic tile opens without the flight.
-                    event.post.media.toViewerScreen(event.index, event.post.id)
-                        ?.let { if (event.index == 0) it else it.copy(fromPostMedia = false) }
-                        ?.let { navigator.goTo(it) }
+                    event.post.media.toViewerScreen(event.index, event.post.id)?.let { navigator.goTo(it) }
                 is FeedEvent.OpenSubreddit -> navigator.goTo(FeedScreen(event.name))
                 is FeedEvent.Vote -> mutate(
                     event.post,

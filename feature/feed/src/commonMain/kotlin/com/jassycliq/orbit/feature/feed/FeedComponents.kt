@@ -910,7 +910,14 @@ private fun PostMediaPreview(
                         gallery = media,
                         blurred = blurred,
                         onOpen = { index -> if (blurred) blur.onReveal() else onEvent(FeedEvent.OpenMedia(post, index)) },
-                        first = { sharedPoster(it, mosaicFirstTileShape()) },
+                        picture = { index, shape, content ->
+                            SharedRowElement(
+                                key = PostMediaKey(post.id, blurred, index),
+                                shape = shape,
+                                modifier = Modifier.fillMaxSize(),
+                                content = { Box(Modifier.fillMaxSize(), content = { content() }) },
+                            )
+                        },
                     )
                     if (blurred) RevealPill(post, Modifier.align(Alignment.Center))
                 }
