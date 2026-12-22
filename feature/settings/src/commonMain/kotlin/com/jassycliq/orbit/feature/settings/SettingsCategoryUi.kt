@@ -15,14 +15,13 @@ import com.jassycliq.orbit.core.designsystem.components.OrbitScaffold
 import com.jassycliq.orbit.core.designsystem.theme.animateListItem
 import com.jassycliq.orbit.core.designsystem.components.OrbitTopBar
 import com.jassycliq.orbit.core.designsystem.components.OrbitTopBarSize
-import com.jassycliq.orbit.core.designsystem.components.orbitSharedBounds
 import com.jassycliq.orbit.core.designsystem.components.rememberOrbitTopBarScroll
 import com.jassycliq.orbit.core.designsystem.theme.Dimens
 import com.jassycliq.orbit.feature.settings.screen.SettingsCategoryScreen
 import com.slack.circuit.codegen.annotations.CircuitInject
 import dev.zacsweers.metro.AppScope
 
-/** One category's page: its title flies in from the row you tapped, then only that category's rows. */
+/** One category's page: its title, then only that category's rows. */
 @CircuitInject(SettingsCategoryScreen::class, AppScope::class)
 @Composable
 fun SettingsCategoryUi(state: SettingsCategoryState, modifier: Modifier = Modifier) {
@@ -34,7 +33,6 @@ fun SettingsCategoryUi(state: SettingsCategoryState, modifier: Modifier = Modifi
         topBar = {
             OrbitTopBar(
                 title = state.category.title(),
-                titleModifier = if (state.inPane) Modifier else Modifier.orbitSharedBounds(SettingsTitleKey(state.category)),
                 size = OrbitTopBarSize.Large,
                 onNavigate = { state.eventSink(SettingsCategoryEvent.Back) }.takeUnless { state.inPane },
                 scrollBehavior = scrollBehavior,

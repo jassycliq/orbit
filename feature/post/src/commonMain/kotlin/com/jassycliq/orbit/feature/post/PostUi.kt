@@ -6,6 +6,11 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.unit.dp
+import com.jassycliq.orbit.core.designsystem.components.orbitSharedPage
+import com.jassycliq.orbit.core.designsystem.components.OrbitLoadingRow
+import com.jassycliq.orbit.core.designsystem.components.orbitSharedBounds
+import com.jassycliq.orbit.core.navigation.PostPartKey
+import com.jassycliq.orbit.core.navigation.PostPart
 import com.jassycliq.orbit.core.model.CommentSort
 import com.jassycliq.orbit.core.model.Media
 import com.jassycliq.orbit.core.keyboard.KeyCommand
@@ -209,7 +214,7 @@ fun PostUi(state: PostState, modifier: Modifier = Modifier) {
     }
 
     OrbitScaffold(
-        modifier = modifier.fillMaxSize(),
+        modifier = modifier.fillMaxSize().then(state.post?.let { Modifier.orbitSharedPage(PostPartKey(it.id, PostPart.Card)) } ?: Modifier),
         scrollBehavior = scrollBehavior,
         snackbar = snackbar,
         topBar = {
@@ -219,6 +224,8 @@ fun PostUi(state: PostState, modifier: Modifier = Modifier) {
                     else -> state.post?.let { pluralStringResource(DsRes.plurals.comment_count, it.commentCount, it.commentCount.toString()) }
                         ?: stringResource(DsRes.string.comments)
                 },
+                titleModifier = state.post?.takeUnless { state.isContextView }
+                    ?.let { Modifier.orbitSharedBounds(PostPartKey(it.id, PostPart.CommentCount)) } ?: Modifier,
                 onNavigate = { state.eventSink(PostEvent.Back) },
                 scrollBehavior = scrollBehavior,
                 actions = { CommentSortMenu(state.sort, state.capabilities.commentSorts) { state.eventSink(PostEvent.ChangeSort(it)) } },
@@ -265,6 +272,16 @@ fun PostUi(state: PostState, modifier: Modifier = Modifier) {
                                 OrbitDivider()
                                 if (state.isContextView && state.hasMoreParents) {
                                     LoadParentsRow(loading = state.isLoadingParents) { state.eventSink(PostEvent.LoadParents) }
+                                }
+                            }
+                            // Opened from a list, the header is here before the comments.
+                            if (state.rows.isEmpty()) {
+                                when {
+                                    state.isLoading -> item(key = "comments-loading", content = { OrbitLoadingRow() })
+                                    state.error != null -> item(
+                                        key = "comments-error",
+                                        content = { ErrorState(state.error, onRetry = { state.eventSink(PostEvent.Refresh) }, modifier = Modifier.fillMaxWidth()) },
+                                    )
                                 }
                             }
                             itemsIndexed(state.rows, key = { _, row -> row.node.id }) { rowIndex, row ->

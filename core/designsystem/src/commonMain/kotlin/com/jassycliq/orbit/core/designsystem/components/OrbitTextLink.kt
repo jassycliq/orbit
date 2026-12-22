@@ -42,7 +42,8 @@ enum class LinkReach {
  * sized by [reach] (see `design/AUDIT.md` T1 and T2).
  *
  * [textModifier] goes on the text itself, so a shared element (`orbitSharedBounds`) matches the glyphs
- * rather than the padded tap area; [modifier] goes on the tap area.
+ * rather than the padded tap area; [modifier] goes on the tap area. [textFrame] draws the text it's given inside
+ * something else, for a list row's [SharedRowElement].
  */
 @Composable
 fun OrbitTextLink(
@@ -54,13 +55,15 @@ fun OrbitTextLink(
     style: TextStyle = MaterialTheme.typography.labelMedium,
     color: Color = MaterialTheme.colorScheme.primary,
     fontWeight: FontWeight? = null,
+    textFrame: @Composable (text: @Composable () -> Unit) -> Unit = { it() },
 ) {
     val area = modifier
         .clip(MaterialTheme.shapes.small)
         .throttledClickable(role = Role.Button, onClick = onClick)
-    val label = @Composable {
+    val glyphs = @Composable {
         Text(text, textModifier, color = color, style = style, fontWeight = fontWeight, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
+    val label = @Composable { textFrame(glyphs) }
     when (reach) {
         LinkReach.Slot -> Box(
             area.heightIn(min = Dimens.touchTarget).padding(horizontal = Dimens.space8),

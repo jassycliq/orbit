@@ -293,7 +293,8 @@ class ProfilePresenter(
                     sort = event.sort
                     timeRange = event.timeRange
                 }
-                is ProfileEvent.OpenPost ->
+                is ProfileEvent.OpenPost -> {
+                    source.holdPost(event.post)
                     if (event.inline) {
                         selected = event.post.id
                         selectedComment = null
@@ -301,6 +302,7 @@ class ProfilePresenter(
                         navigator.goTo(PostScreen(event.post.id, event.post.subreddit))
                     }
                 // A profile comment opens its own thread (with parents), not the top of the post.
+                }
                 is ProfileEvent.OpenComment -> {
                     val c = event.comment
                     if (event.inline) {

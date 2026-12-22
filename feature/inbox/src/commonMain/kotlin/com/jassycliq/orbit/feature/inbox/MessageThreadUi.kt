@@ -23,10 +23,12 @@ import com.jassycliq.orbit.core.designsystem.components.LoadingState
 import com.jassycliq.orbit.core.designsystem.components.OrbitScaffold
 import com.jassycliq.orbit.core.designsystem.components.OrbitTopBar
 import com.jassycliq.orbit.core.designsystem.components.orbitSharedElement
+import com.jassycliq.orbit.core.designsystem.components.orbitSharedPage
 import com.jassycliq.orbit.core.designsystem.theme.BodyPhase
 import com.jassycliq.orbit.core.designsystem.theme.Dimens
 import com.jassycliq.orbit.core.designsystem.theme.OrbitCrossfade
 import com.jassycliq.orbit.core.navigation.MessageSubjectKey
+import com.jassycliq.orbit.core.navigation.MessageThreadKey
 import com.jassycliq.orbit.feature.inbox.resources.Res
 import com.jassycliq.orbit.feature.inbox.resources.inbox_message
 import com.jassycliq.orbit.feature.inbox.resources.inbox_with_user
@@ -60,7 +62,7 @@ fun MessageThreadUi(state: MessageThreadState, modifier: Modifier = Modifier) {
     }
 
     OrbitScaffold(
-        modifier = modifier.fillMaxSize(),
+        modifier = modifier.fillMaxSize().orbitSharedPage(MessageThreadKey(state.threadId)),
         snackbar = snackbar,
         topBar = {
             OrbitTopBar(

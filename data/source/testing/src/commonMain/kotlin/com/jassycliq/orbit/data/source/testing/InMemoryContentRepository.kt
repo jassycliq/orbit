@@ -89,6 +89,14 @@ class InMemoryContentRepository : ContentRepository {
 
     override suspend fun delete(target: ContentRef) = write { deleted += target }
 
+    private var held: Post? = null
+
+    override fun holdPost(post: Post) {
+        held = post
+    }
+
+    override fun heldPost(postId: String): Post? = held?.takeIf { it.id == postId }
+
     private fun write(record: () -> Unit) {
         writeFailure?.let { throw it }
         record()

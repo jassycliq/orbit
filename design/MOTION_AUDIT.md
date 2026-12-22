@@ -25,6 +25,12 @@ the window with a post open showed the panes already in their final place one fr
 `animateBounds` on the panes or not, so fold, unfold, rotation and resize keep the instant relayout. The
 avatar part of M32 has no source (posts don't show avatars).
 
+Changed on 2026-12-21 (dual-pane PR): M31, M32 and M33 no longer fly on a single pane, where a push only slides, and neither
+do settings titles. M35–M37 became one card: the row grows into the pane and all its parts, not just media and
+title, rearrange on it. Judged by the skill: picking the next post happens tens of times a session, so it lands in under
+300 ms without overshoot (`OrbitMotion.paneFlight`), leaves faster than it arrives, and is a single motion (no spinner between
+the old post leaving and the new one arriving). Parts fade as well as scale, since the row still shows its own copy.
+
 Tab stacks slide with Orbit's own `TabSlideNavDecoration` (`:feature:home`), built on a seekable
 `AnimatedContent` so shared elements (M31, M32, M33 on phones, settings titles) fly on a tap and follow the
 finger on a swipe back or forward or a predictive back. CircuitX's `SlideOverNavDecoration` was dropped for tabs:

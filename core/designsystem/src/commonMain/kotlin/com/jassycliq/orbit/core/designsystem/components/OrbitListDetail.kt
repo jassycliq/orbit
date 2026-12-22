@@ -1,5 +1,7 @@
 package com.jassycliq.orbit.core.designsystem.components
 
+import androidx.compose.runtime.State
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.foundation.background
@@ -11,7 +13,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.layout.AnimatedPane
 import androidx.compose.material3.adaptive.layout.ListDetailPaneScaffold // ds-wrapper
 import androidx.compose.material3.adaptive.layout.ListDetailPaneScaffoldRole
-import androidx.compose.material3.adaptive.layout.calculatePaneScaffoldDirective
 import androidx.compose.material3.adaptive.navigation.rememberListDetailPaneScaffoldNavigator // ds-wrapper
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -25,7 +26,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
-import com.jassycliq.orbit.core.designsystem.theme.Dimens
 import com.jassycliq.orbit.core.designsystem.theme.OrbitMotion
 import com.jassycliq.orbit.core.keyboard.KeyCommand
 import com.jassycliq.orbit.core.keyboard.KeyCommandHandler
@@ -58,9 +58,8 @@ fun <T : Any> OrbitListDetail(
     list: @Composable (twoPane: Boolean) -> Unit,
     detailContent: @Composable (T) -> Unit,
 ) {
-    val directive = calculatePaneScaffoldDirective(LocalWindowAdaptiveInfo.current)
-        .let { it.copy(horizontalPartitionSpacerSize = Dimens.space8) }
-    val twoPane = directive.maxHorizontalPartitions > 1
+    val directive = orbitPaneDirective()
+    val twoPane = directive.isTwoPane
     val paneNavigator = rememberListDetailPaneScaffoldNavigator(scaffoldDirective = directive)
     val detailKey = detail?.let(contentKey)
     LaunchedEffect(detailKey, twoPane) {
@@ -99,7 +98,16 @@ fun <T : Any> OrbitListDetail(
                                 DetailPaneContent(detail, contentKey = { shown -> shown?.let(contentKey) }) { shown ->
                                     if (shown != null) {
                                         val open = contentKey(shown) == detailKey
-                                        Box(Modifier.closePreview(preview.takeIf { open }), content = { detailContent(shown) })
+                                        val shrink = closePreviewFraction(preview.takeIf { open })
+                                        Box(
+                                            Modifier.closePreview(shrink),
+                                            content = {
+                                                CompositionLocalProvider(
+                                                    LocalDetailShrunk provides remember(shrink) { { shrink.value > 0f } },
+                                                    content = { detailContent(shown) },
+                                                )
+                                            },
+                                        )
                                     } else {
                                         EmptyDetail(emptyText)
                                     }
@@ -143,25 +151,28 @@ private class ClosePreview {
 }
 
 /**
- * Shrinks the detail under a back gesture. [current] is null once the detail is on its way out: it then keeps the
+ * How far a back gesture has shrunk the detail. [current] is null once the detail is on its way out: it then keeps the
  * preview it left with, so it fades from where the finger let go instead of growing back first.
  */
 @Composable
-private fun Modifier.closePreview(current: ClosePreview?): Modifier {
+private fun closePreviewFraction(current: ClosePreview?): State<Float> {
     var preview by remember { mutableStateOf(current) }
     if (current != null) preview = current
-    val fraction by animateFloatAsState(
+    return animateFloatAsState(
         targetValue = preview?.progress ?: 0f,
         animationSpec = if (preview?.held == true) snap() else OrbitMotion.defaultEffects(),
         label = "closePreview", // not-ui-text: animation label
     )
-    return graphicsLayer {
-        val scale = 1f - (1f - PREVIEW_SCALE) * fraction
-        scaleX = scale
-        scaleY = scale
-        clip = fraction > 0f
-        shape = RoundedCornerShape(PreviewCorner * fraction)
-    }
+}
+
+/** Shrinks the detail under a back gesture. */
+private fun Modifier.closePreview(shrink: State<Float>): Modifier = graphicsLayer {
+    val fraction = shrink.value
+    val scale = 1f - (1f - PREVIEW_SCALE) * fraction
+    scaleX = scale
+    scaleY = scale
+    clip = fraction > 0f
+    shape = RoundedCornerShape(PreviewCorner * fraction)
 }
 
 /** Material's predictive back: the closing surface shrinks to 90% and its corners round. */
