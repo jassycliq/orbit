@@ -23,10 +23,10 @@ interface AuthRepository {
     suspend fun beginAuthorization(): AuthorizationRequest
 
     /**
-     * Finishes sign-in from the URL Reddit redirected to (contains `code` + `state`, or `error`). The account
+     * Finishes [request] from the URL Reddit redirected to (contains `code` + `state`, or `error`). The account
      * is added (or its tokens replaced) and becomes active.
      */
-    suspend fun completeAuthorization(redirectUrl: String): Result<AuthState.SignedIn>
+    suspend fun completeAuthorization(request: AuthorizationRequest, redirectUrl: String): Result<AuthState.SignedIn>
 
     /**
      * Signs in with a username (or email) and password, plus [twoFactorCode] when the account has 2FA on. The

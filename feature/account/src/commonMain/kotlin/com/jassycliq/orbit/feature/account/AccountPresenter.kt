@@ -14,8 +14,6 @@ import com.jassycliq.orbit.core.model.SignInMethod
 import com.jassycliq.orbit.core.model.AccountChange
 import com.jassycliq.orbit.data.auth.AccountDirectory
 import com.jassycliq.orbit.data.auth.AuthRepository
-import com.jassycliq.orbit.data.auth.OAuthLaunchResult
-import com.jassycliq.orbit.data.auth.OAuthLauncher
 import com.jassycliq.orbit.data.source.ContentRepository
 import com.jassycliq.orbit.feature.account.resources.Res
 import com.jassycliq.orbit.feature.account.resources.account_sign_in_failed
@@ -38,7 +36,7 @@ class AccountPresenter(
     private val navigator: Navigator,
     private val auth: AuthRepository,
     private val directory: AccountDirectory,
-    private val launcher: OAuthLauncher,
+    private val website: WebsiteSignIn,
     private val source: ContentRepository,
     private val scopes: PresenterScopes,
 ) : Presenter<AccountState> {
@@ -48,16 +46,10 @@ class AccountPresenter(
         val accounts by auth.accounts.collectAsState()
         val allAccounts by directory.accounts.collectAsState()
         var working by remember { mutableStateOf(false) } // presenter-state-ok: in flight, cancelled with the screen
-        var awaitingPaste by rememberRetained { mutableStateOf(false) }
+        var pendingSignIn by rememberRetained { mutableStateOf<WebsiteSignIn.Pending?>(null) }
         var showSwitcher by rememberRetained { mutableStateOf(false) }
         var error by rememberRetained { mutableStateOf<String?>(null) }
         val scope = scopes.rememberScope { error = it.userMessage() }
-
-        suspend fun complete(url: String) {
-            auth.completeAuthorization(url)
-                .onSuccess { awaitingPaste = false }
-                .onFailure { error = it.message ?: getString(Res.string.account_sign_in_failed) }
-        }
 
         val capabilities by source.capabilities.collectAsState()
         val status by source.status.collectAsState()
@@ -67,7 +59,7 @@ class AccountPresenter(
             auth = authState,
             allAccounts = allAccounts,
             isWorking = working,
-            awaitingPastedUrl = awaitingPaste,
+            awaitingPastedUrl = pendingSignIn != null,
             showSwitcher = showSwitcher,
             error = error,
             sections = sections,
@@ -83,17 +75,13 @@ class AccountPresenter(
                     },
                 ) {
                     working = true
-                    val request = auth.beginAuthorization()
-                    when (val result = launcher.launch(request)) {
-                        is OAuthLaunchResult.Redirected -> complete(result.url)
-                        OAuthLaunchResult.OpenedExternally -> awaitingPaste = true
-                        OAuthLaunchResult.Cancelled -> Unit
-                    }
+                    pendingSignIn = (website.start(status.kind) as? WebsiteSignIn.Outcome.NeedsUrl)?.pending
                     working = false
                 }
-                is AccountEvent.SubmitRedirectUrl -> scope.launch {
+                is AccountEvent.SubmitRedirectUrl -> scope.launch(onError = { error = it.userMessage(Res.string.account_sign_in_failed); working = false }) {
                     working = true
-                    complete(event.url.trim())
+                    pendingSignIn?.let { website.finish(it, event.url.trim()) }
+                    pendingSignIn = null
                     working = false
                 }
                 is AccountEvent.SubmitPassword -> scope.launch(onError = { error = it.userMessage(Res.string.account_sign_in_failed); working = false }) {

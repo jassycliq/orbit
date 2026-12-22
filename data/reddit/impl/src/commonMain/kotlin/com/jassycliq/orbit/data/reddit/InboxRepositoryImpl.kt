@@ -6,10 +6,10 @@ import com.jassycliq.orbit.core.model.InboxItem
 import com.jassycliq.orbit.core.model.MessageThread
 import com.jassycliq.orbit.core.model.Page
 import com.jassycliq.orbit.core.model.SourceKind
+import com.jassycliq.orbit.data.source.ActiveUserScope
 import com.jassycliq.orbit.data.source.InboxRepository
 import com.jassycliq.orbit.data.source.NotSignedInException
 import com.jassycliq.orbit.data.source.SourceKey
-import com.jassycliq.orbit.data.source.SourceSessionScope
 import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metro.SingleIn
 import dev.zacsweers.metro.binding
@@ -18,8 +18,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 
-@SingleIn(SourceSessionScope::class)
-@ContributesIntoMap(SourceSessionScope::class, binding = binding<InboxRepository>())
+@SingleIn(ActiveUserScope::class)
+@ContributesIntoMap(ActiveUserScope::class, binding = binding<InboxRepository>())
 @SourceKey(SourceKind.Reddit)
 internal class InboxRepositoryImpl(private val api: RedditApiClient) : InboxRepository {
 

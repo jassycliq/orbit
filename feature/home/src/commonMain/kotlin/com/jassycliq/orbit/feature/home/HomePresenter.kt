@@ -11,6 +11,7 @@ import com.jassycliq.orbit.core.coroutines.runSuspendCatching
 import com.jassycliq.orbit.core.model.AccountChange
 import com.jassycliq.orbit.data.auth.AccountDirectory
 import com.jassycliq.orbit.data.auth.AuthRepository
+import com.jassycliq.orbit.data.source.ActiveAccountSession
 import com.jassycliq.orbit.data.source.InboxRepository
 import com.jassycliq.orbit.feature.home.screen.HomeScreen
 import com.slack.circuit.codegen.annotations.CircuitInject
@@ -30,12 +31,14 @@ class HomePresenter(
     private val inbox: InboxRepository,
     private val auth: AuthRepository,
     private val directory: AccountDirectory,
+    private val session: ActiveAccountSession,
     private val scopes: PresenterScopes,
 ) : Presenter<HomeState> {
     @Composable
     override fun present(): HomeState {
         val scope = scopes.rememberScope()
         val accounts by auth.accounts.collectAsState()
+        val account by session.current.collectAsState()
         val allAccounts by directory.accounts.collectAsState()
         var tab by rememberSaveable { mutableStateOf(HomeTab.Posts) }
         var showSwitcher by rememberRetained { mutableStateOf(false) }
@@ -43,16 +46,16 @@ class HomePresenter(
         val unread by inbox.unreadCount.collectAsState()
 
         // Keep the Inbox badge fresh while the app is open; restarts on sign-in/out and account switches.
-        scope.LaunchedEffect(accounts.active) {
+        scope.LaunchedEffect(account) {
             while (true) {
                 // Offline or rate-limited: keep the last count and try again next tick.
                 runSuspendCatching { inbox.refreshUnreadCount() }
-                if (accounts.active == null) break
+                if (account?.username == null) break
                 delay(UNREAD_POLL)
             }
         }
 
-        return HomeState(tab, accounts.active, allAccounts, showSwitcher, showFeedSwitcher, unread) { event ->
+        return HomeState(tab, account?.key, accounts.active, allAccounts, showSwitcher, showFeedSwitcher, unread) { event ->
             when (event) {
                 is HomeEvent.SelectTab -> tab = event.tab
                 is HomeEvent.ChildNavigation -> navigator.onNavEvent(event.event)

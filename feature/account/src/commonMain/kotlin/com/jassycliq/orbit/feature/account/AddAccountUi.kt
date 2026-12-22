@@ -33,6 +33,7 @@ import com.jassycliq.orbit.core.designsystem.resources.account_add
 import com.jassycliq.orbit.core.designsystem.theme.Dimens
 import com.jassycliq.orbit.core.model.SourceKind
 import com.jassycliq.orbit.feature.account.resources.Res
+import com.jassycliq.orbit.feature.account.resources.account_already_there
 import com.jassycliq.orbit.feature.account.resources.account_browse_signed_out
 import com.jassycliq.orbit.feature.account.resources.account_instance
 import com.jassycliq.orbit.feature.account.resources.account_instance_example_lemmy
@@ -73,6 +74,13 @@ fun AddAccountUi(state: AddAccountState, modifier: Modifier = Modifier) {
                     modifier = Modifier.fillMaxWidth(),
                     onSelect = { state.eventSink(AddAccountEvent.PickSource(it)) },
                 )
+                if (state.accountsThere.isNotEmpty()) {
+                    Text(
+                        stringResource(Res.string.account_already_there, state.accountsThere.joinToString { "u/$it" }),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
                 if (state.hasInstance) {
                     PasswordSignInCard(
                         sourceName = state.source.label(),
@@ -93,7 +101,7 @@ fun AddAccountUi(state: AddAccountState, modifier: Modifier = Modifier) {
                 if (state.awaitingPastedUrl) {
                     PasteRedirectCard(working = state.isWorking) { state.eventSink(AddAccountEvent.SubmitRedirectUrl(it)) }
                 }
-                if (!state.hasAccountThere) {
+                if (state.accountsThere.isEmpty()) {
                     OrbitTextButton(
                         onClick = { state.eventSink(AddAccountEvent.BrowseSignedOut) },
                         enabled = state.isInstanceSet && !state.isWorking,

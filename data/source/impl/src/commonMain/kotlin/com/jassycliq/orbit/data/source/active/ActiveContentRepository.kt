@@ -34,17 +34,17 @@ import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.flow.StateFlow
 
-/** The [ContentRepository] features get: every call goes to the active source session (see SourceSessionGraph). */
+/** The [ContentRepository] features get: every call goes to the active account (see AccountSessionGraph). */
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)
 internal class ActiveContentRepository(private val sessions: SourceSessions) : ContentRepository {
 
-    private suspend fun source(): ContentRepository = sessions.active().content
+    private suspend fun source(): ContentRepository = sessions.account().content
 
-    override val status: StateFlow<SourceStatus> = sessions.follow(SourceStatus(SourceKind.Reddit, SourceSetup.Ready)) { it.content.status }
+    override val status: StateFlow<SourceStatus> = sessions.followAccount(SourceStatus(SourceKind.Reddit, SourceSetup.Ready)) { it.content.status }
 
     override val capabilities: StateFlow<SourceCapabilities> =
-        sessions.follow(SourceCapabilities.All) { it.content.capabilities }
+        sessions.followAccount(SourceCapabilities.All) { it.content.capabilities }
 
     override suspend fun feed(community: String?, sort: FeedSort, time: TimeRange?, after: String?): Page<Post> =
         source().feed(community, sort, time, after)
@@ -52,9 +52,9 @@ internal class ActiveContentRepository(private val sessions: SourceSessions) : C
     override suspend fun postWithComments(postId: String, sort: CommentSort, commentId: String?, context: Int): PostWithComments =
         source().postWithComments(postId, sort, commentId, context)
 
-    // Links are routed while a tap is handled, so these read the session the status already follows. Before
+    // Links are routed while a tap is handled, so these read the account the status already follows. Before
     // settings load there is none yet: links get the shared default routing, and no profile is on screen to share.
-    private val now: ContentRepository? get() = sessions.now()?.content
+    private val now: ContentRepository? get() = sessions.accountNow()?.content
 
     override fun route(url: String): LinkTarget = now?.route(url) ?: super.route(url)
 

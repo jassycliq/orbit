@@ -10,8 +10,8 @@ data class AddAccountState(
     val instance: String,
     /** Reddit signs in on its own page, and needs the user's client id for it. */
     val hasRedditClient: Boolean,
-    /** An account is signed in there already, so there's no browsing it without one. */
-    val hasAccountThere: Boolean = false,
+    /** Who's signed in there already. They stay; and with any, there's no browsing it without an account. */
+    val accountsThere: List<String> = emptyList(),
     val isWorking: Boolean,
     /** True after the consent page opened in an external browser: the user pastes the final URL back. */
     val awaitingPastedUrl: Boolean,

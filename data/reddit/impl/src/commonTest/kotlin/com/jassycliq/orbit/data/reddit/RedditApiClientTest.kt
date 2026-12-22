@@ -2,10 +2,13 @@ package com.jassycliq.orbit.data.reddit
 
 import com.jassycliq.orbit.data.settings.testing.InMemorySettingsRepository
 import com.jassycliq.orbit.core.model.ApiCredentials
+import com.jassycliq.orbit.core.model.SourceKind
 import com.jassycliq.orbit.core.model.missingApiKeyService
 import com.jassycliq.orbit.data.auth.AccessToken
 import com.jassycliq.orbit.data.auth.AccessTokenProvider
+import com.jassycliq.orbit.data.source.AccountSession
 import com.jassycliq.orbit.data.source.NotSignedInException
+import com.jassycliq.orbit.data.source.SourceSession
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -27,7 +30,7 @@ class RedditApiClientTest {
     }
 
     private fun client(clientId: String, token: AccessToken?) =
-        RedditApiClient(HttpClient(engine) { expectSuccess = false }, FakeTokens(token), settings(clientId), Json)
+        RedditApiClient(HttpClient(engine) { expectSuccess = false }, AccountSession(SourceSession(SourceKind.Reddit, null), username = null), FakeTokens(token), settings(clientId), Json)
 
     @Test
     fun withoutClientIdFailsFastWithoutTouchingTheNetwork() = runTest {
@@ -40,18 +43,18 @@ class RedditApiClientTest {
 
     @Test
     fun withClientIdReadsGoToOauthHost() = runTest {
-        client(clientId = "abc", token = AccessToken("t", isUser = false)).get("/r/android/hot", mapOf("limit" to "1"))
+        client(clientId = "abc", token = AccessToken("t", username = null)).get("/r/android/hot", mapOf("limit" to "1"))
         assertEquals(listOf("https://oauth.reddit.com/r/android/hot?limit=1&raw_json=1"), requests)
     }
 
     @Test
     fun signedOutWritesStillAskToSignIn() = runTest {
-        val api = client(clientId = "abc", token = AccessToken("t", isUser = false))
+        val api = client(clientId = "abc", token = AccessToken("t", username = null))
         assertFailsWith<NotSignedInException> { api.post("/api/vote", mapOf("id" to "t3_a", "dir" to "1")) }
     }
 
     private class FakeTokens(private val token: AccessToken?) : AccessTokenProvider {
-        override suspend fun currentToken(): AccessToken? = token
+        override suspend fun currentToken(username: String?): AccessToken? = token
         override suspend fun invalidate(token: AccessToken) = Unit
     }
 

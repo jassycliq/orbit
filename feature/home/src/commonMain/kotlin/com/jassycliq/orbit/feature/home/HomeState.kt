@@ -5,6 +5,8 @@ import com.slack.circuit.runtime.CircuitUiState
 
 data class HomeState(
     val selectedTab: HomeTab,
+    /** Identifies the account in use (or browsing a server signed out); null until it's known. */
+    val accountKey: String?,
     /** The active account's name, shown as the Profile tab's label (null when signed out). */
     val activeUsername: String?,
     /** Every signed-in account on every service, for the switcher. */

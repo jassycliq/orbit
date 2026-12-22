@@ -28,8 +28,8 @@ internal class ActiveAuthRepository(private val sessions: SourceSessions) : Auth
 
     override suspend fun beginAuthorization(): AuthorizationRequest = source().beginAuthorization()
 
-    override suspend fun completeAuthorization(redirectUrl: String): Result<AuthState.SignedIn> =
-        source().completeAuthorization(redirectUrl)
+    override suspend fun completeAuthorization(request: AuthorizationRequest, redirectUrl: String): Result<AuthState.SignedIn> =
+        source().completeAuthorization(request, redirectUrl)
 
     override suspend fun signInWithPassword(username: String, password: String, twoFactorCode: String?): Result<AuthState.SignedIn> =
         source().signInWithPassword(username, password, twoFactorCode)

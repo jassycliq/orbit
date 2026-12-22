@@ -48,7 +48,7 @@ class PieFedTest {
         assertEquals(LemmyDialect.Lemmy, LemmyDialect.of(SourceKind.Lemmy))
         assertEquals(
             "https://piefed.social/api/alpha/post/list?sort=Hot",
-            LemmyApiClient.buildUrl("https://piefed.social", LemmyDialect.PieFed.apiPath, "/post/list", mapOf("sort" to "Hot")),
+            LemmyHttp.buildUrl("https://piefed.social", LemmyDialect.PieFed.apiPath, "/post/list", mapOf("sort" to "Hot")),
         )
     }
 
