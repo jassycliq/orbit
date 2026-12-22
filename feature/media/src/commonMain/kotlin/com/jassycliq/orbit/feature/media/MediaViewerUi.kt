@@ -70,8 +70,9 @@ import org.jetbrains.compose.resources.getString
 /**
  * Apollo-style media viewer: swipe sideways through albums, pinch or double-tap to zoom, and flick down to
  * dismiss (the backdrop fades with the drag; a short flick springs back). A flick up opens the post's
- * comments in a sheet over the still-playing media (or dismisses too, when there's no post). Videos and GIFs
- * play inline, picking up where the feed left them. A flick carries the media off screen before the viewer closes.
+ * comments in a sheet over the still-playing media; it dismisses too when there's no post, or when it starts
+ * before the viewer has finished opening. Videos and GIFs play inline, picking up where the feed left them. A flick
+ * carries the media off screen before the viewer closes.
  */
 @CircuitInject(MediaViewerScreen::class, AppScope::class)
 @Composable
@@ -119,13 +120,15 @@ fun MediaViewerUi(state: MediaViewerState, modifier: Modifier = Modifier) {
     // Hardware keyboard: ←/→ (and ↓/↑) page through an album; back on the first page closes, as does Escape.
     // Return opens the comments.
     val pageSpec = OrbitMotion.defaultSpatial<Float>()
-    // The viewer keeps taking input while its media flies in or out; only the comments sheet waits until the
-    // viewer has settled (Jose saw a quick swipe up right after a dismiss open comments over the closing viewer).
+    // The viewer keeps taking input while its media flies in or out. Until it has settled, a flick up dismisses
+    // like a flick down; comments never open over a viewer that's still moving.
     // `dismissing` also covers the stretch before the pop, while the media flies off on its own, and stops a
     // second Dismiss.
     var dismissing by remember { mutableStateOf(false) }
     val settled = isScreenSettled
     val canOpenComments = state.commentsPostId != null && settled && !dismissing
+    // What a flick up does is fixed when the drag starts, so it can't change under the finger as the viewer settles.
+    var upOpensComments by remember { mutableStateOf(false) }
     fun dismiss() {
         if (dismissing) return
         dismissing = true
@@ -189,13 +192,13 @@ fun MediaViewerUi(state: MediaViewerState, modifier: Modifier = Modifier) {
                 orientation = Orientation.Vertical,
                 enabled = !zoomed && !dismissing,
                 state = rememberDraggableState { delta -> scope.launch { dismissOffset.snapTo(dismissOffset.value + delta) } },
+                onDragStarted = { upOpensComments = canOpenComments },
                 onDragStopped = { velocity ->
                     if (dismissing) return@draggable
                     val flicked = abs(dismissOffset.value) > heightPx * DISMISS_FRACTION || abs(velocity) > DISMISS_VELOCITY
                     val upward = velocity < 0f || (velocity == 0f && dismissOffset.value < 0f)
-                    if (flicked && upward && state.commentsPostId != null) {
-                        // Mid-flight the flick just springs back: the sheet opens once the viewer has settled.
-                        if (canOpenComments) commentsOpen = true
+                    if (flicked && upward && upOpensComments) {
+                        commentsOpen = true
                         scope.launch { dismissOffset.animateTo(0f, settle, initialVelocity = velocity) }
                     } else if (flicked) {
                         dismissWithFling(velocity)

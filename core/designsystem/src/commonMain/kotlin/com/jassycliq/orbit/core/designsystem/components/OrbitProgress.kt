@@ -11,6 +11,7 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox // ds-wrapper
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults // ds-wrapper
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState // ds-wrapper
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
@@ -51,7 +52,11 @@ fun OrbitProgressBar(progress: () -> Float, modifier: Modifier = Modifier) {
     LinearWavyProgressIndicator(progress = progress, modifier = modifier.fillMaxWidth())
 }
 
-/** Pull to refresh with the expressive loading indicator, centered over content capped at a readable width. */
+/**
+ * Pull to refresh with the expressive loading indicator, centered over content capped at a readable width.
+ * In an [OrbitBottomSheet] a pull down belongs to the sheet (it collapses or closes it), so it never refreshes
+ * there; the indicator still shows a refresh started another way.
+ */
 @Composable
 fun OrbitPullToRefresh(
     isRefreshing: Boolean,
@@ -66,6 +71,7 @@ fun OrbitPullToRefresh(
         modifier = modifier,
         state = state,
         contentAlignment = Alignment.TopCenter,
+        enabled = LocalPullToRefreshAllowed.current,
         indicator = {
             PullToRefreshDefaults.LoadingIndicator(
                 state = state,
@@ -76,3 +82,6 @@ fun OrbitPullToRefresh(
         content = content,
     )
 }
+
+/** False inside a sheet, whose own drag a pull to refresh would take. */
+internal val LocalPullToRefreshAllowed = staticCompositionLocalOf { true }

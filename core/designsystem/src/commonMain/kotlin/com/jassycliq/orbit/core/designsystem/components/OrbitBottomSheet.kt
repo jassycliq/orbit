@@ -7,6 +7,7 @@ import androidx.compose.material3.ModalBottomSheet // ds-wrapper
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState // ds-wrapper
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import com.jassycliq.orbit.core.designsystem.theme.Dimens
@@ -26,8 +27,7 @@ fun OrbitBottomSheet(
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = fullHeight)
     ModalBottomSheet(onDismissRequest = onDismiss, modifier = modifier, sheetState = sheetState) {
-        // The sheet is its own window: a screen run inside it (the viewer's comments) must not fly.
-        NoSharedElements {
+        SheetContent {
             if (title != null) {
                 Text(
                     title,
@@ -40,4 +40,13 @@ fun OrbitBottomSheet(
             content()
         }
     }
+}
+
+/**
+ * What a whole screen must not do inside a sheet: fly shared elements (the sheet is its own window), or
+ * refresh on a pull down (that drags the sheet).
+ */
+@Composable
+private fun SheetContent(content: @Composable () -> Unit) {
+    CompositionLocalProvider(LocalPullToRefreshAllowed provides false, content = { NoSharedElements(content) })
 }
