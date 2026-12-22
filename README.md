@@ -102,7 +102,8 @@ with a single Gradle call; the `build` job is the required check and passes when
 save their own Gradle cache, and the test jobs also share results between PRs and main through a build cache on
 Cloudflare (`tools/build-cache/worker.js`, a Worker with an R2 bucket bound as `CACHE` and a `CACHE_PASSWORD` secret;
 its `/cache/` address and password are the `ORBIT_BUILD_CACHE_URL` and `ORBIT_BUILD_CACHE_PASSWORD` repository
-secrets). Release builds never read it. `orbit.screenshots` decides which modules' screenshots run on which runner
+secrets). Release builds never read it. With only `ORBIT_BUILD_CACHE_URL` set, a build reads the cache but stores
+nothing: Claude's cloud environment does that, with the sign-in saved there as a network secret. `orbit.screenshots` decides which modules' screenshots run on which runner
 (`verifyScreenshotsShard1`/`2`); new modules join the second. CI doesn't reuse the configuration cache between runs
 (`setup-gradle` v6 dropped that).
 
