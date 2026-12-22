@@ -399,7 +399,7 @@ class SharedVideoPlayersTest {
     }
 
     /** Never drawn; a real bitmap needs a graphics platform. */
-    private open class Frame : ImageBitmap {
+    internal open class Frame : ImageBitmap {
         override val width = 1
         override val height = 1
         override val colorSpace: ColorSpace = ColorSpaces.Srgb

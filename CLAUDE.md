@@ -143,7 +143,8 @@ and fast tests. Read README.md for the module map.
 - Video (`:core:media`): every view of a stream borrows the one player from `SharedVideoPlayers`
   (`rememberSharedVideoPlayer`, `InlineVideo`), never its own. The playing video itself flies between a row and the
   viewer: any poster that can fly takes `Modifier.videoInFlight(media)` (null while blurred). In a detail pane `InlineVideo`
-  does the same by itself while its post flies in or out, so whatever else plays over a poster goes inside the shared element. Rows call
+  does the same by itself while its post flies in or out, so whatever else plays over a poster goes inside the shared element. A row
+  whose post is open in the pane takes no part in any of that (`rowItemPlace`): the pane's copy flies, the row keeps its picture. Rows call
   `PreloadVideo(media)` when autoplay is allowed, and whatever opens the viewer takes `Modifier.warmVideoOnPress(media)`,
   so the player is ready by the tap. The ExoPlayers underneath are reused (`ExoPlayerPool`): a player nobody watches any
   more is retired with `VideoPlayer.retire`, which copies its last frame and stops it on the playback thread. Never copy a

@@ -24,9 +24,11 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
+import com.jassycliq.orbit.core.designsystem.components.RowItemPlace
 import com.jassycliq.orbit.core.designsystem.components.isDetailPaneMoving
 import com.jassycliq.orbit.core.designsystem.components.isInDetailPane
 import com.jassycliq.orbit.core.designsystem.components.onFlightLanded
+import com.jassycliq.orbit.core.designsystem.components.rowItemPlace
 import com.jassycliq.orbit.core.model.Media
 import kotlin.math.max
 import kotlin.math.min
@@ -107,6 +109,9 @@ internal fun Modifier.paneFlightSource(video: SharedVideo): Modifier {
  * or the frame it was on until the view taking over has one. If no view takes over (back to a small thumbnail, or a
  * row whose turn to autoplay is over) it stays on that frame, which is where the video picks up again. Put it on every
  * poster that can fly, with null for a blurred one.
+ *
+ * In a list row whose item is open in the pane beside it, the pane's copy is the one that flies and plays: the row's
+ * poster takes no part, and keeps the picture it had when the item left ([RowItemPlace]).
  */
 @Composable
 fun Modifier.videoInFlight(media: Media?): Modifier {
@@ -130,14 +135,34 @@ private fun Modifier.videoInFlight(key: String?, contentScale: ContentScale, liv
     if (key == null) return this
     val players = LocalSharedVideoPlayers.current
     val inPane = isInDetailPane
+    val place = rowItemPlace
+    val held = remember(key, players) { HeldStill() }
     // All read while drawing, so a flight that starts in this frame shows the video in this frame.
     return drawWithContent {
         drawContent()
-        val flight = if (live) players.flight(key)?.takeIf { inPane || !it.inPane } else null
-        val still = players.still(key)
+        val ownsFlight = place == RowItemPlace.Row || place == RowItemPlace.Returning
+        val flight = if (live && ownsFlight) players.flight(key)?.takeIf { inPane || !it.inPane } else null
+        val still = held.update(place, players.still(key))
         // The still stays under the moving picture, so a frame where that has nothing to show isn't the poster.
         if (still != null) drawStill(still, contentScale)
         if (flight != null) drawFlight(flight)
+    }
+}
+
+/** The frame a row's poster rests on while its item is in the pane, whatever the video goes on to show there. */
+internal class HeldStill {
+    private var frame: ImageBitmap? = null
+
+    /** What to draw, given the stream's [latest] still. */
+    fun update(place: RowItemPlace, latest: ImageBitmap?): ImageBitmap? {
+        when (place) {
+            RowItemPlace.Row -> frame = null
+            // The row's own video hands over in these frames; the first still is the one it stopped on.
+            RowItemPlace.Leaving -> if (frame == null) frame = latest
+            RowItemPlace.Pane -> Unit
+            RowItemPlace.Returning -> return latest ?: frame
+        }
+        return if (place == RowItemPlace.Row) latest else frame
     }
 }
 
