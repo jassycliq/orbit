@@ -96,7 +96,7 @@ internal class OverlayNavDecoration(private val base: NavDecoration) : NavDecora
                     content = { WithoutBackOrKeys(overlay != null, content = { base.DecoratedContent(stack, navigator, Modifier.fillMaxSize(), content) }) },
                 )
                 // The stack underneath has its back handlers off while an overlay is up (above), so this one
-                // wins; the overlay's own handlers (the viewer's comments sheet) are composed later and go first.
+                // wins; the overlay's own handlers (a sheet it opened) are composed later and go first.
                 PredictiveBackEventHandler(
                     isEnabled = overlay != null,
                     // Neither waits: the transition follows the finger on its own, so the pop is never held up.

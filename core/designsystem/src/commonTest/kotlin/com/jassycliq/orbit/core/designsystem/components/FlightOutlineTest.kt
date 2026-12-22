@@ -18,7 +18,7 @@ class FlightOutlineTest {
     private val row = end(Rect(16f, 600f, 384f, 800f), RoundedCornerShape(24f))
     private val viewer = end(Rect(0f, 300f, 400f, 520f), RectangleShape)
 
-    private fun end(rest: Rect, shape: Shape?) = FlightEnd("media", shape, ends).also {
+    private fun end(rest: Rect, shape: Shape?) = FlightEnd("media", shape, ends, preview = null, isPage = false).also {
         it.rest = rest
         ends.add(it)
     }

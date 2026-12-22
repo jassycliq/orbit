@@ -73,7 +73,7 @@ import com.slack.circuit.sharedelements.SharedElementTransitionScope.AnimatedSco
  * The app's one shared element host (around the nav host). Elements only fly inside the window it's in:
  * content that Compose draws in a window of its own (a bottom sheet, a dialog, a popup) still sees the host
  * through composition locals, but its layouts aren't part of the host's hierarchy, and a match there throws
- * "layouts are not part of the same hierarchy" mid-frame (the media viewer's comments sheet running the post
+ * "layouts are not part of the same hierarchy" mid-frame (it did when the media viewer had a sheet running the post
  * screen over an open post). [currentSharedScope] compares windows, and [NoSharedElements] marks the
  * designsystem's sheets and dialogs too, for platforms whose popups share a window object.
  *
