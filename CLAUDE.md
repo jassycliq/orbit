@@ -131,7 +131,7 @@ and fast tests. Read README.md for the module map.
   the detail under the finger, and it flies home from that size and place (`DetailPreview`), however quick the swipe. A new part of a row that
   its page shows too gets a `PostPart`. Keys of an item a list opens are `OpenedItemKey`s: they never fly along with a pushed page, which slides whole
   over a pane that may show the same item. Media flies into overlays in every window. Dragging it out of one is the start of its
-  flight home: `rememberFlightDrag`/`Modifier.orbitDraggedElement` shrink it toward its thumbnail under the finger. A page only has something to land on if it
+  flight home: `rememberFlightDrag`/`OrbitFlyingMedia` shrink it toward its thumbnail under the finger. A page only has something to land on if it
   shows its content on the first frame, which it takes from `ContentCache` (a post any list has loaded is there: `ContentCache.post`).
 - Media in text: `MarkdownText(linkedMedia = ...)` shows what a comment or self text links to where it's linked (`withLinkedMedia`
   in `:core:model` finds it, `LinkedMediaTile` in `:core:media` draws it, under the post's own blur and autoplay settings).
@@ -152,7 +152,9 @@ and fast tests. Read README.md for the module map.
   An overlay's media has one `MediaFlight` (designsystem), from its first frame until it's gone: `currentMediaFlight()` gives its
   `phase` (Opening, Open, Held under a finger, Landing, Landed). Anything that depends on whether the media still flies (which
   picture shows, the video, bar icons, rotation) reads that, and `OnFlightLanded` says when it's home by its own place, whatever else
-  is flying. Everything that closes the overlay goes through `MediaFlight.close`, so two ways out at once never close the screen
+  is flying. A flight always has an ending (`FlightEnding`): when its home goes (row gone, pane closed, page left) or other media opens, the media
+  shrinks and fades where it is, drawn by the shared element host from that very frame, and with no home at closing time it does so in the overlay.
+  A place that's leaving never counts as a home. Everything that closes the overlay goes through `MediaFlight.close`, so two ways out at once never close the screen
   underneath too. The `raw-flight-state` compile check (`checks-compose`) fails on reading Compose's own answers
   (`isTransitionActive`, a `Transition<EnterExitState>`'s states) outside designsystem. `MediaFlightScreenshots` (`:shared`)
   takes the real viewer through every phase; a new way to close it or a new phase-dependent thing gets a case there.

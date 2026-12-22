@@ -101,7 +101,7 @@ import com.jassycliq.orbit.core.designsystem.components.TABULAR_FIGURES
 import com.jassycliq.orbit.core.designsystem.components.RemoteImage
 import com.jassycliq.orbit.core.designsystem.components.SheetAction
 import com.jassycliq.orbit.core.designsystem.components.FlightDrag
-import com.jassycliq.orbit.core.designsystem.components.orbitDraggedElement
+import com.jassycliq.orbit.core.designsystem.components.OrbitFlyingMedia
 import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
 import com.jassycliq.orbit.core.designsystem.resources.action_close
 import com.jassycliq.orbit.core.designsystem.resources.action_more
@@ -902,8 +902,11 @@ fun FlightImage(key: Any, item: MediaItem?, hosted: HostedSource?, visible: Bool
     }
     Box(modifier, contentAlignment = Alignment.Center) {
         val fit = if (ratio != null) Modifier.aspectRatio(ratio) else Modifier.fillMaxSize()
-        Box(
-            fit.orbitDraggedElement(key, drag).graphicsLayer { alpha = if (visible) 1f else 0f },
+        OrbitFlyingMedia(
+            key = key,
+            drag = drag,
+            visible = visible,
+            modifier = fit,
             content = {
                 RemoteImage(
                     url,

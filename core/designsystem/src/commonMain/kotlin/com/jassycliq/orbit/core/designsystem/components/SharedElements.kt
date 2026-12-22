@@ -88,7 +88,14 @@ fun OrbitSharedElementLayout(modifier: Modifier = Modifier, content: @Composable
         LocalSharedElementWindow provides LocalWindowInfo.current,
         LocalFlightEnds provides ends,
         LocalPushFlights provides orbitPaneDirective().isTwoPane,
-        content = { SharedElementTransitionLayout(modifier, content = { content() }) },
+        content = {
+            SharedElementTransitionLayout(modifier) {
+                Box(propagateMinConstraints = true) {
+                    content()
+                    FlightEndings(ends)
+                }
+            }
+        },
     )
 }
 
@@ -185,7 +192,7 @@ val LocalSharedElementSources = staticCompositionLocalOf { SharedElementSources(
 fun Modifier.orbitSharedElement(key: Any, shape: Shape? = RectangleShape, source: Any? = null): Modifier {
     val shared = currentSharedScope() ?: return this
     if (source != null && !LocalSharedElementSources.current.isClaimed(key, source)) return this
-    if (LocalRowStandIn.current || shared.leavingUnderOverlay()) return this
+    if (LocalRowStandIn.current || shared.leavingUnderOverlay() || shared.paneLeavingUnderOverlay()) return this
     val animated = shared.activeScope() ?: return this
     val bounds = orbitBoundsTransform(inPane = animated.isPaneFlight(shared))
     val end = rememberFlightEnd(key, shape)
@@ -563,7 +570,8 @@ private fun SharedElementTransitionScope.activeScope(withCover: Boolean = true):
  *
  * A row whose item is open in the pane also stays out while an overlay is up: that one was opened from the pane, and if
  * it shows something else (a comment's image) the pane's picture has no twin in it. Compose would take the row's for its
- * twin, and fly the post's own picture out of the row as the overlay closes.
+ * twin, and fly the post's own picture out of the row as the overlay closes. The same goes while that item is on its way
+ * into the pane or out of it: the row and the pane would both claim the media, and Compose never settles two landings.
  *
  * The two layouts have elements of their own: on a fold the old layout's page leaves in the same frame as the new one's
  * arrives, and nothing should fly between them ([FoldMotion] moves the whole layout).
@@ -578,8 +586,8 @@ private fun SharedElementTransitionScope.rememberFlightState(key: Any): SharedTr
         FlightConfig(
             enabled = {
                 val overlayMoves = cover?.isSettled == false
-                // The overlay came from the pane, so the row has nothing to do with it (see below).
-                if (overlayMoves && row?.isCovered == true) false else !staysOutOfPushes || push == null || push.isSettled || overlayMoves
+                // The overlay came from the pane, so the row has nothing to do with it (see above).
+                if (overlayMoves && row?.isSettled == false) false else !staysOutOfPushes || push == null || push.isSettled || overlayMoves
             },
         )
     }
@@ -630,6 +638,20 @@ private fun SharedElementTransitionScope.leavingUnderOverlay(): Boolean {
     val cover = findAnimatedScope(OverlayCoverScope)?.transition ?: return false
     val leaving = navigation.targetState == EnterExitState.PostExit
     return remember(navigation, leaving) { leaving && !cover.isSettled }
+}
+
+/**
+ * True in a detail that started leaving its pane (closed, or another picked) while an overlay over it was up or closing.
+ * It's no place to land any more, so the overlay's media ends where it is ([FlightEnding]) instead of following a detail
+ * that fades away. Decided once, like [leavingUnderOverlay].
+ */
+@Composable
+private fun SharedElementTransitionScope.paneLeavingUnderOverlay(): Boolean {
+    if (LocalRowScope.current != null) return false
+    val pane = findAnimatedScope(DetailPaneScope)?.transition ?: return false
+    val cover = findAnimatedScope(OverlayCoverScope)?.transition ?: return false
+    val leaving = pane.targetState == EnterExitState.PostExit
+    return remember(pane, leaving) { leaving && !cover.isSettled }
 }
 
 /**

@@ -14,11 +14,15 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -95,13 +99,19 @@ class MediaFlightScreenshots : ScreenshotTest() {
     val compose = createAndroidComposeRule<ComponentActivity>()
 
     @get:Rule
-    val pictures = PlainPictures(160, 90) { Color.Red }
+    val pictures = PlainPictures(160, 90) { if ("green" in it) Color.Green else Color.Red }
 
     private val engine = LogEngine()
     private val players = SharedVideoPlayers(PlaybackMemory(), engine, HostedVideoLookup.None)
     private val rotation = RotationRequests()
     private lateinit var navigator: Navigator
     private var depth = { -1 }
+
+    /** Whether the first thumbnail is in the list. */
+    private var firstRow by mutableStateOf(true)
+
+    /** Where the first thumbnail is, once it shows a red frame of its own. */
+    private var thumbnail: Rect? = null
 
     /** The flight of the viewer that was composed last. */
     private var flight: MediaFlight? = null
@@ -291,11 +301,184 @@ class MediaFlightScreenshots : ScreenshotTest() {
         }
     }
 
+    @Test
+    fun fadesWhereItIsWhenItsScreenLeavesOnPhone() = fadesWhereItIs { act { navigator.goTo(PostScreen(EMPTY)) } }
+
+    @Test
+    @Config(qualifiers = Devices.FOLDABLE)
+    fun fadesWhereItIsWhenItsScreenLeavesOnFoldable() = fadesWhereItIs { act { navigator.goTo(PostScreen(EMPTY)) } }
+
+    @Test
+    @Config(qualifiers = Devices.TABLET)
+    fun fadesWhereItIsWhenItsScreenLeavesOnTablet() = fadesWhereItIs { act { navigator.goTo(PostScreen(EMPTY)) } }
+
+    @Test
+    fun fadesWhereItIsWhenAnotherOpensOnPhone() = fadesWhereItIs { open("p1", "green", video = true, frames = 0) }
+
+    @Test
+    @Config(qualifiers = Devices.FOLDABLE)
+    fun fadesWhereItIsWhenAnotherOpensOnFoldable() = fadesWhereItIs { open("p1", "green", video = true, frames = 0) }
+
+    @Test
+    @Config(qualifiers = Devices.TABLET)
+    fun fadesWhereItIsWhenAnotherOpensOnTablet() = fadesWhereItIs { open("p1", "green", video = true, frames = 0) }
+
+    /** Media without a thumbnail opens just the same. */
+    @Test
+    fun fadesWhereItIsWhenOneFromNowhereOpens() = fadesWhereItIs { open(null, "green", frames = 0) }
+
+    /** Its row goes from the list (hidden, filtered, scrolled away). */
+    @Test
+    fun fadesWhereItIsWhenItsRowGoes() = fadesWhereItIs { act { firstRow = false } }
+
+    /** Something takes the place away that the media is landing on: it ends in the air, and never jumps. */
+    private fun fadesWhereItIs(interrupt: () -> Unit) {
+        start()
+        open("p0", "red", video = true)
+        back()
+        frames(SETTLE)
+        thumbnail = picture()
+        open("p0", "red", video = true)
+        val first = flight!!
+        back()
+        frames(6)
+        val at = assertNotNull(picture())
+        engine.log.clear()
+        assertFades(at, interrupt)
+        assertEquals(FlightPhase.Landed, first.phase)
+        frames(SETTLE)
+        assertTrue("red pause" in engine.log && "red play" !in engine.log, "${engine.log}")
+        assertEquals("red retire", engine.log.last { "red" in it })
+    }
+
+    /** Navigation goes on as usual after a flight was cut short, also for the same media. */
+    @Test
+    fun fliesAgainAfterEndingInTheAir() {
+        start()
+        open("p0", "red", video = true)
+        back()
+        frames(SETTLE)
+        val home = picture()
+        open("p0", "red", video = true)
+        back()
+        frames(6)
+        open("p1", "green", video = true, settle = false)
+        frames(6)
+        back()
+        frames(2)
+        open("p0", "red", video = true)
+        assertEquals(FlightPhase.Open, phase)
+        back()
+        frames(6)
+        assertTrue(assertNotNull(picture()).width > home!!.width * 1.1f, "it flies")
+        frames(SETTLE)
+        assertHome(home)
+    }
+
+    /** The tapped thumbnail opens its media again while it's landing there: the same media turns around. */
+    @Test
+    fun opensAgainWhileLanding() {
+        start()
+        open("p0", "red", video = true)
+        back()
+        frames(6)
+        var last = assertNotNull(picture())
+        open("p0", "red", video = true, frames = 0)
+        repeat(20) {
+            frames(1)
+            val now = assertNotNull(picture())
+            assertTrue(abs(now.center.y - last.center.y) < root.height / 6f, "jumped from $last to $now")
+            last = now
+        }
+        frames(SETTLE)
+        assertEquals(FlightPhase.Open, phase)
+    }
+
+    @Test
+    fun closesWithoutItsRowOnPhone() = closesWithoutItsRow()
+
+    @Test
+    @Config(qualifiers = Devices.FOLDABLE)
+    fun closesWithoutItsRowOnFoldable() = closesWithoutItsRow()
+
+    @Test
+    @Config(qualifiers = Devices.TABLET)
+    fun closesWithoutItsRowOnTablet() = closesWithoutItsRow()
+
+    /** The thumbnail went while the viewer was open: the media shrinks and fades in place, however it's closed. */
+    private fun closesWithoutItsRow() {
+        start()
+        for (video in listOf(false, true)) {
+            for (close in listOf(::back, ::flick)) {
+                act { firstRow = true }
+                frames(SETTLE)
+                open("p0", "red", video)
+                act { firstRow = false }
+                frames(3)
+                val full = assertNotNull(picture())
+                if (close == ::back) assertFades(full, close) else close()
+                frames(SETTLE)
+                assertEquals(1, depth())
+            }
+        }
+    }
+
+    /** The same under a back swipe, which can still be given up. */
+    @Test
+    fun backSwipeWithoutItsRow() {
+        start()
+        open("p0", "red", video = true)
+        act { firstRow = false }
+        frames(3)
+        val full = assertNotNull(picture())
+        val back = compose.activity.onBackPressedDispatcher
+        act { back.dispatchOnBackStarted(event(0f)) }
+        for (progress in listOf(0.3f, 0.5f)) {
+            act { back.dispatchOnBackProgressed(event(progress)) }
+            frames(3)
+        }
+        assertEquals(FlightPhase.Held, phase)
+        assertEquals(0f, redAround(Rect(full.left, full.top, full.left + full.width / 40, full.bottom)), "it doesn't shrink")
+        assertTrue(redAround(full) > 0f, "it's gone")
+        act { back.dispatchOnBackCancelled() }
+        frames(SETTLE)
+        assertEquals(full, picture())
+        assertEquals(FlightPhase.Open, phase)
+        assertFades(full, ::back)
+    }
+
+    /** After [cut], the media last seen at [from] shrinks and fades there over a few frames. */
+    private fun assertFades(from: Rect, cut: () -> Unit) {
+        val before = redAround(from)
+        cut()
+        val film = List(ENDS_WITHIN) {
+            frames(1)
+            redAround(from) / before
+        }
+        assertTrue(film.first() > 0.5f, "gone at once: $film")
+        assertTrue(film.zipWithNext().all { (one, next) -> next <= one + 0.05f }, "comes back: $film")
+        assertTrue(film.count { it in 0.02f..0.95f } >= 3, "doesn't fade: $film")
+        assertTrue(film.last() < 0.02f, "still there: $film")
+    }
+
+    private val root get() = compose.onRoot().fetchSemanticsNode().size
+
+    /** How much red there is in [area], whatever it's fading over, but for the first thumbnail. */
+    private fun redAround(area: Rect): Float {
+        val pixels = compose.onRoot().captureToImage().toPixelMap()
+        var red = 0f
+        for (y in area.top.toInt() until area.bottom.toInt() step PIXEL_STEP) for (x in area.left.toInt() until area.right.toInt() step PIXEL_STEP) {
+            if (thumbnail?.inflate(2f)?.contains(Offset(x.toFloat(), y.toFloat())) == true) continue
+            red += pixels[x, y].let { it.red - maxOf(it.green, it.blue) }.coerceAtLeast(0f)
+        }
+        return red
+    }
+
     private fun start() {
         compose.mainClock.autoAdvance = false
         val circuit = Circuit.Builder()
-            .addPresenter<PostScreen, NoState> { _, _, _ -> presenterOf { NoState } }
-            .addUi<PostScreen, NoState> { _, modifier -> Rows(modifier) }
+            .addPresenter<PostScreen, PageState> { screen, _, _ -> presenterOf { PageState(screen.postId == EMPTY) } }
+            .addUi<PostScreen, PageState> { state, modifier -> if (state.isEmpty) Box(modifier.fillMaxSize().background(Color.White)) else Rows(modifier) }
             .addPresenter<MediaViewerScreen, MediaViewerState> { screen, navigator, _ ->
                 presenterOf {
                     MediaViewerState(
@@ -340,7 +523,7 @@ class MediaFlightScreenshots : ScreenshotTest() {
     @Composable
     private fun Rows(modifier: Modifier) {
         LazyColumn(modifier.fillMaxSize().background(Color.White)) {
-            items(2) { index ->
+            items(if (firstRow) listOf(0, 1) else listOf(1), key = { it }) { index ->
                 Box(Modifier.fillMaxWidth().height(260.dp).padding(16.dp)) {
                     Box(
                         Modifier
@@ -354,10 +537,10 @@ class MediaFlightScreenshots : ScreenshotTest() {
         }
     }
 
-    private fun open(id: String?, name: String, video: Boolean = false, settle: Boolean = true) {
+    private fun open(id: String?, name: String, video: Boolean = false, settle: Boolean = true, frames: Int = if (settle) SETTLE else 1) {
         val url = if (!video) "https://i/$name.png" else if (name == "red") RED else GREEN
         act { navigator.goTo(MediaViewerScreen(listOf(MediaItem(url, video, 1600, 900)), postId = id, fromPostMedia = id != null)) }
-        frames(if (settle) SETTLE else 1)
+        frames(frames)
     }
 
     private fun go(screen: PostScreen) {
@@ -428,11 +611,17 @@ class MediaFlightScreenshots : ScreenshotTest() {
         return found
     }
 
-    private data object NoState : CircuitUiState
+    private data class PageState(val isEmpty: Boolean) : CircuitUiState
 
     private companion object {
         const val RED = "https://v/red.mp4"
         const val GREEN = "https://v/green.mp4"
+
+        /** The post whose page has no thumbnails. */
+        const val EMPTY = "empty"
+
+        /** Frames in which media that can't land is gone. */
+        const val ENDS_WITHIN = 24
 
         /** Frames after which everything rests. */
         const val SETTLE = 90

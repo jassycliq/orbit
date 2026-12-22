@@ -432,6 +432,40 @@ class SharedTransitionScreenshots : ScreenshotTest() {
         assertTrue(stage.rowFrame().playedPixels() > 0, "The video didn't land in its row")
     }
 
+    /** The post is closed, or another picked, before its media has landed in the pane: the media ends in the air. */
+    @Test
+    @Config(qualifiers = Devices.TABLET)
+    fun paneClosesWhileMediaLands() = leavePaneWhileMediaLands(next = null)
+
+    @Test
+    @Config(qualifiers = WIDE_FOLDABLE)
+    fun paneClosesWhileMediaLandsOnFoldable() = leavePaneWhileMediaLands(next = null)
+
+    @Test
+    @Config(qualifiers = Devices.TABLET)
+    fun paneSwitchesWhileMediaLands() = leavePaneWhileMediaLands(next = linkPost)
+
+    private fun leavePaneWhileMediaLands(next: Post?) {
+        val stage = ViewerStage(tallVideo(isGif = false), PostLayout.Compact)
+        stage.pick()
+        stage.show(viewer = true)
+        for (wait in listOf(4, 12, 25)) {
+            stage.start { stage.open.value = false }
+            stage.frames(wait)
+            val before = stage.playedInPane()
+            stage.start { stage.picked.value = next }
+            // Each frame waits for layout to be done, which it never was while two places claimed the media.
+            val film = List(FLIGHT_FRAMES) {
+                stage.frames(1)
+                stage.playedInPane()
+            }
+            assertTrue(film.first() > before / 2, "$wait frames in, it's gone at once: $before, then $film")
+            assertTrue(film.last() < before / 20, "$wait frames in, it stays: $before, then $film")
+            stage.pick()
+            stage.show(viewer = true)
+        }
+    }
+
     private fun viewerOverPane(post: Post, layout: PostLayout) {
         val stage = ViewerStage(post, layout)
         stage.pick()
@@ -448,8 +482,8 @@ class SharedTransitionScreenshots : ScreenshotTest() {
 
     /** The feed beside its pane with the viewer over both, driven frame by frame. Tall media stays clear of the list while it flies. */
     private inner class ViewerStage(private val post: Post, private val layout: PostLayout) {
-        private val picked = mutableStateOf<Post?>(null)
-        private val open = mutableStateOf(false)
+        val picked = mutableStateOf<Post?>(null)
+        val open = mutableStateOf(false)
         private val engine = SolidEngine()
         private val players = SharedVideoPlayers(PlaybackMemory(), engine, HostedVideoLookup.None)
         private val state = viewer.copy(items = checkNotNull(post.media.toViewerItems()))
@@ -479,17 +513,32 @@ class SharedTransitionScreenshots : ScreenshotTest() {
         fun show(viewer: Boolean, eachFrame: (List<Color>) -> Unit = {}) = change(eachFrame) { open.value = viewer }
 
         private fun change(eachFrame: (List<Color>) -> Unit = {}, change: () -> Unit) {
-            compose.runOnUiThread {
-                change()
-                Snapshot.sendApplyNotifications()
-            }
+            start(change)
             repeat(FLIGHT_FRAMES) {
-                compose.mainClock.advanceTimeByFrame()
-                compose.waitForIdle()
+                frames(1)
                 eachFrame(rowFrame())
             }
             compose.mainClock.advanceTimeBy(SETTLE_MS)
             compose.waitForIdle()
+        }
+
+        /** Makes a [change] and leaves the clock to the test. */
+        fun start(change: () -> Unit) = compose.runOnUiThread {
+            change()
+            Snapshot.sendApplyNotifications()
+        }
+
+        fun frames(count: Int) = repeat(count) {
+            compose.mainClock.advanceTimeByFrame()
+            compose.waitForIdle()
+        }
+
+        /** How much of the video ([PLAYED]) shows beside the list, sampled. */
+        fun playedInPane(): Int {
+            val frame = compose.onRoot().captureToImage().toPixelMap()
+            return (0 until frame.height step 6).sumOf { y ->
+                (frame.width * 4 / 10 until frame.width step 6).count { x -> frame[x, y].let { it.blue - it.red > 0.1f && it.blue - it.green > 0.1f } }
+            }
         }
 
         /** The list's side of the window, sampled. */

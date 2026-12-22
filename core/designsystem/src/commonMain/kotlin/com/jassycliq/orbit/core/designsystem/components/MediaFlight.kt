@@ -54,7 +54,7 @@ enum class FlightPhase {
  * belong to the whole window.
  */
 @Stable
-class MediaFlight internal constructor(private val transition: Transition<EnterExitState>?, private val isOnTop: () -> Boolean) {
+class MediaFlight internal constructor(internal val transition: Transition<EnterExitState>?, private val isOnTop: () -> Boolean) {
     private var isOnStack by mutableStateOf(true)
     private var isLanded by mutableStateOf(false)
     private var backSwipe by mutableStateOf<Float?>(null)
@@ -62,6 +62,24 @@ class MediaFlight internal constructor(private val transition: Transition<EnterE
 
     /** The shared element that flies. */
     internal var key: Any? = null
+
+    /** The home it came to rest on, for as long as its overlay is still around. */
+    internal var home: FlightEnd? = null
+        set(value) {
+            field?.hasLanded = false
+            field = value
+            value?.hasLanded = true
+        }
+
+    /** Its thumbnail went while a back swipe held it. */
+    internal var hasLostHome by mutableStateOf(false)
+
+    /** Set in the frame its home went while it was landing. */
+    internal var ending by mutableStateOf<FlightEnding?>(null)
+
+    /** It ends in the air ([ending]), so it takes part in no other flight any more. */
+    internal var hasEnded by mutableStateOf(false)
+        private set
     private val landingListeners = mutableListOf<(Boolean) -> Unit>()
 
     /** The overlay is on its way out: closed, or under a back swipe. */
@@ -109,6 +127,12 @@ class MediaFlight internal constructor(private val transition: Transition<EnterE
         landingListeners.toList().forEach { it(landed) }
     }
 
+    /** Its [ending] is on screen, so its thumbnail and its video are done with it. */
+    internal fun end() {
+        hasEnded = true
+        land(true)
+    }
+
     internal fun addLandingListener(listener: (Boolean) -> Unit) {
         landingListeners += listener
     }
@@ -144,6 +168,7 @@ fun AnimatedVisibilityScope.MediaFlightHost(
 ) {
     val onTop by rememberUpdatedState(isOnTop)
     val flight = remember(transition) { MediaFlight(transition, isOnTop = { onTop() }) }
+    val ends = LocalFlightEnds.current
     SideEffect {
         flight.update(isOnStack)
         if (isOnStack) onFlight(flight)
@@ -154,6 +179,8 @@ fun AnimatedVisibilityScope.MediaFlightHost(
             LocalMediaFlight provides flight,
             content = { Box(landing, propagateMinConstraints = true, content = { content() }) },
         )
+        // After the content, whose shared element says which media this is.
+        SideEffect { if (isOnStack) ends?.opened(flight) }
     }
 }
 
@@ -200,13 +227,11 @@ private class LandingNode(private var flight: MediaFlight, private var shared: S
     /** The picture has been away from its home on this trip, so finding it there means it came back. */
     private var hasLeft = false
     private var settling: Job? = null
-
-    /** The home it landed on, while this overlay is still around. */
-    private var home: FlightEnd? = null
     private val onMoved = { end: FlightEnd -> if (end.key == flight.key && end.isCovered) homeMoved(end) }
 
     override fun onAttach() {
         ends.addListener(onMoved)
+        ends.add(flight)
         observe()
     }
 
@@ -215,13 +240,12 @@ private class LandingNode(private var flight: MediaFlight, private var shared: S
         hasFlown = false
         hasLeft = false
         settling = null
-        home?.hasLanded = false
-        home = null
+        ends.remove(flight)
+        flight.home = null
     }
 
     private fun takeOff() {
-        home?.hasLanded = false
-        home = null
+        flight.home = null
         flight.land(false)
     }
 
@@ -229,10 +253,12 @@ private class LandingNode(private var flight: MediaFlight, private var shared: S
 
     fun set(flight: MediaFlight, shared: SharedTransitionScope, ends: FlightEnds) {
         this.ends.removeListener(onMoved)
+        this.ends.remove(this.flight)
         this.flight = flight
         this.shared = shared
         this.ends = ends
         ends.addListener(onMoved)
+        ends.add(flight)
         observe()
     }
 
@@ -257,7 +283,7 @@ private class LandingNode(private var flight: MediaFlight, private var shared: S
 
     /** The thumbnail, which draws the flight home, has been placed somewhere. */
     private fun homeMoved(end: FlightEnd) {
-        if (!flight.isLeaving || !shared.isTransitionActive) return
+        if (!flight.isLeaving || flight.hasEnded || !shared.isTransitionActive) return
         if (!end.isAtRest(shared)) {
             hasLeft = true
             settling?.cancel()
@@ -270,9 +296,8 @@ private class LandingNode(private var flight: MediaFlight, private var shared: S
         // A spring may only be passing through: it has to stay there. Placement is no time to copy a video's frame either.
         settling = coroutineScope.launch {
             repeat(SETTLED_FRAMES) { withFrameNanos {} }
-            if (flight.isLeaving && end.isAtRest(shared)) {
-                home = end
-                end.hasLanded = true
+            if (flight.isLeaving && !flight.hasEnded && end.isAtRest(shared)) {
+                flight.home = end
                 flight.land(true)
             }
             settling = null
