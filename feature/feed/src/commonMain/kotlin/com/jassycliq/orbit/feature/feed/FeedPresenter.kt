@@ -487,10 +487,7 @@ class FeedPresenter(
                         scope.launch { communityPrefs.rememberSort(feedKey, FeedSortChoice(event.sort, event.timeRange)) }
                     }
                 }
-                is FeedEvent.OpenPost -> {
-                    val screen = PostScreen(event.post.id, event.post.subreddit)
-                    if (event.inline) openDetail.screen = screen else navigator.goTo(screen)
-                }
+                is FeedEvent.OpenPost -> openDetail.open(PostScreen(event.post.id, event.post.subreddit), navigator)
                 FeedEvent.ClosePostPane -> openDetail.screen = null
                 is FeedEvent.OpenMedia ->
                     // Only the first image flies from its tile; a later mosaic tile opens without the flight.
@@ -646,7 +643,7 @@ class FeedPresenter(
                 }
                 FeedEvent.OpenPosted -> posted?.let {
                     posted = null
-                    navigator.goTo(it)
+                    openDetail.open(it, navigator)
                 }
                 FeedEvent.PostedShown -> posted = null
                 // The embedded post's "back" closes the pane instead of popping the feed.

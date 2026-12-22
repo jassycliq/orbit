@@ -28,8 +28,8 @@ sealed interface FeedEvent : CircuitUiEvent {
     data object CloseSearch : FeedEvent
     data class ChangeSearchSort(val sort: SearchSort, val timeRange: TimeRange?) : FeedEvent
 
-    /** [inline] = the window has room for a detail pane, so show the post beside the feed. */
-    data class OpenPost(val post: Post, val inline: Boolean) : FeedEvent
+    /** Opens the post beside the feed where the window has room, else as a page. */
+    data class OpenPost(val post: Post) : FeedEvent
     data object ClosePostPane : FeedEvent
     data class OpenMedia(val post: Post, val index: Int = 0) : FeedEvent
     data class OpenSubreddit(val name: String) : FeedEvent

@@ -18,7 +18,7 @@ import com.github.takahirom.roborazzi.runWithRoborazziComposeActivity
 import com.github.takahirom.roborazzi.setRoborazziContent
 import java.util.concurrent.TimeUnit
 import org.robolectric.shadows.ShadowLooper
-import com.jassycliq.orbit.core.designsystem.components.LocalWindowAdaptiveInfo
+import com.jassycliq.orbit.core.designsystem.components.ProvideWindowAdaptiveInfo
 import com.jassycliq.orbit.core.designsystem.components.windowSizeClassFor
 import com.jassycliq.orbit.core.designsystem.theme.OrbitTheme
 import com.jassycliq.orbit.core.model.CommentsTheme
@@ -95,9 +95,7 @@ private fun OrbitThemedSurface(dark: Boolean, pureBlack: Boolean, commentsTheme:
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             BoxWithConstraints(Modifier.fillMaxSize()) {
                 val info = WindowAdaptiveInfo(windowSizeClassFor(maxWidth, maxHeight), Posture())
-                CompositionLocalProvider(LocalWindowAdaptiveInfo provides info) {
-                    content()
-                }
+                ProvideWindowAdaptiveInfo(info, content)
             }
         }
     }

@@ -128,7 +128,8 @@ and fast tests. Read README.md for the module map.
   on the row, `Modifier.orbitSharedPage` on the page) and its parts (`SharedRowElement`, `PostPartKey`) rearrange on it,
   fading as they scale, while the row keeps its own copy; the post being left shrinks to its row and fades. A back gesture shrinks
   the detail under the finger, and it flies home from that size and place (`DetailPreview`), however quick the swipe. A new part of a row that
-  its page shows too gets a `PostPart`. Media flies into overlays in every window. Dragging it out of one is the start of its
+  its page shows too gets a `PostPart`. Keys of an item a list opens are `OpenedItemKey`s: they never fly along with a pushed page, which slides whole
+  over a pane that may show the same item. Media flies into overlays in every window. Dragging it out of one is the start of its
   flight home: `rememberFlightDrag`/`Modifier.orbitDraggedElement` shrink it toward its thumbnail under the finger. A page only has something to land on if it
   shows its content on the first frame, which it takes from `ContentCache` (a post any list has loaded is there: `ContentCache.post`).
 - Media in text: `MarkdownText(linkedMedia = ...)` shows what a comment or self text links to where it's linked (`withLinkedMedia`
@@ -169,7 +170,8 @@ and fast tests. Read README.md for the module map.
   tab's stack. Anything else reads `LocalWindowAdaptiveInfo` (provided in `OrbitApp`).
 - Folding: folding, unfolding and resizing keep what's open open. A list screen is a `PaneListScreen` that names what it
   `opensBeside` itself, what it opens a `PaneDetailScreen` (`:core:navigation`); the list's presenter keeps its selection
-  in `rememberOpenDetail()`, never in state of its own, and `TabStack.arrange` moves it between pane and page. State a
+  in `rememberOpenDetail()`, never in state of its own, and opens items with its `open(screen, navigator)`, which picks pane or page by the window
+  (events never say which), and `TabStack.arrange` moves it between pane and page. State a
   detail must not lose on the way (what it loaded, scroll, a draft) goes in `rememberCarried`/`rememberCarriedSaveable`:
   pane and page are different places in the composition, so `rememberRetained`/`rememberSaveable` don't follow. The
   motion is one spring for the whole shell (`FoldMotion`, designsystem; Appearance › Fold and unfold animation): layouts

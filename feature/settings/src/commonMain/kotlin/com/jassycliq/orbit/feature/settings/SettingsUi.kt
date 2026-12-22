@@ -75,7 +75,7 @@ private fun CategoryList(state: SettingsState, shownInPane: Any?, modifier: Modi
             ) {
                 item(key = "search", content = { SettingsSearchField(state.query, onQueryChange = { state.eventSink(SettingsEvent.Search(it)) }) })
                 when {
-                    results == null -> categoryRows(state, shownInPane, inline)
+                    results == null -> categoryRows(state, shownInPane)
                     results.isEmpty() -> item(key = "empty", content = { SearchEmpty(query) })
                     else -> results.forEach { (category, items) ->
                         item(key = "header:${category.name}", content = { SectionHeader(category.title(), animateListItem()) })
@@ -87,12 +87,12 @@ private fun CategoryList(state: SettingsState, shownInPane: Any?, modifier: Modi
     }
 }
 
-private fun LazyListScope.categoryRows(state: SettingsState, shownInPane: Any?, inline: Boolean) {
+private fun LazyListScope.categoryRows(state: SettingsState, shownInPane: Any?) {
     item(key = "api_keys") {
         ApiKeysRow(
             configured = state.redditKeyConfigured,
             selected = shownInPane is ApiKeysScreen,
-            onClick = { state.eventSink(SettingsEvent.OpenApiKeys(inline)) },
+            onClick = { state.eventSink(SettingsEvent.OpenApiKeys) },
         )
     }
     item(key = "divider", content = { OrbitDivider() })
@@ -100,7 +100,7 @@ private fun LazyListScope.categoryRows(state: SettingsState, shownInPane: Any?, 
         CategoryRow(
             category = category,
             selected = (shownInPane as? SettingsCategoryScreen)?.category == category,
-            onClick = { state.eventSink(SettingsEvent.OpenCategory(category, inline)) },
+            onClick = { state.eventSink(SettingsEvent.OpenCategory(category)) },
             modifier = animateListItem(),
         )
     }

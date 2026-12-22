@@ -21,9 +21,13 @@ import com.jassycliq.orbit.data.settings.AppearanceSettings
 import com.jassycliq.orbit.data.settings.DefaultFeed
 import com.jassycliq.orbit.data.settings.FeedSettings
 import com.jassycliq.orbit.data.settings.PostLayout
+import com.jassycliq.orbit.core.navigation.LocalDetailsBeside
 import com.jassycliq.orbit.feature.feed.screen.FeedScreen
+import com.jassycliq.orbit.feature.post.screen.PostScreen
 import com.slack.circuit.retained.LocalRetainedStateRegistry
 import com.slack.circuit.retained.RetainedStateRegistry
+import com.slack.circuit.runtime.screen.Screen
+import com.slack.circuit.test.FakeNavigator
 import com.slack.circuit.test.test
 import dev.zacsweers.metro.createGraphFactory
 import kotlin.test.Test
@@ -88,9 +92,9 @@ class FeedPresenterTest {
     @Test
     fun thePostInThePaneStaysOpenUntilItIsHidden() = runTest {
         val graph = graph()
-        graph.presenter().test(LocalDensity provides Density(1f)) {
+        graph.presenter().test(LocalDensity provides Density(1f), LocalDetailsBeside provides true) {
             val state = awaitLoaded()
-            state.eventSink(FeedEvent.OpenPost(state.posts.last(), inline = true))
+            state.eventSink(FeedEvent.OpenPost(state.posts.last()))
             var shown = expectMostRecentItem()
             assertEquals("b", shown.selectedPost?.postId)
             shown.eventSink(FeedEvent.Hide(shown.posts.first()))
@@ -101,6 +105,26 @@ class FeedPresenterTest {
             testScheduler.advanceUntilIdle()
             assertEquals(null, expectMostRecentItem().selectedPost)
             cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    /** Whatever opened it (the row, a link's thumbnail, a key): the window decides where a post goes, not the tap. */
+    @Test
+    fun aPostOpensInThePaneOnlyWhereThereIsOne() = runTest {
+        listOf(true, false).forEach { twoPane ->
+            val screen = FeedScreen(null)
+            val navigator = FakeNavigator(screen)
+            graph().presenter(screen, navigator).test(LocalDensity provides Density(1f), LocalDetailsBeside provides twoPane) {
+                val state = awaitLoaded()
+                state.eventSink(FeedEvent.OpenPost(state.posts.last()))
+                if (twoPane) {
+                    assertEquals("b", expectMostRecentItem().selectedPost?.postId)
+                    navigator.expectNoGoToEvents()
+                } else {
+                    assertEquals<Screen>(PostScreen("b", "pics"), navigator.awaitNextScreen())
+                }
+                cancelAndIgnoreRemainingEvents()
+            }
         }
     }
 

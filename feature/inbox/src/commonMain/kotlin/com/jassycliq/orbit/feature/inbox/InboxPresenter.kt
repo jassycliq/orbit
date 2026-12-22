@@ -8,6 +8,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import com.jassycliq.orbit.core.navigation.PaneDetailScreen
 import com.jassycliq.orbit.core.navigation.rememberOpenDetail
 import com.jassycliq.orbit.core.coroutines.PresenterScopes
 import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
@@ -37,7 +38,6 @@ import com.slack.circuit.foundation.onNavEvent
 import com.slack.circuit.retained.rememberRetained
 import com.slack.circuit.runtime.Navigator
 import com.slack.circuit.runtime.presenter.Presenter
-import com.slack.circuit.runtime.screen.Screen
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import org.jetbrains.compose.resources.getString
@@ -131,7 +131,7 @@ class InboxPresenter(
             launchGuarded({ items = before }) { inbox.setRead(listOf(item.ref), read, delta) }
         }
 
-        fun detailFor(item: InboxItem): Screen? =
+        fun detailFor(item: InboxItem): PaneDetailScreen? =
             item.threadId?.let { MessageThreadScreen(it, item.subject) }
                 ?: item.target?.let { PostScreen(it.postId, it.subreddit, commentId = it.commentId) }
 
@@ -188,11 +188,7 @@ class InboxPresenter(
                     // Opening a message or reply reads it, like Apollo.
                     setRead(event.item, read = true)
                     val screen = detailFor(event.item)
-                    when {
-                        screen == null -> scope.launch { message = getString(Res.string.inbox_cant_open) }
-                        event.inline -> openDetail.screen = screen
-                        else -> navigator.goTo(screen)
-                    }
+                    if (screen == null) scope.launch { message = getString(Res.string.inbox_cant_open) } else openDetail.open(screen, navigator)
                 }
                 is InboxEvent.ToggleRead -> setRead(event.item, read = event.item.isUnread)
                 InboxEvent.MarkAllRead -> {

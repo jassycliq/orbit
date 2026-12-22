@@ -29,7 +29,7 @@ import com.jassycliq.orbit.core.designsystem.components.animatedImages
 import com.jassycliq.orbit.core.designsystem.components.LocalSwipeSides
 import com.jassycliq.orbit.core.designsystem.components.SwipeSides
 import com.jassycliq.orbit.core.navigation.LocalNavigationGestures
-import com.jassycliq.orbit.core.designsystem.components.LocalWindowAdaptiveInfo
+import com.jassycliq.orbit.core.designsystem.components.ProvideWindowAdaptiveInfo
 import com.jassycliq.orbit.core.designsystem.components.windowSizeClassFor
 import com.jassycliq.orbit.core.designsystem.theme.OrbitTheme
 import com.jassycliq.orbit.core.media.HostedCovers
@@ -122,7 +122,6 @@ class OrbitApp(
                         val haptics = if (appearance.hapticFeedback) LocalHapticFeedback.current else NoHaptics
                         CompositionLocalProvider(
                             LocalHapticFeedback provides haptics,
-                            LocalWindowAdaptiveInfo provides info,
                             LocalLongSwipeTrigger provides appearance.longSwipeTrigger,
                             // Gestures › Posts, Comments, Inbox and Profile: each list's swipe slots.
                             LocalSwipeLayouts provides appearance.swipes,
@@ -133,7 +132,7 @@ class OrbitApp(
                             LocalFoldAnimation provides appearance.foldAnimation,
                             LocalUriHandler provides links,
                             LocalOrbitDispatchers provides dispatchers,
-                            content = { AppLockGate(appLock, content = { navHost(root = root, onRootPop = onRootPop) }) },
+                            content = { ProvideWindowAdaptiveInfo(info, content = { AppLockGate(appLock, content = { navHost(root = root, onRootPop = onRootPop) }) }) },
                         )
                         // A newer CI build, offered over whatever screen is up (release builds on Android only).
                         UpdatePrompt(updater)

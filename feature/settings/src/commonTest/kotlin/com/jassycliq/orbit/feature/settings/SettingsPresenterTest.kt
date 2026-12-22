@@ -1,6 +1,7 @@
 package com.jassycliq.orbit.feature.settings
 
 import com.slack.circuit.runtime.presenter.Presenter
+import com.jassycliq.orbit.core.navigation.LocalDetailsBeside
 import com.jassycliq.orbit.data.applock.UnlockResult
 import com.jassycliq.orbit.core.model.SwipeList
 import com.jassycliq.orbit.core.model.SwipeSlot
@@ -24,7 +25,7 @@ class SettingsPresenterTest {
     fun phonesPushTheCategoryPage() = runTest {
         val navigator = FakeNavigator(SettingsScreen)
         settingsGraph().presenter(navigator).test {
-            awaitItem().eventSink(SettingsEvent.OpenCategory(SettingsCategory.Media, inline = false))
+            awaitItem().eventSink(SettingsEvent.OpenCategory(SettingsCategory.Media))
             assertEquals(SettingsCategoryScreen(SettingsCategory.Media), navigator.awaitNextScreen())
             cancelAndIgnoreRemainingEvents()
         }
@@ -33,8 +34,8 @@ class SettingsPresenterTest {
     @Test
     fun wideWindowsShowItInThePaneAndAPopClosesIt() = runTest {
         val navigator = FakeNavigator(SettingsScreen)
-        settingsGraph().presenter(navigator).test {
-            awaitItem().eventSink(SettingsEvent.OpenCategory(SettingsCategory.Comments, inline = true))
+        settingsGraph().presenter(navigator).test(LocalDetailsBeside provides true) {
+            awaitItem().eventSink(SettingsEvent.OpenCategory(SettingsCategory.Comments))
             val open = awaitItem()
             assertEquals(SettingsCategoryScreen(SettingsCategory.Comments, inPane = true), open.selected)
             open.eventSink(SettingsEvent.PaneNavigation(NavEvent.Pop()))

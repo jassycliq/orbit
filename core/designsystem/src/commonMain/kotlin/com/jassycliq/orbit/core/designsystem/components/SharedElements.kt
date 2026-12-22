@@ -49,6 +49,7 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.WindowInfo
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import com.jassycliq.orbit.core.designsystem.theme.OrbitMotion
+import com.jassycliq.orbit.core.navigation.OpenedItemKey
 import com.slack.circuit.sharedelements.ProvideAnimatedTransitionScope
 import com.slack.circuit.sharedelements.SharedElementTransitionLayout // ds-wrapper
 import com.slack.circuit.sharedelements.SharedElementTransitionScope
@@ -561,7 +562,8 @@ private fun SharedElementTransitionScope.activeScope(withCover: Boolean = true):
  * The state of the element with [key]. An element that isn't in the navigation's scope (a row's part, anything on a
  * single pane) counts as visible on both the screen being pushed and the one it covers, and Compose would fly it from
  * one to the other. So it takes no part in flights while its screen is pushed or popped, unless an overlay's flight is
- * under way (the viewer closing onto the post it opens).
+ * under way (the viewer closing onto the post it opens). Nor does anything of the item a page or a pane shows
+ * ([OpenedItemKey]), on any window; names ("r/pics") do fly along with a push between two-pane screens.
  *
  * A row whose item is open in the pane also stays out while an overlay is up: that one was opened from the pane, and if
  * it shows something else (a comment's image) the pane's picture has no twin in it. Compose would take the row's for its
@@ -575,7 +577,7 @@ private fun SharedElementTransitionScope.rememberFlightState(key: Any): SharedTr
     val cover = findAnimatedScope(OverlayCoverScope)?.transition
     val push = navigationScope(withCover = false)?.transition
     val row = LocalRowScope.current?.transition
-    val staysOutOfPushes = row != null || (!LocalPushFlights.current && cover != null)
+    val staysOutOfPushes = row != null || (cover != null && (key is OpenedItemKey || !LocalPushFlights.current))
     val config = remember(cover, push, row, staysOutOfPushes) {
         FlightConfig(
             enabled = {
