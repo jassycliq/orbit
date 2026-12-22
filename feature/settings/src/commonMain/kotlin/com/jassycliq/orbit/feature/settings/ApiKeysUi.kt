@@ -29,6 +29,7 @@ import com.jassycliq.orbit.core.designsystem.components.OrbitScaffold
 import com.jassycliq.orbit.core.designsystem.components.OrbitTopBar
 import com.jassycliq.orbit.core.designsystem.components.OrbitTopBarSize
 import com.jassycliq.orbit.core.designsystem.components.rememberOrbitTopBarScroll
+import com.jassycliq.orbit.core.designsystem.components.scaffoldPadding
 import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
 import com.jassycliq.orbit.core.designsystem.resources.action_save
 import com.jassycliq.orbit.core.designsystem.theme.Dimens
@@ -79,7 +80,7 @@ fun ApiKeysUi(state: ApiKeysState, modifier: Modifier = Modifier) {
         },
     ) { padding ->
         Box(
-            Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(padding),
+            Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).scaffoldPadding(padding),
             contentAlignment = Alignment.TopCenter,
         ) {
             Column(

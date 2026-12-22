@@ -37,6 +37,7 @@ import com.jassycliq.orbit.core.designsystem.components.OrbitTabRow
 import com.jassycliq.orbit.core.designsystem.components.OrbitTopBar
 import com.jassycliq.orbit.core.designsystem.components.rememberOrbitTopBarScroll
 import com.jassycliq.orbit.core.designsystem.components.rememberShareText
+import com.jassycliq.orbit.core.designsystem.components.scaffoldPadding
 import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
 import com.jassycliq.orbit.core.designsystem.resources.action_share
 import com.jassycliq.orbit.core.designsystem.resources.toast_link_copied
@@ -102,7 +103,7 @@ fun CommunityInfoUi(state: CommunityInfoState, modifier: Modifier = Modifier) {
         },
     ) { padding ->
         Box(
-            Modifier.fillMaxSize().padding(padding).background(MaterialTheme.colorScheme.surface),
+            Modifier.fillMaxSize().scaffoldPadding(padding).background(MaterialTheme.colorScheme.surface),
             contentAlignment = Alignment.TopCenter,
         ) {
             OrbitCrossfade(state.isLoading to (state.error != null), contentAlignment = Alignment.TopCenter) { (loading, failed) ->

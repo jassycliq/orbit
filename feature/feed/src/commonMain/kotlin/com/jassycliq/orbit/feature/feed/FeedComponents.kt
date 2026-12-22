@@ -179,6 +179,7 @@ import com.jassycliq.orbit.core.designsystem.components.rememberHideBarsOnScroll
 import com.jassycliq.orbit.core.designsystem.components.rememberOrbitTopBarScroll
 import com.jassycliq.orbit.core.designsystem.components.throttledClickable
 import com.jassycliq.orbit.core.designsystem.components.tint
+import com.jassycliq.orbit.core.designsystem.components.scaffoldPadding
 import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
 import com.jassycliq.orbit.core.designsystem.resources.action_category
 import com.jassycliq.orbit.core.designsystem.resources.action_crosspost
@@ -460,7 +461,7 @@ fun FeedListPane(state: FeedState, listState: LazyListState, twoPane: Boolean, m
         },
     ) { padding ->
         // The search field stays put above the body while results load under it.
-        Column(Modifier.padding(padding)) {
+        Column(Modifier.scaffoldPadding(padding)) {
             state.search?.let { search ->
                 FeedSearchField(
                     search = search,

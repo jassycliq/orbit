@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -24,6 +23,7 @@ import com.jassycliq.orbit.core.designsystem.components.OrbitScaffold
 import com.jassycliq.orbit.core.designsystem.components.OrbitTopBar
 import com.jassycliq.orbit.core.designsystem.components.orbitSharedElement
 import com.jassycliq.orbit.core.designsystem.components.orbitSharedPage
+import com.jassycliq.orbit.core.designsystem.components.scaffoldPadding
 import com.jassycliq.orbit.core.designsystem.theme.BodyPhase
 import com.jassycliq.orbit.core.designsystem.theme.Dimens
 import com.jassycliq.orbit.core.designsystem.theme.OrbitCrossfade
@@ -90,12 +90,12 @@ fun MessageThreadUi(state: MessageThreadState, modifier: Modifier = Modifier) {
         }
         OrbitCrossfade(phase) { shown ->
             when (shown) {
-                BodyPhase.Loading -> LoadingState(Modifier.padding(padding))
+                BodyPhase.Loading -> LoadingState(Modifier.scaffoldPadding(padding))
                 BodyPhase.Error ->
-                    ErrorState(state.error.orEmpty(), onRetry = { state.eventSink(MessageThreadEvent.Refresh) }, modifier = Modifier.padding(padding))
+                    ErrorState(state.error.orEmpty(), onRetry = { state.eventSink(MessageThreadEvent.Refresh) }, modifier = Modifier.scaffoldPadding(padding))
                 BodyPhase.Content -> LazyColumn(
                     state = listState,
-                    modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(padding),
+                    modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).scaffoldPadding(padding),
                     contentPadding = PaddingValues(Dimens.space16),
                     verticalArrangement = Arrangement.spacedBy(Dimens.space8),
                 ) {

@@ -28,6 +28,7 @@ import com.jassycliq.orbit.core.designsystem.components.OrbitTextButton
 import com.jassycliq.orbit.core.designsystem.components.OrbitTextField
 import com.jassycliq.orbit.core.designsystem.components.OrbitTopBar
 import com.jassycliq.orbit.core.designsystem.components.label
+import com.jassycliq.orbit.core.designsystem.components.scaffoldPadding
 import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
 import com.jassycliq.orbit.core.designsystem.resources.account_add
 import com.jassycliq.orbit.core.designsystem.theme.Dimens
@@ -60,7 +61,7 @@ fun AddAccountUi(state: AddAccountState, modifier: Modifier = Modifier) {
         topBar = { OrbitTopBar(title = stringResource(DsRes.string.account_add), onNavigate = { state.eventSink(AddAccountEvent.Back) }) },
     ) { padding ->
         Box(
-            Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(padding).imePadding(),
+            Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).scaffoldPadding(padding).imePadding(),
             contentAlignment = Alignment.TopCenter,
         ) {
             Column(

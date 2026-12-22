@@ -178,7 +178,7 @@ internal fun rememberFlightEnd(key: Any, shape: Shape?, isPage: Boolean = false)
 
 /**
  * Records [end]'s resting bounds (its lookahead layout, so a running flight doesn't move it) and, while
- * nothing flies, the edges its containers cut it at. Goes before the shared element modifier, which doesn't
+ * nothing flies or only an overlay's media does, the edges its containers cut it at. Goes before the shared element modifier, which doesn't
  * move this node, only what it draws. Positions update on every move (a list scrolling the row), not only
  * when the element itself lays out again.
  */
@@ -197,7 +197,8 @@ internal fun Modifier.flightEnd(shared: SharedTransitionScope, end: FlightEnd?):
         end.hostSize = host.size.toSize()
         val size = end.restSize.takeIf { it.isSpecified() } ?: coordinates.size.toSize()
         with(shared) { end.rest = Rect(host.localLookaheadPositionOf(coordinates), size) }
-        if (!shared.isTransitionActive) end.viewport = cutEdges(host, coordinates)
+        // A screen under an overlay holds still while media flies home to it, and may already be scrolling.
+        if (!shared.isTransitionActive || end.isCovered) end.viewport = cutEdges(host, coordinates)
     }
 }
 

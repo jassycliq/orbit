@@ -108,6 +108,7 @@ import com.jassycliq.orbit.core.designsystem.components.orbitSharedBounds
 import com.jassycliq.orbit.core.designsystem.components.rememberOrbitTopBarScroll
 import com.jassycliq.orbit.core.designsystem.components.rememberShareText
 import com.jassycliq.orbit.core.designsystem.components.tint
+import com.jassycliq.orbit.core.designsystem.components.scaffoldPadding
 import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
 import com.jassycliq.orbit.core.designsystem.resources.action_block
 import com.jassycliq.orbit.core.designsystem.resources.action_cancel
@@ -281,7 +282,7 @@ fun ProfileListPane(state: ProfileState, listState: LazyListState, twoPane: Bool
         OrbitPullToRefresh(
             isRefreshing = state.isRefreshing,
             onRefresh = { state.eventSink(ProfileEvent.Refresh) },
-            modifier = Modifier.padding(padding),
+            modifier = Modifier.scaffoldPadding(padding),
         ) {
             LazyColumn(
                 state = listState,

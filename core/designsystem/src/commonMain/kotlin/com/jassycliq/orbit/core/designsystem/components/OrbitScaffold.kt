@@ -7,8 +7,14 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.TopAppBarDefaults // ds-wrapper
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.constrainHeight
+import androidx.compose.ui.unit.constrainWidth
+import androidx.compose.ui.unit.offset
 
 /** How a screen's top bar reacts to its content scrolling. */
 enum class OrbitTopBarScroll {
@@ -33,6 +39,7 @@ fun rememberOrbitTopBarScroll(kind: OrbitTopBarScroll = OrbitTopBarScroll.Collap
 /**
  * Orbit's screen frame: Material's scaffold with the snackbar host built in and the top bar's scroll
  * behavior wired to the content, so a screen only names its bar, its FAB and a [SnackbarHostState].
+ * [content] keeps clear of the bars with [scaffoldPadding].
  */
 @Composable
 fun OrbitScaffold(
@@ -42,7 +49,7 @@ fun OrbitScaffold(
     snackbar: SnackbarHostState? = null,
     floatingActionButton: @Composable () -> Unit = {},
     bottomBar: @Composable () -> Unit = {},
-    content: @Composable (PaddingValues) -> Unit,
+    content: @Composable (OrbitScaffoldPadding) -> Unit,
 ) {
     Scaffold(
         modifier = if (scrollBehavior != null) modifier.nestedScroll(scrollBehavior.nestedScrollConnection) else modifier,
@@ -50,8 +57,31 @@ fun OrbitScaffold(
         bottomBar = bottomBar,
         snackbarHost = { if (snackbar != null) SnackbarHost(snackbar) },
         floatingActionButton = floatingActionButton,
-        content = content,
+        content = { padding -> content(remember(padding) { OrbitScaffoldPadding(padding) }) },
     )
+}
+
+/**
+ * The room an [OrbitScaffold]'s bars take from its content. A type of its own so that it can't go to `Modifier.padding`:
+ * see [scaffoldPadding]. [values] is for a scrolling list's `contentPadding`, which moves with the list, and for insets.
+ */
+@Immutable
+class OrbitScaffoldPadding internal constructor(val values: PaddingValues)
+
+/**
+ * Keeps content clear of its [OrbitScaffold]'s bars. A bar that collapses as the content scrolls moves the content just
+ * like scrolling does, so this places it as motion. With `Modifier.padding` Compose takes every step for a new layout,
+ * and a shared element still landing (media flying home from the viewer) springs after the page instead of moving with it.
+ */
+fun Modifier.scaffoldPadding(padding: OrbitScaffoldPadding): Modifier = layout { measurable, constraints ->
+    val left = padding.values.calculateLeftPadding(layoutDirection).roundToPx()
+    val top = padding.values.calculateTopPadding().roundToPx()
+    val horizontal = left + padding.values.calculateRightPadding(layoutDirection).roundToPx()
+    val vertical = top + padding.values.calculateBottomPadding().roundToPx()
+    val placeable = measurable.measure(constraints.offset(-horizontal, -vertical))
+    layout(constraints.constrainWidth(placeable.width + horizontal), constraints.constrainHeight(placeable.height + vertical)) {
+        withMotionFrameOfReferencePlacement { placeable.place(left, top) }
+    }
 }
 
 /** A snackbar host for screens drawn without [OrbitScaffold] (the media viewer's full-bleed pager). */

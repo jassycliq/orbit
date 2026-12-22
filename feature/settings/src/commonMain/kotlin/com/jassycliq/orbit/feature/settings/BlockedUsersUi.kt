@@ -4,7 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -26,6 +25,7 @@ import com.jassycliq.orbit.core.designsystem.components.OrbitTextButton
 import com.jassycliq.orbit.core.designsystem.components.OrbitTopBar
 import com.jassycliq.orbit.core.designsystem.components.OrbitTopBarSize
 import com.jassycliq.orbit.core.designsystem.components.rememberOrbitTopBarScroll
+import com.jassycliq.orbit.core.designsystem.components.scaffoldPadding
 import com.jassycliq.orbit.core.designsystem.theme.Dimens
 import com.jassycliq.orbit.core.designsystem.theme.OrbitCrossfade
 import com.jassycliq.orbit.core.designsystem.theme.animateListItem
@@ -64,7 +64,7 @@ fun BlockedUsersUi(state: BlockedUsersState, modifier: Modifier = Modifier) {
             )
         },
     ) { padding ->
-        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(padding), contentAlignment = Alignment.TopCenter) {
+        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).scaffoldPadding(padding), contentAlignment = Alignment.TopCenter) {
             OrbitCrossfade(BlockedListPhase.of(state), Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) { phase ->
                 when (phase) {
                     BlockedListPhase.Loading -> LoadingState()

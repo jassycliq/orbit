@@ -110,7 +110,8 @@ and fast tests. Read README.md for the module map.
   The `design-system-imports` compile check fails on raw imports listed in `DesignSystemWrappers.BANNED`
   (`checks-designsystem`); a wrapper's own import of the raw API takes `// ds-wrapper`.
 - Components: screens are built from the designsystem `Orbit*` wrappers, not raw Material: `OrbitScaffold`
-  (snackbar + top-bar scroll wired in), `OrbitTopBar` (+ `rememberOrbitTopBarScroll`), `OrbitTextField`, `OrbitCard`,
+  (snackbar + top-bar scroll wired in; its content takes `Modifier.scaffoldPadding(padding)`, never `Modifier.padding`, so media still
+  flying home moves with the page as the bar collapses), `OrbitTopBar` (+ `rememberOrbitTopBarScroll`), `OrbitTextField`, `OrbitCard`,
   `OrbitListItem`, `OrbitFilterChip`/`OrbitSuggestionChip`/`OrbitInputChip`/`OrbitTagChip`, `OrbitAlertDialog`,
   `OrbitBottomSheet` (menus: `ActionSheet`), `OrbitTabRow`, `OrbitChoiceGroup`, `OrbitLoadingIndicator`/`OrbitLoadingRow`,
   `OrbitProgressBar`, `OrbitPullToRefresh` (off inside an `OrbitBottomSheet`, where a pull down drags the sheet), `OrbitSwitch`, `OrbitScrubBar` (seek bar for media), `OrbitDivider`, `OrbitBadgedBox`. Raw on

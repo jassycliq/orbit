@@ -9,6 +9,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
@@ -47,7 +48,11 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.jassycliq.orbit.core.designsystem.components.OrbitScaffold
+import com.jassycliq.orbit.core.designsystem.components.OrbitTopBar
+import com.jassycliq.orbit.core.designsystem.components.OrbitTopBarScroll
 import com.jassycliq.orbit.core.designsystem.components.orbitSharedElement
+import com.jassycliq.orbit.core.designsystem.components.rememberOrbitTopBarScroll
 import com.jassycliq.orbit.core.navigation.OrbitBackHandler
 import com.jassycliq.orbit.core.navigation.ProvideNavigationBackDispatcher
 import com.jassycliq.orbit.core.screenshots.Devices
@@ -72,6 +77,7 @@ import com.slack.circuit.runtime.Navigator
 import com.slack.circuit.runtime.presenter.presenterOf
 import com.slack.circuit.runtime.screen.Screen
 import com.jassycliq.orbit.core.designsystem.components.OrbitSharedElementLayout
+import com.jassycliq.orbit.core.designsystem.components.scaffoldPadding
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -111,6 +117,9 @@ class OverlayNavigationScreenshots : ScreenshotTest() {
 
     /** The list sits above a bottom bar, its thumbnail cut off by the bar's top edge. */
     private var withBar = false
+
+    /** The list scrolls under a top bar that does this; null for no bar. */
+    private var topBarScroll: OrbitTopBarScroll? = null
     private var mediaColor = 0
     private var viewerSwipes = 0
 
@@ -247,6 +256,70 @@ class OverlayNavigationScreenshots : ScreenshotTest() {
         compose.waitForIdle()
         assertEquals("swipe", 1, listSwipes)
     }
+
+    /**
+     * Scrolling before the media has quite landed: it moves with the page under the finger. The top bar sliding away
+     * used to count as a new place to fly to, so the media sprang after the page and lay over the text above it.
+     */
+    @Test
+    fun landingMediaScrollsWithPage() = scrollWhileViewerLands()
+
+    @Test
+    @Config(qualifiers = Devices.FOLDABLE)
+    fun landingMediaScrollsWithPageFoldable() = scrollWhileViewerLands()
+
+    @Test
+    @Config(qualifiers = Devices.TABLET)
+    fun landingMediaScrollsWithPageTablet() = scrollWhileViewerLands()
+
+    private fun scrollWhileViewerLands() {
+        topBarScroll = OrbitTopBarScroll.EnterAlways
+        start()
+        val gap = mediaTop() - titleTop()
+        open()
+        compose.runOnIdle { navigator.pop() }
+        repeat(NEARLY_LANDED_FRAMES) { frame() }
+        assertEquals("nearly landed", gap, mediaTop() - titleTop(), LANDING_PX)
+        val from = titleTop()
+        compose.onRoot().performTouchInput {
+            down(center)
+            moveBy(Offset(0f, -viewConfiguration.touchSlop))
+        }
+        val gaps = List(SWIPE_FRAMES) {
+            compose.onRoot().performTouchInput { moveBy(Offset(0f, -SCROLL_STEP_PX)) }
+            frame()
+            compose.onNodeWithText(VIEWER_LABEL).assertExists()
+            mediaTop() - titleTop()
+        }
+        compose.onRoot().performTouchInput { up() }
+        assertTrue("the page scrolled", from - titleTop() > SCROLL_STEP_PX * SWIPE_FRAMES / 2)
+        assertTrue("media stays $gap px below the title: $gaps", gaps.all { abs(it - gap) <= LANDING_PX })
+    }
+
+    /** A bar that stays put: landing media scrolled up to it goes under it, like the row it belongs to. */
+    @Test
+    fun landingMediaScrollsUnderTopBar() {
+        topBarScroll = OrbitTopBarScroll.Pinned
+        start()
+        open()
+        compose.runOnIdle { navigator.pop() }
+        repeat(NEARLY_LANDED_FRAMES) { frame() }
+        compose.onRoot().performTouchInput {
+            down(center)
+            moveBy(Offset(0f, -viewConfiguration.touchSlop))
+        }
+        repeat(SWIPE_FRAMES) { step ->
+            compose.onRoot().performTouchInput { moveBy(Offset(0f, -SCROLL_STEP_PX)) }
+            frame()
+            compose.onNodeWithText(VIEWER_LABEL).assertExists()
+            val bar = compose.onNodeWithTag(BAR_TAG).captureToImage().asAndroidBitmap()
+            assertTrue("step $step: media over the bar", (0 until bar.height).none { bar.getPixel(bar.width / 2, it) == mediaColor })
+        }
+        compose.onRoot().performTouchInput { up() }
+        assertTrue("the media reached the bar", titleTop() < 0f || mediaTop() <= compose.onNodeWithTag(BAR_TAG).fetchSemanticsNode().size.height)
+    }
+
+    private fun titleTop(): Float = compose.onNodeWithText(LIST_TITLE).fetchSemanticsNode().positionInRoot.y
 
     /** Opens the viewer, closes it, and puts a finger down mid-flight that stays put until the viewer is gone. */
     private fun landUnderFinger() {
@@ -627,6 +700,25 @@ class OverlayNavigationScreenshots : ScreenshotTest() {
             }
             return
         }
+        topBarScroll?.let { kind ->
+            val scroll = rememberOrbitTopBarScroll(kind)
+            OrbitScaffold(modifier, topBar = { OrbitTopBar("Bar", Modifier.testTag(BAR_TAG), scrollBehavior = scroll) }, scrollBehavior = scroll) { padding ->
+                LazyColumn(Modifier.fillMaxSize().scaffoldPadding(padding)) {
+                    item {
+                        Text(LIST_TITLE)
+                        Box(
+                            Modifier
+                                .fillMaxWidth()
+                                .height(200.dp)
+                                .orbitSharedElement(MEDIA_KEY)
+                                .background(MaterialTheme.colorScheme.tertiary),
+                        )
+                        Spacer(Modifier.height(2_000.dp))
+                    }
+                }
+            }
+            return
+        }
         // The drag stands in for a tab's back swipe.
         val swipe = Modifier.pointerInput(Unit) { detectHorizontalDragGestures(onDragEnd = { listSwipes++ }) { _, _ -> } }
             .pointerInput(Unit) { detectTapGestures(onTap = { listTaps++ }) }
@@ -707,6 +799,11 @@ class OverlayNavigationScreenshots : ScreenshotTest() {
         /** Frames into the opening flight: under way, nowhere near done. */
         const val OPENING_FRAMES = 7
         const val SWIPE_FRAMES = 8
+
+        /** Frames into the closing flight: the media looks landed, its spring is still running. */
+        const val NEARLY_LANDED_FRAMES = 22
+        const val LANDING_PX = 8f
+        const val SCROLL_STEP_PX = 20f
 
         /** Enough for one closing flight to settle, not for the opening to finish first. */
         const val CLOSING_FRAMES = 60

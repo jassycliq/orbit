@@ -23,6 +23,7 @@ import com.jassycliq.orbit.core.designsystem.components.OrbitLoadingIndicator
 import com.jassycliq.orbit.core.designsystem.components.OrbitScaffold
 import com.jassycliq.orbit.core.designsystem.components.OrbitTopBar
 import com.jassycliq.orbit.core.designsystem.components.OrbitTopBarSize
+import com.jassycliq.orbit.core.designsystem.components.scaffoldPadding
 import com.jassycliq.orbit.core.designsystem.theme.Dimens
 import com.jassycliq.orbit.core.model.AuthState
 import com.jassycliq.orbit.feature.account.resources.Res
@@ -61,7 +62,7 @@ fun AccountUi(state: AccountState, modifier: Modifier = Modifier) {
             )
         }
         Box(
-            Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(padding),
+            Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).scaffoldPadding(padding),
             contentAlignment = Alignment.TopCenter,
         ) {
             Column(
