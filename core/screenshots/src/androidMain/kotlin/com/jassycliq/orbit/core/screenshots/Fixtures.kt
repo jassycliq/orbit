@@ -96,6 +96,15 @@ object Fixtures {
         ),
     )
 
+    /** Names as federated sources send them (name@instance), with an upvote ratio: the longest details a row has to fit. */
+    val longNamePosts = listOf(
+        post("n1", "We must insist on a point payment up front [Hard]", "thesimpsons@lemmy.world", "MimicJar@lemmy.world", score = 16, comments = 6, hours = 9).copy(upvoteRatio = 1f),
+        post("n2", "You ever wish Black Widow was a dragon?", "dragons@pawb.social", "miles@pawb.social", score = 11, comments = 0, hours = 6).copy(upvoteRatio = 0.92f),
+        post("n3", "Hospital contractor sparks concerns", "a_very_long_community_name@lemmy.dbzer0.com", "someone_with_a_long_name@lemmy.blahaj.zone", score = 24_310, comments = 1_204, hours = 30)
+            .copy(upvoteRatio = 0.98f, editedUtcSeconds = hoursAgo(2)),
+        post("n4", "Short names stay on one line", "pics", "ana", score = 193, comments = 29, hours = 6).copy(upvoteRatio = 0.98f),
+    )
+
     private fun comment(
         id: String,
         author: String,

@@ -54,7 +54,6 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -126,6 +125,9 @@ import com.jassycliq.orbit.core.designsystem.components.PeekableMedia
 import com.jassycliq.orbit.core.designsystem.components.RemoteImage
 import com.jassycliq.orbit.core.designsystem.components.FlightFit
 import com.jassycliq.orbit.core.designsystem.components.LocalSharedElementSources
+import com.jassycliq.orbit.core.designsystem.components.OrbitAdaptiveRow
+import com.jassycliq.orbit.core.designsystem.components.OrbitMetaLine
+import com.jassycliq.orbit.core.designsystem.components.OrbitMetaText
 import com.jassycliq.orbit.core.designsystem.components.SheetAction
 import com.jassycliq.orbit.core.designsystem.components.SwipeAction
 import com.jassycliq.orbit.core.designsystem.components.SwipeActions
@@ -240,45 +242,51 @@ fun PostHeader(
             modifier = Modifier.orbitSharedBounds(PostPartKey(post.id, PostPart.Title)),
         )
         // Each link has its own 48dp slot (AUDIT T1). The row moves left by a slot's inner padding so the
-        // r/ text still lines up with the title. It wraps at large font sizes.
-        FlowRow(Modifier.offset(x = -Dimens.space8), itemVerticalAlignment = Alignment.CenterVertically) {
-            // The r/ and u/ links fly into the title of the feed or profile they open.
-            val source = "post:${post.id}"
-            val sources = LocalSharedElementSources.current
-            OrbitTextLink(
-                text = "r/${post.subreddit}",
-                reach = LinkReach.Slot,
-                style = MaterialTheme.typography.labelLarge,
-                textModifier = Modifier.orbitSharedBounds(PostPartKey(post.id, PostPart.Community)).orbitSharedBounds(SubredditNameKey(post.subreddit), source = source),
-                onClick = {
-                    sources.claim(SubredditNameKey(post.subreddit), source)
-                    onEvent(PostEvent.OpenSubreddit(post.subreddit))
-                },
-            )
-            Text(
-                "·",
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            OrbitTextLink(
-                text = "u/${post.author}",
-                reach = LinkReach.Slot,
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textModifier = Modifier.orbitSharedBounds(PostPartKey(post.id, PostPart.Author)).orbitSharedBounds(UserNameKey(post.author), source = source),
-                onClick = {
-                    sources.claim(UserNameKey(post.author), source)
-                    onEvent(PostEvent.OpenUser(post.author))
-                },
-            )
-            Text(
-                "· ${relativeAge(post.createdUtcSeconds, now)}",
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.orbitSharedBounds(PostPartKey(post.id, PostPart.Age)),
-            )
+        // r/ text still lines up with the title. The names show whole here, on as many lines as that takes.
+        val stats = post.stats(scoreVisible = SourceFeature.Scores in capabilities)
+        // The r/ and u/ links fly into the title of the feed or profile they open.
+        val source = "post:${post.id}"
+        val sources = LocalSharedElementSources.current
+        OrbitMetaLine(Modifier.offset(x = -Dimens.space8), spacing = 0.dp) {
+            item {
+                OrbitTextLink(
+                    text = "r/${post.subreddit}",
+                    reach = LinkReach.Slot,
+                    style = MaterialTheme.typography.labelLarge,
+                    textModifier = Modifier.orbitSharedBounds(PostPartKey(post.id, PostPart.Community)).orbitSharedBounds(SubredditNameKey(post.subreddit), source = source),
+                    onClick = {
+                        sources.claim(SubredditNameKey(post.subreddit), source)
+                        onEvent(PostEvent.OpenSubreddit(post.subreddit))
+                    },
+                )
+            }
+            item {
+                OrbitTextLink(
+                    text = "u/${post.author}",
+                    reach = LinkReach.Slot,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textModifier = Modifier.orbitSharedBounds(PostPartKey(post.id, PostPart.Author)).orbitSharedBounds(UserNameKey(post.author), source = source),
+                    onClick = {
+                        sources.claim(UserNameKey(post.author), source)
+                        onEvent(PostEvent.OpenUser(post.author))
+                    },
+                )
+            }
+            // Padded like the links' slots, so the gaps match and a wrapped line starts under the title too.
+            item {
+                Text(
+                    relativeAge(post.createdUtcSeconds, now),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    modifier = Modifier.padding(horizontal = Dimens.space8).orbitSharedBounds(PostPartKey(post.id, PostPart.Age)),
+                )
+            }
             // Apollo's edited pencil and % upvoted, tappable for the post's details.
-            ContentStatsRow(post.stats(scoreVisible = SourceFeature.Scores in capabilities), now, Modifier.padding(start = Dimens.space4).orbitSharedBounds(PostPartKey(post.id, PostPart.Stats)))
+            if (!stats.isPlain) {
+                item(content = { ContentStatsRow(stats, now, Modifier.padding(horizontal = Dimens.space8).orbitSharedBounds(PostPartKey(post.id, PostPart.Stats))) })
+            }
         }
         when (val media = post.media) {
             Media.None -> Unit
@@ -303,7 +311,30 @@ fun PostHeader(
                 modifier = Modifier.orbitSharedBounds(PostPartKey(post.id, PostPart.Body), fit = FlightFit.Top),
             )
         }
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        OrbitAdaptiveRow(
+            actions = {
+                if (capabilities.canSave) {
+                    OrbitIconButton(
+                        onClick = { onEvent(PostEvent.ToggleSavePost) },
+                        content = { Icon(Icons.Filled.Star, stringResource(if (post.isSaved) DsRes.string.action_unsave else DsRes.string.action_save), tint = if (post.isSaved) OrbitColors.Save else MaterialTheme.colorScheme.onSurfaceVariant) },
+                    )
+                }
+                if (capabilities.canComment) {
+                    OrbitIconButton(
+                        onClick = { onEvent(PostEvent.Reply(null)) },
+                        content = { Icon(Icons.Filled.Edit, stringResource(DsRes.string.action_reply)) },
+                    )
+                }
+                OrbitIconButton(
+                    onClick = { onFollowUp(PostFollowUp.Share(post.shareContent(), post.title)) },
+                    content = { Icon(Icons.Filled.Share, stringResource(DsRes.string.action_share)) },
+                )
+                Box(
+                    Modifier.orbitSharedBounds(PostPartKey(post.id, PostPart.Menu)),
+                    content = { PostHeaderMenu(post, isMine, allCollapsed, isSavingMedia, capabilities, onEvent, onRequestDelete, onFollowUp) },
+                )
+            },
+        ) {
             VoteControls(
                 post.score,
                 post.vote,
@@ -311,27 +342,6 @@ fun PostHeader(
                 canVote = capabilities.canVote,
                 canDownvote = capabilities.canDownvote,
                 onVote = { onEvent(PostEvent.VotePost(it)) },
-            )
-            Spacer(Modifier.weight(1f))
-            if (capabilities.canSave) {
-                OrbitIconButton(
-                    onClick = { onEvent(PostEvent.ToggleSavePost) },
-                    content = { Icon(Icons.Filled.Star, stringResource(if (post.isSaved) DsRes.string.action_unsave else DsRes.string.action_save), tint = if (post.isSaved) OrbitColors.Save else MaterialTheme.colorScheme.onSurfaceVariant) },
-                )
-            }
-            if (capabilities.canComment) {
-                OrbitIconButton(
-                    onClick = { onEvent(PostEvent.Reply(null)) },
-                    content = { Icon(Icons.Filled.Edit, stringResource(DsRes.string.action_reply)) },
-                )
-            }
-            OrbitIconButton(
-                onClick = { onFollowUp(PostFollowUp.Share(post.shareContent(), post.title)) },
-                content = { Icon(Icons.Filled.Share, stringResource(DsRes.string.action_share)) },
-            )
-            Box(
-                Modifier.orbitSharedBounds(PostPartKey(post.id, PostPart.Menu)),
-                content = { PostHeaderMenu(post, isMine, allCollapsed, isSavingMedia, capabilities, onEvent, onRequestDelete, onFollowUp) },
             )
         }
     }
@@ -531,28 +541,31 @@ fun CommentItem(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         val sources = LocalSharedElementSources.current
-                        // Inline reach (AUDIT T2): a tap beside the name collapses the comment instead.
-                        OrbitTextLink(
-                            text = comment.author,
-                            style = MaterialTheme.typography.labelLarge,
-                            color = if (comment.isSubmitter) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                            fontWeight = FontWeight.SemiBold,
-                            textModifier = Modifier.orbitSharedBounds(UserNameKey(comment.author), source = "comment:${comment.id}"),
-                            onClick = {
-                                sources.claim(UserNameKey(comment.author), "comment:${comment.id}")
-                                onEvent(PostEvent.OpenUser(comment.author))
-                            },
-                        )
-                        Text(
-                            "· ${compactCount(comment.score)} · ${relativeAge(comment.createdUtcSeconds, now)}",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = comment.vote.tint(MaterialTheme.colorScheme.onSurfaceVariant),
-                        )
-                        ContentStatsRow(comment.stats(), now, leadingDot = false)
-                        comment.flair?.let { OrbitTagChip(it) }
-                        if (comment.isSaved) Icon(Icons.Filled.Star, stringResource(DsRes.string.saved), Modifier.size(14.dp), tint = OrbitColors.Save)
+                        val stats = comment.stats()
+                        OrbitMetaLine(Modifier.weight(1f)) {
+                            item(flexible = true) {
+                                // Inline reach (AUDIT T2): a tap beside the name collapses the comment instead.
+                                OrbitTextLink(
+                                    text = comment.author,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = if (comment.isSubmitter) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                                    fontWeight = FontWeight.SemiBold,
+                                    textModifier = Modifier.orbitSharedBounds(UserNameKey(comment.author), source = "comment:${comment.id}"),
+                                    onClick = {
+                                        sources.claim(UserNameKey(comment.author), "comment:${comment.id}")
+                                        onEvent(PostEvent.OpenUser(comment.author))
+                                    },
+                                )
+                            }
+                            item(content = { OrbitMetaText(compactCount(comment.score), color = comment.vote.tint(MaterialTheme.colorScheme.onSurfaceVariant)) })
+                            item(content = { OrbitMetaText(relativeAge(comment.createdUtcSeconds, now), color = comment.vote.tint(MaterialTheme.colorScheme.onSurfaceVariant)) })
+                            if (!stats.isPlain) item(dot = false, content = { ContentStatsRow(stats, now) })
+                            comment.flair?.let { item(dot = false, content = { OrbitTagChip(it) }) }
+                            if (comment.isSaved) {
+                                item(dot = false, content = { Icon(Icons.Filled.Star, stringResource(DsRes.string.saved), Modifier.size(14.dp), tint = OrbitColors.Save) })
+                            }
+                        }
                         // The hidden-replies count grows in with the collapse that caused it.
-                        Spacer(Modifier.weight(1f))
                         OrbitPopVisibility(visible = row.isCollapsed && row.hiddenCount > 0, origin = TransformOrigin(1f, 0.5f), fast = true) {
                             Surface(
                                 shape = MaterialTheme.shapes.small,

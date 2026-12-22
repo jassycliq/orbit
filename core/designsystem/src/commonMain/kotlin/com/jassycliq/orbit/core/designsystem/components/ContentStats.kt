@@ -76,10 +76,10 @@ fun CommentNode.Comment.stats(scoreVisible: Boolean = true): ContentStats = Cont
 
 /**
  * The info row's edited pencil and "% upvoted" (Apollo's stats row). Either one opens the details dialog.
- * Nothing shows when the item was never edited and has no ratio. [leadingDot] draws the "·" separator.
+ * Nothing shows when the item was never edited and has no ratio. An item of an [OrbitMetaLine].
  */
 @Composable
-fun ContentStatsRow(stats: ContentStats, nowSeconds: Long, modifier: Modifier = Modifier, leadingDot: Boolean = true) {
+fun ContentStatsRow(stats: ContentStats, nowSeconds: Long, modifier: Modifier = Modifier) {
     if (stats.isPlain) return
     var details by remember { mutableStateOf(false) }
     val hint = stringResource(Res.string.stats_details_hint)
@@ -93,12 +93,11 @@ fun ContentStatsRow(stats: ContentStats, nowSeconds: Long, modifier: Modifier = 
         horizontalArrangement = Arrangement.spacedBy(Dimens.space4),
     ) {
         val color = MaterialTheme.colorScheme.onSurfaceVariant
-        if (leadingDot) Text("·", style = MaterialTheme.typography.labelMedium, color = color) // not-ui-text: separator
         if (stats.editedUtcSeconds != null) {
             Icon(Icons.Filled.Edit, stringResource(Res.string.stats_edited), Modifier.size(Dimens.iconInline), tint = color)
         }
         stats.upvotePercent?.let {
-            Text(stringResource(Res.string.stats_upvote_ratio, it), style = MaterialTheme.typography.labelMedium, color = color)
+            Text(stringResource(Res.string.stats_upvote_ratio, it), style = MaterialTheme.typography.labelMedium, color = color, maxLines = 1)
         }
     }
     if (details) ContentStatsDialog(stats, nowSeconds, onDismiss = { details = false })
