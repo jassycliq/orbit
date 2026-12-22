@@ -10,7 +10,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.layout.AnimatedPane
 import androidx.compose.material3.adaptive.layout.ListDetailPaneScaffold
 import androidx.compose.material3.adaptive.layout.ListDetailPaneScaffoldRole
-import androidx.compose.material3.adaptive.layout.calculatePaneScaffoldDirective
 import androidx.compose.material3.adaptive.navigation.rememberListDetailPaneScaffoldNavigator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -18,10 +17,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import com.jassycliq.orbit.core.designsystem.components.ScrollToTopEffect
 import com.jassycliq.orbit.core.designsystem.components.DetailPaneContent
-import com.jassycliq.orbit.core.designsystem.components.LocalWindowAdaptiveInfo
+import com.jassycliq.orbit.core.designsystem.components.isTwoPane
+import com.jassycliq.orbit.core.designsystem.components.orbitPaneDirective
 import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
 import com.jassycliq.orbit.core.designsystem.resources.pick_a_post
-import com.jassycliq.orbit.core.designsystem.theme.Dimens
 import com.jassycliq.orbit.core.keyboard.ListCommands
 import com.jassycliq.orbit.core.keyboard.NestedKeyCommands
 import com.jassycliq.orbit.feature.feed.screen.FeedScreen
@@ -38,9 +37,8 @@ import org.jetbrains.compose.resources.stringResource
 @CircuitInject(FeedScreen::class, AppScope::class)
 @Composable
 fun FeedUi(state: FeedState, modifier: Modifier = Modifier) {
-    val directive = calculatePaneScaffoldDirective(LocalWindowAdaptiveInfo.current)
-        .let { it.copy(horizontalPartitionSpacerSize = Dimens.space8) }
-    val twoPane = directive.maxHorizontalPartitions > 1
+    val directive = orbitPaneDirective()
+    val twoPane = directive.isTwoPane
     val paneNavigator = rememberListDetailPaneScaffoldNavigator(scaffoldDirective = directive)
     val listState = rememberLazyListState()
     // Re-tapping the tab or tapping the top bar scrolls this list to the top (and back).

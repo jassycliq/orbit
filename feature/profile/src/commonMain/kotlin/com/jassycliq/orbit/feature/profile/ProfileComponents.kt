@@ -1,5 +1,6 @@
 package com.jassycliq.orbit.feature.profile
 
+import androidx.compose.foundation.layout.Box
 import com.jassycliq.orbit.core.media.PreloadVideo
 import com.jassycliq.orbit.core.media.rememberOnUnmeteredNetwork
 import com.jassycliq.orbit.core.media.videoInFlight
@@ -92,6 +93,8 @@ import com.jassycliq.orbit.core.designsystem.components.OrbitTopBarSize
 import com.jassycliq.orbit.core.designsystem.components.PeekableMedia
 import com.jassycliq.orbit.core.designsystem.components.RemoteImage
 import com.jassycliq.orbit.core.designsystem.components.SavedCategoryDialog
+import com.jassycliq.orbit.core.designsystem.components.FlightFit
+import com.jassycliq.orbit.core.designsystem.components.SharedRow
 import com.jassycliq.orbit.core.designsystem.components.SharedRowElement
 import com.jassycliq.orbit.core.designsystem.components.SheetAction
 import com.jassycliq.orbit.core.designsystem.components.SortSheetButton
@@ -144,7 +147,8 @@ import com.jassycliq.orbit.core.model.rowThumbnailUrl
 import com.jassycliq.orbit.core.model.relativeAge
 import com.jassycliq.orbit.core.model.webUrlOf
 import com.jassycliq.orbit.core.navigation.PostMediaKey
-import com.jassycliq.orbit.core.navigation.PostTitleKey
+import com.jassycliq.orbit.core.navigation.PostPart
+import com.jassycliq.orbit.core.navigation.PostPartKey
 import com.jassycliq.orbit.core.navigation.UserNameKey
 import com.jassycliq.orbit.data.settings.AppearanceSettings
 import com.jassycliq.orbit.feature.profile.resources.Res
@@ -432,52 +436,74 @@ fun ProfilePostRow(
                 onEvent(ProfileEvent.OpenPost(post, inline = twoPane))
             },
         ) {
-            Row(
-                Modifier.padding(start = Dimens.pagePadding, top = Dimens.space12, bottom = Dimens.space12),
-                horizontalArrangement = Arrangement.spacedBy(Dimens.space12),
-            ) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Dimens.space4)) {
-                    Text(
-                        post.title,
-                        style = MaterialTheme.typography.titleSmall,
-                        maxLines = 3,
-                        overflow = TextOverflow.Ellipsis,
-                        // On a push the title flies into the post page; beside a detail pane only the media does.
-                        modifier = if (twoPane) Modifier else Modifier.orbitSharedBounds(PostTitleKey(post.id)),
-                    )
-                    ItemMeta(post.subreddit, post.author, post.createdUtcSeconds) { onEvent(ProfileEvent.OpenSubreddit(post.subreddit)) }
-                    Row(horizontalArrangement = Arrangement.spacedBy(Dimens.space12)) {
-                        Text(compactCount(post.score), style = MaterialTheme.typography.labelMedium, color = post.vote.tint(MaterialTheme.colorScheme.onSurfaceVariant))
-                        Text(pluralStringResource(DsRes.plurals.comment_count, post.commentCount, compactCount(post.commentCount)), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        if (item.isSaved) SavedLabel(category)
-                        if (item.isHidden) Text(stringResource(Res.string.profile_hidden), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            SharedRow(openInPane = if (twoPane) selected else null, card = PostPartKey(post.id, PostPart.Card)) {
+                Row(
+                    Modifier.padding(start = Dimens.pagePadding, top = Dimens.space12, bottom = Dimens.space12),
+                    horizontalArrangement = Arrangement.spacedBy(Dimens.space12),
+                ) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Dimens.space4)) {
+                        SharedPart(post, PostPart.Title) {
+                            Text(
+                                post.title,
+                                style = MaterialTheme.typography.titleSmall,
+                                maxLines = 3,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        ItemMeta(post.subreddit, post.author, post.createdUtcSeconds, post) { onEvent(ProfileEvent.OpenSubreddit(post.subreddit)) }
+                        Row(horizontalArrangement = Arrangement.spacedBy(Dimens.space12)) {
+                            SharedPart(
+                                post,
+                                PostPart.Votes,
+                                fit = FlightFit.Own,
+                                content = { Text(compactCount(post.score), style = MaterialTheme.typography.labelMedium, color = post.vote.tint(MaterialTheme.colorScheme.onSurfaceVariant)) },
+                            )
+                            SharedPart(
+                                post,
+                                PostPart.CommentCount,
+                                content = { Text(pluralStringResource(DsRes.plurals.comment_count, post.commentCount, compactCount(post.commentCount)), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) },
+                            )
+                            if (item.isSaved) SavedLabel(category)
+                            if (item.isHidden) Text(stringResource(Res.string.profile_hidden), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                     }
-                }
-                val thumb = post.media.rowThumbnailUrl(post.thumbnailUrl)
-                // Media with no poster shows a frame from the video or its host's cover.
-                val still = post.media.posterlessStill()
-                if (thumb != null || still != null) {
-                    val blurred = (post.isNsfw && appearance.blurNsfw) || (post.isSpoiler && appearance.blurSpoilers)
-                    // The row's video opens playing: its start is fetched with the row, its player built on the press.
-                    if (!blurred && appearance.autoplayMedia.allows(rememberOnUnmeteredNetwork())) PreloadVideo(post.media)
-                    PeekableMedia(
-                        peekUrl = post.media.peekImageUrl() ?: thumb,
-                        onOpen = { openMedia(post, onEvent) },
-                        modifier = Modifier.warmVideoOnPress(post.media),
-                    ) {
-                        SharedRowElement(
-                            key = PostMediaKey(post.id, blurred),
-                            detailShowsThis = if (twoPane) selected else null,
-                            shape = MaterialTheme.shapes.medium,
-                            modifier = Modifier.size(Dimens.compactThumbnail).clip(MaterialTheme.shapes.medium),
-                            content = { RemoteImage(url = thumb, contentDescription = null, blurred = blurred, still = still, modifier = Modifier.fillMaxSize().videoInFlight(post.media.takeIf { !blurred })) },
-                        )
+                    val thumb = post.media.rowThumbnailUrl(post.thumbnailUrl)
+                    // Media with no poster shows a frame from the video or its host's cover.
+                    val still = post.media.posterlessStill()
+                    if (thumb != null || still != null) {
+                        val blurred = (post.isNsfw && appearance.blurNsfw) || (post.isSpoiler && appearance.blurSpoilers)
+                        // The row's video opens playing: its start is fetched with the row, its player built on the press.
+                        if (!blurred && appearance.autoplayMedia.allows(rememberOnUnmeteredNetwork())) PreloadVideo(post.media)
+                        PeekableMedia(
+                            peekUrl = post.media.peekImageUrl() ?: thumb,
+                            onOpen = { openMedia(post, onEvent) },
+                            modifier = Modifier.warmVideoOnPress(post.media),
+                        ) {
+                            // A link's picture has no twin on the post page, so it goes to the link's card there.
+                            val link = post.media is Media.Link
+                            SharedRowElement(
+                                key = if (link) PostPartKey(post.id, PostPart.Link) else PostMediaKey(post.id, blurred),
+                                crossfade = FlightFit.Whole.takeIf { link },
+                                shape = MaterialTheme.shapes.medium,
+                                modifier = Modifier.size(Dimens.compactThumbnail).clip(MaterialTheme.shapes.medium),
+                                content = { RemoteImage(url = thumb, contentDescription = null, blurred = blurred, still = still, modifier = Modifier.fillMaxSize().videoInFlight(post.media.takeIf { !blurred })) },
+                            )
+                        }
                     }
+                    ItemMenu(item, capabilities, isMine = me != null && item.author.equals(me, ignoreCase = true), open = menuOpen, onOpenChange = { menuOpen = it }, onEvent = onEvent)
                 }
-                ItemMenu(item, capabilities, isMine = me != null && item.author.equals(me, ignoreCase = true), open = menuOpen, onOpenChange = { menuOpen = it }, onEvent = onEvent)
             }
         }
     }
+}
+
+/**
+ * A [part] of the row that the post's page shows too, in its own style: it flies there in a two-pane layout.
+ * [post] is null in a comment's row, which opens a thread and has nothing in common with its header.
+ */
+@Composable
+private fun SharedPart(post: Post?, part: PostPart, modifier: Modifier = Modifier, fit: FlightFit = FlightFit.Whole, content: @Composable () -> Unit) {
+    if (post == null) Box(modifier, content = { content() }) else SharedRowElement(PostPartKey(post.id, part), modifier, crossfade = fit, content = content)
 }
 
 /**
@@ -539,18 +565,28 @@ fun ProfileCommentRow(
 
 @OptIn(ExperimentalTime::class)
 @Composable
-private fun ItemMeta(subreddit: String, author: String, createdUtcSeconds: Long, onSubredditClick: () -> Unit) {
+private fun ItemMeta(subreddit: String, author: String, createdUtcSeconds: Long, post: Post? = null, onSubredditClick: () -> Unit) {
     val now = Clock.System.now().epochSeconds
     Row(horizontalArrangement = Arrangement.spacedBy(Dimens.space4), verticalAlignment = Alignment.CenterVertically) {
         // Inline reach (AUDIT T2): a tap beside the link opens the item, not the subreddit.
-        OrbitTextLink(text = "r/$subreddit", onClick = onSubredditClick)
-        Text(
-            "· u/$author · ${relativeAge(createdUtcSeconds, now)}",
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+        OrbitTextLink(text = "r/$subreddit", textFrame = { text -> SharedPart(post, PostPart.Community, content = text) }, onClick = onSubredditClick)
+        SharedPart(post, PostPart.Author, Modifier.weight(1f, fill = false)) {
+            Text(
+                "· u/$author",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        SharedPart(post, PostPart.Age) {
+            Text(
+                "· ${relativeAge(createdUtcSeconds, now)}",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+            )
+        }
     }
 }
 
@@ -573,7 +609,11 @@ private fun ItemMenu(
     onOpenChange: (Boolean) -> Unit,
     onEvent: (ProfileEvent) -> Unit,
 ) {
-    OrbitIconButton(onClick = { onOpenChange(true) }, content = { Icon(Icons.Filled.MoreVert, stringResource(DsRes.string.action_more)) })
+    SharedPart(
+        (item as? ProfileItem.PostItem)?.post,
+        PostPart.Menu,
+        content = { OrbitIconButton(onClick = { onOpenChange(true) }, content = { Icon(Icons.Filled.MoreVert, stringResource(DsRes.string.action_more)) }) },
+    )
     if (open) ActionSheet(actions = itemActions(item, capabilities, isMine, onEvent), onDismiss = { onOpenChange(false) })
 }
 

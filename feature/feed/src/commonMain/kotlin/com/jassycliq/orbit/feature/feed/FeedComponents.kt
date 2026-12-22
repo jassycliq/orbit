@@ -95,6 +95,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -159,6 +160,8 @@ import com.jassycliq.orbit.core.designsystem.components.PeekableMedia
 import com.jassycliq.orbit.core.designsystem.components.RemoteImage
 import com.jassycliq.orbit.core.designsystem.components.SavedCategoryDialog
 import com.jassycliq.orbit.core.designsystem.components.LocalSharedElementSources
+import com.jassycliq.orbit.core.designsystem.components.FlightFit
+import com.jassycliq.orbit.core.designsystem.components.SharedRow
 import com.jassycliq.orbit.core.designsystem.components.SharedRowElement
 import com.jassycliq.orbit.core.designsystem.components.SheetAction
 import com.jassycliq.orbit.core.designsystem.components.SortSheetButton
@@ -229,7 +232,8 @@ import com.jassycliq.orbit.core.model.previewImageUrl
 import com.jassycliq.orbit.core.model.rowThumbnailUrl
 import com.jassycliq.orbit.core.model.relativeAge
 import com.jassycliq.orbit.core.navigation.PostMediaKey
-import com.jassycliq.orbit.core.navigation.PostTitleKey
+import com.jassycliq.orbit.core.navigation.PostPart
+import com.jassycliq.orbit.core.navigation.PostPartKey
 import com.jassycliq.orbit.core.navigation.SubredditNameKey
 import com.jassycliq.orbit.data.settings.AppearanceSettings
 import com.jassycliq.orbit.data.settings.PostLayout
@@ -618,11 +622,12 @@ fun PostRow(
                 onEvent(FeedEvent.OpenPost(post, inline = twoPane))
             },
         ) {
-            // In a two-pane layout the row stays on screen beside the open post; see SharedRowElement.
-            val detailShowsThis = if (twoPane) selected else null
-            when (layout) {
-                PostLayout.Large -> LargePost(post, isRead, blur, playback, menu, detailShowsThis, onEvent, onMenu = { menuOpen = true })
-                PostLayout.Compact -> CompactPost(post, isRead, appearance, blur, menu, playback.autoplay, detailShowsThis, onEvent)
+            // In a two-pane layout everything the row shares with the post flies into the pane beside it.
+            SharedRow(openInPane = if (twoPane) selected else null, card = PostPartKey(post.id, PostPart.Card)) {
+                when (layout) {
+                    PostLayout.Large -> LargePost(post, isRead, blur, playback, menu, onEvent, onMenu = { menuOpen = true })
+                    PostLayout.Compact -> CompactPost(post, isRead, appearance, blur, menu, playback.autoplay, onEvent)
+                }
             }
         }
         if (menuOpen) {
@@ -699,28 +704,30 @@ private fun LargePost(
     blur: MediaBlur,
     playback: FeedPlayback,
     menu: PostMenuOptions,
-    detailShowsThis: Boolean?,
     onEvent: (FeedEvent) -> Unit,
     onMenu: () -> Unit,
 ) {
     Column(Modifier.padding(horizontal = Dimens.pagePadding, vertical = Dimens.space12), verticalArrangement = Arrangement.spacedBy(Dimens.space8)) {
-        Text(
-            post.title,
-            // Unread titles use the emphasized style; read ones drop back to the regular weight.
-            style = if (isRead) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleMediumEmphasized,
-            color = titleColor(isRead),
-            modifier = sharedTitle(post, detailShowsThis),
-        )
-        PostFlags(post)
-        PostMediaPreview(post, blur, playback, detailShowsThis, onEvent)
-        if (post.isSelf && post.selfText.isNotBlank()) {
+        SharedPart(post, PostPart.Title) {
             Text(
-                post.selfText,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 3,
-                overflow = TextOverflow.Ellipsis,
+                post.title,
+                // Unread titles use the emphasized style; read ones drop back to the regular weight.
+                style = if (isRead) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleMediumEmphasized,
+                color = titleColor(isRead),
             )
+        }
+        PostFlags(post)
+        PostMediaPreview(post, blur, playback, onEvent)
+        if (post.isSelf && post.selfText.isNotBlank()) {
+            SharedPart(post, PostPart.Body, fit = FlightFit.Top) {
+                Text(
+                    post.selfText,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
         PostFooter(post, menu, onEvent, onMenu)
     }
@@ -739,7 +746,6 @@ private fun CompactPost(
     blur: MediaBlur,
     menu: PostMenuOptions,
     preloadVideo: Boolean,
-    detailShowsThis: Boolean?,
     onEvent: (FeedEvent) -> Unit,
 ) {
     // Apollo's Compact Posts options: thumbnail size and side, a text icon for self posts, and vote buttons.
@@ -758,9 +764,11 @@ private fun CompactPost(
                     onOpen = { if (blur.blurred) blur.onReveal() else openMedia(post, onEvent) },
                     onHold = hold?.takeIf { !blur.blurred },
                 ) {
+                    // A link's picture has no twin on the post page, so it goes to the link's card there.
+                    val link = post.media is Media.Link
                     SharedRowElement(
-                        key = PostMediaKey(post.id, blur.blurred),
-                        detailShowsThis = detailShowsThis,
+                        key = if (link) PostPartKey(post.id, PostPart.Link) else PostMediaKey(post.id, blur.blurred),
+                        crossfade = FlightFit.Whole.takeIf { link },
                         shape = MaterialTheme.shapes.medium,
                         modifier = Modifier.size(thumbSize).clip(MaterialTheme.shapes.medium),
                         content = { RemoteImage(url = thumb, contentDescription = null, blurred = blur.blurred, still = still, modifier = Modifier.fillMaxSize().videoInFlight(post.media.takeIf { !blur.blurred })) },
@@ -775,14 +783,16 @@ private fun CompactPost(
     }
     val votes: (@Composable () -> Unit)? = if (appearance.compactVoteButtons && menu.capabilities.canVote) {
         {
-            VoteControls(
-                post.score,
-                post.vote,
-                canVote = true,
-                canDownvote = menu.capabilities.canDownvote,
-                vertical = true,
-                onVote = { onEvent(FeedEvent.Vote(post, it)) },
-            )
+            SharedPart(post, PostPart.Votes, fit = FlightFit.Own) {
+                VoteControls(
+                    post.score,
+                    post.vote,
+                    canVote = true,
+                    canDownvote = menu.capabilities.canDownvote,
+                    vertical = true,
+                    onVote = { onEvent(FeedEvent.Vote(post, it)) },
+                )
+            }
         }
     } else {
         null
@@ -795,20 +805,31 @@ private fun CompactPost(
         if (appearance.compactVoteSide == RowSide.Left) votes?.invoke()
         if (appearance.compactThumbnailSide == RowSide.Left) thumbnail?.invoke()
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Dimens.space4)) {
-            Text(
-                post.title,
-                style = MaterialTheme.typography.titleSmall,
-                color = titleColor(isRead),
-                maxLines = 3,
-                overflow = TextOverflow.Ellipsis,
-                modifier = sharedTitle(post, detailShowsThis),
-            )
-            PostMeta(post)
+            SharedPart(post, PostPart.Title) {
+                Text(
+                    post.title,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = titleColor(isRead),
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            // Without vote buttons the row below says how many comments there are too; one of the two flies.
+            PostMeta(post, sharesCommentCount = votes != null)
             // With vote buttons beside the row the score is already there.
             if (votes == null) {
                 Row(horizontalArrangement = Arrangement.spacedBy(Dimens.space12)) {
-                    Text(compactCount(post.score), style = MaterialTheme.typography.labelMedium, color = post.vote.tint(MaterialTheme.colorScheme.onSurfaceVariant))
-                    Text(pluralStringResource(DsRes.plurals.comment_count, post.commentCount, compactCount(post.commentCount)), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    SharedPart(
+                        post,
+                        PostPart.Votes,
+                        fit = FlightFit.Own,
+                        content = { Text(compactCount(post.score), style = MaterialTheme.typography.labelMedium, color = post.vote.tint(MaterialTheme.colorScheme.onSurfaceVariant)) },
+                    )
+                    SharedPart(
+                        post,
+                        PostPart.CommentCount,
+                        content = { Text(pluralStringResource(DsRes.plurals.comment_count, post.commentCount, compactCount(post.commentCount)), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) },
+                    )
                 }
             }
         }
@@ -825,35 +846,36 @@ private fun PostMediaPreview(
     post: Post,
     blur: MediaBlur,
     playback: FeedPlayback,
-    detailShowsThis: Boolean?,
     onEvent: (FeedEvent) -> Unit,
 ) {
     val uriHandler = LocalUriHandler.current
     when (val media = post.media) {
         Media.None -> Unit
-        is Media.Link -> Surface(
-            shape = MaterialTheme.shapes.large,
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-            modifier = Modifier.fillMaxWidth().throttledClickable { uriHandler.openUri(media.url) },
-        ) {
-            Row(Modifier.padding(Dimens.space12), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Dimens.space12)) {
-                if (media.previewUrl != null) {
-                    Box(contentAlignment = Alignment.Center) {
-                        RemoteImage(media.previewUrl, null, Modifier.size(56.dp).clip(MaterialTheme.shapes.medium), blurred = blur.blurred)
-                        // YouTube links hand off to the YouTube app: mark them as playable.
-                        if (MediaLinks.isYouTube(media.url)) {
-                            Icon(
-                                Icons.Filled.PlayArrow,
-                                stringResource(Res.string.feed_youtube_video),
-                                tint = MaterialTheme.colorScheme.inverseOnSurface,
-                                modifier = Modifier.clip(MaterialTheme.shapes.extraLarge).background(MaterialTheme.colorScheme.inverseSurface.copy(alpha = 0.8f)),
-                            )
+        is Media.Link -> SharedPart(post, PostPart.Link, shape = MaterialTheme.shapes.large) {
+            Surface(
+                shape = MaterialTheme.shapes.large,
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                modifier = Modifier.fillMaxWidth().throttledClickable { uriHandler.openUri(media.url) },
+            ) {
+                Row(Modifier.padding(Dimens.space12), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Dimens.space12)) {
+                    if (media.previewUrl != null) {
+                        Box(contentAlignment = Alignment.Center) {
+                            RemoteImage(media.previewUrl, null, Modifier.size(56.dp).clip(MaterialTheme.shapes.medium), blurred = blur.blurred)
+                            // YouTube links hand off to the YouTube app: mark them as playable.
+                            if (MediaLinks.isYouTube(media.url)) {
+                                Icon(
+                                    Icons.Filled.PlayArrow,
+                                    stringResource(Res.string.feed_youtube_video),
+                                    tint = MaterialTheme.colorScheme.inverseOnSurface,
+                                    modifier = Modifier.clip(MaterialTheme.shapes.extraLarge).background(MaterialTheme.colorScheme.inverseSurface.copy(alpha = 0.8f)),
+                                )
+                            }
                         }
                     }
-                }
-                Column(Modifier.weight(1f)) {
-                    Text(post.domain, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-                    Text(media.url, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Column(Modifier.weight(1f)) {
+                        Text(post.domain, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                        Text(media.url, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
                 }
             }
         }
@@ -886,7 +908,6 @@ private fun PostMediaPreview(
             val sharedPoster = @Composable { sharedModifier: Modifier, shape: Shape ->
                 SharedRowElement(
                     key = PostMediaKey(post.id, blurred),
-                    detailShowsThis = detailShowsThis,
                     shape = shape,
                     modifier = sharedModifier,
                     content = { poster(Modifier.fillMaxSize()) },
@@ -975,20 +996,32 @@ private fun PostFooter(post: Post, menu: PostMenuOptions, onEvent: (FeedEvent) -
                 onEvent(FeedEvent.OpenSubreddit(post.subreddit))
             }
         }
-        VoteControls(
-            post.score,
-            post.vote,
-            canVote = menu.capabilities.canVote,
-            canDownvote = menu.capabilities.canDownvote,
-            onVote = { onEvent(FeedEvent.Vote(post, it)) },
+        SharedPart(post, PostPart.Votes, fit = FlightFit.Own) {
+            VoteControls(
+                post.score,
+                post.vote,
+                canVote = menu.capabilities.canVote,
+                canDownvote = menu.capabilities.canDownvote,
+                onVote = { onEvent(FeedEvent.Vote(post, it)) },
+            )
+        }
+        SharedPart(
+            post,
+            PostPart.Menu,
+            content = { OrbitIconButton(onClick = onMenu, content = { Icon(Icons.Filled.MoreVert, stringResource(DsRes.string.action_more)) }) },
         )
-        OrbitIconButton(onClick = onMenu, content = { Icon(Icons.Filled.MoreVert, stringResource(DsRes.string.action_more)) })
     }
 }
 
 @OptIn(ExperimentalTime::class)
 @Composable
-private fun PostMeta(post: Post, showSubreddit: Boolean = true, subredditSource: Any? = null, onSubredditClick: (() -> Unit)? = null) {
+private fun PostMeta(
+    post: Post,
+    showSubreddit: Boolean = true,
+    subredditSource: Any? = null,
+    sharesCommentCount: Boolean = true,
+    onSubredditClick: (() -> Unit)? = null,
+) {
     val now = Clock.System.now().epochSeconds
     Row(horizontalArrangement = Arrangement.spacedBy(Dimens.space4), verticalAlignment = Alignment.CenterVertically) {
         if (showSubreddit && onSubredditClick != null) {
@@ -996,33 +1029,45 @@ private fun PostMeta(post: Post, showSubreddit: Boolean = true, subredditSource:
             OrbitTextLink(
                 text = "r/${post.subreddit}",
                 textModifier = Modifier.orbitSharedBounds(SubredditNameKey(post.subreddit), source = subredditSource),
+                textFrame = { text -> SharedPart(post, PostPart.Community, content = text) },
                 onClick = onSubredditClick,
             )
         } else if (showSubreddit) {
-            Text("r/${post.subreddit}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+            SharedPart(
+                post,
+                PostPart.Community,
+                content = { Text("r/${post.subreddit}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary) },
+            )
         }
         // A long username gives way first; the age, stats and comment count always show.
-        Text(
-            "· ${post.author}",
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f, fill = false),
-        )
-        Text(
-            "· ${relativeAge(post.createdUtcSeconds, now)}",
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-        )
-        ContentStatsRow(post.stats(), now)
-        Text(
-            "· ${compactCount(post.commentCount)} 💬",
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-        )
+        SharedPart(post, PostPart.Author, Modifier.weight(1f, fill = false)) {
+            Text(
+                "· ${post.author}",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        SharedPart(post, PostPart.Age) {
+            Text(
+                "· ${relativeAge(post.createdUtcSeconds, now)}",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+            )
+        }
+        val stats = post.stats()
+        if (!stats.isPlain) SharedPart(post, PostPart.Stats, content = { ContentStatsRow(stats, now) })
+        val comments = @Composable {
+            Text(
+                "· ${compactCount(post.commentCount)} 💬",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+            )
+        }
+        if (sharesCommentCount) SharedPart(post, PostPart.CommentCount, content = comments) else comments()
     }
 }
 
@@ -1267,10 +1312,18 @@ private fun shouldBlur(post: Post, appearance: AppearanceSettings): Boolean =
 private fun sharedFeedTitle(subreddit: String?): Modifier =
     if (subreddit != null) Modifier.orbitSharedBounds(SubredditNameKey(subreddit)) else Modifier
 
-/** The title flies into the post page's title on a push; in a two-pane layout it stays (the media flies). */
+/** A [part] of the row that the post's page shows too, in its own style: it flies there in a two-pane layout. */
 @Composable
-private fun sharedTitle(post: Post, detailShowsThis: Boolean?): Modifier =
-    if (detailShowsThis == null) Modifier.orbitSharedBounds(PostTitleKey(post.id)) else Modifier
+private fun SharedPart(
+    post: Post,
+    part: PostPart,
+    modifier: Modifier = Modifier,
+    shape: Shape = RectangleShape,
+    fit: FlightFit = FlightFit.Whole,
+    content: @Composable () -> Unit,
+) {
+    SharedRowElement(PostPartKey(post.id, part), modifier, shape, crossfade = fit, content = content)
+}
 
 private fun openMedia(post: Post, onEvent: (FeedEvent) -> Unit) {
     if (post.media is Media.Link || post.media == Media.None) {

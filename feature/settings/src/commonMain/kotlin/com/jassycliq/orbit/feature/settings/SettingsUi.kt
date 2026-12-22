@@ -13,7 +13,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.adaptive.layout.AnimatedPane
 import androidx.compose.material3.adaptive.layout.ListDetailPaneScaffold
 import androidx.compose.material3.adaptive.layout.ListDetailPaneScaffoldRole
-import androidx.compose.material3.adaptive.layout.calculatePaneScaffoldDirective
 import androidx.compose.material3.adaptive.navigation.rememberListDetailPaneScaffoldNavigator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -21,7 +20,8 @@ import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import com.jassycliq.orbit.core.designsystem.components.DetailPaneContent
-import com.jassycliq.orbit.core.designsystem.components.LocalWindowAdaptiveInfo
+import com.jassycliq.orbit.core.designsystem.components.isTwoPane
+import com.jassycliq.orbit.core.designsystem.components.orbitPaneDirective
 import com.jassycliq.orbit.core.designsystem.components.OrbitDivider
 import com.jassycliq.orbit.core.designsystem.components.OrbitScaffold
 import com.jassycliq.orbit.core.designsystem.components.OrbitTopBar
@@ -47,9 +47,8 @@ import org.jetbrains.compose.resources.stringResource
 @CircuitInject(SettingsScreen::class, AppScope::class)
 @Composable
 fun SettingsUi(state: SettingsState, modifier: Modifier = Modifier) {
-    val directive = calculatePaneScaffoldDirective(LocalWindowAdaptiveInfo.current)
-        .let { it.copy(horizontalPartitionSpacerSize = Dimens.space8) }
-    val twoPane = directive.maxHorizontalPartitions > 1
+    val directive = orbitPaneDirective()
+    val twoPane = directive.isTwoPane
     val paneNavigator = rememberListDetailPaneScaffoldNavigator(scaffoldDirective = directive)
     val shown = state.selected ?: SettingsCategoryScreen(SettingsCategory.entries.first(), inPane = true)
 
@@ -122,7 +121,6 @@ private fun LazyListScope.categoryRows(state: SettingsState, shownInPane: Any?, 
         ApiKeysRow(
             configured = state.redditKeyConfigured,
             selected = shownInPane is ApiKeysScreen,
-            flies = !inline,
             onClick = { state.eventSink(SettingsEvent.OpenApiKeys(inline)) },
         )
     }
@@ -131,7 +129,6 @@ private fun LazyListScope.categoryRows(state: SettingsState, shownInPane: Any?, 
         CategoryRow(
             category = category,
             selected = (shownInPane as? SettingsCategoryScreen)?.category == category,
-            flies = !inline,
             onClick = { state.eventSink(SettingsEvent.OpenCategory(category, inline)) },
             modifier = animateListItem(),
         )

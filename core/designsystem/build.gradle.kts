@@ -12,6 +12,8 @@ kotlin {
         // Share as Image encodes off the main thread with the app's IO dispatcher.
         implementation(project(":core:coroutines"))
         api(libs.material3.adaptive)
+        // The pane directive (WindowAdaptive.kt) that every list-detail screen and the shared elements go by.
+        api(libs.material3.adaptive.layout)
         api(libs.coil.compose)
         // Shared element transitions: the root layout and the Navigation scope come from Circuit.
         implementation(libs.circuit.sharedelements)

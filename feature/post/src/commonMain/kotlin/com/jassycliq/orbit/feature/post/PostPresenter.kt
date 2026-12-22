@@ -98,6 +98,7 @@ class PostPresenter(
     @Composable
     override fun present(): PostState {
         val capabilities by source.capabilities.collectAsState()
+        val isContextView = screen.commentId != null
         // Null until the opening sort is worked out (remembered, suggested or default; see CommentSortChoice).
         var chosenSort by rememberSaveable { mutableStateOf<CommentSort?>(null) }
         // You picked a sort here, so a suggested sort that arrives with the thread doesn't override it.
@@ -122,7 +123,9 @@ class PostPresenter(
         var loadedKey by rememberRetained { mutableStateOf<LoadKey?>(null) }
         var hasMoreParents by rememberRetained { mutableStateOf(false) }
         var loadingParents by remember { mutableStateOf(false) } // presenter-state-ok: in flight, cancelled with the screen
-        var post by rememberRetained { mutableStateOf<Post?>(null) }
+        // Opened from a list, the page starts with the post as its row showed it; the thread follows. A comment's
+        // context view waits for the thread, as it opens on the comment rather than the header.
+        var post by rememberRetained { mutableStateOf(if (isContextView) null else source.heldPost(screen.postId)) }
         var tree by rememberRetained { mutableStateOf(emptyList<CommentNode>()) }
         var collapsed by rememberSaveable { mutableStateOf(emptySet<String>()) }
         var loading by rememberRetained { mutableStateOf(true) }
@@ -138,7 +141,6 @@ class PostPresenter(
         val commentSettings by settings.comments.collectAsRetainedState(null)
         val appearance by settings.appearance.collectAsRetainedState(AppearanceSettings())
         val upvoteOnSave by remember { settings.feed.map { it.upvoteOnSave } }.collectAsRetainedState(false)
-        val isContextView = screen.commentId != null
 
         // The opening sort, from what's known before the thread loads: per-post or per-subreddit memory, else
         // the default. Once the thread arrives, its suggested sort (and its subreddit, for links) may change it.
