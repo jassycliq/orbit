@@ -1,6 +1,7 @@
 package com.jassycliq.orbit.data.source.accounts
 
 import com.jassycliq.orbit.core.coroutines.AppCoroutineScope
+import com.jassycliq.orbit.core.coroutines.OrbitDispatchers
 import com.jassycliq.orbit.core.coroutines.runSuspendCatching
 import com.jassycliq.orbit.core.model.AccountChange
 import com.jassycliq.orbit.core.model.AccountList
@@ -12,7 +13,9 @@ import com.jassycliq.orbit.data.auth.AccountDirectory
 import com.jassycliq.orbit.data.auth.AuthRepository
 import com.jassycliq.orbit.data.auth.AuthorizationRequest
 import com.jassycliq.orbit.data.settings.SettingsRepository
+import com.jassycliq.orbit.data.source.AccountSession
 import com.jassycliq.orbit.data.source.SourceSession
+import com.jassycliq.orbit.data.source.cache.ContentDisk
 import com.jassycliq.orbit.data.source.session.SourceSessions
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
@@ -28,6 +31,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 /**
  * Follows the active session's accounts and remembers the others'. An account on an inactive service is reached
@@ -39,6 +43,8 @@ internal class SessionAccountDirectory(
     private val sessions: SourceSessions,
     private val settings: SettingsRepository,
     private val store: AccountListStore,
+    private val disk: ContentDisk,
+    private val dispatchers: OrbitDispatchers,
     @AppCoroutineScope private val appScope: CoroutineScope,
 ) : AccountDirectory {
     private val _accounts = MutableStateFlow(AccountList())
@@ -147,6 +153,9 @@ internal class SessionAccountDirectory(
         val after = transform(before)
         _accounts.value = after
         if (after.accounts != before.accounts) store.save(after.accounts)
+        // Signed out, here or on the service's own page: what the account read goes with it.
+        val gone = before.accounts - after.accounts.toSet()
+        if (gone.isNotEmpty()) withContext(dispatchers.io) { gone.forEach { disk.signOut(AccountSession(session(it.source, it.instance), it.username)) } }
     }
 }
 

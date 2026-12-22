@@ -36,6 +36,9 @@ import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Composable
+import com.jassycliq.orbit.core.designsystem.components.OrbitLoadingRow
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -189,6 +192,11 @@ fun PostUi(state: PostState, modifier: Modifier = Modifier) {
         val index = state.findIndex ?: return@LaunchedEffect
         listState.jumpToItem(index + headerItems)
     }
+    LaunchedEffect(state.arrivedIndex) {
+        val index = state.arrivedIndex ?: return@LaunchedEffect
+        listState.jumpToItem(index + headerItems)
+        state.eventSink(PostEvent.WaitingCommentsShown)
+    }
     val matchIds = remember(state.find?.matchIds) { state.find?.matchIds.orEmpty().toSet() }
 
     // Live sort: what arrived while you were away from the top counts toward the "N new" pill.
@@ -292,6 +300,12 @@ fun PostUi(state: PostState, modifier: Modifier = Modifier) {
                                     }
                                 }
                             }
+                            // The post is here before its comments when only its row was loaded.
+                            if (state.rows.isEmpty() && state.isLoading) {
+                                item(key = "loading", content = { OrbitLoadingRow() })
+                            } else if (state.rows.isEmpty() && state.error != null) {
+                                item(key = "error", content = { ErrorState(state.error, onRetry = { state.eventSink(PostEvent.Refresh) }) })
+                            }
                             if (state.isContextView) {
                                 item(
                                     key = "view-all",
@@ -328,8 +342,15 @@ fun PostUi(state: PostState, modifier: Modifier = Modifier) {
                     modifier = Modifier.align(alignment).padding(Dimens.space16),
                 )
             }
-            if (state.sort == CommentSort.Live) {
-                LiveNewPill(
+            if (state.sort != CommentSort.Live) {
+                NewCommentsPill(
+                    count = state.waitingCount,
+                    onClick = { state.eventSink(PostEvent.ShowWaitingComments) },
+                    modifier = Modifier.align(Alignment.TopCenter).padding(top = Dimens.space8),
+                )
+            } else {
+                NewCommentsPill(
+                    icon = Icons.Filled.KeyboardArrowUp,
                     count = if (atTop) 0 else state.liveArrivals - seenArrivals,
                     onClick = { scope.launch { listState.jumpToItem(0) } },
                     modifier = Modifier.align(Alignment.TopCenter).padding(top = Dimens.space8),

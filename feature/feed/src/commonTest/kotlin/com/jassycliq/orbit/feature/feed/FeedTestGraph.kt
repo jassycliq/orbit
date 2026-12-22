@@ -14,6 +14,7 @@ import com.jassycliq.orbit.data.media.ResolvedMedia
 import com.jassycliq.orbit.data.settings.testing.InMemoryCommunityPrefsRepository
 import com.jassycliq.orbit.data.settings.testing.InMemoryReadHistoryRepository
 import com.jassycliq.orbit.data.settings.testing.InMemorySettingsRepository
+import com.jassycliq.orbit.data.source.testing.InMemoryContentCache
 import com.jassycliq.orbit.data.source.testing.InMemoryContentRepository
 import com.jassycliq.orbit.feature.feed.screen.FeedScreen
 import com.slack.circuit.runtime.CircuitContext
@@ -40,6 +41,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 internal interface FeedTestGraph {
     val presenters: Set<Presenter.Factory>
     val content: InMemoryContentRepository
+    val cache: InMemoryContentCache
     val settings: InMemorySettingsRepository
     val communityPrefs: InMemoryCommunityPrefsRepository
     val readHistory: InMemoryReadHistoryRepository

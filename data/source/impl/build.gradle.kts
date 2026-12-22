@@ -14,11 +14,14 @@ kotlin {
         implementation(project(":data:auth:api"))
         implementation(project(":data:settings:api"))
         implementation(project(":core:coroutines"))
+        // The cache folder, and the stores Settings measures and clears.
+        implementation(project(":core:mediacache"))
         implementation(project(":data:platform"))
         implementation(libs.kotlinx.serializationJson)
     }
     sourceSets.commonTest.dependencies {
         implementation(project(":data:settings:testing"))
+        implementation(project(":data:source:testing"))
         implementation(libs.kotlinx.coroutinesTest)
     }
 }

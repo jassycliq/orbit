@@ -1,6 +1,9 @@
 package com.jassycliq.orbit.core.model
 
+import kotlinx.serialization.Serializable
+
 /** A user's profile, mapped out of its data source. Sources without karma report 0 (see [SourceFeature.Karma]). */
+@Serializable
 data class UserProfile(
     val name: String,
     val postKarma: Int,
@@ -19,6 +22,7 @@ data class UserProfile(
 }
 
 /** A comment as listed on a user's profile: it carries the post it belongs to instead of replies. */
+@Serializable
 data class UserComment(
     val id: String,
     val author: String,
@@ -37,6 +41,7 @@ data class UserComment(
 }
 
 /** One row of a profile listing: Overview and Saved mix posts and comments. */
+@Serializable
 sealed interface ProfileItem {
     val id: String
     val ref: ContentRef
@@ -48,6 +53,7 @@ sealed interface ProfileItem {
 
     fun withSaved(saved: Boolean): ProfileItem
 
+    @Serializable
     data class PostItem(val post: Post, val isHidden: Boolean = false) : ProfileItem {
         override val id: String get() = post.id
         override val ref: ContentRef get() = post.ref
@@ -60,6 +66,7 @@ sealed interface ProfileItem {
         override fun withSaved(saved: Boolean) = copy(post = post.copy(isSaved = saved))
     }
 
+    @Serializable
     data class CommentItem(val comment: UserComment) : ProfileItem {
         override val id: String get() = comment.id
         override val ref: ContentRef get() = comment.ref

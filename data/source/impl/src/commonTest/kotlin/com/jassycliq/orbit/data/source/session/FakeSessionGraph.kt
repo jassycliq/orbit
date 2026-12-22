@@ -12,6 +12,7 @@ import com.jassycliq.orbit.data.settings.SearchHistoryRepository
 import com.jassycliq.orbit.data.settings.testing.InMemoryReadHistoryRepository
 import com.jassycliq.orbit.data.settings.testing.InMemorySavedCategoryRepository
 import com.jassycliq.orbit.data.source.AccountSession
+import com.jassycliq.orbit.data.source.ContentCache
 import com.jassycliq.orbit.data.source.ContentRepository
 import com.jassycliq.orbit.data.source.InboxRepository
 import com.jassycliq.orbit.data.source.SourceSession
@@ -60,6 +61,7 @@ internal class FakeAccountGraph(
     override val communityPrefs: CommunityPrefsRepository get() = error("unused")
     override val commentSorts: CommentSortMemoryRepository get() = error("unused")
     override val searchHistory: SearchHistoryRepository get() = error("unused")
+    override val cache: ContentCache get() = error("unused")
     override val content: ContentRepository get() = error("unused")
     override val inbox: InboxRepository get() = error("unused")
     override val submit: SubmitRepository get() = error("unused")

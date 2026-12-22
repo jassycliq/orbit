@@ -26,6 +26,7 @@ import com.jassycliq.orbit.data.source.ContentRepository
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.flow.MutableStateFlow
 
 /**
@@ -44,6 +45,12 @@ class InMemoryContentRepository : ContentRepository {
 
     /** The page for a feed and cursor, for tests where feeds differ or have several pages; by default all of [posts]. */
     var feedPage: (community: String?, after: String?) -> Page<Post> = { _, _ -> Page(posts, after = null) }
+
+    /** The thread a post opens with; suspend in it to hold a load back. */
+    var thread: suspend (postId: String, sort: CommentSort) -> PostWithComments = { _, _ -> unanswered("postWithComments") }
+
+    /** While set and not completed, feeds are still loading. */
+    var gate: Deferred<Unit>? = null
     var searchResults: List<Post> = emptyList()
     var subscriptions: List<Subreddit> = emptyList()
     var blockedUsers: List<BlockedUser> = emptyList()
@@ -52,6 +59,7 @@ class InMemoryContentRepository : ContentRepository {
     var writeFailure: Throwable? = null
 
     val feedRequests = mutableListOf<FeedRequest>()
+    val threadRequests = mutableListOf<Pair<String, CommentSort>>()
     val searches = mutableListOf<SearchRequest>()
     val votes = mutableListOf<Pair<ContentRef, VoteDirection>>()
     val saves = mutableListOf<Pair<ContentRef, Boolean>>()
@@ -65,7 +73,13 @@ class InMemoryContentRepository : ContentRepository {
 
     override suspend fun feed(community: String?, sort: FeedSort, time: TimeRange?, after: String?): Page<Post> {
         feedRequests += FeedRequest(community, sort, time, after)
+        gate?.await()
         return feedPage(community, after)
+    }
+
+    override suspend fun postWithComments(postId: String, sort: CommentSort, commentId: String?, context: Int): PostWithComments {
+        threadRequests += postId to sort
+        return thread(postId, sort)
     }
 
     override suspend fun searchPosts(query: String, community: String?, sort: SearchSort, time: TimeRange?, after: String?): Page<Post> {
@@ -94,7 +108,6 @@ class InMemoryContentRepository : ContentRepository {
         record()
     }
 
-    override suspend fun postWithComments(postId: String, sort: CommentSort, commentId: String?, context: Int): PostWithComments = unanswered("postWithComments")
     override fun userWebUrl(username: String): String = unanswered("userWebUrl")
     override suspend fun resolveShareLink(url: String): String = unanswered("resolveShareLink")
     override suspend fun moreComments(postId: String, more: CommentNode.More, sort: CommentSort): List<CommentNode> = unanswered("moreComments")

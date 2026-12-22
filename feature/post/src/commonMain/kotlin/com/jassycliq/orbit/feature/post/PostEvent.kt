@@ -10,6 +10,10 @@ sealed interface PostEvent : CircuitUiEvent {
     data object Refresh : PostEvent
     data class ChangeSort(val sort: CommentSort) : PostEvent
 
+    /** The "N new comments" pill: bring in what was posted since the cached thread and go to the first one. */
+    data object ShowWaitingComments : PostEvent
+    data object WaitingCommentsShown : PostEvent
+
     /** Find in Comments: open the bar, search, step through matches (wrapping), close. */
     data object OpenFind : PostEvent
     data class FindQuery(val query: String) : PostEvent

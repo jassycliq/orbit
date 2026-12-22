@@ -1,10 +1,14 @@
 package com.jassycliq.orbit.core.model
 
+import kotlinx.serialization.Serializable
+
 /** One node of a comment tree: a real comment, or a "load more" stub. */
+@Serializable
 sealed interface CommentNode {
     val id: String
     val depth: Int
 
+    @Serializable
     data class Comment(
         override val id: String,
         override val depth: Int,
@@ -34,6 +38,7 @@ sealed interface CommentNode {
         val webUrl: String? get() = permalink.takeIf { it.isNotBlank() }?.let(::webUrlOf)
     }
 
+    @Serializable
     data class More(
         override val id: String,
         override val depth: Int,

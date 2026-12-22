@@ -47,6 +47,8 @@ import com.jassycliq.orbit.data.settings.PostVisitRepository
 import com.jassycliq.orbit.data.settings.ReadHistoryRepository
 import com.jassycliq.orbit.data.settings.SavedCategoryRepository
 import com.jassycliq.orbit.data.settings.SettingsRepository
+import com.jassycliq.orbit.data.source.CacheKey
+import com.jassycliq.orbit.data.source.ContentCache
 import com.jassycliq.orbit.data.source.ContentRepository
 import com.jassycliq.orbit.feature.composer.screen.ComposerScreen
 import com.jassycliq.orbit.feature.feed.screen.FeedScreen
@@ -84,6 +86,7 @@ class PostPresenter(
     private val screen: PostScreen,
     private val navigator: Navigator,
     private val source: ContentRepository,
+    private val cache: ContentCache,
     private val auth: AuthRepository,
     private val settings: SettingsRepository,
     private val visits: PostVisitRepository,
@@ -120,12 +123,23 @@ class PostPresenter(
         // "Load parent comments" re-anchors on the topmost one, so any depth can be reached.
         var anchor by rememberRetained { mutableStateOf(screen.commentId?.let { Anchor(it, screen.context) }) }
         var loadedKey by rememberRetained { mutableStateOf<LoadKey?>(null) }
-        var hasMoreParents by rememberRetained { mutableStateOf(false) }
+        // What was loaded before, there from the first frame: the whole thread if this post was opened before, else
+        // the post as its row had it. The load below still runs and brings it up to date.
+        val opening by rememberRetained {
+            mutableStateOf(cache.latestThread(screen.postId, chosenSort, screen.commentId, anchor?.context ?: 0))
+        }
+        // The sort of the comments in [tree]; null until there are any to show.
+        var shownSort by rememberRetained { mutableStateOf(opening?.sort) }
+        var shownFromCache by rememberRetained { mutableStateOf(opening != null) }
+        // Comments posted since the cached thread: they wait for a tap, so nothing moves while you read.
+        var waiting by rememberRetained { mutableStateOf<WaitingComments?>(null) }
+        var arrivedId by rememberRetained { mutableStateOf<String?>(null) }
+        var hasMoreParents by rememberRetained { mutableStateOf(opening?.thread?.hasMoreParents ?: false) }
         var loadingParents by remember { mutableStateOf(false) } // presenter-state-ok: in flight, cancelled with the screen
-        var post by rememberRetained { mutableStateOf<Post?>(null) }
-        var tree by rememberRetained { mutableStateOf(emptyList<CommentNode>()) }
+        var post by rememberRetained { mutableStateOf(opening?.thread?.post ?: cache.post(screen.postId)) }
+        var tree by rememberRetained { mutableStateOf(opening?.thread?.comments.orEmpty()) }
         var collapsed by rememberSaveable { mutableStateOf(emptySet<String>()) }
-        var loading by rememberRetained { mutableStateOf(true) }
+        var loading by rememberRetained { mutableStateOf(opening == null) }
         var refreshing by remember { mutableStateOf(false) } // presenter-state-ok: in flight, cancelled with the screen
         var loadingMore by remember { mutableStateOf(emptySet<String>()) } // presenter-state-ok: in flight, cancelled with the screen
         var error by rememberRetained { mutableStateOf<String?>(null) }
@@ -153,7 +167,7 @@ class PostPresenter(
         // A failed lookup just means nothing was remembered.
         scope.LaunchedEffect(commentSettings, onError = { if (chosenSort == null) chosenSort = (commentSettings ?: CommentSettings()).defaultSort }) {
             val cs = commentSettings ?: return@LaunchedEffect
-            if (chosenSort == null) chosenSort = openingSort(cs, screen.subreddit, suggested = null)
+            if (chosenSort == null) chosenSort = openingSort(cs, post?.subreddit ?: screen.subreddit, suggested = opening?.thread?.suggestedSort)
         }
 
         // New Comments Highlightifier: snapshot the previous visit once per screen, then record this one.
@@ -184,7 +198,9 @@ class PostPresenter(
             reloadKey,
             anchor,
             onError = {
-                error = it.userMessage(Res.string.post_load_failed)
+                // Comments already on screen stay there.
+                val failure = it.userMessage(Res.string.post_load_failed)
+                if (shownSort == null) error = failure else message = failure
                 loaded()
             },
         ) {
@@ -192,6 +208,17 @@ class PostPresenter(
             val key = LoadKey(sort, reloadKey, anchor)
             if (loadedKey == key) return@LaunchedEffect
             val at = anchor
+            // Not in memory, or in another sort: an earlier run of the app may have left it on disk.
+            if (shownSort != sort && reloadKey == 0 && loadedKey == null) {
+                cache.get(CacheKey.Thread(screen.postId, sort, at?.commentId, at?.context ?: 0))?.let {
+                    post = it.post
+                    tree = it.comments
+                    hasMoreParents = it.hasMoreParents
+                    shownSort = sort
+                    shownFromCache = true
+                    loading = false
+                }
+            }
             val result = source.postWithComments(screen.postId, sort, at?.commentId, at?.context ?: 0)
             // First load: the thread's suggested sort, or its subreddit's remembered one (links don't name the
             // subreddit up front), may beat the sort it opened with. Then it loads again in that sort before
@@ -206,11 +233,33 @@ class PostPresenter(
                 }
             }
             post = result.post
-            tree = result.comments
+            waiting = null
+            // Catching up with a cached thread leaves every comment where it is; anything you asked for (another sort,
+            // a refresh, parents) shows the new thread as it came.
+            val catchingUp = shownFromCache && shownSort == sort && reloadKey == 0 && loadedKey == null && tree.isNotEmpty()
+            when {
+                catchingUp && sort == CommentSort.Live -> {
+                    val (merged, added) = CommentTree.mergeNewest(CommentTree.refresh(tree, result.comments).tree, result.comments)
+                    tree = merged
+                    liveIds = added.toSet()
+                    liveArrivals += added.size
+                }
+                catchingUp -> {
+                    val refreshed = CommentTree.refresh(tree, result.comments)
+                    tree = refreshed.tree
+                    liveIds = emptySet()
+                    if (refreshed.newIds.isNotEmpty()) waiting = WaitingComments(result.comments, refreshed.newIds)
+                }
+                else -> {
+                    tree = result.comments
+                    liveIds = emptySet()
+                }
+            }
             hasMoreParents = result.hasMoreParents
+            shownSort = sort
+            shownFromCache = false
             loadedKey = key
             error = null
-            liveIds = emptySet()
             loaded()
         }
 
@@ -244,9 +293,10 @@ class PostPresenter(
 
         // Apollo's auto-collapse settings apply once, when the full thread first loads.
         var autoCollapsed by rememberSaveable { mutableStateOf(false) }
-        LaunchedEffect(loadedKey, commentSettings) {
+        val hasComments = shownSort != null
+        LaunchedEffect(hasComments, commentSettings) {
             val cs = commentSettings ?: return@LaunchedEffect
-            if (autoCollapsed || loadedKey == null || isContextView) return@LaunchedEffect
+            if (autoCollapsed || !hasComments || isContextView) return@LaunchedEffect
             collapsed = collapsed +
                 CommentTree.autoCollapsedIds(tree, cs.collapseAutoModerator, cs.collapseStickied, cs.collapseBlockedUsers) +
                 (if (cs.autoCollapseChildren) CommentTree.topLevelParentIds(tree) else emptySet())
@@ -317,12 +367,14 @@ class PostPresenter(
         val parentIds = remember(tree) { CommentTree.topLevelParentIds(tree) }
         val allCollapsed = parentIds.isNotEmpty() && collapsed.containsAll(parentIds)
 
-        val sort = chosenSort ?: cs.defaultSort
+        val sort = chosenSort ?: shownSort ?: cs.defaultSort
         return PostState(
             capabilities = capabilities,
             find = find,
             findIndex = find?.currentId?.let { id -> rows.indexOfFirst { it.node.id == id }.takeIf { it >= 0 } },
             liveArrivals = liveArrivals,
+            waitingCount = waiting?.newIds?.size ?: 0,
+            arrivedIndex = arrivedId?.let { id -> rows.indexOfFirst { it.node.id == id }.takeIf { it >= 0 } },
             post = post,
             rows = rows,
             comments = tree,
@@ -369,6 +421,15 @@ class PostPresenter(
                         }
                     }
                 }
+                PostEvent.ShowWaitingComments -> waiting?.let { arrived ->
+                    waiting = null
+                    tree = arrived.comments
+                    liveIds = liveIds + arrived.newIds
+                    val first = arrived.newIds.first()
+                    collapsed = collapsed - CommentTree.revealIds(arrived.comments, first)
+                    arrivedId = first
+                }
+                PostEvent.WaitingCommentsShown -> arrivedId = null
                 PostEvent.OpenFind -> if (find == null) find = CommentFind()
                 is PostEvent.FindQuery -> select((find ?: CommentFind()).search(tree, event.query))
                 PostEvent.FindNext -> find?.let { select(it.next()) }
@@ -559,6 +620,9 @@ class PostPresenter(
 
 /** Where a context-view request is anchored: a comment and how many parents to fetch above it. */
 private data class Anchor(val commentId: String, val context: Int)
+
+/** A fresh thread held back because it has comments, [newIds], that the one on screen doesn't. */
+private data class WaitingComments(val comments: List<CommentNode>, val newIds: List<String>)
 
 private data class LoadKey(val sort: CommentSort, val reload: Int, val anchor: Anchor?)
 
