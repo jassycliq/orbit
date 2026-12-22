@@ -1,5 +1,25 @@
 package com.jassycliq.orbit.screenshots
 
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.Modifier
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.background
+import android.graphics.Bitmap
+import com.jassycliq.orbit.core.media.VideoSource
+import com.jassycliq.orbit.core.media.VideoPreload
+import com.jassycliq.orbit.core.media.VideoPlayer
+import com.jassycliq.orbit.core.media.VideoEngine
+import com.jassycliq.orbit.core.media.SharedVideoPlayers
+import com.jassycliq.orbit.core.media.PlaybackMemory
+import com.jassycliq.orbit.core.media.LocalSharedVideoPlayers
+import com.jassycliq.orbit.core.media.HostedVideoLookup
 import com.jassycliq.orbit.feature.feed.FeedEvent
 import com.jassycliq.orbit.core.navigation.ProvideNavigationBackDispatcher
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
@@ -56,6 +76,7 @@ import com.slack.circuit.sharedelements.ProvideAnimatedTransitionScope
 import com.slack.circuit.sharedelements.ProvideStaticAnimatedTransitionScope
 import com.slack.circuit.sharedelements.SharedElementTransitionScope.AnimatedScope.Navigation
 import kotlin.test.assertNotEquals
+import kotlin.test.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.robolectric.annotation.Config
@@ -75,11 +96,13 @@ class SharedTransitionScreenshots : ScreenshotTest() {
     private val linkPost = Fixtures.posts[2].copy(media = Media.Link("https://github.com/jassycliq/orbit", previewUrl = null))
     private val mediaPost = Fixtures.posts[1].copy(media = Media.Image("https://i.redd.it/m3e.png", 1600, 900, previewUrl = "https://preview.redd.it/m3e.png"))
 
+    private val videoPost = mediaPost.copy(media = Media.Video("https://v.example.com/clip.mp4", hlsUrl = null, 1600, 900, posterUrl = null, isGif = false))
+
     private fun feed(selected: PostScreen? = null, layout: PostLayout = PostLayout.Large) = FeedState(
         title = "Home",
         sort = FeedSort.Best,
         timeRange = null,
-        posts = listOf(mediaPost, linkPost) + Fixtures.posts.filter { it.id != mediaPost.id && it.id != linkPost.id },
+        posts = listOf(firstPost, linkPost) + Fixtures.posts.filter { it.id != mediaPost.id && it.id != linkPost.id },
         isLoading = false,
         isRefreshing = false,
         isAppending = false,
@@ -102,6 +125,9 @@ class SharedTransitionScreenshots : ScreenshotTest() {
         categoryOf = emptyMap(),
         eventSink = { if (it is FeedEvent.ClosePostPane) onClosePane() },
     )
+
+    /** The post on top of the feed. */
+    private var firstPost = mediaPost
 
     private var onClosePane: () -> Unit = {}
 
@@ -154,6 +180,29 @@ class SharedTransitionScreenshots : ScreenshotTest() {
     @Test
     @Config(qualifiers = Devices.TABLET)
     fun tabletSelectPost() = midFlight("transition_tablet_select_post") { picked -> TwoPane(mediaPost.takeIf { picked }) }
+
+    /** A post that plays its video as it opens: the video is in the picture on its way there, not also waiting where it lands. */
+    @Test
+    @Config(qualifiers = Devices.TABLET)
+    fun tabletSelectVideoPost() {
+        firstPost = videoPost
+        val players = SharedVideoPlayers(PlaybackMemory(), RedEngine, HostedVideoLookup.None)
+        midFlight("transition_tablet_select_video_post") { picked ->
+            CompositionLocalProvider(
+                LocalSharedVideoPlayers provides players,
+                content = { TwoPane(videoPost.takeIf { picked }, PostLayout.Compact) },
+            )
+        }
+        // On to its place in the pane, where the video's own view takes over from the picture without a gap.
+        val fades = List(LANDING_FRAMES) {
+            compose.mainClock.advanceTimeByFrame()
+            compose.waitForIdle()
+            val frame = compose.onRoot().captureToImage().toPixelMap()
+            (0 until frame.height step 8).maxOf { y -> frame[frame.width * 3 / 8, y].let { it.red - it.green } }
+        }
+        assertTrue(fades.zipWithNext().all { (before, after) -> after >= before - 0.01f }, "The video blinks: $fades")
+        assertTrue(fades.last() > 0.99f, "The video never lands: $fades")
+    }
 
     /** The same from compact rows. */
     @Test
@@ -238,7 +287,7 @@ class SharedTransitionScreenshots : ScreenshotTest() {
     }
 
     private fun postCircuit() = Circuit.Builder()
-        .addPresenter<PostScreen, PostState> { screen, _, _ -> presenterOf { post(if (screen.postId == linkPost.id) linkPost else mediaPost) } }
+        .addPresenter<PostScreen, PostState> { screen, _, _ -> presenterOf { post(if (screen.postId == linkPost.id) linkPost else firstPost) } }
         .addUi<PostScreen, PostState> { state, modifier -> PostUi(state, modifier) }
         .build()
 
@@ -298,5 +347,36 @@ class SharedTransitionScreenshots : ScreenshotTest() {
     private companion object {
         const val SETTLE_MS = 2_000L
         const val MID_FLIGHT_MS = 64L
+        const val LANDING_FRAMES = 60
+    }
+
+    /** Robolectric has no decoder, so a stand-in player draws plain red. */
+    private object RedEngine : VideoEngine {
+        override fun createPlayer(source: VideoSource, loop: Boolean, muted: Boolean, startPositionMs: Long): VideoPlayer = RedPlayer()
+        override fun preload(source: VideoSource, startPositionMs: Long) = VideoPreload.None
+    }
+
+    private class RedPlayer : VideoPlayer() {
+        init {
+            aspectRatio = 16f / 9f
+        }
+
+        @Composable
+        override fun Surface(modifier: Modifier, contentScale: ContentScale, onDrawingChange: (Boolean) -> Unit) {
+            LaunchedEffect(Unit) { onDrawingChange(true) }
+            Box(modifier.fillMaxSize().background(Color.Red))
+        }
+
+        override fun captureFrame(): ImageBitmap =
+            Bitmap.createBitmap(16, 9, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.Red.toArgb()) }.asImageBitmap()
+
+        override fun play() = Unit
+        override fun pause() = Unit
+        override fun updateMuted(muted: Boolean) = Unit
+        override fun seekTo(positionMs: Long) = Unit
+        override fun updateSpeed(speed: Float) = Unit
+        override fun updateLoop(loop: Boolean) = Unit
+        override fun refresh() = Unit
+        override fun release() = Unit
     }
 }

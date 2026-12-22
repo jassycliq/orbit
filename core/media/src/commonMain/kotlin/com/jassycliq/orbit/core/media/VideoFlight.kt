@@ -24,6 +24,8 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
+import com.jassycliq.orbit.core.designsystem.components.isDetailPaneMoving
+import com.jassycliq.orbit.core.designsystem.components.isInDetailPane
 import com.jassycliq.orbit.core.designsystem.components.onFlightLanded
 import com.jassycliq.orbit.core.model.Media
 import kotlin.math.max
@@ -35,12 +37,16 @@ import kotlin.math.roundToInt
  * doesn't move platform views between screens), but it can draw what that view shows: while the viewer flies, its
  * video records itself ([videoFlightSource]) and whatever poster is flying, the viewer's on the way in and the
  * row's on the way home, replays the recording at its own size ([videoInFlight]). It's clipped and moved like any
- * other flight, whichever gesture drives it, and the video never stops.
+ * other flight, whichever gesture drives it, and the video never stops. An inline video in a detail pane does the
+ * same while its post grows out of its row ([paneFlightSource]); there the row keeps its own picture.
  */
 
-/** [video]'s view as a picture other layouts can draw. */
+/**
+ * [video]'s view as a picture other layouts can draw. [inPane]: it's a detail pane's inline view, which the video fills
+ * (cropped), and only the pane's own poster draws it.
+ */
 @Stable
-internal class VideoFlight(val layer: GraphicsLayer, private val video: SharedVideo) {
+internal class VideoFlight(val layer: GraphicsLayer, private val video: SharedVideo, val inPane: Boolean = false) {
     var flying by mutableStateOf(false)
 
     /**
@@ -81,6 +87,22 @@ fun Modifier.videoFlightSource(video: SharedVideo, flying: Boolean): Modifier {
 }
 
 /**
+ * Marks a detail pane's inline view of [video] while the pane's item is on its way ([isDetailPaneMoving]): it's only
+ * recorded, and the pane's flying poster draws it, so the video isn't also waiting where it will land.
+ */
+@Composable
+internal fun Modifier.paneFlightSource(video: SharedVideo): Modifier {
+    val players = LocalSharedVideoPlayers.current
+    val layer = rememberGraphicsLayer()
+    val flight = remember(layer, video) { VideoFlight(layer, video, inPane = true).apply { flying = true } }
+    DisposableEffect(flight, players) {
+        players.redrawingPosters { players.startFlight(video.key, flight) }
+        onDispose { players.endFlight(video.key, flight) }
+    }
+    return onSizeChanged { flight.page = it }.drawWithContent { layer.record { this@drawWithContent.drawContent() } }
+}
+
+/**
  * Draws [media]'s video over this poster while it moves between views: the playing video during the viewer's flight,
  * or the frame it was on until the view taking over has one. If no view takes over (back to a small thumbnail, or a
  * row whose turn to autoplay is over) it stays on that frame, which is where the video picks up again. Put it on every
@@ -107,10 +129,11 @@ fun Modifier.videoStill(source: VideoSource, contentScale: ContentScale): Modifi
 private fun Modifier.videoInFlight(key: String?, contentScale: ContentScale, live: Boolean = true): Modifier {
     if (key == null) return this
     val players = LocalSharedVideoPlayers.current
+    val inPane = isInDetailPane
     // All read while drawing, so a flight that starts in this frame shows the video in this frame.
     return drawWithContent {
         drawContent()
-        val flight = if (live) players.flight(key) else null
+        val flight = if (live) players.flight(key)?.takeIf { inPane || !it.inPane } else null
         val still = players.still(key)
         // The still stays under the moving picture, so a frame where that has nothing to show isn't the poster.
         if (still != null) drawStill(still, contentScale)
@@ -132,11 +155,12 @@ fun HoldVideoStill(source: VideoSource?) {
     }
 }
 
-/** The recorded view holds the video fitted in its middle; this crops that part to fill the layout. */
+/** The recorded view holds the video fitted in its middle, or filling it in a pane; this crops that part to fill the layout. */
 private fun DrawScope.drawFlight(flight: VideoFlight) {
     val page = flight.page
-    val width = min(page.width.toFloat(), page.height * flight.aspectRatio)
-    val height = width / flight.aspectRatio
+    val aspectRatio = if (flight.inPane) page.width.toFloat() / page.height else flight.aspectRatio
+    val width = min(page.width.toFloat(), page.height * aspectRatio)
+    val height = width / aspectRatio
     val fill = max(size.width / width, size.height / height)
     clipRect {
         translate((size.width - page.width) / 2f, (size.height - page.height) / 2f) {

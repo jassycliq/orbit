@@ -401,12 +401,13 @@ private fun PostHeaderMedia(post: Post, media: Media, appearance: AppearanceSett
                         blurred = blurred,
                         modifier = Modifier.fillMaxSize().videoInFlight(media.takeIf { !blurred }),
                     )
+                    if (autoplay && media is Media.Image && inView) {
+                        // A GIF file plays as an animated image over its still poster while it's in view, and flies with it.
+                        RemoteImage(media.url, post.title, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, animate = true)
+                    }
                 },
             )
-            if (autoplay && media is Media.Image && inView) {
-                // A GIF file plays as an animated image over its still poster while it's in view.
-                RemoteImage(media.url, post.title, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, animate = true)
-            } else if (autoplay && source != null) {
+            if (autoplay && source != null) {
                 InlineVideo(
                     source = source,
                     muted = muted,

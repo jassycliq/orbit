@@ -16,6 +16,7 @@ kotlin {
     // Screenshots of shared element flights between features (feed -> post, feed -> viewer, two-pane). They
     // cross feature boundaries, so they live here, in the one module that sees every feature.
     sourceSets.getByName("androidHostTest").dependencies {
+        implementation(projects.core.media)
         implementation(projects.feature.feed)
         implementation(libs.androidx.activity.compose)
         implementation(projects.feature.post)
