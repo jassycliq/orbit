@@ -27,8 +27,8 @@ object Dimens {
     val squiggleStroke = OrbitTokens.Size.squiggleStroke
     val tabIndicatorHeight = OrbitTokens.Size.tabIndicatorHeight
     val loadingIndicator = OrbitTokens.Size.loadingIndicator
-    /** Indicator inside a busy button: the size of the icon or one line of label it covers. */
-    val buttonIndicator = OrbitTokens.Size.icon
+    /** The narrowest light that sweeps a busy button's content, so it still reads on a lone icon. */
+    val shimmerBandMin = OrbitTokens.Size.icon
     val loadingIndicatorInline = OrbitTokens.Size.loadingIndicatorInline
 
     /** Readable line length for single-pane content on wide windows. */

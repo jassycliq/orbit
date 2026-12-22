@@ -119,8 +119,6 @@ import com.jassycliq.orbit.core.designsystem.components.OrbitDivider
 import com.jassycliq.orbit.core.designsystem.components.OrbitDividerStyle
 import com.jassycliq.orbit.core.designsystem.components.OrbitFilledTonalButton
 import com.jassycliq.orbit.core.designsystem.components.OrbitIconButton
-import com.jassycliq.orbit.core.designsystem.components.OrbitLoadingIndicator
-import com.jassycliq.orbit.core.designsystem.components.OrbitLoadingSize
 import com.jassycliq.orbit.core.designsystem.components.OrbitTextButton
 import com.jassycliq.orbit.core.designsystem.components.PeekableMedia
 import com.jassycliq.orbit.core.designsystem.components.RemoteImage
@@ -652,29 +650,22 @@ fun NewCommentsPill(count: Int, onClick: () -> Unit, modifier: Modifier = Modifi
 fun MoreItem(more: CommentNode.More, loading: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Row(modifier.fillMaxWidth().height(IntrinsicSize.Min).padding(start = Dimens.space8).throttledClickable(enabled = !loading, onClick = onClick)) {
         ThreadRails(more.depth)
-        Box(Modifier.padding(Dimens.space8)) {
-            if (loading) {
-                OrbitLoadingIndicator(size = OrbitLoadingSize.Icon)
-            } else {
-                OrbitTextButton(
-                    onClick = onClick,
-                    content = { Text(if (more.count > 0) stringResource(Res.string.post_load_more, more.count) else stringResource(Res.string.post_continue_thread)) },
-                )
-            }
-        }
+        OrbitTextButton(
+            onClick = onClick,
+            modifier = Modifier.padding(Dimens.space8),
+            loading = loading,
+            content = { Text(if (more.count > 0) stringResource(Res.string.post_load_more, more.count) else stringResource(Res.string.post_continue_thread)) },
+        )
     }
 }
 
 /** Context view: "Load parent comments…" above the linked comment's thread. */
 @Composable
 fun LoadParentsRow(loading: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    Box(modifier.fillMaxWidth().padding(horizontal = Dimens.space8, vertical = Dimens.space4)) {
-        if (loading) {
-            OrbitLoadingIndicator(Modifier.align(Alignment.CenterStart), size = OrbitLoadingSize.Icon)
-        } else {
-            OrbitTextButton(onClick = onClick, content = { Text(stringResource(Res.string.post_load_parents)) })
-        }
-    }
+    Box(
+        modifier.fillMaxWidth().padding(horizontal = Dimens.space8, vertical = Dimens.space4),
+        content = { OrbitTextButton(onClick = onClick, loading = loading, content = { Text(stringResource(Res.string.post_load_parents)) }) },
+    )
     OrbitDivider(style = OrbitDividerStyle.Faint)
 }
 
