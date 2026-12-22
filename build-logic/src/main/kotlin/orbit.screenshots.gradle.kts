@@ -6,7 +6,7 @@ import org.gradle.api.artifacts.VersionCatalogsExtension
 // ScreenshotTest and call snapshot()/screenSnapshot() from :core:screenshots. They render with Robolectric
 // (native graphics, no emulator), so a change to one feature only re-runs that feature's screenshots.
 //
-//   ./gradlew verifyRoborazziAndroidHostTest                # every module (what CI runs)
+//   ./gradlew verifyRoborazziAndroidHostTest                # every module
 //   ./gradlew :feature:feed:verifyRoborazziAndroidHostTest  # one module
 //   ./gradlew :feature:feed:recordRoborazziAndroidHostTest  # accept a change: rewrite that module's goldens
 //   ./gradlew :feature:feed:compareRoborazziAndroidHostTest # write *_compare.png diffs without failing
@@ -40,6 +40,17 @@ tasks.withType<Test>().matching { it.name == "testAndroidHostTest" }.configureEa
     }
     systemProperty("robolectric.pixelCopyRenderMode", "hardware")
     maxHeapSize = "4g"
+}
+
+// CI runs the screenshots on two runners, one `verifyScreenshotsShard<n>` each. The first takes :shared, which compiles
+// the whole app, and the modules below; every other module, new ones too, lands in the second. Rebalance here when one
+// runner takes much longer than the other.
+val firstShard = setOf(":shared", ":feature:app", ":feature:home", ":feature:media")
+val shard = if (path in firstShard) 1 else 2
+tasks.register("verifyScreenshotsShard$shard") {
+    group = "verification"
+    description = "Verifies this module's screenshots as part of CI's shard $shard."
+    dependsOn("verifyRoborazziAndroidHostTest")
 }
 
 roborazzi {
