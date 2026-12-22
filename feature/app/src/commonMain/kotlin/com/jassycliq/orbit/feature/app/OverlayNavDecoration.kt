@@ -105,51 +105,49 @@ internal class OverlayNavDecoration(private val base: NavDecoration) : NavDecora
                     onBackCompleted = { currentNavigator.pop() },
                 )
                 // Once the overlay is off the stack, its flight home is just drawing: touches go through it to
-                // the screen it lands on (a swipe on Home mid-flight), not to the viewer that's leaving.
+                // the screen it lands on (a swipe on Home mid-flight), not to the viewer that's leaving. The two
+                // touch layers stay for good and only change what they let through: Compose hangs everything a
+                // finger hit off one chain, so a layer that left with the viewer would take the gesture on the
+                // screen underneath with it.
                 val popped = overlay == null
-                transition.AnimatedContent(
-                    modifier = Modifier.fillMaxSize().then(if (popped) Modifier.passTouchesBelow() else Modifier),
-                    transitionSpec = { overlay(if (gesture.value) OverlayFades.Linked else fades) },
-                    contentKey = { it.record?.key },
-                ) { state ->
-                    val record = state.record
-                    if (record != null) {
-                        val overlay = this
-                        Box(propagateMinConstraints = true) {
-                            ProvideAnimatedTransitionScope(Navigation, overlay, content = { content(record) })
-                            if (popped && overlay.transition.targetState != EnterExitState.Visible) TouchCover(Modifier.matchParentSize())
+                Box(Modifier.fillMaxSize().touchLayer(sharesBelow = popped)) {
+                    transition.AnimatedContent(
+                        modifier = Modifier.fillMaxSize(),
+                        transitionSpec = { overlay(if (gesture.value) OverlayFades.Linked else fades) },
+                        contentKey = { it.record?.key },
+                    ) { state ->
+                        val record = state.record
+                        if (record != null) {
+                            ProvideAnimatedTransitionScope(Navigation, this, content = { Box(propagateMinConstraints = true, content = { content(record) }) })
                         }
                     }
+                    Box(Modifier.matchParentSize().touchLayer(sharesBelow = !popped))
                 }
             }
         }
     }
 }
 
-/** Lets touches on this layout go on to the sibling drawn under it (the screen under the overlay). */
-private fun Modifier.passTouchesBelow(): Modifier = then(TouchCatcherElement(shareWithSiblings = true))
+/**
+ * Takes part in hit testing without doing anything with the touch or drawing. [sharesBelow] lets touches go on to the
+ * siblings drawn under this layout; without it they stop here.
+ */
+private fun Modifier.touchLayer(sharesBelow: Boolean): Modifier = then(TouchLayerElement(sharesBelow))
 
-/** Keeps touches off what it's drawn over (the leaving overlay's content) without consuming them. Draws nothing. */
-@Composable
-private fun TouchCover(modifier: Modifier) {
-    Box(modifier.then(TouchCatcherElement(shareWithSiblings = false)))
-}
+private data class TouchLayerElement(val sharesBelow: Boolean) : ModifierNodeElement<TouchLayerNode>() {
+    override fun create() = TouchLayerNode(sharesBelow)
 
-/** A hit-test participant that does nothing with the touch, optionally letting it on to the sibling below. */
-private data class TouchCatcherElement(val shareWithSiblings: Boolean) : ModifierNodeElement<TouchCatcherNode>() {
-    override fun create() = TouchCatcherNode(shareWithSiblings)
-
-    override fun update(node: TouchCatcherNode) {
-        node.shareWithSiblings = shareWithSiblings
+    override fun update(node: TouchLayerNode) {
+        node.sharesBelow = sharesBelow
     }
 }
 
-private class TouchCatcherNode(var shareWithSiblings: Boolean) : Modifier.Node(), PointerInputModifierNode {
+private class TouchLayerNode(var sharesBelow: Boolean) : Modifier.Node(), PointerInputModifierNode {
     override fun onPointerEvent(pointerEvent: PointerEvent, pass: PointerEventPass, bounds: IntSize) = Unit
 
     override fun onCancelPointerInput() = Unit
 
-    override fun sharePointerInputWithSiblings(): Boolean = shareWithSiblings
+    override fun sharePointerInputWithSiblings(): Boolean = sharesBelow
 }
 
 /** While [off], back handlers and key commands composed in [content] don't take anything. */

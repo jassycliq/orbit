@@ -7,5 +7,6 @@ import com.jassycliq.orbit.checks.CompileCheckSet
 class ComposeChecks : CompileCheckSet {
     override val checks: List<CompileCheck> = listOf(
         OneLineSlotLambda,
+        PointerInputLambdaKey,
     )
 }

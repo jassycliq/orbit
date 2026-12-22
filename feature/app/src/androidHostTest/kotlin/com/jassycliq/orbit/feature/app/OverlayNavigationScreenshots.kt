@@ -5,6 +5,7 @@ import androidx.activity.ComponentActivity
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.aspectRatio
@@ -34,6 +35,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
@@ -97,6 +99,7 @@ class OverlayNavigationScreenshots : ScreenshotTest() {
     private val drag = mutableFloatStateOf(0f)
 
     private var listSwipes = 0
+    private var listTaps = 0
 
     /** Back presses the screen underneath handled; [listBackHandler] composes its handler (a tab's, late). */
     private var listBacks = 0
@@ -211,6 +214,50 @@ class OverlayNavigationScreenshots : ScreenshotTest() {
         compose.onNodeWithText(VIEWER_LABEL).assertExists()
         assertEquals(1, listSwipes)
         assertEquals(0, viewerSwipes)
+    }
+
+    /**
+     * A finger that comes down while the viewer flies home and is still down when it's gone: the screen underneath
+     * keeps the gesture. Compose hangs what a touch hit off one chain, so anything of the viewer's in it took the
+     * rest of the chain along when it left: a slow scroll stopped dead, a tap did nothing.
+     */
+    @Test
+    fun gestureOutlivesViewerFlyingHome() = holdWhileViewerLands()
+
+    @Test
+    @Config(qualifiers = Devices.FOLDABLE)
+    fun gestureOutlivesViewerFlyingHomeFoldable() = holdWhileViewerLands()
+
+    @Test
+    @Config(qualifiers = Devices.TABLET)
+    fun gestureOutlivesViewerFlyingHomeTablet() = holdWhileViewerLands()
+
+    private fun holdWhileViewerLands() {
+        start()
+        landUnderFinger()
+        compose.onRoot().performTouchInput { up() }
+        compose.waitForIdle()
+        assertEquals("tap", 1, listTaps)
+
+        landUnderFinger()
+        compose.onRoot().performTouchInput {
+            repeat(SWIPE_FRAMES) { moveBy(Offset(viewConfiguration.touchSlop, 0f)) }
+            up()
+        }
+        compose.waitForIdle()
+        assertEquals("swipe", 1, listSwipes)
+    }
+
+    /** Opens the viewer, closes it, and puts a finger down mid-flight that stays put until the viewer is gone. */
+    private fun landUnderFinger() {
+        open()
+        compose.runOnIdle { navigator.pop() }
+        repeat(2) { frame() }
+        compose.onRoot().performTouchInput { down(center) }
+        compose.onNodeWithText(VIEWER_LABEL).assertExists()
+        compose.mainClock.advanceTimeBy(SETTLE_MS)
+        compose.waitForIdle()
+        compose.onNodeWithText(VIEWER_LABEL).assertDoesNotExist()
     }
 
     /** While the viewer shows, it keeps its touches from the screen underneath. */
@@ -582,6 +629,7 @@ class OverlayNavigationScreenshots : ScreenshotTest() {
         }
         // The drag stands in for a tab's back swipe.
         val swipe = Modifier.pointerInput(Unit) { detectHorizontalDragGestures(onDragEnd = { listSwipes++ }) { _, _ -> } }
+            .pointerInput(Unit) { detectTapGestures(onTap = { listTaps++ }) }
         if (listBackHandler.value) OrbitBackHandler(enabled = true) { listBacks++ }
         // Like a tab's top screen: nested deeper than the viewer's handler, with its own (active) record lifecycle.
         CompositionLocalProvider(
