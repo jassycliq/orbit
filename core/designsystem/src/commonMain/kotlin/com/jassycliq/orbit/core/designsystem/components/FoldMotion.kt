@@ -184,13 +184,15 @@ fun Modifier.foldShell(motion: FoldMotion): Modifier {
             motion.animation == FoldAnimation.Book -> {
                 drawRect(Color.Black)
                 whole.record { this@drawWithContent.drawContent() }
+                // The phone's own way: the inner screen's outer edges come toward you with the crease behind them, and
+                // the cover swings shut about the hinge on its left, its free edge toward you.
                 val angle = BOOK_ANGLE * (1f - motion.progress)
                 if (motion.open) {
                     val spine = hinge ?: (size.width / 2f)
-                    turnPage(whole, left, 0f, spine, spine, -angle)
-                    turnPage(whole, right, spine, size.width, spine, angle)
+                    turnPage(whole, left, 0f, spine, spine, angle)
+                    turnPage(whole, right, spine, size.width, spine, -angle)
                 } else {
-                    turnPage(whole, right, 0f, size.width, 0f, angle)
+                    turnPage(whole, right, 0f, size.width, 0f, -angle)
                 }
             }
             motion.open -> {
@@ -217,7 +219,10 @@ private fun ContentDrawScope.settleIn(whole: GraphicsLayer, background: Color, p
     drawLayer(whole)
 }
 
-/** Draws [whole] between [from] and [to], turned [angle] degrees about [spine] and darker the more it's turned. */
+/**
+ * Draws [whole] between [from] and [to], turned [angle] degrees about [spine] (positive lifts its left side
+ * toward you) and darker the more it's turned.
+ */
 private fun DrawScope.turnPage(whole: GraphicsLayer, page: GraphicsLayer, from: Float, to: Float, spine: Float, angle: Float) {
     page.record {
         clipRect(left = from, right = to) {
