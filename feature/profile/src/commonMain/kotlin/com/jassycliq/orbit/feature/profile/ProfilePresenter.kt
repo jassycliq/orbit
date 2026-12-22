@@ -311,15 +311,11 @@ class ProfilePresenter(
                     sort = event.sort
                     timeRange = event.timeRange
                 }
-                is ProfileEvent.OpenPost -> {
-                    val screen = PostScreen(event.post.id, event.post.subreddit)
-                    if (event.inline) openDetail.screen = screen else navigator.goTo(screen)
+                is ProfileEvent.OpenPost -> openDetail.open(PostScreen(event.post.id, event.post.subreddit), navigator)
                 // A profile comment opens its own thread (with parents), not the top of the post.
-                }
                 is ProfileEvent.OpenComment -> {
                     val c = event.comment
-                    val screen = PostScreen(c.postId, c.subreddit, commentId = c.id)
-                    if (event.inline) openDetail.screen = screen else navigator.goTo(screen)
+                    openDetail.open(PostScreen(c.postId, c.subreddit, commentId = c.id), navigator)
                 }
                 ProfileEvent.ClosePostPane -> openDetail.screen = null
                 is ProfileEvent.OpenMedia ->

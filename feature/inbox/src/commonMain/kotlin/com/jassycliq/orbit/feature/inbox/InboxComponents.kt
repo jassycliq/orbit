@@ -124,7 +124,7 @@ fun InboxListPane(state: InboxState, listState: LazyListState, twoPane: Boolean,
     val keyboard = rememberKeyboardList(
         listState = listState,
         rows = 0 until state.items.size,
-        onOpen = { row -> state.items.getOrNull(row)?.let { state.eventSink(InboxEvent.Open(it, inline = twoPane)) } },
+        onOpen = { row -> state.items.getOrNull(row)?.let { state.eventSink(InboxEvent.Open(it)) } },
         onCommand = { command -> command == KeyCommand.Refresh && true.also { state.eventSink(InboxEvent.Refresh) } },
     )
     val scrollBehavior = rememberOrbitTopBarScroll()
@@ -253,7 +253,7 @@ fun InboxRow(
                 item.isUnread -> MaterialTheme.colorScheme.surfaceContainerHigh
                 else -> MaterialTheme.colorScheme.surface
             },
-            modifier = Modifier.fillMaxWidth().throttledClickable { onEvent(InboxEvent.Open(item, inline = twoPane)) },
+            modifier = Modifier.fillMaxWidth().throttledClickable { onEvent(InboxEvent.Open(item)) },
             content = { SharedRow(openInPane = if (twoPane) selected else null, card = item.threadId?.let(::MessageThreadKey), content = { InboxRowContent(item, sent) }) },
         )
     }

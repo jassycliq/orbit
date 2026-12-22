@@ -368,7 +368,7 @@ fun FeedListPane(state: FeedState, listState: LazyListState, twoPane: Boolean, m
     val keyboard = rememberKeyboardList(
         listState = listState,
         rows = postRows until postRows + state.posts.size,
-        onOpen = { row -> state.posts.getOrNull(row - postRows)?.let { state.eventSink(FeedEvent.OpenPost(it, inline = twoPane)) } },
+        onOpen = { row -> state.posts.getOrNull(row - postRows)?.let { state.eventSink(FeedEvent.OpenPost(it)) } },
         onOpenMedia = { row ->
             val post = state.posts.getOrNull(row - postRows)
             val opens = post != null && post.media !is Media.Link && post.media != Media.None
@@ -617,7 +617,7 @@ fun PostRow(
         Surface(
             color = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface,
             modifier = Modifier.fillMaxWidth().throttledCombinedClickable(onLongClick = { menuOpen = true }) {
-                onEvent(FeedEvent.OpenPost(post, inline = twoPane))
+                onEvent(FeedEvent.OpenPost(post))
             },
         ) {
             // In a two-pane layout everything the row shares with the post flies into the pane beside it.
@@ -1265,7 +1265,7 @@ private fun SharedPart(
 
 private fun openMedia(post: Post, onEvent: (FeedEvent) -> Unit) {
     if (post.media is Media.Link || post.media == Media.None) {
-        onEvent(FeedEvent.OpenPost(post, inline = false))
+        onEvent(FeedEvent.OpenPost(post))
     } else {
         onEvent(FeedEvent.OpenMedia(post))
     }

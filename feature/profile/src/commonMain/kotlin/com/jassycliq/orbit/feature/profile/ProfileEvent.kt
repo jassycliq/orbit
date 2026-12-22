@@ -16,9 +16,9 @@ sealed interface ProfileEvent : CircuitUiEvent {
     data class SelectSection(val section: ProfileSection) : ProfileEvent
     data class ChangeSort(val sort: ProfileSort, val timeRange: TimeRange?) : ProfileEvent
 
-    /** [inline] = the window has room for a detail pane, so show the post beside the list. */
-    data class OpenPost(val post: Post, val inline: Boolean) : ProfileEvent
-    data class OpenComment(val comment: UserComment, val inline: Boolean) : ProfileEvent
+    /** Opens the post beside the list where the window has room, else as a page. */
+    data class OpenPost(val post: Post) : ProfileEvent
+    data class OpenComment(val comment: UserComment) : ProfileEvent
     data object ClosePostPane : ProfileEvent
     data class OpenMedia(val post: Post) : ProfileEvent
     data class OpenSubreddit(val name: String) : ProfileEvent

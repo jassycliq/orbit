@@ -16,12 +16,19 @@ import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.activity.OnBackPressedDispatcher
 import androidx.activity.BackEventCompat
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.updateTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
@@ -29,11 +36,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshots.Snapshot
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.PixelMap
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.unit.IntOffset
 import com.dropbox.differ.SimpleImageComparator
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -70,6 +82,8 @@ import com.slack.circuit.runtime.presenter.presenterOf
 import com.slack.circuit.sharedelements.ProvideAnimatedTransitionScope
 import com.slack.circuit.sharedelements.ProvideStaticAnimatedTransitionScope
 import com.slack.circuit.sharedelements.SharedElementTransitionScope.AnimatedScope.Navigation
+import kotlin.math.abs
+import kotlin.math.roundToInt
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
@@ -314,6 +328,71 @@ class SharedTransitionScreenshots : ScreenshotTest() {
         compose.onRoot().captureRoboImage(goldenPath(name), roborazziOptions = softEdges)
     }
 
+    /** A post's page pushed over a pane with that same post slides in and back out whole: it never mixes with the pane's copy. */
+    @Test
+    @Config(qualifiers = Devices.TABLET)
+    fun tabletPageOverSamePost() = slideOverPane("transition_tablet_page_over_same_post", mediaPost)
+
+    @Test
+    @Config(qualifiers = WIDE_FOLDABLE)
+    fun foldablePageOverSamePost() = slideOverPane("transition_foldable_page_over_same_post", linkPost)
+
+    /** A GIF, as a video's controls do leave the page: they go to the pane with the one player. */
+    @Test
+    @Config(qualifiers = Devices.TABLET)
+    fun tabletVideoPageOverSamePost() =
+        slideOverPane("transition_tablet_video_page_over_same_post", videoPost.copy(media = (videoPost.media as Media.Video).copy(isGif = true)))
+
+    private fun slideOverPane(name: String, post: Post) {
+        if (post != linkPost) firstPost = post
+        val players = SharedVideoPlayers(PlaybackMemory(), SolidEngine(), HostedVideoLookup.None)
+        val pushed = mutableStateOf(false)
+        val state = post(post).let { it.copy(appearance = it.appearance.copy(showMediaProgress = false)) }
+        var left = 0
+        compose.mainClock.autoAdvance = false
+        compose.setContent {
+            OrbitSurface(dark = false, pureBlack = false) {
+                CompositionLocalProvider(LocalSharedVideoPlayers provides players) {
+                    Push(
+                        pushed.value,
+                        from = { FeedPanes(post, PostLayout.Compact) },
+                        to = { Box(Modifier.onGloballyPositioned { left = it.positionInRoot().x.roundToInt() }, content = { PostUi(state) }) },
+                        motion = { pageSlide() },
+                    )
+                }
+            }
+        }
+        fun slide(open: Boolean, forMs: Long): PixelMap {
+            compose.runOnUiThread {
+                pushed.value = open
+                Snapshot.sendApplyNotifications()
+            }
+            compose.waitForIdle()
+            compose.mainClock.advanceTimeByFrame()
+            compose.mainClock.advanceTimeBy(forMs)
+            compose.waitForIdle()
+            return compose.onRoot().captureToImage().toPixelMap()
+        }
+        slide(open = false, SETTLE_MS)
+        val opening = slide(open = true, SLIDE_MS / 2L)
+        val openingLeft = left
+        compose.onRoot().captureRoboImage(goldenPath(name))
+        val page = slide(open = true, SETTLE_MS)
+        assertEquals(0, left)
+        val closing = slide(open = false, SLIDE_MS / 2L)
+        assertEquals(0, opening.differences(page, openingLeft), "The page changed on its way in")
+        assertEquals(0, closing.differences(page, left), "The page changed on its way out")
+    }
+
+    /** How many sampled pixels of [page] look different here, where it has slid to [left]; the smoothing of round corners isn't. */
+    private fun PixelMap.differences(page: PixelMap, left: Int): Int {
+        assertTrue(left in 1 until width, "The page isn't half way: $left")
+        return (0 until height step 3).sumOf { y -> (left until width step 3).count { x -> !this[x, y].isCloseTo(page[x - left, y]) } }
+    }
+
+    private fun Color.isCloseTo(other: Color): Boolean =
+        maxOf(abs(red - other.red), abs(green - other.green), abs(blue - other.blue)) < 0.3f
+
     /** Two-pane, no post open: a row's thumbnail flies into the viewer, as on a phone. */
     @Test
     @Config(qualifiers = Devices.TABLET)
@@ -449,13 +528,28 @@ class SharedTransitionScreenshots : ScreenshotTest() {
 
     /** A screen push as the app does it: under a media overlay that isn't up, each side with the Navigation scope. */
     @Composable
-    private fun Push(pushed: Boolean, from: @Composable () -> Unit, to: @Composable () -> Unit) {
+    private fun Push(
+        pushed: Boolean,
+        from: @Composable () -> Unit,
+        to: @Composable () -> Unit,
+        motion: AnimatedContentTransitionScope<Boolean>.() -> ContentTransform = { fadeIn() togetherWith fadeOut() },
+    ) {
         OrbitSharedElementLayout {
             OverlayUnderlay(updateTransition(EnterExitState.Visible)) {
-                AnimatedContent(pushed, transitionSpec = { fadeIn() togetherWith fadeOut() }) { top ->
+                AnimatedContent(pushed, transitionSpec = motion) { top ->
                     ProvideAnimatedTransitionScope(Navigation, this) { if (top) to() else from() }
                 }
             }
+        }
+    }
+
+    /** The page slides over what it covers, as in a tab's stack. */
+    private fun AnimatedContentTransitionScope<Boolean>.pageSlide(): ContentTransform {
+        val spec = tween<IntOffset>(SLIDE_MS, easing = LinearEasing)
+        return if (targetState) {
+            slideInHorizontally(spec) { it } togetherWith slideOutHorizontally(spec) { -it / 4 }
+        } else {
+            (slideInHorizontally(spec) { -it / 4 } togetherWith slideOutHorizontally(spec) { it }).apply { targetContentZIndex = -1f }
         }
     }
 
@@ -493,6 +587,7 @@ class SharedTransitionScreenshots : ScreenshotTest() {
         )
         const val SETTLE_MS = 2_000L
         const val MID_FLIGHT_MS = 64L
+        const val SLIDE_MS = 320
         const val LANDING_FRAMES = 60
         const val FRAME_MS = 16L
         const val FLIGHT_FRAMES = 45

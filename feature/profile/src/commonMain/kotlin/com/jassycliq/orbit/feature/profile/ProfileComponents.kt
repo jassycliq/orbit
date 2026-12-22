@@ -207,8 +207,8 @@ fun ProfileListPane(state: ProfileState, listState: LazyListState, twoPane: Bool
                 state.friends.getOrNull(row - firstRow)?.let { state.eventSink(ProfileEvent.OpenUser(it.name)) }
             } else {
                 when (val item = state.items.getOrNull(row - firstRow)) {
-                    is ProfileItem.PostItem -> state.eventSink(ProfileEvent.OpenPost(item.post, inline = twoPane))
-                    is ProfileItem.CommentItem -> state.eventSink(ProfileEvent.OpenComment(item.comment, inline = twoPane))
+                    is ProfileItem.PostItem -> state.eventSink(ProfileEvent.OpenPost(item.post))
+                    is ProfileItem.CommentItem -> state.eventSink(ProfileEvent.OpenComment(item.comment))
                     null -> Unit
                 }
             }
@@ -324,7 +324,7 @@ fun ProfileListPane(state: ProfileState, listState: LazyListState, twoPane: Bool
                                 is ProfileItem.PostItem ->
                                     ProfilePostRow(item, state.appearance, selected, twoPane, state.categoryOf[item.ref.key], state.capabilities, state.eventSink, me = state.me)
                                 is ProfileItem.CommentItem ->
-                                    ProfileCommentRow(item, selected, twoPane, state.categoryOf[item.ref.key], state.capabilities, state.eventSink, me = state.me)
+                                    ProfileCommentRow(item, selected, state.categoryOf[item.ref.key], state.capabilities, state.eventSink, me = state.me)
                             }
                             OrbitDivider(style = OrbitDividerStyle.ListRow)
                         }
@@ -425,7 +425,7 @@ fun ProfilePostRow(
             when (command) {
                 SwipeCommand.Upvote -> swipeActionOf(command, onTrigger = { onEvent(ProfileEvent.Vote(item, item.vote.toggled(VoteDirection.Up))) }).takeIf { capabilities.canVote }
                 SwipeCommand.Downvote -> swipeActionOf(command, onTrigger = { onEvent(ProfileEvent.Vote(item, item.vote.toggled(VoteDirection.Down))) }).takeIf { capabilities.canDownvote }
-                SwipeCommand.Reply -> swipeActionOf(command, onTrigger = { onEvent(ProfileEvent.OpenPost(post, inline = false)) }).takeIf { capabilities.canComment }
+                SwipeCommand.Reply -> swipeActionOf(command, onTrigger = { onEvent(ProfileEvent.OpenPost(post)) }).takeIf { capabilities.canComment }
                 SwipeCommand.Save -> swipeActionOf(command, on = item.isSaved, onTrigger = { onEvent(ProfileEvent.ToggleSave(item)) }).takeIf { capabilities.canSave }
                 SwipeCommand.Hide -> swipeActionOf(command, on = item.isHidden, onTrigger = { onEvent(ProfileEvent.ToggleHidden(item)) }).takeIf { capabilities.canHide }
                 else -> null
@@ -435,7 +435,7 @@ fun ProfilePostRow(
         Surface(
             color = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface,
             modifier = Modifier.fillMaxWidth().throttledCombinedClickable(onLongClick = { menuOpen = true }) {
-                onEvent(ProfileEvent.OpenPost(post, inline = twoPane))
+                onEvent(ProfileEvent.OpenPost(post))
             },
         ) {
             SharedRow(openInPane = if (twoPane) selected else null, card = PostPartKey(post.id, PostPart.Card)) {
@@ -507,7 +507,6 @@ private fun SharedPart(post: Post?, part: PostPart, modifier: Modifier = Modifie
 fun ProfileCommentRow(
     item: ProfileItem.CommentItem,
     selected: Boolean,
-    twoPane: Boolean,
     category: String?,
     capabilities: SourceCapabilities = SourceCapabilities.All,
     onEvent: (ProfileEvent) -> Unit,
@@ -523,7 +522,7 @@ fun ProfileCommentRow(
                 SwipeCommand.Upvote -> swipeActionOf(command, onTrigger = { onEvent(ProfileEvent.Vote(item, item.vote.toggled(VoteDirection.Up))) }).takeIf { capabilities.canVote }
                 SwipeCommand.Downvote -> swipeActionOf(command, onTrigger = { onEvent(ProfileEvent.Vote(item, item.vote.toggled(VoteDirection.Down))) }).takeIf { capabilities.canDownvote }
                 SwipeCommand.Save -> swipeActionOf(command, on = item.isSaved, onTrigger = { onEvent(ProfileEvent.ToggleSave(item)) }).takeIf { capabilities.canSave }
-                SwipeCommand.Reply -> swipeActionOf(command, onTrigger = { onEvent(ProfileEvent.OpenComment(comment, inline = false)) }).takeIf { capabilities.canComment }
+                SwipeCommand.Reply -> swipeActionOf(command, onTrigger = { onEvent(ProfileEvent.OpenComment(comment)) }).takeIf { capabilities.canComment }
                 else -> null
             }
         },
@@ -531,7 +530,7 @@ fun ProfileCommentRow(
         Surface(
             color = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface,
             modifier = Modifier.fillMaxWidth().throttledCombinedClickable(onLongClick = { menuOpen = true }) {
-                onEvent(ProfileEvent.OpenComment(comment, inline = twoPane))
+                onEvent(ProfileEvent.OpenComment(comment))
             },
         ) {
             Row(Modifier.padding(start = Dimens.pagePadding, top = Dimens.space12, bottom = Dimens.space12)) {
@@ -668,7 +667,7 @@ private fun emptyLabel(state: ProfileState): String = when {
 
 private fun openMedia(post: Post, onEvent: (ProfileEvent) -> Unit) {
     if (post.media is Media.Link || post.media == Media.None) {
-        onEvent(ProfileEvent.OpenPost(post, inline = false))
+        onEvent(ProfileEvent.OpenPost(post))
     } else {
         onEvent(ProfileEvent.OpenMedia(post))
     }

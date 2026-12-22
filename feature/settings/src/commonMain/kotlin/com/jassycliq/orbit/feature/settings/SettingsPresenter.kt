@@ -8,7 +8,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import com.jassycliq.orbit.core.navigation.PaneDetailScreen
 import com.jassycliq.orbit.core.navigation.rememberOpenDetail
 import com.jassycliq.orbit.core.coroutines.PresenterScopes
 import com.jassycliq.orbit.core.mediacache.MediaCache
@@ -56,15 +55,12 @@ class SettingsPresenter(
         val credentials by settings.credentials.collectAsRetainedState(ApiCredentials())
         val openDetail = rememberOpenDetail()
         var query by rememberSaveable { mutableStateOf("") }
-        fun open(page: PaneDetailScreen, inline: Boolean) {
-            if (inline) openDetail.screen = page.opened(inPane = true) else navigator.goTo(page)
-        }
         val stores = SettingsStores(settings, communityPrefs, appLock, mediaCache)
         val values = collectSettingsValues(settings, communityPrefs, updates.status, appLock, content, mediaCache)
         return SettingsState(credentials.hasRedditClient, openDetail.screen, query, values) { event ->
             when (event) {
-                is SettingsEvent.OpenApiKeys -> open(ApiKeysScreen(), event.inline)
-                is SettingsEvent.OpenCategory -> open(SettingsCategoryScreen(event.category), event.inline)
+                SettingsEvent.OpenApiKeys -> openDetail.open(ApiKeysScreen(), navigator)
+                is SettingsEvent.OpenCategory -> openDetail.open(SettingsCategoryScreen(event.category), navigator)
                 is SettingsEvent.PaneNavigation ->
                     if (event.event is NavEvent.Pop) openDetail.screen = null else navigator.onNavEvent(event.event)
                 is SettingsEvent.Search -> query = event.query

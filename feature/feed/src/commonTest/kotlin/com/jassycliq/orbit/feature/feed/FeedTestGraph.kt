@@ -56,8 +56,8 @@ internal interface FeedTestGraph {
 }
 
 @Suppress("UNCHECKED_CAST")
-internal fun FeedTestGraph.presenter(screen: FeedScreen = FeedScreen(null)): Presenter<FeedState> =
-    presenters.firstNotNullOf { it.create(screen, FakeNavigator(screen), CircuitContext.EMPTY) } as Presenter<FeedState>
+internal fun FeedTestGraph.presenter(screen: FeedScreen = FeedScreen(null), navigator: FakeNavigator = FakeNavigator(screen)): Presenter<FeedState> =
+    presenters.firstNotNullOf { it.create(screen, navigator, CircuitContext.EMPTY) } as Presenter<FeedState>
 
 @Inject
 @SingleIn(AppScope::class)

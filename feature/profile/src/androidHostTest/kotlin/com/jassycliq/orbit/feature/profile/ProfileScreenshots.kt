@@ -41,6 +41,6 @@ class ProfileScreenshots : ScreenshotTest() {
             vote = VoteDirection.None,
             isSaved = false,
         )
-        ProfileCommentRow(ProfileItem.CommentItem(comment), selected = false, twoPane = false, category = null, onEvent = {})
+        ProfileCommentRow(ProfileItem.CommentItem(comment), selected = false, category = null, onEvent = {})
     }
 }

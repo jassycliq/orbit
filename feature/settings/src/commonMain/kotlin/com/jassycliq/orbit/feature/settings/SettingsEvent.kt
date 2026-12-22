@@ -5,9 +5,9 @@ import com.slack.circuit.foundation.NavEvent
 import com.slack.circuit.runtime.CircuitUiEvent
 
 sealed interface SettingsEvent : CircuitUiEvent {
-    /** [inline]: show it in the detail pane beside the list rather than pushing a page. */
-    data class OpenApiKeys(val inline: Boolean) : SettingsEvent
-    data class OpenCategory(val category: SettingsCategory, val inline: Boolean) : SettingsEvent
+    /** Shows it beside the list where the window has room, else as a page. */
+    data object OpenApiKeys : SettingsEvent
+    data class OpenCategory(val category: SettingsCategory) : SettingsEvent
 
     /** Navigation from the page in the detail pane: a pop closes it, anything else goes to the tab's stack. */
     data class PaneNavigation(val event: NavEvent) : SettingsEvent
