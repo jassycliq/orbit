@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button // ds-wrapper
 import androidx.compose.material3.ButtonColors
 import androidx.compose.material3.ButtonDefaults
@@ -22,9 +23,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.unit.Dp
 import com.jassycliq.orbit.core.designsystem.resources.Res
 import com.jassycliq.orbit.core.designsystem.resources.state_loading
 import com.jassycliq.orbit.core.designsystem.theme.Dimens
@@ -132,6 +135,30 @@ fun OrbitIconButton(
         enabled = enabled,
         colors = colors,
         content = { LoadingContent(loading, content = { content() }) },
+    )
+}
+
+/** What an [OrbitGlassIconButton] is made of: darkened glass straight on a picture, or lit glass where a scrim darkens it already. */
+enum class OrbitGlass(val color: Color) {
+    Dark(Color.Black.copy(alpha = 0.45f)),
+    Lit(Color.White.copy(alpha = 0.18f)),
+}
+
+/** A white icon on a see-through circle, for controls over media: the picture stays the color of the screen. */
+@Composable
+fun OrbitGlassIconButton(
+    onClick: () -> Unit,
+    glass: OrbitGlass,
+    modifier: Modifier = Modifier,
+    size: Dp = Dimens.touchTarget,
+    content: @Composable () -> Unit,
+) {
+    IconButton(
+        onClick = rememberThrottleFirst(onClick),
+        modifier = modifier.size(size),
+        colors = IconButtonDefaults.iconButtonColors(containerColor = glass.color, contentColor = Color.White),
+        shape = CircleShape,
+        content = content,
     )
 }
 

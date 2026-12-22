@@ -60,7 +60,7 @@ object DesignSystemWrappers {
         put("$m3.DropdownMenuItem", "SheetAction")
         put("$m3.Switch", "OrbitSwitch")
         put("$m3.Checkbox", "OrbitSwitch or OrbitFilterChip")
-        put("$m3.Slider", "OrbitSlider")
+        put("$m3.Slider", "OrbitScrubBar")
         put("$m3.HorizontalDivider", "OrbitDivider")
         put("$m3.Divider", "OrbitDivider")
         put("$m3.Badge", "OrbitBadgedBox")

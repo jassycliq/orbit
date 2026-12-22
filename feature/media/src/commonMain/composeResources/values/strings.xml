@@ -19,6 +19,9 @@
     <string name="hosted_error_failed">%1$s couldn't load this.</string>
     <string name="hosted_error_failed_status">%1$s couldn't load this (%2$d).</string>
     <string name="media_playback_position">%1$s / %2$s</string>
+    <string name="media_skipped_back">−%1$d s</string>
+    <string name="media_skipped_forward">+%1$d s</string>
+    <string name="media_scrub_bar">Position in the video</string>
     <string name="media_play_video">Play video</string>
     <string name="media_play">Play</string>
     <string name="media_pause">Pause</string>

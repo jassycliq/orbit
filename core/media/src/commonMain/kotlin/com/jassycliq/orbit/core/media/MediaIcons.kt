@@ -2,33 +2,46 @@ package com.jassycliq.orbit.core.media
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.unit.dp
 
-/** The few playback glyphs material-icons-core lacks (paths from Material Icons, Apache 2.0). */
+/** Playback glyphs with round ends and corners, like the scrub bar's wave. */
 object MediaIcons {
-    val Pause: ImageVector by lazy { icon("Pause", "M6 19h4V5H6v14zm8-14v14h4V5h-4z") } // not-ui-text: vector name
+    val Play: ImageVector by lazy { icon("Play") { glyph("M8.5 6.5L17.5 12L8.5 17.5Z", stroke = 2.5f, filled = true) } } // not-ui-text: vector name
+    val Pause: ImageVector by lazy { icon("Pause") { glyph("M8.25 6.75V17.25M15.75 6.75V17.25", stroke = 3.5f) } } // not-ui-text: vector name
     val VolumeUp: ImageVector by lazy {
-        icon(
-            "VolumeUp",
-            "M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06" +
-                "c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z",
-        )
+        icon("VolumeUp") { // not-ui-text: vector name
+            glyph(SPEAKER)
+            glyph("M16.35 9.45A3.6 3.6 0 0 1 16.35 14.55M19.45 6.72A7.1 7.1 0 0 1 19.45 17.28")
+        }
     }
     val VolumeOff: ImageVector by lazy {
-        icon(
-            "VolumeOff",
-            "M16.5 12c0-1.77-1.02-3.29-2.5-4.03v2.21l2.45 2.45c.03-.2.05-.41.05-.63zm2.5 0c0 .94-.2 1.82-.54 2.64" +
-                "l1.51 1.51C20.63 14.91 21 13.5 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3L3 4.27 " +
-                "7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06c1.38-.31 2.63-.95 3.69-1.81L19.73 21 " +
-                "21 19.73l-9-9L4.27 3zM12 4L9.91 6.09 12 8.18V4z",
-        )
+        icon("VolumeOff") { // not-ui-text: vector name
+            glyph(SPEAKER)
+            glyph("M15.5 9.5L20.5 14.5M20.5 9.5L15.5 14.5")
+        }
     }
 
-    private fun icon(name: String, pathData: String): ImageVector =
+    val SkipBack: ImageVector by lazy { icon("SkipBack") { glyph("M11.5 6.5L6 12L11.5 17.5M18 6.5L12.5 12L18 17.5", stroke = 2.5f) } } // not-ui-text: vector name
+    val SkipForward: ImageVector by lazy { icon("SkipForward") { glyph("M6 6.5L11.5 12L6 17.5M12.5 6.5L18 12L12.5 17.5", stroke = 2.5f) } } // not-ui-text: vector name
+
+    private const val SPEAKER = "M4 9.7H7L11 6V18L7 14.3H4Z"
+
+    private fun ImageVector.Builder.glyph(pathData: String, stroke: Float = 1.8f, filled: Boolean = false) = addPath(
+        pathData = addPathNodes(pathData),
+        fill = if (filled) SolidColor(Color.Black) else null,
+        stroke = SolidColor(Color.Black),
+        strokeLineWidth = stroke,
+        strokeLineCap = StrokeCap.Round,
+        strokeLineJoin = StrokeJoin.Round,
+    )
+
+    private fun icon(name: String, glyphs: ImageVector.Builder.() -> Unit): ImageVector =
         // not-ui-text: vector name
         ImageVector.Builder(name = "Orbit.$name", defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f)
-            .addPath(pathData = addPathNodes(pathData), fill = SolidColor(Color.Black))
+            .apply(glyphs)
             .build()
 }
