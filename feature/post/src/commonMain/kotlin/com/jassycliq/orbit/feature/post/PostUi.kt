@@ -343,10 +343,13 @@ fun PostUi(state: PostState, modifier: Modifier = Modifier) {
                 )
             }
             if (state.sort != CommentSort.Live) {
+                // At the bottom, since a post opens at its title; above the jump button when that sits there too.
+                val aboveJump = state.commentSettings.showJumpButton && state.commentSettings.jumpVertical == JumpVertical.Bottom &&
+                    state.commentSettings.jumpHorizontal == JumpHorizontal.Center
                 NewCommentsPill(
-                    count = state.waitingCount,
+                    count = if (state.find == null) state.waitingCount else 0,
                     onClick = { state.eventSink(PostEvent.ShowWaitingComments) },
-                    modifier = Modifier.align(Alignment.TopCenter).padding(top = Dimens.space8),
+                    modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = if (aboveJump) Dimens.space48 + Dimens.space32 else Dimens.space16),
                 )
             } else {
                 NewCommentsPill(

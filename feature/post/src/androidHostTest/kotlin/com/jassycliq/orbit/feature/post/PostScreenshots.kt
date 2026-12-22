@@ -102,19 +102,7 @@ class PostScreenshots : ScreenshotTest() {
     @Test
     fun liveNewPill() = snapshot("post_live_new_pill", content = { Box(Modifier.padding(Dimens.space16), content = { NewCommentsPill(count = 3, onClick = {}, icon = Icons.Filled.KeyboardArrowUp) }) })
 
-    /** Opened from its row: the post is there before its comments. */
-    @Test
-    fun commentsLoading() = snapshot("post_comments_loading", content = { PostUi(post().copy(rows = emptyList(), isLoading = true)) })
-
-    @Test
-    @Config(qualifiers = Devices.FOLDABLE)
-    fun commentsLoadingFoldable() = snapshot("post_comments_loading_foldable", content = { PostUi(post().copy(rows = emptyList(), isLoading = true)) })
-
-    @Test
-    @Config(qualifiers = Devices.TABLET)
-    fun commentsLoadingTablet() = snapshot("post_comments_loading_tablet", content = { PostUi(post().copy(rows = emptyList(), isLoading = true)) })
-
-    /** Opened from its row, and the comments didn't load. */
+    /** Opened from its row, and the comments didn't load. (Loading ones aren't captured: their endless animation never lets Robolectric go idle.) */
     @Test
     fun commentsFailed() = snapshot("post_comments_failed", content = { PostUi(post().copy(rows = emptyList(), error = "Couldn't load comments.")) })
 
