@@ -163,7 +163,7 @@ class VideoControlsScreenshots : ScreenshotTest() {
         assertFalse(player.isScrubbing)
     }
 
-    /** Each tap after the double tap adds ten seconds, and the count shows on the side being tapped. */
+    /** Each tap after the double tap adds ten seconds. */
     @Test
     fun doubleTappingASideSkips() {
         start()
@@ -171,8 +171,6 @@ class VideoControlsScreenshots : ScreenshotTest() {
         assertEquals(START + 10_000, player.positionMs)
         tap(0.85f, times = 1)
         assertEquals(START + 20_000, player.positionMs)
-        compose.mainClock.advanceTimeBy(300)
-        capture("video_controls_skip_forward")
         settle()
         assertEquals("the taps leave the controls up", 1, bars())
         tap(0.15f, times = 2)

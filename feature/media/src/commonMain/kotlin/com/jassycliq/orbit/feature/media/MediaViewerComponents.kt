@@ -33,7 +33,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.filled.Close
@@ -51,7 +50,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -109,11 +107,9 @@ import com.jassycliq.orbit.core.designsystem.resources.mute
 import com.jassycliq.orbit.core.designsystem.resources.unmute
 import com.jassycliq.orbit.core.designsystem.theme.Dimens
 import com.jassycliq.orbit.core.designsystem.theme.OrbitMotion
-import com.jassycliq.orbit.core.designsystem.theme.OrbitPopVisibility
 import com.jassycliq.orbit.core.media.MediaIcons
 import com.jassycliq.orbit.core.media.HOLD_SPEED
 import com.jassycliq.orbit.core.media.PlaybackSpeeds
-import com.jassycliq.orbit.core.media.SKIP_SECONDS
 import com.jassycliq.orbit.core.media.SkipDirection
 import com.jassycliq.orbit.core.media.isFastHoldZone
 import com.jassycliq.orbit.core.media.skipDirection
@@ -166,8 +162,6 @@ import com.jassycliq.orbit.feature.media.resources.media_playback_position
 import com.jassycliq.orbit.feature.media.resources.media_playback_speed
 import com.jassycliq.orbit.feature.media.resources.media_save_all
 import com.jassycliq.orbit.feature.media.resources.media_scrub_bar
-import com.jassycliq.orbit.feature.media.resources.media_skipped_back
-import com.jassycliq.orbit.feature.media.resources.media_skipped_forward
 import com.jassycliq.orbit.feature.media.resources.media_speed_normal
 import com.jassycliq.orbit.feature.media.resources.media_tap_to_open
 import com.jassycliq.orbit.feature.media.screen.HostedSource
@@ -387,13 +381,6 @@ fun MediaPage(
                     player.error != null -> MediaErrorCard(item.url) { uriHandler.openUri(item.url) }
                     else -> MediaLoadingIndicator(loading)
                 }
-                SkipDirection.entries.forEach { direction ->
-                    SkipBadge(
-                        direction = direction,
-                        run = skips?.takeIf { it.direction == direction },
-                        modifier = Modifier.align(if (direction == SkipDirection.Back) Alignment.CenterStart else Alignment.CenterEnd),
-                    )
-                }
                 // The 2× badge shows while the right third is held.
                 AnimatedVisibility(
                     visible = holdingFast,
@@ -475,33 +462,9 @@ fun MediaPage(
     }
 }
 
-/** Taps that skip one way, each soon after the last. */
+/** Taps that skip one way, each soon after the last. [taps] tells one tap from the next, so each restarts the wait. */
 @Immutable
 private data class SkipRun(val direction: SkipDirection, val taps: Int)
-
-/** How far a [run] of double taps has skipped so far, on the side being tapped. */
-@Composable
-private fun SkipBadge(direction: SkipDirection, run: SkipRun?, modifier: Modifier = Modifier) {
-    // Keeps its number while it fades out.
-    var taps by remember { mutableIntStateOf(1) }
-    if (run != null) taps = run.taps
-    OrbitPopVisibility(visible = run != null, modifier = modifier.padding(horizontal = Dimens.space24), fast = true) {
-        Column(
-            Modifier.size(SKIP_BADGE_SIZE).background(OrbitGlass.Dark.color, CircleShape),
-            verticalArrangement = Arrangement.Center,
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            val back = direction == SkipDirection.Back
-            Icon(if (back) MediaIcons.SkipBack else MediaIcons.SkipForward, null, tint = Color.White)
-            Text(
-                stringResource(if (back) Res.string.media_skipped_back else Res.string.media_skipped_forward, taps * SKIP_SECONDS),
-                color = Color.White,
-                style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = TABULAR_FIGURES),
-                maxLines = 1,
-            )
-        }
-    }
-}
 
 /**
  * The viewer's player for [item]: the same player as the feed row or post header it opened from (so the
@@ -675,7 +638,6 @@ private val CONTROLS_SCRIM_RISE = 72.dp
 /** How long after a skip another tap on the same side still skips. */
 private const val SKIP_RUN_MS = 700L
 
-private val SKIP_BADGE_SIZE = 80.dp
 private val PLAY_BUTTON_SIZE = 72.dp
 private val PLAY_ICON_SIZE = 36.dp
 

@@ -25,8 +25,6 @@ object MediaIcons {
         }
     }
 
-    val SkipBack: ImageVector by lazy { icon("SkipBack") { glyph("M11.5 6.5L6 12L11.5 17.5M18 6.5L12.5 12L18 17.5", stroke = 2.5f) } } // not-ui-text: vector name
-    val SkipForward: ImageVector by lazy { icon("SkipForward") { glyph("M6 6.5L11.5 12L6 17.5M12.5 6.5L18 12L12.5 17.5", stroke = 2.5f) } } // not-ui-text: vector name
 
     val Save: ImageVector by lazy { icon("Save") { glyph("M12 4.5V14.5M7.5 10.2L12 14.7L16.5 10.2M5 19.5H19", stroke = 2f) } } // not-ui-text: vector name
     val SaveAll: ImageVector by lazy { icon("SaveAll") { glyph("M12 3.5V11.5M7.5 7.2L12 11.7L16.5 7.2M5 16H19M5 20.5H19", stroke = 2f) } } // not-ui-text: vector name
