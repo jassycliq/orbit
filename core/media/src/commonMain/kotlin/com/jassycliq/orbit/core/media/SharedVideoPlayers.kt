@@ -147,7 +147,30 @@ class SharedVideoPlayers(private val memory: PlaybackMemory, private val engine:
 
     /** Copied right away only for a view that takes over; the last one's frame comes as the player retires. */
     private fun viewLeaving(key: String) {
-        if ((streams[key]?.leases?.size ?: 0) > 1) refreshStill(key)
+        val stream = streams[key] ?: return
+        if (stream.leases.size > 1 && stream.landing == null) refreshStill(key)
+    }
+
+    /**
+     * [video]'s view has flown home, onto a thumbnail that shows its [still] from now on. That frame is where the
+     * video stops: its view is around for a few more frames, and its player for longer (a [warm] hold), and anything
+     * played in that time would change the picture under the user's eyes, or start the next view further on.
+     */
+    internal fun land(video: SharedVideo) {
+        val stream = streams[video.key] ?: return
+        if (!video.isOwner) return refreshStill(video.key)
+        val wasPlaying = video.player.isPlaying
+        video.player.pause()
+        val frame = video.player.captureFrame()
+        if (frame != null) redrawingPosters { stills[video.key] = frame }
+        stream.landing = Landing(wasPlaying, hasFrame = frame != null)
+    }
+
+    /** [video]'s view flies again after it had landed (a back swipe that's let go): it plays on. */
+    internal fun takeOff(video: SharedVideo) {
+        val landing = streams[video.key]?.landing ?: return
+        streams[video.key]?.landing = null
+        if (landing.wasPlaying && video.isOwner) video.player.play()
     }
 
     /** The video is playing in its new place, so the still has done its job. */
@@ -163,6 +186,8 @@ class SharedVideoPlayers(private val memory: PlaybackMemory, private val engine:
         stream.leases.remove(video)
         stream.leases += video
         stream.updateOwner()
+        // It decides from here whether the video plays.
+        stream.landing = null
     }
 
     internal fun giveBack(video: SharedVideo) {
@@ -170,6 +195,8 @@ class SharedVideoPlayers(private val memory: PlaybackMemory, private val engine:
         if (!stream.leases.remove(video)) return
         video.isOwner = false
         stream.updateOwner()
+        // With no view left, a hold may keep the player for a while; it must not play on unseen.
+        if (stream.leases.isNotEmpty()) stream.landing = null else video.player.pause()
         releaseIfUnused(video.key, stream)
     }
 
@@ -179,9 +206,11 @@ class SharedVideoPlayers(private val memory: PlaybackMemory, private val engine:
         keepStill(key)
         stream.player.refresh()
         memory.save(key, stream.player.positionMs)
+        val hasLanded = stream.landing?.hasFrame == true
         stream.player.retire { frame ->
-            // Unless the video is back on show, with a player that has newer frames.
-            if (frame != null && key !in streams) {
+            // Unless its thumbnail already rests on the frame it landed with, or the video is back on show, with a
+            // player that has newer frames.
+            if (frame != null && !hasLanded && key !in streams) {
                 redrawingPosters { stills[key] = frame }
                 keepStill(key)
             }
@@ -201,8 +230,14 @@ class SharedVideoPlayers(private val memory: PlaybackMemory, private val engine:
         const val MAX_KEPT_STILLS = 10
     }
 
+    /** What [land] stopped: whether the video [wasPlaying], and whether the thumbnail got the frame it was on. */
+    private class Landing(val wasPlaying: Boolean, val hasFrame: Boolean)
+
     private class Stream(val player: VideoPlayer) {
         val leases = ArrayList<SharedVideo>()
+
+        /** Set while the owner's view has landed on a thumbnail and no other view has taken over. */
+        var landing: Landing? = null
 
         /** [warm] holds: they keep the player alive but never own it. */
         var holds = 0
