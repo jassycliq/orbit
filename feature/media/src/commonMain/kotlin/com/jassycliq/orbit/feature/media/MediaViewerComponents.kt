@@ -1,7 +1,9 @@
 package com.jassycliq.orbit.feature.media
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
@@ -20,7 +22,15 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -28,16 +38,18 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Done
-import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -45,21 +57,29 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.geometry.lerp
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onLongClick
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
@@ -70,12 +90,14 @@ import coil3.compose.rememberAsyncImagePainter
 import com.jassycliq.orbit.core.designsystem.components.ActionSheet
 import com.jassycliq.orbit.core.designsystem.components.OrbitButton
 import com.jassycliq.orbit.core.designsystem.components.OrbitFilledTonalButton
-import com.jassycliq.orbit.core.designsystem.components.OrbitFilledTonalIconButton
+import com.jassycliq.orbit.core.designsystem.components.OrbitGlass
+import com.jassycliq.orbit.core.designsystem.components.OrbitGlassIconButton
 import com.jassycliq.orbit.core.designsystem.components.OrbitIconButton
 import com.jassycliq.orbit.core.designsystem.components.OrbitLoadingIndicator
 import com.jassycliq.orbit.core.designsystem.components.OrbitLoadingSize
 import com.jassycliq.orbit.core.designsystem.components.OrbitOutlinedButton
-import com.jassycliq.orbit.core.designsystem.components.OrbitSlider
+import com.jassycliq.orbit.core.designsystem.components.OrbitScrubBar
+import com.jassycliq.orbit.core.designsystem.components.TABULAR_FIGURES
 import com.jassycliq.orbit.core.designsystem.components.RemoteImage
 import com.jassycliq.orbit.core.designsystem.components.SheetAction
 import com.jassycliq.orbit.core.designsystem.components.FlightDrag
@@ -85,7 +107,6 @@ import com.jassycliq.orbit.core.designsystem.resources.action_close
 import com.jassycliq.orbit.core.designsystem.resources.action_more
 import com.jassycliq.orbit.core.designsystem.resources.action_open_in_browser
 import com.jassycliq.orbit.core.designsystem.resources.action_share_link
-import com.jassycliq.orbit.core.designsystem.resources.comments
 import com.jassycliq.orbit.core.designsystem.resources.mute
 import com.jassycliq.orbit.core.designsystem.resources.unmute
 import com.jassycliq.orbit.core.designsystem.theme.Dimens
@@ -93,7 +114,10 @@ import com.jassycliq.orbit.core.designsystem.theme.OrbitMotion
 import com.jassycliq.orbit.core.media.MediaIcons
 import com.jassycliq.orbit.core.media.HOLD_SPEED
 import com.jassycliq.orbit.core.media.PlaybackSpeeds
+import com.jassycliq.orbit.core.media.SkipDirection
 import com.jassycliq.orbit.core.media.isFastHoldZone
+import com.jassycliq.orbit.core.media.skipDirection
+import com.jassycliq.orbit.core.media.skipTarget
 import com.jassycliq.orbit.core.media.SharedVideo
 import com.jassycliq.orbit.core.media.HoldVideoStill
 import com.jassycliq.orbit.core.media.MediaLoadingIndicator
@@ -135,12 +159,13 @@ import com.jassycliq.orbit.feature.media.resources.hosted_video_failed_title
 import com.jassycliq.orbit.feature.media.resources.media_hold_speed
 import com.jassycliq.orbit.feature.media.resources.media_host_error
 import com.jassycliq.orbit.feature.media.resources.media_page_position
+import com.jassycliq.orbit.feature.media.resources.media_page_position_spoken
 import com.jassycliq.orbit.feature.media.resources.media_pause
 import com.jassycliq.orbit.feature.media.resources.media_play
 import com.jassycliq.orbit.feature.media.resources.media_play_video
-import com.jassycliq.orbit.feature.media.resources.media_playback_position
 import com.jassycliq.orbit.feature.media.resources.media_playback_speed
 import com.jassycliq.orbit.feature.media.resources.media_save_all
+import com.jassycliq.orbit.feature.media.resources.media_scrub_bar
 import com.jassycliq.orbit.feature.media.resources.media_speed_normal
 import com.jassycliq.orbit.feature.media.resources.media_tap_to_open
 import com.jassycliq.orbit.feature.media.screen.HostedSource
@@ -160,19 +185,24 @@ import com.jassycliq.orbit.core.designsystem.theme.OrbitColors
 import com.jassycliq.orbit.core.model.Post
 import com.jassycliq.orbit.core.model.SourceCapabilities
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
 /**
  * One page: a zoomable image, or a video. Pinch zooms; while zoomed, one-finger drags pan (and the pager +
- * dismiss gesture are disabled by the host). Double-tap zooms to 2.5x around the tapped spot, or back to 1x, animated. Videos zoom like images, play
- * while their page is [active], and scrub with a horizontal press-drag anywhere on the frame. Long-press
+ * dismiss gesture are disabled by the host). Videos zoom like images, play while their page is [active], and scrub
+ * with a horizontal press-drag anywhere on the frame. A double tap on a video's left or right third skips 10 seconds
+ * back or forward, and each further tap there 10 more. Long-press
  * opens Apollo's media menu: Save/Download, Share link, the playback speed choices (videos) and Open in
  * browser, except on a video's right third, where holding plays it at 2× until you let go. Each bump of
  * [unmuteRequests] (a volume-up key press) unmutes the active video. [playback] decides whether videos start
  * muted and whether ones with sound loop; [onMuteChosen] reports a mute choice so the viewer can remember it.
  * While the viewer is [flying] open or home, the media that flies stands in for this page's (a video plays on in
- * it); only the controls show here, until the viewer is [leaving].
+ * it); only the controls show here, until the viewer is [leaving]. They sit above [bottomInset], what the chrome
+ * shows at the bottom. While a scrub runs only its bar stays, also when the controls were hidden;
+ * [onScrubbingChanged] lets the chrome step back too. [onWatchingChanged] tells whether a video is playing with nothing
+ * else going on, when the controls may hide by themselves; they go with [controlsExit].
  */
 @Composable
 fun MediaPage(
@@ -187,7 +217,11 @@ fun MediaPage(
     unmuteRequests: Int,
     onSave: () -> Unit,
     onShare: () -> Unit,
+    onScrubbingChanged: (Boolean) -> Unit,
+    onWatchingChanged: (Boolean) -> Unit,
+    controlsExit: FiniteAnimationSpec<Float>,
     modifier: Modifier = Modifier,
+    bottomInset: Dp = 0.dp,
     flying: Boolean = false,
     leaving: Boolean = false,
     onTap: () -> Unit,
@@ -204,8 +238,7 @@ fun MediaPage(
         if (scale <= 1f) offset = Offset.Zero
         onZoomChanged(scale > 1f)
     }
-    // Double-tap zoom: scale and pan move together on one spring, so the spot you tapped stays under your
-    // finger on the way in, and the media glides back to fit on the way out.
+    // Scale and pan move together on one spring, so the media glides instead of drifting off to a side.
     fun animateZoom(targetScale: Float, targetOffset: Offset) {
         zoomAnimation?.cancel()
         val fromScale = scale
@@ -229,8 +262,18 @@ fun MediaPage(
     val video = if (item.isVideo && inlineVideoSupported) rememberViewerPlayer(item, active, speed, playback) else null
     val player = video?.player
     var menuOpen by remember { mutableStateOf(false) }
+    val moreLabel = stringResource(DsRes.string.action_more)
     // Apollo-Reborn's hold for 2×: only while the finger stays down on the video's right third.
     var holdingFast by remember { mutableStateOf(false) }
+    var skips by remember(player) { mutableStateOf<SkipRun?>(null) }
+    LaunchedEffect(skips) {
+        if (skips != null) {
+            delay(SKIP_RUN_MS)
+            skips = null
+        }
+    }
+    val watching = player != null && player.isPlaying && !player.isBuffering && !player.isScrubbing && player.error == null && !menuOpen && !flying
+    LaunchedEffect(active, watching) { if (active) onWatchingChanged(watching) }
     val currentSpeed by rememberUpdatedState(speed)
     val haptics = LocalHapticFeedback.current
     // Apollo: the volume buttons unmute a fullscreen video (and that choice is remembered for the viewer).
@@ -244,21 +287,26 @@ fun MediaPage(
     Box(
         modifier
             .fillMaxSize()
+            // The hold menu, for accessibility services, which can't hold.
+            .semantics { onLongClick(label = moreLabel) { menuOpen = true; true } }
             // Declared before the zoom handler so a zoomed pan (which that handler consumes) never scrubs.
             .then(if (player != null) Modifier.scrubGesture(player, isZoomed = { scale > 1f }) else Modifier)
             .pointerInput(item.url, player) {
+                fun skip(direction: SkipDirection) {
+                    if (player == null || player.durationMs <= 0L) return
+                    player.seekTo(skipTarget(player.positionMs, direction, player.durationMs))
+                    skips = SkipRun(direction, taps = (skips?.taps ?: 0) + 1)
+                    haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                }
+                // This press carries on a run of skips, so it's no tap or double tap of its own.
+                var skipping = false
+                var held = false
                 detectTapGestures(
-                    onTap = { onTap() },
-                    onDoubleTap = { tap ->
-                        if (scale > 1f) {
-                            animateZoom(1f, Offset.Zero)
-                        } else {
-                            // graphicsLayer scales about the center, so shift by how far the tap is from it.
-                            val center = Offset(size.width / 2f, size.height / 2f)
-                            animateZoom(DOUBLE_TAP_SCALE, (tap - center) * (1f - DOUBLE_TAP_SCALE))
-                        }
-                    },
+                    onTap = { if (!skipping) onTap() },
+                    // Null for images, whose single taps then don't wait to see whether a second follows.
+                    onDoubleTap = if (player == null) null else { tap -> if (!skipping) skipDirection(tap.x, size.width.toFloat())?.let(::skip) },
                     onLongPress = { press ->
+                        held = true
                         if (player != null && isFastHoldZone(press.x, size.width.toFloat())) {
                             holdingFast = true
                             player.updateSpeed(HOLD_SPEED)
@@ -267,8 +315,13 @@ fun MediaPage(
                             menuOpen = true
                         }
                     },
-                    onPress = {
-                        tryAwaitRelease()
+                    onPress = { press ->
+                        held = false
+                        val run = skips?.direction?.takeIf { it == skipDirection(press.x, size.width.toFloat()) }
+                        skipping = run != null
+                        val released = tryAwaitRelease()
+                        // Each tap of a run counts as it lifts, without waiting to see whether another follows.
+                        if (run != null && released && !held) skip(run)
                         if (holdingFast) {
                             holdingFast = false
                             player?.updateSpeed(currentSpeed)
@@ -331,10 +384,11 @@ fun MediaPage(
                         Box(Modifier.fillMaxSize().videoStill(item.videoSource(), ContentScale.Fit))
                     },
                 )
+                val loading = player.isBuffering && !video.isDrawing
                 when {
                     flying -> Unit
                     player.error != null -> MediaErrorCard(item.url) { uriHandler.openUri(item.url) }
-                    else -> MediaLoadingIndicator(player.isBuffering && !video.isDrawing)
+                    else -> MediaLoadingIndicator(loading)
                 }
                 // The 2× badge shows while the right third is held.
                 AnimatedVisibility(
@@ -351,33 +405,34 @@ fun MediaPage(
                         )
                     }
                 }
-                // The scrub time fades in as a scrub starts (press-drag or seek bar) and out once it ends.
+                val scrubbing = player.isScrubbing
                 AnimatedVisibility(
-                    visible = player.isScrubbing,
-                    enter = fadeIn(OrbitMotion.fastEffects()),
-                    exit = fadeOut(OrbitMotion.fastEffects()),
-                ) {
-                    Surface(shape = MaterialTheme.shapes.extraLarge, color = Color.Black.copy(alpha = 0.7f), contentColor = Color.White) {
-                        Text(
-                            stringResource(Res.string.media_playback_position, formatPlaybackTime(player.positionMs), formatPlaybackTime(player.durationMs)),
-                            Modifier.padding(horizontal = Dimens.space16, vertical = Dimens.space8),
-                            style = MaterialTheme.typography.titleMedium,
-                        )
-                    }
-                }
-                AnimatedVisibility(
-                    visible = controlsVisible && player.error == null,
+                    // The loading indicator takes its place while there's nothing to play yet.
+                    visible = controlsVisible && !scrubbing && player.error == null && (flying || !loading),
                     enter = fadeIn(OrbitMotion.defaultEffects()),
-                    exit = fadeOut(OrbitMotion.fastEffects()),
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .drawAboveFlights()
-                        .navigationBarsPadding()
-                        .padding(start = Dimens.space16, end = Dimens.space16, bottom = CONTROLS_BOTTOM_INSET),
+                    exit = fadeOut(controlsExit),
+                    modifier = Modifier.drawAboveFlights(),
+                ) {
+                    OrbitGlassIconButton(
+                        onClick = { player.togglePlay() },
+                        glass = OrbitGlass.Dark,
+                        size = PLAY_BUTTON_SIZE,
+                        content = { Icon(if (player.isPlaying) MediaIcons.Pause else MediaIcons.Play, stringResource(if (player.isPlaying) Res.string.media_pause else Res.string.media_play), Modifier.size(PLAY_ICON_SIZE)) },
+                    )
+                }
+                LaunchedEffect(active, scrubbing) { if (active) onScrubbingChanged(scrubbing) }
+                // A skip shows the bar too when the controls are hidden, so there's something to see how far it went by.
+                AnimatedVisibility(
+                    visible = (controlsVisible || scrubbing || skips != null) && player.error == null,
+                    enter = fadeIn(OrbitMotion.defaultEffects()),
+                    exit = fadeOut(controlsExit),
+                    modifier = Modifier.align(Alignment.BottomCenter).drawAboveFlights(),
                 ) {
                     VideoControls(
                         player = player,
                         hasAudio = !item.isGif,
+                        buttonsVisible = controlsVisible && !scrubbing,
+                        bottomInset = bottomInset,
                         onToggleMute = {
                             player.updateMuted(!player.isMuted)
                             onMuteChosen(player.isMuted)
@@ -416,6 +471,10 @@ fun MediaPage(
         }
     }
 }
+
+/** Taps that skip one way, each soon after the last. [taps] tells one tap from the next, so each restarts the wait. */
+@Immutable
+private data class SkipRun(val direction: SkipDirection, val taps: Int)
 
 /**
  * The viewer's player for [item]: the same player as the feed row or post header it opened from (so the
@@ -468,37 +527,67 @@ private fun Modifier.scrubGesture(player: VideoPlayer, isZoomed: () -> Boolean):
         }
     }
 
+/**
+ * The controls along the bottom of a video, on a gradient that darkens the picture just enough to read them: the
+ * scrub bar with mute at its end, and the time and the length under it. During a scrub the bar and its time label
+ * are all that's left ([buttonsVisible]), so nothing covers the frame being looked for. Play sits in the middle of
+ * the picture, in [MediaPage].
+ */
 @Composable
-private fun VideoControls(player: VideoPlayer, hasAudio: Boolean, onToggleMute: () -> Unit, modifier: Modifier = Modifier) {
-    Surface(
-        shape = MaterialTheme.shapes.extraLarge,
-        color = Color.Black.copy(alpha = 0.6f),
-        contentColor = Color.White,
-        modifier = modifier.fillMaxWidth().widthIn(max = 640.dp),
-    ) {
-        Row(Modifier.padding(horizontal = Dimens.space4), verticalAlignment = Alignment.CenterVertically) {
-            OrbitIconButton(
-                onClick = { player.togglePlay() },
-                content = { Icon(if (player.isPlaying) MediaIcons.Pause else Icons.Filled.PlayArrow, stringResource(if (player.isPlaying) Res.string.media_pause else Res.string.media_play)) },
-            )
-            Text(formatPlaybackTime(player.positionMs), style = MaterialTheme.typography.labelMedium)
-            OrbitSlider(
-                value = player.progress,
-                onValueChange = { player.scrubTo((it * player.durationMs).toLong()) },
-                onValueChangeFinished = player::stopScrubbing,
-                modifier = Modifier.weight(1f).padding(horizontal = Dimens.space8),
-            )
-            Text(formatPlaybackTime(player.durationMs), style = MaterialTheme.typography.labelMedium)
+private fun VideoControls(
+    player: VideoPlayer,
+    hasAudio: Boolean,
+    buttonsVisible: Boolean,
+    bottomInset: Dp,
+    onToggleMute: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    // The shared player is polled ten times a second, which shows as steps on a line this long.
+    LaunchedEffect(player, player.isPlaying) { while (player.isPlaying) withFrameNanos { player.refresh() } }
+    val position by remember(player) { derivedStateOf { formatPlaybackTime(player.positionMs) } }
+    val buttonsAlpha by animateFloatAsState(if (buttonsVisible) 1f else 0f, OrbitMotion.fastEffects())
+    val fading = Modifier.graphicsLayer { alpha = buttonsAlpha }
+    CompositionLocalProvider(LocalContentColor provides Color.White) {
+        Row(
+            modifier
+                .fillMaxWidth()
+                .background(CONTROLS_SCRIM)
+                .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.displayCutout).only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))
+                .padding(start = Dimens.space16, top = CONTROLS_SCRIM_RISE, end = Dimens.space16, bottom = Dimens.space16 + bottomInset),
+            horizontalArrangement = Arrangement.spacedBy(Dimens.space12),
+        ) {
+            Column(Modifier.weight(1f)) {
+                OrbitScrubBar(
+                    progress = { player.progress },
+                    playing = player.isPlaying,
+                    scrubbing = player.isScrubbing,
+                    timeLabel = { formatPlaybackTime((it * player.durationMs).toLong()) },
+                    contentDescription = stringResource(Res.string.media_scrub_bar),
+                    onScrub = { player.scrubTo((it * player.durationMs).toLong()) },
+                    onScrubFinished = player::stopScrubbing,
+                    enabled = player.durationMs > 0L,
+                )
+                Row(fading.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    ControlsTime(position)
+                    // There to look up; the running time is the one to read.
+                    ControlsTime(formatPlaybackTime(player.durationMs), Modifier.alpha(0.7f))
+                }
+            }
             if (hasAudio) {
-                OrbitIconButton(
+                OrbitGlassIconButton(
                     onClick = onToggleMute,
+                    glass = OrbitGlass.Lit,
+                    modifier = fading,
                     content = { Icon(if (player.isMuted) MediaIcons.VolumeOff else MediaIcons.VolumeUp, stringResource(if (player.isMuted) DsRes.string.unmute else DsRes.string.mute)) },
                 )
-            } else {
-                Spacer(Modifier.size(Dimens.space12))
             }
         }
     }
+}
+
+@Composable
+private fun ControlsTime(time: String, modifier: Modifier = Modifier) {
+    Text(time, modifier, style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = TABULAR_FIGURES), maxLines = 1)
 }
 
 /**
@@ -520,7 +609,7 @@ private fun MediaMenu(
     ActionSheet(
         onDismiss = onDismiss,
         actions = buildList {
-            add(SheetAction(saveLabel(item), Icons.Filled.Done, onClick = onSave))
+            add(SheetAction(saveLabel(item), MediaIcons.Save, onClick = onSave))
             add(SheetAction(stringResource(DsRes.string.action_share_link), Icons.Filled.Share, onClick = onShare))
             speed?.let { current ->
                 PlaybackSpeeds.forEach { option ->
@@ -550,18 +639,25 @@ private fun MediaErrorCard(url: String, onOpen: () -> Unit) {
     }
 }
 
-/** Keeps the video controls above the chrome's caption/Comments row. */
-private val CONTROLS_BOTTOM_INSET = 72.dp
+/** Black that thickens towards the bottom: white controls stay readable on any frame. */
+private val CONTROLS_SCRIM = Brush.verticalGradient(0f to Color.Transparent, 0.45f to Color.Black.copy(alpha = 0.35f), 1f to Color.Black.copy(alpha = 0.8f))
+
+/** How far the gradient rises above the scrub bar. The time label rides up into it. */
+private val CONTROLS_SCRIM_RISE = 72.dp
+
+/** How long after a skip another tap on the same side still skips. */
+private const val SKIP_RUN_MS = 700L
+
+private val PLAY_BUTTON_SIZE = 72.dp
+private val PLAY_ICON_SIZE = 36.dp
 
 /** The 2× badge sits below the top bar's buttons. */
 private val HOLD_BADGE_TOP = 72.dp
 
 @Composable
 fun BoxScope.ViewerChrome(
-    current: Int,
     count: Int,
     item: MediaItem?,
-    hasComments: Boolean,
     isSaving: Boolean,
     linkedPost: Post? = null,
     capabilities: SourceCapabilities = SourceCapabilities.All,
@@ -570,48 +666,20 @@ fun BoxScope.ViewerChrome(
     onComments: () -> Unit,
     onSave: () -> Unit,
     onSaveAll: () -> Unit,
-    onShare: () -> Unit,
+    onChoosingSave: (Boolean) -> Unit,
+    onBottomHeightChanged: (Int) -> Unit,
     topBarModifier: Modifier = Modifier,
 ) {
-    val uriHandler = LocalUriHandler.current
-    var menuOpen by remember { mutableStateOf(false) }
     Row(
         topBarModifier.align(Alignment.TopCenter).fillMaxWidth().statusBarsPadding().padding(Dimens.space8),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        OrbitFilledTonalIconButton(onClick = onClose, content = { Icon(Icons.Filled.Close, stringResource(DsRes.string.action_close)) })
-        if (count > 1) {
-            Surface(
-                shape = MaterialTheme.shapes.extraLarge,
-                color = Color.Black.copy(alpha = 0.6f),
-                content = { Text(stringResource(Res.string.media_page_position, current + 1, count), Modifier.padding(horizontal = Dimens.space12, vertical = Dimens.space4), color = Color.White) },
-            )
-        }
-        Box {
-            OrbitFilledTonalIconButton(
-                onClick = { menuOpen = true },
-                content = { if (isSaving) OrbitLoadingIndicator(size = OrbitLoadingSize.Icon) else Icon(Icons.Filled.MoreVert, stringResource(DsRes.string.action_more)) },
-            )
-            if (menuOpen && item != null) {
-                ActionSheet(
-                    onDismiss = { menuOpen = false },
-                    actions = buildList {
-                        // Save rows leave while a save runs, so it can't start twice.
-                        if (!isSaving) {
-                            add(SheetAction(saveLabel(item), Icons.Filled.Done, onClick = onSave))
-                            // Apollo's Save All Media for galleries.
-                            if (count > 1) add(SheetAction(stringResource(Res.string.media_save_all, count), Icons.Filled.Done, onClick = onSaveAll))
-                        }
-                        add(SheetAction(stringResource(DsRes.string.action_share_link), Icons.Filled.Share, onClick = onShare))
-                        add(SheetAction(stringResource(DsRes.string.action_open_in_browser), Icons.AutoMirrored.Filled.ExitToApp) { uriHandler.openUri(item.url) })
-                    },
-                )
-            }
-        }
+        OrbitGlassIconButton(onClick = onClose, glass = OrbitGlass.Dark, content = { Icon(Icons.Filled.Close, stringResource(DsRes.string.action_close)) })
+        if (item != null) SaveButton(item, count, isSaving, onSave, onSaveAll, onChoosingSave) else Spacer(Modifier.size(Dimens.touchTarget))
     }
     Column(
-        Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().padding(Dimens.space16),
+        Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().padding(Dimens.space16).onSizeChanged { onBottomHeightChanged(it.height) },
         verticalArrangement = Arrangement.spacedBy(Dimens.space8),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -622,10 +690,59 @@ fun BoxScope.ViewerChrome(
                 content = { Text(it, Modifier.padding(Dimens.space12), color = Color.White) },
             )
         }
-        when {
-            linkedPost != null -> LinkedPostToolbar(linkedPost, capabilities, onComments, onLinkedPostEvent)
-            hasComments -> OrbitFilledTonalButton(onClick = onComments, content = { Text(stringResource(DsRes.string.comments)) })
-        }
+        if (linkedPost != null) LinkedPostToolbar(linkedPost, capabilities, onComments, onLinkedPostEvent)
+    }
+}
+
+/** Which of an album's [count] items is on screen, level with the top bar's buttons. */
+@Composable
+fun PageCount(current: Int, count: Int, modifier: Modifier = Modifier) {
+    val spoken = stringResource(Res.string.media_page_position_spoken, current + 1, count)
+    Box(modifier.statusBarsPadding().padding(Dimens.space8).heightIn(min = Dimens.touchTarget), contentAlignment = Alignment.Center) {
+        Text(
+            stringResource(Res.string.media_page_position, current + 1, count),
+            Modifier
+                .background(OrbitGlass.Dark.color, MaterialTheme.shapes.extraLarge)
+                .padding(horizontal = Dimens.space12, vertical = Dimens.space4)
+                .semantics { contentDescription = spoken },
+            color = Color.White,
+            style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = TABULAR_FIGURES),
+            maxLines = 1,
+        )
+    }
+}
+
+/**
+ * Saves what's on screen, and shows that it's saving in its own place. In an album it first asks whether to save this
+ * one or all of them (Apollo's Save All Media). Sharing and the browser are in the media's hold menu.
+ */
+@Composable
+private fun SaveButton(
+    item: MediaItem,
+    count: Int,
+    isSaving: Boolean,
+    onSave: () -> Unit,
+    onSaveAll: () -> Unit,
+    onChoosing: (Boolean) -> Unit,
+) {
+    var choosing by remember { mutableStateOf(false) }
+    // The question lives with this button, which has to stay for as long as it's open.
+    LaunchedEffect(choosing) { onChoosing(choosing) }
+    val label = saveLabel(item)
+    OrbitGlassIconButton(
+        onClick = { if (count > 1) choosing = true else onSave() },
+        glass = OrbitGlass.Dark,
+        loading = isSaving,
+        content = { Icon(MediaIcons.Save, label) },
+    )
+    if (choosing) {
+        ActionSheet(
+            onDismiss = { choosing = false },
+            actions = listOf(
+                SheetAction(label, MediaIcons.Save, onClick = onSave),
+                SheetAction(stringResource(Res.string.media_save_all, count), MediaIcons.SaveAll, onClick = onSaveAll),
+            ),
+        )
     }
 }
 
@@ -755,8 +872,6 @@ private fun failureMessage(failure: MediaFailure): String {
             ?: stringResource(Res.string.hosted_error_failed, host)
     }
 }
-
-private const val DOUBLE_TAP_SCALE = 2.5f
 
 /** 1x to 5x, with friction down to about 0.8x and up to about 5.5x while pinching (MOTION_AUDIT M18). */
 private val ZOOM_LIMITS = ZoomLimits(min = 1f, max = 5f, underTravel = 0.2f, overTravel = 0.5f)

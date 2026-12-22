@@ -22,6 +22,21 @@ class PlaybackMathTest {
     }
 
     @Test
+    fun theSidesSkipAndTheMiddleDoesNot() {
+        assertEquals(SkipDirection.Back, skipDirection(x = 0f, width = 300f))
+        assertEquals(null, skipDirection(x = 150f, width = 300f))
+        assertEquals(SkipDirection.Forward, skipDirection(x = 200f, width = 300f))
+        assertEquals(null, skipDirection(x = 0f, width = 0f))
+    }
+
+    @Test
+    fun skipsStayInsideTheVideo() {
+        assertEquals(30_000, skipTarget(20_000, SkipDirection.Forward, durationMs = 40_000))
+        assertEquals(40_000, skipTarget(35_000, SkipDirection.Forward, durationMs = 40_000))
+        assertEquals(0, skipTarget(4_000, SkipDirection.Back, durationMs = 40_000))
+    }
+
+    @Test
     fun labelsSpeedsAndHosts() {
         assertEquals("1×", speedLabel(1f))
         assertEquals("0.25×", speedLabel(0.25f))
