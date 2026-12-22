@@ -37,24 +37,29 @@ plugins {
 }
 
 // CI's test jobs share compile and test results through a Worker over a Cloudflare bucket (tools/build-cache), because
-// GitHub's own cache keeps each PR's results from main. Without the two variables (local builds, forks, release builds)
-// it's off, and a failing server only turns it off for that build.
+// GitHub's own cache keeps each PR's results from main. Without the address (local builds, forks, release builds) it's
+// off, and a failing server only turns it off for that build. Only a build with the password (CI) stores results; one
+// with just the address reads them, and what it runs in adds the sign-in (Claude's cloud environment does).
 val sharedCacheUrl = providers.environmentVariable("ORBIT_BUILD_CACHE_URL").orNull.orEmpty()
 val sharedCachePassword = providers.environmentVariable("ORBIT_BUILD_CACHE_PASSWORD").orNull.orEmpty()
-if (sharedCacheUrl.isNotBlank() && sharedCachePassword.isNotBlank()) {
+if (sharedCacheUrl.isNotBlank()) {
     // Gradle only logs a wrong address and builds without the cache, which is easy to miss.
     require(sharedCacheUrl.startsWith("https://") && sharedCacheUrl.removeSuffix("/").endsWith("/cache")) {
         "ORBIT_BUILD_CACHE_URL must look like https://<worker address>/cache/"
     }
+    val storesResults = sharedCachePassword.isNotBlank()
     buildCache {
-        // One cache, so what GitHub restored on this runner never hides a result the shared one is missing.
-        local { isEnabled = false }
+        // Where results are stored there's one cache, so what GitHub restored on the runner never hides a result the
+        // shared one is missing.
+        local { isEnabled = !storesResults }
         remote<HttpBuildCache> {
             url = uri(sharedCacheUrl)
-            isPush = true
-            credentials {
-                username = "gradle"
-                password = sharedCachePassword
+            isPush = storesResults
+            if (storesResults) {
+                credentials {
+                    username = "gradle"
+                    password = sharedCachePassword
+                }
             }
         }
     }
