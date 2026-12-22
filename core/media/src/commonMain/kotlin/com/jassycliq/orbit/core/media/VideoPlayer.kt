@@ -101,8 +101,22 @@ abstract class VideoPlayer {
         onViewLeaving?.invoke()
     }
 
-    /** The frame on screen right now, or null when no view shows one. */
+    /**
+     * The frame on screen right now, or null when no view shows one. The caller waits while it's copied, which can
+     * cost a frame, so it's for a hand-over that needs the picture at once; a player nobody watches any more
+     * [retire]s instead.
+     */
     open fun captureFrame(): ImageBitmap? = null
+
+    /**
+     * Ends this player for good, handing [onLastFrame] the frame it stopped on (null if it has none). Its last
+     * view has gone, often because its row scrolled away, so platform players do this without holding up the frame
+     * being drawn; [onLastFrame] then comes a little later, on the main thread.
+     */
+    open fun retire(onLastFrame: (ImageBitmap?) -> Unit) {
+        onLastFrame(captureFrame())
+        release()
+    }
 
     /**
      * The view this player draws in, one at a time; [VideoSurface] composes it for the stream's owner.

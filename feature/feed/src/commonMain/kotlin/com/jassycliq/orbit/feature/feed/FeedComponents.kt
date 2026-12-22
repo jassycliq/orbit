@@ -78,6 +78,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
@@ -343,11 +346,17 @@ fun FeedListPane(state: FeedState, listState: LazyListState, twoPane: Boolean, m
     // Wi-Fi only autoplay on a metered network turns preloading off with it: neither spends the user's data.
     // Compact rows don't play, but preload the same way, so their videos open playing.
     val autoplay = state.appearance.autoplayMedia.allows(rememberOnUnmeteredNetwork())
-    val activeVideoId by rememberActiveVideoId(state.posts, autoplay && state.layout == PostLayout.Large, listState)
-    var unmutedVideoId by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(activeVideoId) { if (activeVideoId != unmutedVideoId) unmutedVideoId = null }
-    val onToggleMute = remember { { id: String -> unmutedVideoId = if (unmutedVideoId == id) null else id } }
-    val playback = FeedPlayback(activeVideoId, unmutedVideoId, state.appearance.showMediaProgress, autoplay, onToggleMute)
+    // Both ids change mid-scroll, so only the rows they name read them (see FeedPlayback), never this whole pane.
+    val activeVideoId = rememberActiveVideoId(state.posts, autoplay && state.layout == PostLayout.Large, listState)
+    val unmutedVideoId = remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(activeVideoId) {
+        snapshotFlow { activeVideoId.value }.collect { if (it != unmutedVideoId.value) unmutedVideoId.value = null }
+    }
+    val showProgress = state.appearance.showMediaProgress
+    val playback = remember(activeVideoId, unmutedVideoId, showProgress, autoplay) { FeedPlayback(activeVideoId, unmutedVideoId, showProgress, autoplay) }
+    // One sink for every state, so a new state recomposes only the rows it changes.
+    val currentSink by rememberUpdatedState(state.eventSink)
+    val onRowEvent = remember { { event: FeedEvent -> currentSink(event) } }
     // Hardware keyboard: ↓/↑ walk the posts, Return opens one (in the detail pane on wide windows), M its media.
     val postRows = state.leadingRows()
     val keyboard = rememberKeyboardList(
@@ -546,7 +555,7 @@ fun FeedListPane(state: FeedState, listState: LazyListState, twoPane: Boolean, m
                                         username = state.username,
                                         playback = playback,
                                         selected = twoPane && state.selectedPost?.postId == post.id,
-                                        onEvent = state.eventSink,
+                                        onEvent = onRowEvent,
                                         twoPane = twoPane,
                                     )
                                     OrbitDivider(style = OrbitDividerStyle.ListRow)
@@ -852,7 +861,13 @@ private fun PostMediaPreview(
             val aspect = media.aspectRatio().coerceIn(0.6f, 2.2f)
             val blurred = blur.blurred
             // Blurred (NSFW/spoiler) media never autoplays: it stays hidden until revealed.
-            val playing = media.playsInline() && playback.activeId == post.id && !blurred
+            val isActive by remember(playback, post.id) { derivedStateOf { playback.isActive(post.id) } }
+            val playing = media.playsInline() && isActive && !blurred
+            // A video that has played stays in its row, paused on its frame, until the row scrolls away. Putting the
+            // thumbnail back while it's still in view would need a copy of that frame at once, in the middle of a scroll.
+            var hasPlayed by remember(media) { mutableStateOf(false) }
+            SideEffect { if (playing) hasPlayed = true }
+            val showsVideo = playing || (hasPlayed && playback.autoplay && !blurred)
             // Like the poster image, the video starts loading as soon as the list composes the row (just before
             // it scrolls in), so it plays at once when it reaches the middle instead of buffering then.
             if (playback.autoplay && !blurred) PreloadVideo(media)
@@ -903,12 +918,13 @@ private fun PostMediaPreview(
                     if (playing && media is Media.Image) {
                         // A GIF file plays as an animated image over its still poster.
                         RemoteImage(media.url, post.title, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, animate = true)
-                    } else if (playing && media is Media.Video) {
+                    } else if (showsVideo && media is Media.Video) {
                         InlineVideo(
                             source = media.toVideoSource(),
-                            muted = playback.unmutedId != post.id,
-                            onToggleMute = { playback.onToggleMute(post.id) },
+                            muted = !playback.isUnmuted(post.id),
+                            onToggleMute = { playback.toggleMute(post.id) },
                             showProgress = playback.showProgress,
+                            active = playing,
                             modifier = Modifier.fillMaxSize(),
                         )
                     }
@@ -1267,16 +1283,26 @@ private fun openMedia(post: Post, onEvent: (FeedEvent) -> Unit) {
 
 
 
-/** Which feed video plays inline and which one (if any) has its sound on. */
-@Immutable
-data class FeedPlayback(
-    val activeId: String?,
-    val unmutedId: String?,
+/**
+ * Which feed video plays inline and which one (if any) has its sound on. The ids stay behind their states: a row asks
+ * about itself, so a video starting or stopping recomposes its own row and not every row on screen.
+ */
+@Stable
+class FeedPlayback(
+    private val activeId: State<String?>,
+    private val unmutedId: MutableState<String?>,
     val showProgress: Boolean,
     /** Autoplay is on (and allowed on this network): rows preload their video so it starts as soon as it plays. */
     val autoplay: Boolean,
-    val onToggleMute: (postId: String) -> Unit,
-)
+) {
+    fun isActive(postId: String): Boolean = activeId.value == postId
+
+    fun isUnmuted(postId: String): Boolean = unmutedId.value == postId
+
+    fun toggleMute(postId: String) {
+        unmutedId.value = if (isUnmuted(postId)) null else postId
+    }
+}
 
 /**
  * The id of the video or GIF post that plays inline: the one whose row is closest to the middle of the list viewport,

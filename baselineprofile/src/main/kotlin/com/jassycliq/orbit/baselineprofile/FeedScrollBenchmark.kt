@@ -77,7 +77,9 @@ class FeedScrollBenchmark(@Suppress("unused") private val name: String, private 
 
     companion object {
         /** Main thread work of inline videos that `:core:media` marks in traces. */
-        private val VIDEO_SECTIONS = listOf("orbit:createPlayer", "orbit:releasePlayer", "orbit:copyFrame", "orbit:preload")
+        private val VIDEO_SECTIONS = listOf(
+            "createPlayer", "buildPlayer", "retirePlayer", "handBackPlayer", "releasePlayer", "copyFrame", "preload",
+        ).map { "orbit:$it" }
 
         @JvmStatic
         @Parameterized.Parameters(name = "{0}")

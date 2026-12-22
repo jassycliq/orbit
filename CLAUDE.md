@@ -118,7 +118,9 @@ and fast tests. Read README.md for the module map.
   (`rememberSharedVideoPlayer`, `InlineVideo`), never its own. The playing video itself flies between a row and the
   viewer: any poster that can fly takes `Modifier.videoInFlight(media)` (null while blurred). Rows call
   `PreloadVideo(media)` when autoplay is allowed, and whatever opens the viewer takes `Modifier.warmVideoOnPress(media)`,
-  so the player is ready by the tap. On Android a player has one lasting surface (`PlayerStage`,
+  so the player is ready by the tap. The ExoPlayers underneath are reused (`ExoPlayerPool`): a player nobody watches any
+  more is retired with `VideoPlayer.retire`, which copies its last frame and stops it on the playback thread. Never copy a
+  frame, take a surface away or release a player on the main thread while a list may be scrolling. On Android a player has one lasting surface (`PlayerStage`,
   `:core:coil-media3`) that moves between its views, and a posterless video's still reads through the video cache.
   A video that stops leaves its last frame on its posters. Image loader components go in OrbitApp's one `components {}` block: Coil keeps
   only the last block.

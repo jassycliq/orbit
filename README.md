@@ -120,6 +120,10 @@ on GitHub's runner (KVM), runs the journeys in `:baselineprofile` (`BaselineProf
 with the new files. Locally: `./gradlew :androidApp:generateBaselineProfile` (needs KVM), or add
 `-Porbit.profiles.connected` to record on a phone plugged into adb. apksim can't run instrumentation, so it can't
 record profiles.
+- **Scroll benchmark**: `FeedScrollBenchmark` in `:baselineprofile` times the frames of a slow and a fast scroll through
+  a feed with videos on the minified build. Posts, pictures and videos come from a small Lemmy server on the device
+  itself (`LocalLemmy`). Run the **Scroll benchmark** workflow and download its report and traces; the emulator has no
+  GPU, so compare runs with each other, not with a phone. `:core:media` marks its main-thread work as `orbit:*` sections.
 
 ## Tests
 
