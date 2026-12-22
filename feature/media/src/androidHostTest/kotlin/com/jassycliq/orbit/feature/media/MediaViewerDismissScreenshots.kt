@@ -17,7 +17,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
@@ -45,9 +44,8 @@ import org.junit.Test
 import org.robolectric.annotation.Config
 
 /**
- * What a flick up on the viewer does. Settled, it opens the comments sheet. Until then it dismisses, like a flick
- * down, and once a dismiss is under way it does nothing more (a quick swipe up right after one used to open the
- * comments over the closing viewer). (Input only; no goldens.)
+ * A flick up dismisses the viewer like a flick down, whether it's still opening or has settled, and once a dismiss
+ * is under way another flick doesn't start a second one. (Input only; no goldens.)
  */
 @OptIn(ExperimentalSharedTransitionApi::class, ExperimentalTransitionApi::class)
 class MediaViewerDismissScreenshots : ScreenshotTest() {
@@ -59,15 +57,25 @@ class MediaViewerDismissScreenshots : ScreenshotTest() {
     private val opened = mutableStateOf(false)
 
     @Test
-    fun flickUpOpensComments() {
+    fun flickUpDismisses() = flickUp()
+
+    @Test
+    @Config(qualifiers = Devices.FOLDABLE)
+    fun flickUpDismissesFoldable() = flickUp()
+
+    @Test
+    @Config(qualifiers = Devices.TABLET)
+    fun flickUpDismissesTablet() = flickUp()
+
+    private fun flickUp() {
         start()
         compose.onRoot().performTouchInput { swipeUp(durationMillis = SWIPE_MS) }
         compose.waitForIdle()
-        assertEquals(1, commentsShown())
+        assertEquals(1, dismisses)
     }
 
     @Test
-    fun flickUpRightAfterDismissDoesNotOpenComments() {
+    fun flickUpRightAfterDismissDoesNotDismissAgain() {
         start()
         compose.onRoot().performTouchInput { swipeDown(durationMillis = SWIPE_MS) }
         compose.waitForIdle()
@@ -75,7 +83,6 @@ class MediaViewerDismissScreenshots : ScreenshotTest() {
         compose.onRoot().performTouchInput { swipeUp(durationMillis = SWIPE_MS) }
         compose.waitForIdle()
         assertEquals(1, dismisses)
-        assertEquals(0, commentsShown())
     }
 
     @Test
@@ -94,12 +101,11 @@ class MediaViewerDismissScreenshots : ScreenshotTest() {
         compose.onRoot().performTouchInput { swipeUp(durationMillis = SWIPE_MS) }
         compose.waitForIdle()
         assertEquals(1, dismisses)
-        assertEquals(0, commentsShown())
     }
 
     /** The drag that started while the viewer was opening still dismisses if the viewer settles under the finger. */
     @Test
-    fun flickUpKeepsItsMeaningWhenViewerSettlesUnderFinger() {
+    fun flickUpDismissesWhenViewerSettlesUnderFinger() {
         startOpening()
         compose.onRoot().performTouchInput {
             down(center)
@@ -113,22 +119,7 @@ class MediaViewerDismissScreenshots : ScreenshotTest() {
         }
         compose.waitForIdle()
         assertEquals(1, dismisses)
-        assertEquals(0, commentsShown())
     }
-
-    /** Once that opening has finished, a flick up opens the comments. */
-    @Test
-    fun flickUpOpensCommentsOnceOpened() {
-        startOpening()
-        compose.runOnIdle { opened.value = true }
-        compose.waitForIdle()
-        compose.onRoot().performTouchInput { swipeUp(durationMillis = SWIPE_MS) }
-        compose.waitForIdle()
-        assertEquals(0, dismisses)
-        assertEquals(1, commentsShown())
-    }
-
-    private fun commentsShown() = compose.onAllNodesWithText(COMMENTS, useUnmergedTree = true).fetchSemanticsNodes().size
 
     /** The viewer held half way into its opening transition until [opened]. */
     private fun startOpening() {
@@ -156,7 +147,7 @@ class MediaViewerDismissScreenshots : ScreenshotTest() {
             .addPresenter<PostScreen, Post> { screen, _, _ -> presenterOf(body = { Post(screen.postId) }) }
             .addUi<PostScreen, Post>(
                 content = { state, modifier ->
-                    Box(modifier.fillMaxSize(), content = { Text(if (state.id == POST_ID) COMMENTS else ROOT) })
+                    Box(modifier.fillMaxSize(), content = { Text(state.id) })
                 },
             )
             .addPresenter<MediaViewerScreen, MediaViewerState> { _, _, _ -> presenterOf(body = { viewerState() }) }
@@ -193,7 +184,6 @@ class MediaViewerDismissScreenshots : ScreenshotTest() {
         message = null,
         sharedPostId = POST_ID,
         playback = ViewerPlayback(showControls = false),
-        commentsPostId = POST_ID,
         eventSink = { if (it == MediaViewerEvent.Dismiss) dismisses++ },
     )
 
@@ -201,8 +191,6 @@ class MediaViewerDismissScreenshots : ScreenshotTest() {
 
     private companion object {
         const val POST_ID = "p1"
-        const val COMMENTS = "comments" // not-ui-text: test marker
-        const val ROOT = "root" // not-ui-text: test marker
         const val SWIPE_MS = 60L
         const val STEP_MS = 20L
         val ITEM = MediaItem("https://i.redd.it/one.png", isVideo = false, width = 1600, height = 900)

@@ -144,9 +144,7 @@ import com.jassycliq.orbit.feature.media.resources.media_speed_normal
 import com.jassycliq.orbit.feature.media.resources.media_tap_to_open
 import com.jassycliq.orbit.feature.media.screen.HostedSource
 import com.jassycliq.orbit.feature.media.screen.MediaItem
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.material.icons.filled.Star
-import com.jassycliq.orbit.core.designsystem.components.OrbitBottomSheet
 import com.jassycliq.orbit.core.designsystem.components.OrbitTextButton
 import com.jassycliq.orbit.core.designsystem.resources.comment_count
 import com.jassycliq.orbit.core.model.compactCount
@@ -160,10 +158,6 @@ import com.jassycliq.orbit.core.designsystem.resources.action_unsave
 import com.jassycliq.orbit.core.designsystem.theme.OrbitColors
 import com.jassycliq.orbit.core.model.Post
 import com.jassycliq.orbit.core.model.SourceCapabilities
-import com.jassycliq.orbit.feature.post.screen.PostScreen
-import com.slack.circuit.foundation.CircuitContent
-import com.slack.circuit.foundation.NavEvent
-import com.slack.circuit.runtime.screen.Screen
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
@@ -667,31 +661,6 @@ private fun LinkedPostToolbar(post: Post, capabilities: SourceCapabilities, onCo
         ShareSheet(post.shareContent(), onDismiss = { sharing = false }, onCopied = { onEvent(MediaViewerEvent.LinkCopied) }, title = post.title)
     }
 }
-
-/**
- * Apollo-Reborn's upward flick: the post's comments in a sheet over the still-playing media. The sheet runs
- * the post screen without its header media (the media is right behind it). Opening anything from it closes
- * the viewer, and its back closes the sheet.
- */
-@Composable
-fun CommentsSheet(postId: String, onGoTo: (Screen) -> Unit, onDismiss: () -> Unit) {
-    OrbitBottomSheet(onDismiss = onDismiss) {
-        CircuitContent(
-            screen = PostScreen(postId, showMedia = false),
-            modifier = Modifier.fillMaxWidth().fillMaxHeight(COMMENTS_SHEET_HEIGHT),
-            onNavEvent = { event ->
-                when (event) {
-                    is NavEvent.GoTo -> onGoTo(event.screen)
-                    is NavEvent.Pop -> onDismiss()
-                    else -> Unit
-                }
-            },
-        )
-    }
-}
-
-/** The comments sheet's height, as a share of the window (Apollo's "large" detent). */
-private const val COMMENTS_SHEET_HEIGHT = 0.9f
 
 /**
  * A full-size image on the black backdrop. The feed's preview ([MediaItem.posterUrl], usually already

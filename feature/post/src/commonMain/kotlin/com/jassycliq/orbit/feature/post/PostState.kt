@@ -60,8 +60,6 @@ data class PostState(
     val waitingCount: Int = 0,
     /** Row of the first comment that tap brought in, to scroll it into view once. */
     val arrivedIndex: Int? = null,
-    /** False in the media viewer's comments sheet: the header leaves the media out. */
-    val showMedia: Boolean = true,
     /** The post's media is being saved; the save rows wait for it. */
     val isSavingMedia: Boolean = false,
     val eventSink: (PostEvent) -> Unit,

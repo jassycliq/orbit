@@ -19,6 +19,8 @@ import com.jassycliq.orbit.core.model.UnmuteVideos
 import com.jassycliq.orbit.core.model.VoteDirection
 import com.jassycliq.orbit.data.settings.AppearanceSettings
 import com.jassycliq.orbit.feature.media.screen.mediaViewerScreenFor
+import com.jassycliq.orbit.feature.post.screen.PostScreen
+import com.slack.circuit.runtime.screen.Screen
 import com.slack.circuit.test.FakeNavigator
 import com.slack.circuit.test.test
 import kotlin.test.Test
@@ -101,7 +103,6 @@ class MediaViewerPresenterTest {
         graph.presenter(screen, navigator).test {
             var state = awaitItem()
             while (state.linkedPost == null) state = awaitItem()
-            assertEquals(null, state.commentsPostId)
             state.eventSink(MediaViewerEvent.VoteLinkedPost(VoteDirection.Up))
             while (state.linkedPost?.vote != VoteDirection.Up) state = awaitItem()
             assertEquals(11, state.linkedPost?.score)
@@ -115,10 +116,15 @@ class MediaViewerPresenterTest {
     }
 
     @Test
-    fun postMediaOffersTheCommentsSheet() = runTest {
+    fun commentsClosesTheViewerForThePost() = runTest {
         val screen = MediaViewerScreen(listOf(MediaItem("https://i.redd.it/a.png", isVideo = false, width = 0, height = 0)), postId = "p1", fromPostMedia = true)
-        graph().presenter(screen).test {
-            assertEquals("p1", awaitItem().commentsPostId)
+        val navigator = FakeNavigator(screen)
+        graph().presenter(screen, navigator).test {
+            val state = awaitItem()
+            assertEquals(true, state.hasComments)
+            state.eventSink(MediaViewerEvent.OpenComments)
+            navigator.awaitPop()
+            assertEquals<Screen>(PostScreen("p1"), navigator.awaitNextScreen())
             cancelAndIgnoreRemainingEvents()
         }
     }

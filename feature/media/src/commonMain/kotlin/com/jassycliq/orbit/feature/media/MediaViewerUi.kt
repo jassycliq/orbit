@@ -70,11 +70,10 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
 
 /**
- * Apollo-style media viewer: swipe sideways through albums, pinch or double-tap to zoom, and flick down to
- * dismiss (the backdrop fades with the drag; a short flick springs back). A flick up opens the post's
- * comments in a sheet over the still-playing media; it dismisses too when there's no post, or when it starts
- * before the viewer has finished opening. Videos and GIFs play inline, picking up where the feed left them. A flick
- * carries the media off screen before the viewer closes.
+ * Apollo-style media viewer: swipe sideways through albums, pinch or double-tap to zoom, and flick up or down to
+ * dismiss (the backdrop fades with the drag; a short flick springs back). The post's comments are behind the
+ * Comments button. Videos and GIFs play inline, picking up where the feed left them. A flick carries the media off
+ * screen before the viewer closes.
  */
 @CircuitInject(MediaViewerScreen::class, AppScope::class)
 @Composable
@@ -101,8 +100,6 @@ fun MediaViewerUi(state: MediaViewerState, modifier: Modifier = Modifier) {
             chromeDecided = true
         }
     }
-    // Apollo-Reborn's upward flick: the post's comments in a sheet over the media.
-    var commentsOpen by rememberSaveable { mutableStateOf(false) }
     // The chosen playback speed sticks for the rest of this viewer session, across pages.
     var speed by rememberSaveable { mutableFloatStateOf(1f) }
     var unmuteRequests by remember { mutableIntStateOf(0) }
@@ -120,29 +117,26 @@ fun MediaViewerUi(state: MediaViewerState, modifier: Modifier = Modifier) {
         if (share(shareableMediaUrl(item.url))) scope.launch { snackbar.showSnackbar(getString(DsRes.string.toast_link_copied)) }
     }
     // Hardware keyboard: ←/→ (and ↓/↑) page through an album; back on the first page closes, as does Escape.
-    // Return opens the comments.
+    // Return opens the comments, like the Comments button.
     val pageSpec = OrbitMotion.defaultSpatial<Float>()
-    // The viewer keeps taking input while its media flies in or out. Until it has settled, a flick up dismisses
-    // like a flick down; comments never open over a viewer that's still moving.
-    // `dismissing` also covers the stretch before the pop, while the media flies off on its own, and stops a
-    // second Dismiss.
+    // The viewer keeps taking input while its media flies in or out. `dismissing` also covers the stretch before the
+    // pop, while the media flies off on its own, and stops it closing twice.
     var dismissing by remember { mutableStateOf(false) }
     val settled = isScreenSettled
     // The buttons and video controls are there from the start and go once the viewer leaves.
     val leaving = isScreenLeaving
-    val canOpenComments = state.commentsPostId != null && settled && !dismissing
-    // What a flick up does is fixed when the drag starts, so it can't change under the finger as the viewer settles.
-    var upOpensComments by remember { mutableStateOf(false) }
-    fun dismiss() {
+    fun close(event: MediaViewerEvent) {
         if (dismissing) return
         dismissing = true
-        state.eventSink(MediaViewerEvent.Dismiss)
+        state.eventSink(event)
     }
+    fun dismiss() = close(MediaViewerEvent.Dismiss)
+    fun openComments() = close(MediaViewerEvent.OpenComments)
     KeyCommandHandler { command ->
         val target = when (command) {
             KeyCommand.Forward, KeyCommand.NextItem -> pager.currentPage + 1
             KeyCommand.Back, KeyCommand.PreviousItem -> pager.currentPage - 1
-            KeyCommand.Open -> return@KeyCommandHandler canOpenComments.also { if (it) commentsOpen = true }
+            KeyCommand.Open -> return@KeyCommandHandler state.hasComments.also { if (it) openComments() }
             else -> return@KeyCommandHandler false
         }
         (target in 0 until pager.pageCount).also { if (it) scope.launch { pager.animateScrollToPage(target, animationSpec = pageSpec) } }
@@ -196,15 +190,10 @@ fun MediaViewerUi(state: MediaViewerState, modifier: Modifier = Modifier) {
                 orientation = Orientation.Vertical,
                 enabled = !zoomed && !dismissing,
                 state = rememberDraggableState { delta -> scope.launch { dismissOffset.snapTo(dismissOffset.value + delta) } },
-                onDragStarted = { upOpensComments = canOpenComments },
                 onDragStopped = { velocity ->
                     if (dismissing) return@draggable
                     val flicked = abs(dismissOffset.value) > heightPx * DISMISS_FRACTION || abs(velocity) > DISMISS_VELOCITY
-                    val upward = velocity < 0f || (velocity == 0f && dismissOffset.value < 0f)
-                    if (flicked && upward && upOpensComments) {
-                        commentsOpen = true
-                        scope.launch { dismissOffset.animateTo(0f, settle, initialVelocity = velocity) }
-                    } else if (flicked) {
+                    if (flicked) {
                         dismissWithFling(velocity)
                     } else {
                         scope.launch { dismissOffset.animateTo(0f, settle, initialVelocity = velocity) }
@@ -279,19 +268,10 @@ fun MediaViewerUi(state: MediaViewerState, modifier: Modifier = Modifier) {
                     onLinkedPostEvent = state.eventSink,
                     isSaving = state.isSaving,
                     onClose = ::dismiss,
-                    onComments = { state.eventSink(MediaViewerEvent.OpenComments) },
+                    onComments = ::openComments,
                     onSave = { state.items.getOrNull(pager.currentPage)?.let { state.eventSink(MediaViewerEvent.Save(listOf(it))) } },
                     onSaveAll = { state.eventSink(MediaViewerEvent.Save(state.items)) },
                     onShare = { state.items.getOrNull(pager.currentPage)?.let(::shareLink) },
-                )
-            }
-        }
-        if (commentsOpen) {
-            state.commentsPostId?.let { postId ->
-                CommentsSheet(
-                    postId = postId,
-                    onGoTo = { state.eventSink(MediaViewerEvent.GoTo(it)) },
-                    onDismiss = { commentsOpen = false },
                 )
             }
         }

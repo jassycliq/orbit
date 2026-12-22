@@ -106,8 +106,6 @@ class MediaViewerPresenter(
             hostedLoading = hosted != null && items.isEmpty() && hostedFailure == null,
             hostedFailure = hostedFailure,
             playback = appearance?.toViewerPlayback(),
-            // From a self-text link the comments are the page underneath, so the flick doesn't open a sheet.
-            commentsPostId = screen.postId?.takeIf { !screen.fromPostLink },
             linkedPost = linkedPost,
             capabilities = capabilities,
         ) { event ->
@@ -128,11 +126,6 @@ class MediaViewerPresenter(
                 MediaViewerEvent.MessageShown -> message = null
                 MediaViewerEvent.RetryHosted -> hostedAttempt++
                 is MediaViewerEvent.MuteChosen -> scope.launch { settings.updateAppearance { it.copy(viewerMuted = event.muted) } }
-                // Like the Comments button: the viewer closes and the screen opens in the tab underneath.
-                is MediaViewerEvent.GoTo -> {
-                    navigator.pop()
-                    navigator.goTo(event.screen)
-                }
                 is MediaViewerEvent.VoteLinkedPost -> editLinkedPost(
                     edit = { it.copy(vote = event.direction, score = it.score + it.vote.scoreDeltaTo(event.direction)) },
                     call = { source.vote(it.ref, event.direction) },
