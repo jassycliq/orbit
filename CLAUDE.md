@@ -126,6 +126,11 @@ and fast tests. Read README.md for the module map.
   its page shows too gets a `PostPart`. Media flies into overlays in every window. Dragging it out of one is the start of its
   flight home: `rememberFlightDrag`/`Modifier.orbitDraggedElement` shrink it toward its thumbnail under the finger. A page only has something to land on if it
   shows its content on the first frame, which it takes from `ContentCache` (a post any list has loaded is there: `ContentCache.post`).
+- Media in text: `MarkdownText(linkedMedia = ...)` shows what a comment or self text links to where it's linked (`withLinkedMedia`
+  in `:core:model` finds it, `LinkedMediaTile` in `:core:media` draws it, under the post's own blur and autoplay settings).
+  A tile takes the same room before and after its picture loads, so lists never jump; `InlineTurns` lets one video on the page
+  play at a time. It opens with `Media.toLinkedViewerScreen(from)` and flies from its own `LinkedMediaKey(ownerId, index)`,
+  never a key made of the url. Tests that need pictures use the `PlainPictures` rule (`:core:screenshots`).
 - Overlays: a screen that opens over the one it came from instead of replacing it (the media viewer) implements
   `OverlayScreen` (`:core:navigation`). `OverlayNavDecoration` (`:feature:app`) keeps the screen underneath composed
   (its record isn't current, so `isScreenShowing` is false and inline video pauses), and shared elements fly between

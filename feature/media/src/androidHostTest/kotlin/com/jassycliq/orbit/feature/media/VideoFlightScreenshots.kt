@@ -274,7 +274,7 @@ class VideoFlightScreenshots : ScreenshotTest() {
             hasComments = false,
             isSaving = false,
             message = null,
-            sharedPostId = POST_ID,
+            sharedKey = PostMediaKey(POST_ID),
             playback = playback,
             eventSink = {},
         )

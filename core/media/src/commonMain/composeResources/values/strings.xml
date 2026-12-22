@@ -11,4 +11,11 @@
     <string name="media_save_gif">Save GIF</string>
     <string name="media_download_video">Download video</string>
     <string name="media_share_album_link">Share album link</string>
+    <string name="media_badge_album">Album</string>
+    <string name="media_badge_gif">GIF</string>
+    <plurals name="media_image_count">
+        <item quantity="one">%1$d image</item>
+        <item quantity="other">%1$d images</item>
+    </plurals>
+    <string name="media_linked">Linked media</string>
 </resources>

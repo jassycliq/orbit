@@ -41,5 +41,7 @@ kotlin {
         api(libs.androidx.compose.uiTestJunit4)
         implementation(libs.androidx.compose.uiTestManifest)
         implementation(libs.androidx.activity.compose)
+        // Stand-in pictures (PlainPictures.kt).
+        implementation(libs.coil.compose)
     }
 }

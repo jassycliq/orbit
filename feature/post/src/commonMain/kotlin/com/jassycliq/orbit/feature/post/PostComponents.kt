@@ -9,6 +9,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -157,7 +158,14 @@ import com.jassycliq.orbit.core.designsystem.theme.OrbitColors
 import com.jassycliq.orbit.core.designsystem.theme.OrbitCrossfade
 import com.jassycliq.orbit.core.designsystem.theme.OrbitPopVisibility
 import com.jassycliq.orbit.core.designsystem.theme.pressScale
+import com.jassycliq.orbit.core.media.InlineTurns
 import com.jassycliq.orbit.core.media.InlineVideo
+import com.jassycliq.orbit.core.media.LinkedMediaStyle
+import com.jassycliq.orbit.core.media.LinkedMediaTile
+import com.jassycliq.orbit.core.media.rememberInlineTurns
+import com.jassycliq.orbit.core.designsystem.components.LinkedMediaSlot
+import com.jassycliq.orbit.core.model.MdBlock
+import com.jassycliq.orbit.core.navigation.LinkedMediaKey
 import com.jassycliq.orbit.core.media.MediaHoldSheet
 import com.jassycliq.orbit.core.media.PreloadVideo
 import com.jassycliq.orbit.core.media.postMediaActions
@@ -213,6 +221,7 @@ fun PostHeader(
     isMine: Boolean,
     allCollapsed: Boolean,
     appearance: AppearanceSettings,
+    mediaStyle: LinkedMediaStyle,
     onEvent: (PostEvent) -> Unit,
     onRequestDelete: () -> Unit,
     modifier: Modifier = Modifier,
@@ -283,12 +292,13 @@ fun PostHeader(
                     Text(media.url, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
             }
-            else -> PostHeaderMedia(post, media, appearance, onOpen = { onEvent(PostEvent.OpenMedia()) }, onEvent = onEvent)
+            else -> PostHeaderMedia(post, media, appearance, mediaStyle.turns, onOpen = { onEvent(PostEvent.OpenMedia()) }, onEvent = onEvent)
         }
         if (post.selfText.isNotBlank()) {
             MarkdownText(
                 post.selfText,
                 style = MaterialTheme.typography.bodyLarge,
+                linkedMedia = linkedMediaSlot(post.id, mediaStyle, onEvent, fromSelfText = true),
                 onLinkClick = { onEvent(PostEvent.OpenLink(it, fromSelfText = true)) },
                 modifier = Modifier.orbitSharedBounds(PostPartKey(post.id, PostPart.Body), fit = FlightFit.Top),
             )
@@ -334,7 +344,7 @@ fun PostHeader(
  * image peeks at it; holding a video or GIF opens Apollo's Copy Link / Save / Share menu.
  */
 @Composable
-private fun PostHeaderMedia(post: Post, media: Media, appearance: AppearanceSettings, onOpen: () -> Unit, onEvent: (PostEvent) -> Unit) {
+private fun PostHeaderMedia(post: Post, media: Media, appearance: AppearanceSettings, turns: InlineTurns, onOpen: () -> Unit, onEvent: (PostEvent) -> Unit) {
     val preview = if (media is Media.Link) null else media.previewImageUrl()
     val blurred = (post.isNsfw && appearance.blurNsfw) || (post.isSpoiler && appearance.blurSpoilers)
     val autoplayAllowed = !blurred && appearance.autoplayMedia.allows(rememberOnUnmeteredNetwork())
@@ -348,6 +358,11 @@ private fun PostHeaderMedia(post: Post, media: Media, appearance: AppearanceSett
         else -> 16f / 10f
     }
     var inView by remember { mutableStateOf(true) }
+    // One video at a time: those in the text and the comments wait while this one plays.
+    DisposableEffect(turns, autoplay && inView) {
+        turns.isHeld = autoplay && inView
+        onDispose { turns.isHeld = false }
+    }
     var muted by remember { mutableStateOf(true) }
     var holdMenu by remember { mutableStateOf(false) }
     val video = media.playsInline() || (media is Media.Hosted && media.host != MediaHost.ImgurAlbum)
@@ -420,6 +435,37 @@ private fun PostHeaderMedia(post: Post, media: Media, appearance: AppearanceSett
     }
 }
 
+/** How the page's self text and comments show the media they link to: under the same settings as the post's own media. */
+@Composable
+fun rememberLinkedMediaStyle(post: Post, appearance: AppearanceSettings): LinkedMediaStyle {
+    val turns = rememberInlineTurns()
+    val blurred = (post.isNsfw && appearance.blurNsfw) || (post.isSpoiler && appearance.blurSpoilers)
+    val autoplay = appearance.autoplayMedia.allows(rememberOnUnmeteredNetwork())
+    return remember(turns, blurred, autoplay, appearance.showMediaProgress) {
+        LinkedMediaStyle(blurred, autoplay, appearance.showMediaProgress, turns)
+    }
+}
+
+/** The media in the text of [ownerId] (a comment, or the post for its self text), each flying to the viewer from its own place. */
+private fun linkedMediaSlot(ownerId: String, style: LinkedMediaStyle, onEvent: (PostEvent) -> Unit, fromSelfText: Boolean = false): LinkedMediaSlot {
+    val open = { link: MdBlock.LinkedMedia ->
+        onEvent(PostEvent.OpenLinkedMedia(link.media, LinkedMediaKey(ownerId, link.index).takeIf { !style.blurred }, fromSelfText))
+    }
+    return LinkedMediaSlot(
+        onOpen = open,
+        content = { link ->
+            LinkedMediaTile(
+                link = link,
+                sharedKey = LinkedMediaKey(ownerId, link.index, style.blurred),
+                style = style,
+                onOpen = { open(link) },
+                onSave = { onEvent(PostEvent.SaveLinkedMedia(link.media)) },
+                onCopied = { onEvent(PostEvent.Copied) },
+            )
+        },
+    )
+}
+
 /**
  * A comment with colored thread rails per depth. Tap collapses the subtree (the row stays as a summary);
  * swipes follow Apollo's comment defaults: right = upvote (long: downvote), left = collapse thread (long: reply).
@@ -431,6 +477,7 @@ fun CommentItem(
     comment: CommentNode.Comment,
     onEvent: (PostEvent) -> Unit,
     onLongPress: () -> Unit,
+    mediaStyle: LinkedMediaStyle,
     modifier: Modifier = Modifier,
     capabilities: SourceCapabilities = SourceCapabilities.All,
     tapTarget: CollapseTapTarget = CollapseTapTarget.Both,
@@ -530,6 +577,7 @@ fun CommentItem(
                         MarkdownText(
                             comment.body,
                             modifier = if (!whole && tapTarget == CollapseTapTarget.Body) partTaps else Modifier,
+                            linkedMedia = linkedMediaSlot(comment.id, mediaStyle, onEvent),
                             onLinkClick = { onEvent(PostEvent.OpenLink(it)) },
                         )
                     }

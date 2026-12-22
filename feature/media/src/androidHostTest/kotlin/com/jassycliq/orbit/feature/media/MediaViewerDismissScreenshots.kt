@@ -21,6 +21,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeUp
+import com.jassycliq.orbit.core.navigation.PostMediaKey
 import com.jassycliq.orbit.core.screenshots.Devices
 import com.jassycliq.orbit.core.screenshots.OrbitSurface
 import com.jassycliq.orbit.core.screenshots.ScreenshotTest
@@ -182,7 +183,7 @@ class MediaViewerDismissScreenshots : ScreenshotTest() {
         hasComments = true,
         isSaving = false,
         message = null,
-        sharedPostId = POST_ID,
+        sharedKey = PostMediaKey(POST_ID),
         playback = ViewerPlayback(showControls = false),
         eventSink = { if (it == MediaViewerEvent.Dismiss) dismisses++ },
     )

@@ -258,6 +258,7 @@ fun PostUi(state: PostState, modifier: Modifier = Modifier) {
                     shown == BodyPhase.Error || post == null ->
                         ErrorState(state.error ?: stringResource(Res.string.post_not_found), onRetry = { state.eventSink(PostEvent.Refresh) })
                     else -> OrbitPullToRefresh(isRefreshing = state.isRefreshing, onRefresh = { state.eventSink(PostEvent.Refresh) }) {
+                        val mediaStyle = rememberLinkedMediaStyle(post, state.appearance)
                         LazyColumn(
                             state = listState,
                             modifier = Modifier.widthIn(max = Dimens.contentMaxWidth).fillMaxWidth().align(Alignment.TopCenter),
@@ -275,6 +276,7 @@ fun PostUi(state: PostState, modifier: Modifier = Modifier) {
                                     onRequestDelete = { confirmDeletePost = true },
                                     onFollowUp = { followUp = it },
                                     isSavingMedia = state.isSavingMedia,
+                                    mediaStyle = mediaStyle,
                                 )
                                 OrbitDivider()
                                 if (state.isContextView && state.hasMoreParents) {
@@ -299,6 +301,7 @@ fun PostUi(state: PostState, modifier: Modifier = Modifier) {
                                         capabilities = state.capabilities,
                                         onEvent = state.eventSink,
                                         onLongPress = { actionsFor = row },
+                                        mediaStyle = mediaStyle,
                                         modifier = animateListItem(insertOrder[node.id]).keyboardCursor(keyboard.isAt(headerItems + rowIndex)),
                                         tapTarget = state.commentSettings.collapseTapTarget,
                                         findMark = when {

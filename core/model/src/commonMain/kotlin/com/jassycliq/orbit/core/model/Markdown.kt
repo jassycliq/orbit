@@ -10,6 +10,12 @@ sealed interface MdBlock {
     data class ListBlock(val ordered: Boolean, val start: Int, val items: List<List<MdBlock>>) : MdBlock
     data class CodeBlock(val code: String) : MdBlock
     data object Rule : MdBlock
+
+    /**
+     * A picture or video a paragraph links to, shown in its place. The parser leaves links in their paragraphs;
+     * [withLinkedMedia] takes these out for a screen that shows them. [index] counts them through the whole text.
+     */
+    data class LinkedMedia(val url: String, val media: Media, val label: String, val index: Int) : MdBlock
     data class Table(
         val header: List<List<MdInline>>,
         val alignments: List<MdAlign>,
@@ -30,6 +36,9 @@ sealed interface MdInline {
 
     /** A link; [url] is absolute for `r/` and `u/` mentions (https://www.reddit.com/r/...). */
     data class Link(val url: String, val children: List<MdInline>) : MdInline
+
+    /** `![alt](url)`: a picture in the text. [children] is its alt text, or the url without one. */
+    data class Image(val url: String, val children: List<MdInline>) : MdInline
     data object LineBreak : MdInline
 }
 
@@ -38,7 +47,7 @@ enum class MdStyle { Bold, Italic, Strikethrough, Superscript }
 /**
  * A small parser for the markdown Reddit accepts in comments and self posts: paragraphs, headings,
  * quotes, nested lists, fenced/indented code, rules and tables, plus bold, italic, strikethrough,
- * superscript, inline code, spoilers, links, bare URLs and r/ and u/ mentions. It never throws: anything
+ * superscript, inline code, spoilers, links, images, bare URLs and r/ and u/ mentions. It never throws: anything
  * it doesn't understand stays as literal text.
  */
 object Markdown {
@@ -324,6 +333,17 @@ object Markdown {
                         }
                     }
 
+                    c == '!' && i + 1 < to && src[i + 1] == '[' -> {
+                        val image = image(i, to)
+                        if (image != null) {
+                            emit(image.first)
+                            i = image.second
+                        } else {
+                            text.append(c)
+                            i++
+                        }
+                    }
+
                     c == '[' -> {
                         val link = link(i, to)
                         if (link != null) {
@@ -503,6 +523,16 @@ object Markdown {
             return MdInline.Link(url, label) to closeParen + 1
         }
 
+        /** `![alt](https://...)`, and the Giphy picker's `![gif](giphy|<id>)`. Null for what has no address of its own (emotes). */
+        private fun image(i: Int, to: Int): Pair<MdInline, Int>? {
+            val (link, end) = link(i + 1, to) ?: return null
+            if (link !is MdInline.Link) return null
+            val giphy = link.url.takeIf { it.startsWith("giphy|") }?.split('|')?.get(1)
+            val url = if (giphy != null) "https://giphy.com/gifs/$giphy" else link.url
+            if (!url.startsWith("https://") && !url.startsWith("http://")) return null
+            return MdInline.Image(url, link.children) to end
+        }
+
         private fun autolinkEnd(i: Int, to: Int): Int? {
             val rest = src.substring(i, to)
             if (!rest.startsWith("https://") && !rest.startsWith("http://") && !rest.startsWith("www.")) return null
@@ -563,6 +593,7 @@ fun List<MdInline>.plainText(): String = buildString {
             is MdInline.Styled -> node.children.forEach(::visit)
             is MdInline.Spoiler -> node.children.forEach(::visit)
             is MdInline.Link -> node.children.forEach(::visit)
+            is MdInline.Image -> node.children.forEach(::visit)
             MdInline.LineBreak -> append('\n')
         }
     }

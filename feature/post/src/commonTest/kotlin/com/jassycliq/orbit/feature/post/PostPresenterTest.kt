@@ -9,16 +9,21 @@ import com.jassycliq.orbit.core.model.Media
 import com.jassycliq.orbit.core.model.Post
 import com.jassycliq.orbit.core.model.PostWithComments
 import com.jassycliq.orbit.core.model.VoteDirection
+import com.jassycliq.orbit.core.navigation.LinkedMediaKey
 import com.jassycliq.orbit.data.source.CacheKey
+import com.jassycliq.orbit.feature.media.screen.LinkedFrom
+import com.jassycliq.orbit.feature.media.screen.MediaViewerScreen
 import com.jassycliq.orbit.feature.post.screen.PostScreen
 import com.slack.circuit.retained.LocalRetainedStateRegistry
 import com.slack.circuit.retained.RetainedStateRegistry
 import com.slack.circuit.test.CircuitReceiveTurbine
+import com.slack.circuit.test.FakeNavigator
 import com.slack.circuit.test.test
 import dev.zacsweers.metro.createGraphFactory
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.CompletableDeferred
@@ -90,6 +95,28 @@ class PostPresenterTest {
     }) {
         awaitUntil { it.waitingCount == 1 }.eventSink(PostEvent.Refresh)
         assertEquals(listOf("a", "new"), awaitUntil { it.ids.size == 2 }.ids)
+    }
+
+    /** A comment's image opens from its own place; the same one blurred just opens. */
+    @Test
+    fun mediaInACommentOpensFromItsPlace() = runTest {
+        val screen = PostScreen("p", "pics")
+        val navigator = FakeNavigator(screen)
+        val graph = graph().apply { cache.put(top, thread("a")) }
+        val image = Media.Image("https://lemmy.world/a.webp", 0, 0)
+        graph.presenter(screen, navigator).test(LocalRetainedStateRegistry provides RetainedStateRegistry(), LocalDensity provides Density(1f)) {
+            val state = awaitItem()
+            state.eventSink(PostEvent.OpenLinkedMedia(image, LinkedMediaKey("a", 1)))
+            val viewer = assertIs<MediaViewerScreen>(navigator.awaitNextScreen())
+            assertEquals(LinkedFrom("a", 1), viewer.linkedFrom)
+            assertEquals(image.url, viewer.items.single().url)
+            assertFalse(viewer.fromPostMedia)
+            state.eventSink(PostEvent.OpenLinkedMedia(image, from = null, fromSelfText = true))
+            val linked = assertIs<MediaViewerScreen>(navigator.awaitNextScreen())
+            assertNull(linked.linkedFrom)
+            assertTrue(linked.fromPostLink)
+            cancelAndIgnoreRemainingEvents()
+        }
     }
 
     private val PostState.ids get() = rows.map { it.node.id }

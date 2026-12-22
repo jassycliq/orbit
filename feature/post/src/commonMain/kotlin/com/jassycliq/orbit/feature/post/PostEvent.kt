@@ -3,7 +3,9 @@ package com.jassycliq.orbit.feature.post
 import com.jassycliq.orbit.core.model.CommentNode
 import com.jassycliq.orbit.core.model.CommentSort
 import com.jassycliq.orbit.core.model.FlairTemplate
+import com.jassycliq.orbit.core.model.Media
 import com.jassycliq.orbit.core.model.VoteDirection
+import com.jassycliq.orbit.core.navigation.LinkedMediaKey
 import com.slack.circuit.runtime.CircuitUiEvent
 
 sealed interface PostEvent : CircuitUiEvent {
@@ -65,6 +67,10 @@ sealed interface PostEvent : CircuitUiEvent {
 
     /** Save the post's media to the gallery (all of an album's images). */
     data object SaveMedia : PostEvent
+
+    /** Open media a comment or the self text links to; it flies out of [from], or just opens without one (blurred there). */
+    data class OpenLinkedMedia(val media: Media, val from: LinkedMediaKey?, val fromSelfText: Boolean = false) : PostEvent
+    data class SaveLinkedMedia(val media: Media) : PostEvent
     data class OpenSubreddit(val name: String) : PostEvent
     data object Crosspost : PostEvent
 

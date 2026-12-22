@@ -1,6 +1,10 @@
 package com.jassycliq.orbit.feature.media
 
 import dev.zacsweers.metro.createGraphFactory
+import com.jassycliq.orbit.feature.media.screen.toViewerScreen
+import com.jassycliq.orbit.feature.media.screen.toLinkedViewerScreen
+import com.jassycliq.orbit.core.navigation.PostMediaKey
+import com.jassycliq.orbit.core.navigation.LinkedMediaKey
 import com.jassycliq.orbit.core.coroutines.OrbitDispatchers
 import com.jassycliq.orbit.core.model.HostedMedia
 import com.jassycliq.orbit.core.model.MediaHost
@@ -127,6 +131,25 @@ class MediaViewerPresenterTest {
             assertEquals<Screen>(PostScreen("p1"), navigator.awaitNextScreen())
             cancelAndIgnoreRemainingEvents()
         }
+    }
+
+    /** What the media flies from: its place in a comment, the post's thumbnail, or nothing for a plain link. */
+    @Test
+    fun mediaFliesFromWhereItWasOpened() = runTest {
+        val image = Media.Image("https://i.redd.it/a.png", 0, 0)
+        val keys = listOf(
+            image.toLinkedViewerScreen(LinkedMediaKey("c1", 2)),
+            image.toViewerScreen(postId = "p1"),
+            mediaViewerScreenFor(image.url),
+        ).map { screen ->
+            var key: Any? = null
+            graph().presenter(screen!!, FakeNavigator(screen)).test {
+                key = awaitItem().sharedKey
+                cancelAndIgnoreRemainingEvents()
+            }
+            key
+        }
+        assertEquals(listOf(LinkedMediaKey("c1", 2), PostMediaKey("p1"), null), keys)
     }
 
     private fun TestScope.graph(
