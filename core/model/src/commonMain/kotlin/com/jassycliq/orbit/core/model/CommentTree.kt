@@ -31,6 +31,9 @@ data class CommentMarks(
     }
 }
 
+/** What [CommentTree.refresh] made of a fresh load: the updated [tree], and the ids posted since, in thread order. */
+data class RefreshedComments(val tree: List<CommentNode>, val newIds: List<String>)
+
 object CommentTree {
     /**
      * Flattens [roots] depth-first, skipping the children of any comment whose id is in [collapsed].
@@ -230,6 +233,43 @@ object CommentTree {
         if (added.isEmpty()) return roots to emptyList()
         val fresh = added.sortedByDescending { it.createdUtcSeconds }.map { it.copy(depth = 0) }
         return (fresh + roots) to fresh.map { it.id }
+    }
+
+    /**
+     * Brings the comments on screen up to date with a [fresh] load without moving any of them: scores, votes and
+     * edits change in place, and nothing is added, removed or reordered. Comments posted since [shown] was loaded are
+     * only counted, in [RefreshedComments.newIds], for the reader to bring in. A comment [fresh] has only because the
+     * source picked others for its first page isn't new.
+     */
+    fun refresh(shown: List<CommentNode>, fresh: List<CommentNode>): RefreshedComments {
+        val known = HashSet<String>()
+        var newest = Long.MIN_VALUE
+        fun learn(node: CommentNode) {
+            known += node.id
+            when (node) {
+                is CommentNode.More -> known += node.childIds
+                is CommentNode.Comment -> {
+                    newest = maxOf(newest, node.createdUtcSeconds)
+                    node.replies.forEach(::learn)
+                }
+            }
+        }
+        shown.forEach(::learn)
+        val byId = LinkedHashMap<String, CommentNode.Comment>()
+        fun index(node: CommentNode) {
+            if (node !is CommentNode.Comment) return
+            byId[node.id] = node
+            node.replies.forEach(::index)
+        }
+        fresh.forEach(::index)
+        fun update(node: CommentNode): CommentNode = when (node) {
+            is CommentNode.More -> node
+            is CommentNode.Comment -> (byId[node.id] ?: node).copy(depth = node.depth, replies = node.replies.map(::update))
+        }
+        return RefreshedComments(
+            tree = shown.map(::update),
+            newIds = byId.values.filter { it.id !in known && it.createdUtcSeconds > newest }.map { it.id },
+        )
     }
 
     /** Finds the comment with [id] anywhere in the tree. */

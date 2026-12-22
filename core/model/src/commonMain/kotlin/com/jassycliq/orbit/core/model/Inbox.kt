@@ -1,5 +1,7 @@
 package com.jassycliq.orbit.core.model
 
+import kotlinx.serialization.Serializable
+
 /** Apollo's "Boxes": the mailboxes the inbox can show. A source lists its own in [SourceCapabilities.inboxBoxes]. */
 enum class InboxBox {
     All,
@@ -12,6 +14,7 @@ enum class InboxBox {
 }
 
 /** One row of an inbox listing: a private message, or a comment that replied to / mentioned you. */
+@Serializable
 data class InboxItem(
     /** The item's id on its source, without any kind prefix. */
     val id: String,
@@ -40,6 +43,7 @@ data class InboxItem(
 }
 
 /** Where a comment lives: its community, post and (optionally) the comment itself. */
+@Serializable
 data class CommentLink(val subreddit: String, val postId: String, val commentId: String?) {
     companion object {
         /** Splits a Reddit-style `/r/{sub}/comments/{postId}/{slug}/{commentId}/` permalink. */
@@ -54,6 +58,7 @@ data class CommentLink(val subreddit: String, val postId: String, val commentId:
 }
 
 /** A private-message conversation, oldest message first. */
+@Serializable
 data class MessageThread(val id: String, val subject: String, val messages: List<InboxItem>) {
     /** The other person in the conversation, from [me]'s point of view. */
     fun partner(me: String?): String? = messages.firstNotNullOfOrNull { msg ->

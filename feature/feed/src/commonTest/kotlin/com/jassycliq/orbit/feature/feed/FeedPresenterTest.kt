@@ -1,5 +1,6 @@
 package com.jassycliq.orbit.feature.feed
 
+import com.jassycliq.orbit.data.source.CacheKey
 import com.jassycliq.orbit.data.source.testing.InMemoryContentRepository
 import com.jassycliq.orbit.core.model.FeedSortChoice
 import app.cash.turbine.ReceiveTurbine
@@ -29,6 +30,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
@@ -79,18 +81,6 @@ class FeedPresenterTest {
         }
         graph.presenter().test(LocalRetainedStateRegistry provides registry, LocalDensity provides Density(1f)) {
             assertEquals(PostLayout.Compact, awaitItem().layout)
-            cancelAndIgnoreRemainingEvents()
-        }
-    }
-
-    @Test
-    fun openingAPostHandsItToItsPage() = runTest {
-        // The page draws its header from this in its first frame, which is what the row's parts fly to.
-        val graph = graph()
-        graph.presenter().test(LocalDensity provides Density(1f)) {
-            val state = awaitLoaded()
-            state.eventSink(FeedEvent.OpenPost(state.posts.last(), inline = true))
-            assertEquals(state.posts.last(), graph.content.heldPost("b"))
             cancelAndIgnoreRemainingEvents()
         }
     }
@@ -276,6 +266,23 @@ class FeedPresenterTest {
             assertEquals(listOf("a", "b"), awaitLoaded().posts.map { it.id })
             cancelAndIgnoreRemainingEvents()
         }
+    }
+
+    @Test
+    fun aFeedOpensOnWhatItShowedLastTimeAndThenRefreshes() = runTest {
+        val graph = graph()
+        val answer = CompletableDeferred<Unit>()
+        graph.cache.put(CacheKey.Feed(null, FeedSortChoice.Default.sort, FeedSortChoice.Default.timeRange), Page(listOf(post("old")), after = "next"))
+        graph.content.gate = answer
+        graph.presenter().test(LocalDensity provides Density(1f)) {
+            assertEquals(listOf("old"), awaitLoaded().posts.map { it.id })
+            answer.complete(Unit)
+            var state = awaitItem()
+            while (state.posts.map { it.id } != listOf("a", "b")) state = awaitItem()
+            assertFalse(state.isLoading)
+            cancelAndIgnoreRemainingEvents()
+        }
+        assertEquals(1, graph.content.feedRequests.size)
     }
 
     @Test

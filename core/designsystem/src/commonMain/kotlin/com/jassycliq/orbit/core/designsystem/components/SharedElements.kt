@@ -24,6 +24,9 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
@@ -400,6 +403,9 @@ fun SharedRowElement(
  * The detail pane of a list-detail layout: each new [target] crossfades in and gives its content the
  * [DetailPaneScope], so the selected item's media can fly in from its row while the previous item's flies
  * home (M35–M37).
+ *
+ * The last [KEPT_PANES] targets keep their saveable state (scroll position, collapsed comments), so going back to one
+ * finds it as it was left. [contentKey] has to be something saved state can hold: a string or a screen.
  */
 @Composable
 fun <T> DetailPaneContent(
@@ -410,14 +416,31 @@ fun <T> DetailPaneContent(
 ) {
     val enter = fadeIn(OrbitMotion.defaultEffects())
     val exit = fadeOut(OrbitMotion.fastEffects())
+    val kept = rememberSaveableStateHolder()
+    val recent = rememberSaveable { arrayListOf<Any>() }
+    val targetKey = contentKey(target) ?: NO_TARGET
+    LaunchedEffect(targetKey) {
+        recent -= targetKey
+        recent += targetKey
+        while (recent.size > KEPT_PANES) kept.removeState(recent.removeAt(0))
+    }
     AnimatedContent(
         targetState = target,
         modifier = modifier,
         transitionSpec = { (enter togetherWith exit).using(SizeTransform(clip = false)) },
         contentKey = contentKey,
-        content = { shown -> ProvideAnimatedTransitionScope(DetailPaneScope, this, content = { content(shown) }) },
+        content = { shown ->
+            kept.SaveableStateProvider(
+                key = contentKey(shown) ?: NO_TARGET,
+                content = { ProvideAnimatedTransitionScope(DetailPaneScope, this, content = { content(shown) }) },
+            )
+        },
     )
 }
+
+/** Few enough that their state fits the bundle Android saves the screen in. */
+private const val KEPT_PANES = 20
+private const val NO_TARGET = ""
 
 
 /** Whether this scope runs a flight between a row and the pane beside it, rather than a push or an overlay. */

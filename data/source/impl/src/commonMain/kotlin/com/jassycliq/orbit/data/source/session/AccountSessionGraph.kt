@@ -11,6 +11,7 @@ import com.jassycliq.orbit.data.source.AccountSession
 import com.jassycliq.orbit.data.source.ActiveUserCoroutineScope
 import com.jassycliq.orbit.data.source.ActiveUserScope
 import com.jassycliq.orbit.data.source.ActiveUserScoped
+import com.jassycliq.orbit.data.source.ContentCache
 import com.jassycliq.orbit.data.source.ContentRepository
 import com.jassycliq.orbit.data.source.InboxRepository
 import com.jassycliq.orbit.data.source.SessionScoped
@@ -50,6 +51,9 @@ interface AccountSessionGraph : CloseableGraph {
     @ActiveUserScoped val searchHistory: SearchHistoryRepository
 
     @ActiveUserScoped val content: ContentRepository
+
+    /** What [content] and [inbox] loaded for this account, in memory and on disk. */
+    @ActiveUserScoped val cache: ContentCache
 
     @ActiveUserScoped val inbox: InboxRepository
 
