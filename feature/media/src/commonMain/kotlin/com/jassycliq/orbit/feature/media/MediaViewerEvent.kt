@@ -3,7 +3,6 @@ package com.jassycliq.orbit.feature.media
 import com.jassycliq.orbit.core.model.VoteDirection
 import com.jassycliq.orbit.feature.media.screen.MediaItem
 import com.slack.circuit.runtime.CircuitUiEvent
-import com.slack.circuit.runtime.screen.Screen
 
 sealed interface MediaViewerEvent : CircuitUiEvent {
     data object Dismiss : MediaViewerEvent
@@ -18,9 +17,6 @@ sealed interface MediaViewerEvent : CircuitUiEvent {
 
     /** You muted or unmuted a video: Unmute Videos When Opened's Remember keeps the choice. */
     data class MuteChosen(val muted: Boolean) : MediaViewerEvent
-
-    /** The comments sheet (an upward flick) opened a screen: the viewer closes and it opens in the tab. */
-    data class GoTo(val screen: Screen) : MediaViewerEvent
 
     /** The linked post's toolbar (an album opened from its self text). */
     data class VoteLinkedPost(val direction: VoteDirection) : MediaViewerEvent

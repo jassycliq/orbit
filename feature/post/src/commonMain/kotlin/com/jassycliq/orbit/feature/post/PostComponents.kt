@@ -219,7 +219,6 @@ fun PostHeader(
     modifier: Modifier = Modifier,
     capabilities: SourceCapabilities = SourceCapabilities.All,
     onFollowUp: (PostFollowUp) -> Unit = {},
-    showMedia: Boolean = true,
     isSavingMedia: Boolean = false,
 ) {
     val uriHandler = LocalUriHandler.current
@@ -285,7 +284,7 @@ fun PostHeader(
                     Text(media.url, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
             }
-            else -> if (showMedia) PostHeaderMedia(post, media, appearance, onOpen = { onEvent(PostEvent.OpenMedia()) }, onEvent = onEvent)
+            else -> PostHeaderMedia(post, media, appearance, onOpen = { onEvent(PostEvent.OpenMedia()) }, onEvent = onEvent)
         }
         if (post.selfText.isNotBlank()) {
             MarkdownText(

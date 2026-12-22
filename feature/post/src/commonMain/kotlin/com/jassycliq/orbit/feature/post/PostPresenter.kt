@@ -409,7 +409,6 @@ class PostPresenter(
             categoryOf = categoryOf,
             commentSettings = cs,
             appearance = appearance,
-            showMedia = screen.showMedia,
             isSavingMedia = savingMedia,
         ) { event ->
             when (event) {
