@@ -5,7 +5,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.Closeable
 import java.io.OutputStream
-import java.net.InetAddress
+import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.net.Socket
 import java.net.SocketException
@@ -18,7 +18,11 @@ import java.util.concurrent.Executors
  * Every post has media addresses of its own, so nothing comes from a cache the first time it's shown.
  */
 internal class LocalLemmy(private val assets: AssetManager) : Closeable {
-    private val socket = ServerSocket(PORT, 50, InetAddress.getByName(HOST))
+    // Reuses the address: the last test's connections can still be closing, and would refuse it.
+    private val socket = ServerSocket().apply {
+        reuseAddress = true
+        bind(InetSocketAddress(HOST, PORT))
+    }
     private val workers = Executors.newCachedThreadPool()
     private val clip by lazy { assets.open("clip.mp4").use { it.readBytes() } }
     private val picture by lazy { assets.open("picture.jpg").use { it.readBytes() } }
