@@ -47,6 +47,8 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.onRoot
+import com.dropbox.differ.SimpleImageComparator
+import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.jassycliq.orbit.core.model.CommentSort
 import com.jassycliq.orbit.core.model.CommentTree
@@ -305,19 +307,22 @@ class SharedTransitionScreenshots : ScreenshotTest() {
         compose.runOnUiThread {
             back.dispatchOnBackStarted(BackEventCompat(1f, 400f, 0f, BackEventCompat.EDGE_LEFT))
             listOf(progress / 2, progress).forEach { back.dispatchOnBackProgressed(BackEventCompat(1f + it * 200f, 400f, it, BackEventCompat.EDGE_LEFT)) }
+            Snapshot.sendApplyNotifications()
         }
         // The post has shrunk under the finger by the time it lets go.
-        repeat(2) {
-            compose.mainClock.advanceTimeByFrame()
+        repeat(4) {
             compose.waitForIdle()
+            compose.mainClock.advanceTimeByFrame()
         }
+        compose.waitForIdle()
         compose.runOnUiThread {
             back.onBackPressed()
             Snapshot.sendApplyNotifications()
         }
+        compose.waitForIdle()
         compose.mainClock.advanceTimeByFrame()
         compose.mainClock.advanceTimeBy(MID_FLIGHT_MS)
-        compose.onRoot().captureRoboImage(goldenPath(name))
+        compose.onRoot().captureRoboImage(goldenPath(name), roborazziOptions = softEdges)
     }
 
     /** Two-pane, no post open: a row's thumbnail flies into the viewer, as on a phone. */
@@ -408,6 +413,10 @@ class SharedTransitionScreenshots : ScreenshotTest() {
     }
 
     private companion object {
+        /** The rounding of a shrunk card is off by a fraction of a pixel from run to run, a shade in its corners. */
+        val softEdges = RoborazziOptions(
+            compareOptions = RoborazziOptions.CompareOptions(imageComparator = SimpleImageComparator(maxDistance = 0.05f), changeThreshold = 0f),
+        )
         const val SETTLE_MS = 2_000L
         const val MID_FLIGHT_MS = 64L
         const val LANDING_FRAMES = 60

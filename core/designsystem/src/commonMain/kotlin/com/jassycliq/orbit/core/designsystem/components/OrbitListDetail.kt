@@ -1,13 +1,10 @@
 package com.jassycliq.orbit.core.designsystem.components
 
-import androidx.compose.runtime.State
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.layout.AnimatedPane
@@ -18,7 +15,9 @@ import androidx.compose.material3.adaptive.layout.MutableThreePaneScaffoldState
 import androidx.compose.material3.adaptive.layout.ThreePaneScaffoldDestinationItem
 import androidx.compose.material3.adaptive.layout.calculateThreePaneScaffoldValue
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -26,6 +25,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.toRect
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onPlaced
@@ -199,12 +205,22 @@ internal class DetailPreview(private val fraction: State<Float>, private val flo
     var place: LayoutCoordinates? = null
 }
 
-/** Shrinks the detail under a back gesture. */
-private fun Modifier.closePreview(preview: DetailPreview): Modifier = onPlaced { preview.place = it }.graphicsLayer {
-    scaleX = preview.scale
-    scaleY = preview.scale
-    clip = preview.scale < 1f
-    shape = RoundedCornerShape(preview.corner)
+/**
+ * Shrinks the detail under a back gesture. Only in what it draws: a layer's scale would count in where its elements
+ * are, but not in their size, so whatever laid out while the detail was held would take off from beside its place.
+ */
+private fun Modifier.closePreview(preview: DetailPreview): Modifier {
+    val outline = Path()
+    return onPlaced { preview.place = it }.drawWithContent {
+        if (preview.scale == 1f) {
+            drawContent()
+        } else {
+            outline.rewind()
+            outline.addRoundRect(RoundRect(size.toRect(), CornerRadius(preview.corner.toPx())))
+            scale(preview.scale) { clipPath(outline) { this@drawWithContent.drawContent() } }
+        }
+        // Its own layer, so the detail isn't drawn again for each step of the finger.
+    }.graphicsLayer()
 }
 
 /** Material's predictive back: the closing surface shrinks to 90% and its corners round. */
