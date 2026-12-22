@@ -7,6 +7,7 @@ import com.jassycliq.orbit.core.model.MediaHost
 import com.jassycliq.orbit.core.navigation.CommonParcelable
 import com.jassycliq.orbit.core.navigation.CommonParcelize
 import com.jassycliq.orbit.core.navigation.FullWindowScreen
+import com.jassycliq.orbit.core.navigation.LinkedMediaKey
 import com.jassycliq.orbit.core.navigation.OverlayScreen
 import com.slack.circuit.runtime.screen.Screen
 
@@ -29,7 +30,13 @@ data class MediaViewerScreen(
      * (votes, save, comments, share), and Comments goes back to the page it came from (Apollo's linked albums).
      */
     val fromPostLink: Boolean = false,
+    /** The media shows in a comment or a post's text, and flies in from and back to its place there. */
+    val linkedFrom: LinkedFrom? = null,
 ) : Screen, CommonParcelable, FullWindowScreen, OverlayScreen
+
+/** Where media shows in a text: the shared element `LinkedMediaKey(ownerId, index)`. */
+@CommonParcelize
+data class LinkedFrom(val ownerId: String, val index: Int) : CommonParcelable
 
 @CommonParcelize
 data class MediaItem(
@@ -77,6 +84,13 @@ fun Media.toViewerScreen(startIndex: Int = 0, postId: String? = null): MediaView
     )
     else -> toViewerItems()?.let { MediaViewerScreen(it, startIndex, postId, fromPostMedia = postId != null) }
 }
+
+/**
+ * The viewer for media shown where a text links to it, which it flies out of; [from] null (blurred there) opens it
+ * without a flight. [linkedPostId] as in [mediaViewerScreenFor].
+ */
+fun Media.toLinkedViewerScreen(from: LinkedMediaKey?, linkedPostId: String? = null): MediaViewerScreen? =
+    toViewerScreen()?.copy(postId = linkedPostId, fromPostLink = linkedPostId != null, linkedFrom = from?.let { LinkedFrom(it.ownerId, it.index) })
 
 /**
  * The viewer for a media link (in a comment, or opened from another app): images, Imgur pages and

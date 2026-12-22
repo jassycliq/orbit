@@ -14,6 +14,13 @@ package com.jassycliq.orbit.core.navigation
 data class PostMediaKey(val postId: String, val blurred: Boolean = false)
 
 /**
+ * Media that a comment or a post's text ([ownerId]) links to: where it shows in that text and the media viewer. [index]
+ * is its place among the media of the same text, so two comments with the same link, or one with it twice, have their own.
+ * [blurred] as in [PostMediaKey].
+ */
+data class LinkedMediaKey(val ownerId: String, val index: Int, val blurred: Boolean = false)
+
+/**
  * The rest of a post that its row and its page both show, each [part] on its own: the row's scatter to
  * their places on the page. What only one side shows (a row's flair, the page's Save button) has no key.
  * [PostPart.Card] is the whole of it: the row that grows into the page.

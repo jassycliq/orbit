@@ -208,6 +208,7 @@ import com.jassycliq.orbit.core.designsystem.theme.OrbitCrossfade
 import com.jassycliq.orbit.core.designsystem.theme.OrbitPopVisibility
 import com.jassycliq.orbit.core.designsystem.theme.animateListItem
 import com.jassycliq.orbit.core.media.InlineVideo
+import com.jassycliq.orbit.core.media.MediaBadge
 import com.jassycliq.orbit.core.media.MediaHoldSheet
 import com.jassycliq.orbit.core.media.postMediaActions
 import com.jassycliq.orbit.core.model.albumLink
@@ -244,15 +245,12 @@ import com.jassycliq.orbit.data.settings.PostLayout
 import com.jassycliq.orbit.data.settings.RowSide
 import com.jassycliq.orbit.feature.feed.resources.Res
 import com.jassycliq.orbit.feature.feed.resources.compact_posts
-import com.jassycliq.orbit.feature.feed.resources.feed_badge_album
-import com.jassycliq.orbit.feature.feed.resources.feed_badge_gif
 import com.jassycliq.orbit.feature.feed.resources.feed_empty_message
 import com.jassycliq.orbit.feature.feed.resources.feed_empty_title
 import com.jassycliq.orbit.feature.feed.resources.feed_home_shows_all
 import com.jassycliq.orbit.feature.feed.resources.feed_no_posts_message
 import com.jassycliq.orbit.feature.feed.resources.feed_no_posts_title
 import com.jassycliq.orbit.feature.feed.resources.feed_hide_read
-import com.jassycliq.orbit.feature.feed.resources.feed_image_count
 import com.jassycliq.orbit.feature.feed.resources.feed_options
 import com.jassycliq.orbit.feature.feed.resources.feed_posted
 import com.jassycliq.orbit.feature.feed.resources.feed_youtube_video
@@ -944,33 +942,6 @@ private fun PostMediaPreview(
                     MediaBadge(media, playing, Modifier.align(Alignment.BottomEnd).padding(Dimens.space8))
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun MediaBadge(media: Media, playing: Boolean, modifier: Modifier = Modifier) {
-    val label = when (media) {
-        is Media.Gallery -> pluralStringResource(Res.plurals.feed_image_count, media.images.size, media.images.size)
-        is Media.Video -> if (media.isGif) stringResource(Res.string.feed_badge_gif) else null
-        is Media.Image -> if (media.animated) stringResource(Res.string.feed_badge_gif) else null
-        is Media.Hosted -> if (media.host == MediaHost.ImgurAlbum) stringResource(Res.string.feed_badge_album) else null
-        else -> null
-    }
-    Row(modifier, horizontalArrangement = Arrangement.spacedBy(Dimens.space4)) {
-        if ((media is Media.Video && !media.isGif && !playing) || (media is Media.Hosted && media.host != MediaHost.ImgurAlbum)) {
-            Surface(
-                shape = MaterialTheme.shapes.extraLarge,
-                color = MaterialTheme.colorScheme.inverseSurface.copy(alpha = 0.8f),
-                content = { Icon(Icons.Filled.PlayArrow, stringResource(DsRes.string.video), Modifier.padding(Dimens.space8), tint = MaterialTheme.colorScheme.inverseOnSurface) },
-            )
-        }
-        if (label != null) {
-            Surface(
-                shape = MaterialTheme.shapes.small,
-                color = MaterialTheme.colorScheme.inverseSurface.copy(alpha = 0.8f),
-                content = { Text(label, Modifier.padding(horizontal = Dimens.space8, vertical = Dimens.space4), color = MaterialTheme.colorScheme.inverseOnSurface, style = MaterialTheme.typography.labelMedium) },
-            )
         }
     }
 }

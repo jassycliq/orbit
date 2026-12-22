@@ -563,6 +563,10 @@ private fun SharedElementTransitionScope.activeScope(withCover: Boolean = true):
  * one to the other. So it takes no part in flights while its screen is pushed or popped, unless an overlay's flight is
  * under way (the viewer closing onto the post it opens).
  *
+ * A row whose item is open in the pane also stays out while an overlay is up: that one was opened from the pane, and if
+ * it shows something else (a comment's image) the pane's picture has no twin in it. Compose would take the row's for its
+ * twin, and fly the post's own picture out of the row as the overlay closes.
+ *
  * The two layouts have elements of their own: on a fold the old layout's page leaves in the same frame as the new one's
  * arrives, and nothing should fly between them ([FoldMotion] moves the whole layout).
  */
@@ -570,9 +574,16 @@ private fun SharedElementTransitionScope.activeScope(withCover: Boolean = true):
 private fun SharedElementTransitionScope.rememberFlightState(key: Any): SharedTransitionScope.SharedContentState {
     val cover = findAnimatedScope(OverlayCoverScope)?.transition
     val push = navigationScope(withCover = false)?.transition
-    val staysOutOfPushes = LocalRowScope.current != null || (!LocalPushFlights.current && cover != null)
-    val config = remember(cover, push, staysOutOfPushes) {
-        FlightConfig(enabled = { !staysOutOfPushes || push == null || push.isSettled || cover?.isSettled == false })
+    val row = LocalRowScope.current?.transition
+    val staysOutOfPushes = row != null || (!LocalPushFlights.current && cover != null)
+    val config = remember(cover, push, row, staysOutOfPushes) {
+        FlightConfig(
+            enabled = {
+                val overlayMoves = cover?.isSettled == false
+                // The overlay came from the pane, so the row has nothing to do with it (see below).
+                if (overlayMoves && row?.isCovered == true) false else !staysOutOfPushes || push == null || push.isSettled || overlayMoves
+            },
+        )
     }
     return rememberSharedContentState(LayoutKey(key, twoPane = LocalPushFlights.current), config)
 }

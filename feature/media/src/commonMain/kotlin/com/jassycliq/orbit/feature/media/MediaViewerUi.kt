@@ -66,7 +66,6 @@ import com.jassycliq.orbit.core.media.AllowRotation
 import com.jassycliq.orbit.core.media.shareableMediaUrl
 import com.jassycliq.orbit.core.keyboard.KeyCommand
 import com.jassycliq.orbit.core.keyboard.KeyCommandHandler
-import com.jassycliq.orbit.core.navigation.PostMediaKey
 import com.jassycliq.orbit.feature.media.screen.MediaItem
 import com.jassycliq.orbit.feature.media.screen.MediaViewerScreen
 import com.slack.circuit.codegen.annotations.CircuitInject
@@ -97,7 +96,7 @@ fun MediaViewerUi(state: MediaViewerState, modifier: Modifier = Modifier) {
     AllowRotation()
     // Apollo's opening: the media flies out of the tapped thumbnail (a shared element) while the backdrop
     // fades in, and flies back into it on close. While it flies, it stands in for the pager's media.
-    val sharedKey = state.sharedPostId?.let { PostMediaKey(it) }
+    val sharedKey = state.sharedKey
     // A drag starts the same flight: the media shrinks toward its thumbnail under the finger, and goes on from there.
     val drag = rememberFlightDrag(sharedKey)
     val dragging by remember(drag) { derivedStateOf { drag.isUnderWay } }

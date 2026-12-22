@@ -47,11 +47,14 @@ import com.jassycliq.orbit.core.model.MdAlign
 import com.jassycliq.orbit.core.model.MdBlock
 import com.jassycliq.orbit.core.model.MdInline
 import com.jassycliq.orbit.core.model.MdStyle
+import com.jassycliq.orbit.core.model.linkedMedia
+import com.jassycliq.orbit.core.model.withLinkedMedia
 
 /**
  * Renders Reddit markdown (comments, self posts, composer preview). Links go to [onLinkClick] so the
  * caller can route Reddit links in-app and media to the viewer; spoilers stay covered until tapped.
- * Taps outside links fall through to the parent (comment rows keep tap-to-collapse).
+ * Taps outside links fall through to the parent (comment rows keep tap-to-collapse). With [linkedMedia], images
+ * and links to media show what they lead to; without it they stay links.
  */
 @Composable
 fun MarkdownText(
@@ -59,18 +62,29 @@ fun MarkdownText(
     modifier: Modifier = Modifier,
     style: TextStyle = MaterialTheme.typography.bodyMedium,
     maxBlocks: Int = Int.MAX_VALUE,
+    linkedMedia: LinkedMediaSlot? = null,
     onLinkClick: (String) -> Unit,
 ) {
-    val blocks = remember(markdown) { Markdown.parse(markdown) }
+    val showsMedia = linkedMedia != null
+    val blocks = remember(markdown, showsMedia) { Markdown.parse(markdown).let { if (showsMedia) it.withLinkedMedia() else it } }
+    val shown = remember(blocks) { blocks.linkedMedia().associateBy { it.url } }
+    // A link in a sentence opens the copy shown under it, so it flies from there.
+    val openLink = { url: String -> shown[url]?.let { linkedMedia?.onOpen?.invoke(it) } ?: onLinkClick(url) }
     Column(
         modifier,
         verticalArrangement = Arrangement.spacedBy(Dimens.space8),
-        content = { blocks.take(maxBlocks).forEach { MarkdownBlock(it, style, onLinkClick) } },
+        content = { blocks.take(maxBlocks).forEach { MarkdownBlock(it, style, linkedMedia, openLink) } },
     )
 }
 
+/** How a screen shows the media its text links to ([MarkdownText]): [content] draws one, [onOpen] opens it. */
+class LinkedMediaSlot(
+    val onOpen: (MdBlock.LinkedMedia) -> Unit,
+    val content: @Composable (MdBlock.LinkedMedia) -> Unit,
+)
+
 @Composable
-private fun MarkdownBlock(block: MdBlock, style: TextStyle, onLinkClick: (String) -> Unit) {
+private fun MarkdownBlock(block: MdBlock, style: TextStyle, linkedMedia: LinkedMediaSlot?, onLinkClick: (String) -> Unit) {
     val typography = MaterialTheme.typography
     when (block) {
         is MdBlock.Paragraph -> InlineText(block.inlines, style, onLinkClick)
@@ -92,7 +106,7 @@ private fun MarkdownBlock(block: MdBlock, style: TextStyle, onLinkClick: (String
             )
             Column(Modifier.padding(start = Dimens.space8), verticalArrangement = Arrangement.spacedBy(Dimens.space8)) {
                 val quoteStyle = style.copy(color = MaterialTheme.colorScheme.onSurfaceVariant)
-                block.blocks.forEach { MarkdownBlock(it, quoteStyle, onLinkClick) }
+                block.blocks.forEach { MarkdownBlock(it, quoteStyle, linkedMedia, onLinkClick) }
             }
         }
         is MdBlock.ListBlock -> Column(verticalArrangement = Arrangement.spacedBy(Dimens.space4)) {
@@ -107,7 +121,7 @@ private fun MarkdownBlock(block: MdBlock, style: TextStyle, onLinkClick: (String
                     Column(
                         Modifier.weight(1f),
                         verticalArrangement = Arrangement.spacedBy(Dimens.space4),
-                        content = { item.forEach { MarkdownBlock(it, style, onLinkClick) } },
+                        content = { item.forEach { MarkdownBlock(it, style, linkedMedia, onLinkClick) } },
                     )
                 }
             }
@@ -126,6 +140,7 @@ private fun MarkdownBlock(block: MdBlock, style: TextStyle, onLinkClick: (String
         }
         MdBlock.Rule -> OrbitDivider(Modifier.padding(vertical = Dimens.space4))
         is MdBlock.Table -> MarkdownTable(block, style, onLinkClick)
+        is MdBlock.LinkedMedia -> linkedMedia?.content?.invoke(block)
     }
 }
 
@@ -201,6 +216,16 @@ private fun buildInline(
     var spoilerIndex = 0
 
     fun AnnotatedString.Builder.appendNodes(nodes: List<MdInline>, linksEnabled: Boolean) {
+        fun appendLink(url: String, label: List<MdInline>, enabled: Boolean) {
+            if (!enabled) return appendNodes(label, linksEnabled = false)
+            withLink(
+                LinkAnnotation.Clickable(
+                    tag = url,
+                    styles = TextLinkStyles(SpanStyle(color = colors.link)),
+                    linkInteractionListener = LinkInteractionListener { onLinkClick(url) },
+                ),
+            ) { appendNodes(label, linksEnabled = false) }
+        }
         nodes.forEach { node ->
             when (node) {
                 is MdInline.Text -> append(node.text)
@@ -216,17 +241,8 @@ private fun buildInline(
                         MdStyle.Superscript -> SpanStyle(baselineShift = BaselineShift.Superscript, fontSize = 0.8.em)
                     },
                 ) { appendNodes(node.children, linksEnabled) }
-                is MdInline.Link -> if (linksEnabled) {
-                    withLink(
-                        LinkAnnotation.Clickable(
-                            tag = node.url,
-                            styles = TextLinkStyles(SpanStyle(color = colors.link)),
-                            linkInteractionListener = LinkInteractionListener { onLinkClick(node.url) },
-                        ),
-                    ) { appendNodes(node.children, linksEnabled = false) }
-                } else {
-                    appendNodes(node.children, linksEnabled = false)
-                }
+                is MdInline.Link -> appendLink(node.url, node.children, linksEnabled)
+                is MdInline.Image -> appendLink(node.url, node.children, linksEnabled)
                 is MdInline.Spoiler -> {
                     val index = spoilerIndex++
                     val isRevealed = revealed[index] == true

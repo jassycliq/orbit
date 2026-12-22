@@ -58,10 +58,12 @@ import com.jassycliq.orbit.feature.feed.screen.FeedScreen
 import com.jassycliq.orbit.feature.link.screen.LinkScreen
 import com.jassycliq.orbit.feature.media.screen.mediaViewerScreenFor
 import com.jassycliq.orbit.core.media.MediaSaver
+import com.jassycliq.orbit.core.model.Media
 import com.jassycliq.orbit.core.media.message
 import com.jassycliq.orbit.core.media.saveAll
 import com.jassycliq.orbit.data.media.MediaResolver
 import com.jassycliq.orbit.data.media.saveRequests
+import com.jassycliq.orbit.feature.media.screen.toLinkedViewerScreen
 import com.jassycliq.orbit.feature.media.screen.toViewerScreen
 import com.jassycliq.orbit.feature.post.resources.Res
 import com.jassycliq.orbit.feature.post.resources.post_comment_deleted
@@ -365,6 +367,20 @@ class PostPresenter(
             ) { block() }
         }
 
+        fun saveMedia(media: Media) {
+            if (savingMedia) return
+            savingMedia = true
+            scope.launch(
+                onError = {
+                    savingMedia = false
+                    message = it.userMessage()
+                },
+            ) {
+                message = mediaSaver.saveAll(mediaResolver.saveRequests(media)).message()
+                savingMedia = false
+            }
+        }
+
         val cs = commentSettings ?: CommentSettings()
         val marks = CommentMarks(
             newSinceSeconds = previousVisit.takeIf { cs.highlightNewComments },
@@ -594,6 +610,8 @@ class PostPresenter(
                 is PostEvent.OpenMedia -> post?.let { p ->
                     p.media.toViewerScreen(event.index, p.id)?.let { navigator.goTo(it) }
                 }
+                is PostEvent.OpenLinkedMedia ->
+                    event.media.toLinkedViewerScreen(event.from, linkedPostId = screen.postId.takeIf { event.fromSelfText })?.let { navigator.goTo(it) }
                 is PostEvent.OpenSubreddit -> navigator.goTo(FeedScreen(event.name))
                 is PostEvent.OpenUser -> {
                     if (event.username != "[deleted]") navigator.goTo(ProfileScreen(event.username))
@@ -608,19 +626,8 @@ class PostPresenter(
                 PostEvent.SavedPromptShown -> savedPrompt = null
                 PostEvent.MessageShown -> message = null
                 // Save Image / Save GIF / Download Video from the post menu or the header media's hold menu.
-                PostEvent.SaveMedia -> post?.let { p ->
-                    if (savingMedia) return@let
-                    savingMedia = true
-                    scope.launch(
-                        onError = {
-                            savingMedia = false
-                            message = it.userMessage()
-                        },
-                    ) {
-                        message = mediaSaver.saveAll(mediaResolver.saveRequests(p.media)).message()
-                        savingMedia = false
-                    }
-                }
+                PostEvent.SaveMedia -> post?.let { saveMedia(it.media) }
+                is PostEvent.SaveLinkedMedia -> saveMedia(event.media)
                 PostEvent.Back -> navigator.pop()
             }
         }

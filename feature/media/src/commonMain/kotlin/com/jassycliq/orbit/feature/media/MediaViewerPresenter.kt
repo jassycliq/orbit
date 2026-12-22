@@ -19,6 +19,8 @@ import com.jassycliq.orbit.core.model.HostedMedia
 import com.jassycliq.orbit.core.model.Post
 import com.jassycliq.orbit.core.model.SaveKind
 import com.jassycliq.orbit.core.model.SaveRequest
+import com.jassycliq.orbit.core.navigation.LinkedMediaKey
+import com.jassycliq.orbit.core.navigation.PostMediaKey
 import com.jassycliq.orbit.data.media.MediaError
 import com.jassycliq.orbit.data.media.MediaFailure
 import com.jassycliq.orbit.data.media.MediaResolveException
@@ -101,7 +103,7 @@ class MediaViewerPresenter(
             hasComments = screen.postId != null,
             isSaving = saving,
             message = message,
-            sharedPostId = screen.postId?.takeIf { screen.fromPostMedia },
+            sharedKey = screen.linkedFrom?.let { LinkedMediaKey(it.ownerId, it.index) } ?: screen.postId?.takeIf { screen.fromPostMedia }?.let { PostMediaKey(it) },
             hosted = hosted,
             hostedLoading = hosted != null && items.isEmpty() && hostedFailure == null,
             hostedFailure = hostedFailure,

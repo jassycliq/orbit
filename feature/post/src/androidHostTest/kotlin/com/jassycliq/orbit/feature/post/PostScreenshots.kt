@@ -93,10 +93,11 @@ class PostScreenshots : ScreenshotTest() {
     @Test
     @Config(qualifiers = ROW_WIDTHS_WINDOW)
     fun longNameWidths() = widthsSnapshot("post_long_name_widths") {
-        PostHeader(Fixtures.longNamePosts[0], isMine = false, allCollapsed = false, appearance = AppearanceSettings(), onEvent = {}, onRequestDelete = {})
+        val mediaStyle = rememberLinkedMediaStyle(Fixtures.longNamePosts[0], AppearanceSettings())
+        PostHeader(Fixtures.longNamePosts[0], isMine = false, allCollapsed = false, appearance = AppearanceSettings(), mediaStyle = mediaStyle, onEvent = {}, onRequestDelete = {})
         CommentTree.flatten(Fixtures.comments, setOf("c2")).forEach { row ->
             val comment = row.node as? CommentNode.Comment ?: return@forEach
-            CommentItem(row, comment.copy(author = "${comment.author}@lemmy.world", isSaved = comment.depth == 0, editedUtcSeconds = comment.createdUtcSeconds + 60), onEvent = {}, onLongPress = {})
+            CommentItem(row, comment.copy(author = "${comment.author}@lemmy.world", isSaved = comment.depth == 0, editedUtcSeconds = comment.createdUtcSeconds + 60), onEvent = {}, onLongPress = {}, mediaStyle = mediaStyle)
         }
     }
 

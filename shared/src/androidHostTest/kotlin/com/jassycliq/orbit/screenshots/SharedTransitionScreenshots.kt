@@ -1,24 +1,11 @@
 package com.jassycliq.orbit.screenshots
 
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.Modifier
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.background
-import android.graphics.Bitmap
 import android.os.SystemClock
 import android.view.MotionEvent
 import android.view.View
-import com.jassycliq.orbit.core.media.VideoSource
-import com.jassycliq.orbit.core.media.VideoPreload
-import com.jassycliq.orbit.core.media.VideoPlayer
-import com.jassycliq.orbit.core.media.VideoEngine
+import com.jassycliq.orbit.core.navigation.PostMediaKey
 import com.jassycliq.orbit.core.media.SharedVideoPlayers
 import com.jassycliq.orbit.core.media.PlaybackMemory
 import com.jassycliq.orbit.core.media.LocalSharedVideoPlayers
@@ -29,10 +16,8 @@ import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.activity.OnBackPressedDispatcher
 import androidx.activity.BackEventCompat
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.ExperimentalSharedTransitionApi
-import androidx.compose.animation.core.createChildTransition
 import androidx.compose.animation.core.updateTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -174,7 +159,7 @@ class SharedTransitionScreenshots : ScreenshotTest() {
         hasComments = true,
         isSaving = false,
         message = null,
-        sharedPostId = mediaPost.id,
+        sharedKey = PostMediaKey(mediaPost.id),
         playback = ViewerPlayback(),
         eventSink = {},
     )
@@ -474,20 +459,6 @@ class SharedTransitionScreenshots : ScreenshotTest() {
         }
     }
 
-    /** An overlay the way OverlayNavDecoration opens it: over [from], which only gives up what flies. */
-    @Composable
-    private fun Overlay(open: Boolean, from: @Composable () -> Unit, to: @Composable () -> Unit) {
-        OrbitSharedElementLayout {
-            val transition = updateTransition(open)
-            OverlayUnderlay(transition.createChildTransition { if (it) EnterExitState.PostExit else EnterExitState.Visible }) {
-                ProvideStaticAnimatedTransitionScope(Navigation, content = { from() })
-            }
-            transition.AnimatedVisibility(visible = { it }, enter = fadeIn(), exit = fadeOut()) {
-                ProvideAnimatedTransitionScope(Navigation, this) { to() }
-            }
-        }
-    }
-
     private fun midFlight(name: String, afterMs: Long = MID_FLIGHT_MS, content: @Composable (Boolean) -> Unit) {
         fly(afterMs, content = content)
         compose.onRoot().captureRoboImage(goldenPath(name))
@@ -533,37 +504,5 @@ class SharedTransitionScreenshots : ScreenshotTest() {
 
         /** A large foldable's inner screen in landscape, wide enough for two panes. */
         const val WIDE_FOLDABLE = "w932dp-h704dp-large-notlong-notround-any-420dpi-keyshidden-nonav"
-    }
-
-    /** Robolectric has no decoder, so a stand-in player draws a plain color: red until a test changes the [picture]. */
-    private class SolidEngine : VideoEngine {
-        var picture by mutableStateOf(Color.Red)
-
-        override fun createPlayer(source: VideoSource, loop: Boolean, muted: Boolean, startPositionMs: Long): VideoPlayer = SolidPlayer(picture = { picture })
-        override fun preload(source: VideoSource, startPositionMs: Long) = VideoPreload.None
-    }
-
-    private class SolidPlayer(private val picture: () -> Color) : VideoPlayer() {
-        init {
-            aspectRatio = 16f / 9f
-        }
-
-        @Composable
-        override fun Surface(modifier: Modifier, contentScale: ContentScale, onDrawingChange: (Boolean) -> Unit) {
-            LaunchedEffect(Unit) { onDrawingChange(true) }
-            Box(modifier.fillMaxSize().background(picture()))
-        }
-
-        override fun captureFrame(): ImageBitmap =
-            Bitmap.createBitmap(16, 9, Bitmap.Config.ARGB_8888).apply { eraseColor(picture().toArgb()) }.asImageBitmap()
-
-        override fun play() = Unit
-        override fun pause() = Unit
-        override fun updateMuted(muted: Boolean) = Unit
-        override fun seekTo(positionMs: Long) = Unit
-        override fun updateSpeed(speed: Float) = Unit
-        override fun updateLoop(loop: Boolean) = Unit
-        override fun refresh() = Unit
-        override fun release() = Unit
     }
 }

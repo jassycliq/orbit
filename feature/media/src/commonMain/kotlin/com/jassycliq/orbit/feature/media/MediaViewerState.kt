@@ -15,8 +15,8 @@ data class MediaViewerState(
     val isSaving: Boolean,
     /** Banner text such as Apollo's "Saved!". */
     val message: String?,
-    /** The post whose thumbnail the media flies out of and back into (a shared element), if any. */
-    val sharedPostId: String? = null,
+    /** The key of what the media flies out of and back into (a shared element): a post's thumbnail, a comment's image. */
+    val sharedKey: Any? = null,
     /** The host page being shown (Imgur album, RedGIFs, Streamable); its cover stands in while [hostedLoading]. */
     val hosted: HostedSource? = null,
     val hostedLoading: Boolean = false,

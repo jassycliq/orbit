@@ -18,6 +18,10 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
@@ -62,6 +66,12 @@ fun PeekableMedia(
                     peeking = false
                 },
             )
+        }.semantics(mergeDescendants = true) {
+            role = Role.Button
+            onClick {
+                currentOnOpen()
+                true
+            }
         },
     ) {
         content()

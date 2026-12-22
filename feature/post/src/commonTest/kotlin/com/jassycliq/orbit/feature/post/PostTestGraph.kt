@@ -15,6 +15,7 @@ import com.jassycliq.orbit.data.source.testing.InMemoryContentCache
 import com.jassycliq.orbit.data.source.testing.InMemoryContentRepository
 import com.jassycliq.orbit.feature.post.screen.PostScreen
 import com.slack.circuit.runtime.CircuitContext
+import com.slack.circuit.runtime.Navigator
 import com.slack.circuit.runtime.presenter.Presenter
 import com.slack.circuit.test.FakeNavigator
 import dev.zacsweers.metro.AppScope
@@ -49,8 +50,8 @@ internal interface PostTestGraph {
 }
 
 @Suppress("UNCHECKED_CAST")
-internal fun PostTestGraph.presenter(screen: PostScreen): Presenter<PostState> =
-    presenters.firstNotNullOf { it.create(screen, FakeNavigator(screen), CircuitContext.EMPTY) } as Presenter<PostState>
+internal fun PostTestGraph.presenter(screen: PostScreen, navigator: Navigator = FakeNavigator(screen)): Presenter<PostState> =
+    presenters.firstNotNullOf { it.create(screen, navigator, CircuitContext.EMPTY) } as Presenter<PostState>
 
 @Inject
 @SingleIn(AppScope::class)
