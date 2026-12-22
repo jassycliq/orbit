@@ -198,8 +198,11 @@ fun Modifier.orbitSharedElement(key: Any, shape: Shape? = RectangleShape, source
     val end = rememberFlightEnd(key, shape)
     val covered = animated === shared.findAnimatedScope(OverlayCoverScope)
     val flight = LocalMediaFlight.current
+    val aside = LocalRowScope.current?.transition?.isSettled == false
     SideEffect {
         end?.isCovered = covered
+        end?.overlay = flight
+        end?.isAside = aside
         flight?.key = key
     }
     val state = shared.rememberFlightState(key)

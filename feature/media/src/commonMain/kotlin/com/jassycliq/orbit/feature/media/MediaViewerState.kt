@@ -2,6 +2,7 @@ package com.jassycliq.orbit.feature.media
 
 import com.jassycliq.orbit.core.model.Post
 import com.jassycliq.orbit.core.model.SourceCapabilities
+import com.jassycliq.orbit.core.navigation.PostMediaKey
 import com.jassycliq.orbit.data.media.MediaFailure
 import com.jassycliq.orbit.feature.media.screen.HostedSource
 import com.jassycliq.orbit.feature.media.screen.MediaItem
@@ -28,7 +29,10 @@ data class MediaViewerState(
     val linkedPost: Post? = null,
     val capabilities: SourceCapabilities = SourceCapabilities.All,
     val eventSink: (MediaViewerEvent) -> Unit,
-) : CircuitUiState
+) : CircuitUiState {
+    /** The key of the album picture on [page] itself; [sharedKey] where the pictures have no places of their own. */
+    fun sharedKeyOf(page: Int): Any? = (sharedKey as? PostMediaKey)?.copy(image = page) ?: sharedKey
+}
 
 /**
  * How the viewer plays and shows media: whether the chrome and video controls start visible ("Show Controls

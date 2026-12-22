@@ -154,6 +154,9 @@ and fast tests. Read README.md for the module map.
   picture shows, the video, bar icons, rotation) reads that, and `OnFlightLanded` says when it's home by its own place, whatever else
   is flying. A flight always has an ending (`FlightEnding`): when its home goes (row gone, pane closed, page left) or other media opens, the media
   shrinks and fades where it is, drawn by the shared element host from that very frame, and with no home at closing time it does so in the overlay.
+  It carries what the viewer shows (`MediaFlight.carry`: zoom, a half-swiped page), drawn on top of the flight and fading out on the way home, so
+  nothing snaps back first; don't size or place the flying media for it. An album's pictures are `PostMediaKey(id, image = n)`: each flies to and from its own
+  tile, and one without a tile lands on the album's cover (`rememberFlightKey`), fading into it. A place that shows single pictures of an album gives each that key.
   A place that's leaving never counts as a home. Everything that closes the overlay goes through `MediaFlight.close`, so two ways out at once never close the screen
   underneath too. The `raw-flight-state` compile check (`checks-compose`) fails on reading Compose's own answers
   (`isTransitionActive`, a `Transition<EnterExitState>`'s states) outside designsystem. `MediaFlightScreenshots` (`:shared`)

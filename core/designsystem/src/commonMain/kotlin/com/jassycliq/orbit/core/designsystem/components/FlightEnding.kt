@@ -37,8 +37,11 @@ import kotlin.math.roundToInt
  * and fading ([FlightEnding]). The host, because the overlay it came from can be gone at any moment.
  */
 
-/** Where a landing flight was last drawn, in the [host]: its [bounds], its corners and the part of the host it may show in. */
-internal class FlightFrame(val host: LayoutCoordinates, val bounds: Rect, val outline: Outline, val window: Rect?)
+/**
+ * Where a landing flight was last drawn, in the [host]: its [bounds], its corners, the part of the host it may show in
+ * and what it still had of the overlay's [look].
+ */
+internal class FlightFrame(val host: LayoutCoordinates, val bounds: Rect, val outline: Outline, val window: Rect?, val look: MediaLook)
 
 /** A flight ends in the air at [frame]; null when it was as good as home, where nothing is missed. */
 internal class FlightEnding(val frame: FlightFrame?) {
@@ -132,8 +135,11 @@ private fun FlightEndingMedia(flight: MediaFlight, onOver: () -> Unit, content: 
             .graphicsLayer {
                 val left = flight.ending?.left ?: 0f
                 alpha = left
-                scaleX = lerp(ENDING_SCALE, 1f, left)
+                val look = flight.ending?.frame?.look ?: MediaLook.AtRest
+                scaleX = lerp(ENDING_SCALE, 1f, left) * look.scale
                 scaleY = scaleX
+                translationX = look.offset.x
+                translationY = look.offset.y
             }
             .drawWithContent {
                 val frame = flight.ending?.frame ?: return@drawWithContent

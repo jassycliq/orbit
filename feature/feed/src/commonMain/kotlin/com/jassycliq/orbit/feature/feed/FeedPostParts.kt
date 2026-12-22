@@ -85,8 +85,8 @@ internal fun RevealPill(post: Post, modifier: Modifier = Modifier) {
 
 /**
  * Apollo's gallery mosaic in Large cards: two images side by side, or three with the first one tall on the
- * left. More than three puts a "+N" on the last tile. [first] draws tile 0 (the shared element that flies
- * into the viewer); a tap on any tile opens the viewer at that image.
+ * left. More than three puts a "+N" on the last tile. [picture] makes the shared element a tile's image flies into the
+ * viewer as, with the tile's shape; a tap on any tile opens the viewer at that image.
  */
 @Composable
 internal fun GalleryMosaic(
@@ -94,7 +94,7 @@ internal fun GalleryMosaic(
     blurred: Boolean,
     onOpen: (index: Int) -> Unit,
     modifier: Modifier = Modifier,
-    first: @Composable (Modifier) -> Unit,
+    picture: @Composable (index: Int, shape: Shape, content: @Composable () -> Unit) -> Unit,
 ) {
     val count = gallery.images.size
     val gap = Dimens.space4
@@ -102,21 +102,20 @@ internal fun GalleryMosaic(
     fun Tile(index: Int, tileModifier: Modifier) {
         val label = stringResource(Res.string.feed_gallery_image, index + 1, count)
         Box(tileModifier.clip(MaterialTheme.shapes.small).throttledClickable(role = Role.Image) { onOpen(index) }) {
-            if (index == 0) {
-                first(Modifier.fillMaxSize())
-            } else {
-                val image = gallery.images[index]
-                RemoteImage(url = image.previewUrl ?: image.url, contentDescription = label, blurred = blurred, modifier = Modifier.fillMaxSize())
-            }
+            val image = gallery.images[index]
             val more = count - MOSAIC_TILES
-            if (index == MOSAIC_TILES - 1 && more > 0) {
-                Surface(color = MaterialTheme.colorScheme.scrim.copy(alpha = 0.5f), modifier = Modifier.fillMaxSize()) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Text(
-                            stringResource(Res.string.feed_gallery_more, more),
-                            style = MaterialTheme.typography.headlineSmall,
-                            color = MaterialTheme.colorScheme.inverseOnSurface,
-                        )
+            picture(index, mosaicTileShape(index, count)) {
+                RemoteImage(url = image.previewUrl ?: image.url, contentDescription = label, blurred = blurred, modifier = Modifier.fillMaxSize())
+                // Part of what flies, so it fades in as a picture lands under it.
+                if (index == MOSAIC_TILES - 1 && more > 0) {
+                    Surface(color = MaterialTheme.colorScheme.scrim.copy(alpha = 0.5f), modifier = Modifier.fillMaxSize()) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Text(
+                                stringResource(Res.string.feed_gallery_more, more),
+                                style = MaterialTheme.typography.headlineSmall,
+                                color = MaterialTheme.colorScheme.inverseOnSurface,
+                            )
+                        }
                     }
                 }
             }
@@ -136,14 +135,20 @@ internal fun GalleryMosaic(
 }
 
 /**
- * How the first tile looks at rest, for its flight to the viewer: the mosaic's own corners on its outer side,
- * a tile's on the side facing the others.
+ * How a tile looks at rest, for its flight to the viewer: the mosaic's own corners on its outer side, a tile's on the
+ * sides facing the others.
  */
 @Composable
-internal fun mosaicFirstTileShape(): Shape {
+private fun mosaicTileShape(index: Int, count: Int): Shape {
     val outer = MaterialTheme.shapes.large
     val inner = MaterialTheme.shapes.small
-    return RoundedCornerShape(topStart = outer.topStart, topEnd = inner.topEnd, bottomEnd = inner.bottomEnd, bottomStart = outer.bottomStart)
+    if (index == 0) return RoundedCornerShape(topStart = outer.topStart, topEnd = inner.topEnd, bottomEnd = inner.bottomEnd, bottomStart = outer.bottomStart)
+    return RoundedCornerShape(
+        topStart = inner.topStart,
+        topEnd = if (index == 1) outer.topEnd else inner.topEnd,
+        bottomEnd = if (index == 2 || count == 2) outer.bottomEnd else inner.bottomEnd,
+        bottomStart = inner.bottomStart,
+    )
 }
 
 private const val MOSAIC_TILES = 3

@@ -11,8 +11,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -21,6 +23,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.node.ObserverModifierNode
 import androidx.compose.ui.node.observeReads
@@ -47,6 +51,17 @@ enum class FlightPhase {
     Landed,
 }
 
+/** How an overlay shows its media: [scale]d around its middle and moved by [offset] from where it rests. */
+@Immutable
+data class MediaLook(val scale: Float = 1f, val offset: Offset = Offset.Zero) {
+    /** With only [part] of it left: 1 is all of it, 0 the media at rest. */
+    internal fun fading(part: Float): MediaLook = if (part == 1f) this else MediaLook(1f + (scale - 1f) * part, offset * part)
+
+    internal companion object {
+        val AtRest = MediaLook()
+    }
+}
+
 /**
  * One trip of media from its thumbnail into an overlay (the media viewer) and home again. There is one per opened overlay,
  * from its first frame until it's gone ([MediaFlightHost] makes it), and everything that depends on whether that media is
@@ -59,6 +74,22 @@ class MediaFlight internal constructor(internal val transition: Transition<Enter
     private var isLanded by mutableStateOf(false)
     private var backSwipe by mutableStateOf<Float?>(null)
     internal var drag by mutableStateOf<FlightDrag?>(null)
+
+    private var look by mutableStateOf<() -> MediaLook>({ MediaLook.AtRest })
+
+    /** How much of the overlay's look the media still has: 1 while it's up, down to 0 on the way home. */
+    internal var lookLeft by mutableStateOf<State<Float>?>(null)
+
+    /** What the overlay was showing, for a home that shows something else (an album's cover). It fades into that as it lands. */
+    internal var picture by mutableStateOf<GraphicsLayer?>(null)
+
+    /** How the flying media is drawn on top of where its flight has it. Read while drawing. */
+    internal val currentLook: MediaLook get() = look().fading(left)
+
+    /** How much of [picture] still covers the picture at home. It has gone by the time it's there. */
+    internal val pictureAlpha: Float get() = (left / PICTURE_FADES_FROM).coerceAtMost(1f)
+
+    private val left: Float get() = (lookLeft?.value ?: 1f).coerceAtLeast(0f)
 
     /** The shared element that flies. */
     internal var key: Any? = null
@@ -112,6 +143,15 @@ class MediaFlight internal constructor(internal val transition: Transition<Enter
         if (isOnTop()) pop()
     }
 
+    /**
+     * How the overlay shows its media right now (zoomed, or halfway to an album's next page). The flight has it too, on
+     * the way in and as it takes off for home, so a pinch shows at once and closing never snaps back first.
+     * [look] is asked while drawing.
+     */
+    fun carry(look: () -> MediaLook) {
+        this.look = look
+    }
+
     /** A back swipe has come this far toward closing it; null when there is none. */
     fun swipeBack(fraction: Float?) {
         backSwipe = fraction
@@ -154,6 +194,22 @@ fun currentMediaFlight(): MediaFlight {
     val transition = currentSharedScope()?.navigationScope()?.transition
     return remember(transition) { MediaFlight(transition, isOnTop = { true }) }
 }
+
+/**
+ * The shared element an overlay's media flies as, when it shows one of several (an album's pictures). [own] is the one
+ * that shows this picture, [shared] the one that stands for all of them. It comes in from its own place or not at all, and
+ * goes home to its own if that's there, else to the [shared] one. While it's in the air it keeps what it has.
+ */
+@Composable
+fun rememberFlightKey(own: Any?, shared: Any?): Any? {
+    val flight = currentMediaFlight()
+    val ends = LocalFlightEnds.current
+    val key = remember(flight, ends) { FlightKey(own.takeIf { own == shared || ends?.canFly(own) == true }) }
+    if (flight.phase == FlightPhase.Open) key.current = own.takeIf { ends?.canFly(own) == true } ?: shared
+    return key.current
+}
+
+private class FlightKey(var current: Any?)
 
 /**
  * An overlay's [content] and its [MediaFlight], in the scope that animates the overlay. [isOnStack] turns false when it's
@@ -304,5 +360,8 @@ private class LandingNode(private var flight: MediaFlight, private var shared: S
         }
     }
 }
+
+/** The part of the way home that's left when the carried picture starts to fade. */
+private const val PICTURE_FADES_FROM = 0.75f
 
 private const val SETTLED_FRAMES = 2

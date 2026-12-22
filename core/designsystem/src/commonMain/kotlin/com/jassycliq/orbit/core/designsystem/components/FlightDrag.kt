@@ -4,9 +4,11 @@ import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -14,6 +16,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.RoundRect
@@ -23,6 +26,7 @@ import androidx.compose.ui.geometry.toRect
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
@@ -85,23 +89,32 @@ fun rememberFlightDrag(key: Any?): FlightDrag {
  * that. It fills the layout it's in, which has a fixed size, and is only drawn while [visible]. It always has an ending:
  * with no home left when the overlay closes (its row has gone from the list) it shrinks where it is as the overlay fades
  * around it, and one that loses its home on the way there ends in the air ([FlightEnding]).
+ *
+ * It's drawn the way the overlay shows it ([MediaFlight.carry]). [isOneOfSeveral]: its home may show another picture than
+ * this one (an album's cover) or have something over it, so this one goes along and fades into that as it lands.
  */
 @Composable
-fun OrbitFlyingMedia(key: Any, drag: FlightDrag, visible: Boolean, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+fun OrbitFlyingMedia(key: Any, drag: FlightDrag, visible: Boolean, modifier: Modifier = Modifier, isOneOfSeveral: Boolean = false, content: @Composable () -> Unit) {
     val flight = currentMediaFlight()
     val ends = LocalFlightEnds.current
     val leaving = flight.isLeaving
     val hasHome = remember(flight, ends, key, leaving) { !leaving || ends?.home(key) != null } && !flight.hasLostHome
     val shrink = flight.endingScale()
+    val lookLeft = flight.lookLeft()
+    SideEffect { flight.lookLeft = lookLeft }
     val element = when {
         flight.hasEnded -> Modifier
         hasHome -> Modifier.orbitSharedElement(key, drag).clip(drag)
         else -> Modifier.graphicsLayer {
-            scaleX = shrink.value
-            scaleY = shrink.value
+            val look = flight.currentLook
+            scaleX = shrink.value * look.scale
+            scaleY = scaleX
+            translationX = look.offset.x
+            translationY = look.offset.y
         }.clip(drag)
     }
     Box(modifier) {
+        if (isOneOfSeveral) Box(Modifier.matchParentSize().carriedPicture(flight), propagateMinConstraints = true, content = { content() })
         Box(
             Modifier
                 .draggedLayout(drag)
@@ -124,6 +137,31 @@ private fun MediaFlight.endingScale(): State<Float> {
         label = "flightEnding", // not-ui-text: animation label
         targetValueByState = { if (it == EnterExitState.PostExit) ENDING_SCALE else 1f },
     )
+}
+
+/** Goes from 1 to 0 as the media flies home, on the spec it flies with. */
+@Composable
+private fun MediaFlight.lookLeft(): State<Float> {
+    val overlay = transition ?: return remember { mutableFloatStateOf(1f) }
+    val gesture = LocalNavigationGesture.current.value
+    val percent = overlay.animateFloat(
+        transitionSpec = { if (gesture) OrbitMotion.seekLinked() else OrbitMotion.defaultSpatial() },
+        label = "lookLeft", // not-ui-text: animation label
+        // In percent: a spring stops a hundredth short, which is a lot of a picture zoomed in five times.
+        targetValueByState = { if (it == EnterExitState.PostExit) 0f else 100f },
+    )
+    return remember(percent) { derivedStateOf { percent.value / 100f } }
+}
+
+/** Only records this, for the home of [flight] to draw as it lands ([MediaFlight.picture]). */
+@Composable
+private fun Modifier.carriedPicture(flight: MediaFlight): Modifier {
+    val layer = rememberGraphicsLayer()
+    DisposableEffect(flight, layer) {
+        flight.picture = layer
+        onDispose { flight.picture = null }
+    }
+    return drawWithContent { layer.record { this@drawWithContent.drawContent() } }
 }
 
 private fun Modifier.draggedLayout(drag: FlightDrag): Modifier = layout { measurable, constraints ->
