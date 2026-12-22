@@ -1,0 +1,72 @@
+# Uploads the APK that ci.yml's release-apk job built as a GitHub Release. Needs a checkout and `contents: write`.
+name: Publish release
+description: Publish the release APK, its mapping and the update manifest as a GitHub Release
+inputs:
+  version-code:
+    description: The versionCode the APK was built with (the run number)
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Set version
+      shell: bash
+      env:
+        CODE: ${{ inputs.version-code }}
+      run: |
+        {
+          echo "VERSION_CODE=$CODE"
+          echo "VERSION_NAME=0.1.$CODE"
+          echo "KEEP_RELEASES=10"
+        } >> "$GITHUB_ENV"
+
+    - name: Download release APK
+      uses: actions/download-artifact@v5
+      with:
+        name: orbit-release-apk
+
+    - name: Write manifest
+      shell: bash
+      run: |
+        sha=$(git rev-parse HEAD)
+        jq -n \
+          --argjson versionCode "$VERSION_CODE" \
+          --arg versionName "$VERSION_NAME" \
+          --arg apkUrl "https://github.com/${{ github.repository }}/releases/download/v$VERSION_NAME/orbit.apk" \
+          --arg sha256 "$(sha256sum orbit.apk | cut -d' ' -f1)" \
+          --arg commit "$sha" \
+          --arg publishedAt "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+          --arg notes "$(git log -1 --format=%s)" \
+          '$ARGS.named' > latest.json
+        cat latest.json
+
+    # Runs of back-to-back merges can finish out of order, so "latest" goes to the highest version rather than to
+    # whichever run published last. Checked again after each change, in case another run published in between.
+    - name: Publish release
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        gh release create "v$VERSION_NAME" orbit.apk latest.json mapping.txt \
+          --target "$(git rev-parse HEAD)" \
+          --title "Orbit $VERSION_NAME" \
+          --notes "$(git log -1 --format=%B)" \
+          --latest=false
+        newest() {
+          { echo "v$VERSION_NAME"; gh release list --limit 100 --json tagName --jq '.[].tagName'; } \
+            | grep '^v' | sort -V | tail -n 1
+        }
+        marked=""
+        while [ "$(newest)" != "$marked" ]; do
+          marked=$(newest)
+          gh release edit "$marked" --latest
+        done
+
+    # Keep the newest few; older APKs aren't needed once the app has updated past them.
+    - name: Prune old releases
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        gh release list --limit 100 --json tagName,createdAt --jq 'sort_by(.createdAt) | reverse | .[].tagName' \
+          | grep '^v' | tail -n +$((KEEP_RELEASES + 1)) \
+          | while read -r tag; do gh release delete "$tag" --yes --cleanup-tag || echo "$tag is already gone"; done

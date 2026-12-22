@@ -1,14 +1,17 @@
 # CI on every push to main and every PR. Jobs run side by side on separate runners:
 #
-#   jvm      unit tests (+ build checks that ride on jvmTest) and the desktop compile   ┐
-#   android  debug APK + Roborazzi screenshot tests                                     ├─ build (the required check)
-#   smoke    20-second launch of that APK in apksim (needs android)                     ┘
-#   e2e      Maestro flows against that APK in apksim (needs android)
+#   jvm          unit tests (+ build checks that ride on jvmTest) and the desktop compile   ┐
+#   apk          debug APK                                                                  ├─ build (the required
+#   screenshots  Roborazzi screenshot + Robolectric tests, split over two runners           │  check)
+#   smoke        10-second launch of that APK in apksim (needs apk)                         ┘
+#   e2e          Maestro flows against that APK in apksim (needs apk)
 #
-# On main two more jobs publish the build as a GitHub Release that the app updates itself from:
+# On main more jobs publish the build as a GitHub Release that the app updates itself from:
 #
-#   release-apk  signed, minified release APK + its own launch test; runs beside the jobs above, not after them
-#   publish      uploads that APK once every job above has passed
+#   release-apk       signed, minified release APK + its own launch test; runs beside the jobs above, not after them
+#   already-tested    did the merged PR's own run (e2e included) pass on exactly this code?
+#   publish-tested    yes: uploads the APK as soon as it's built. The jobs above still run, to save the cache PRs read
+#   publish           no: uploads the APK once every job above has passed
 #
 #   https://github.com/jassycliq/orbit/releases/latest/download/orbit.apk     the newest APK (stable link)
 #   https://github.com/jassycliq/orbit/releases/latest/download/latest.json   its manifest (data/update reads it)
@@ -57,8 +60,8 @@ jobs:
         with:
           # Main writes the cache PRs read; a PR also saves its own, so its next push only rebuilds what changed.
           cache-read-only: false
-          # Lets the configuration cache be saved and reused across runs (skips ~30 s of configuration).
-          # Optional: without the secret the build still works, it just configures from scratch.
+          # For saving the configuration cache between runs, which setup-gradle v6 doesn't do (v5 did); kept for when it
+          # returns. Optional: the build works without the secret.
           cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
 
       - name: Unit tests and desktop compile
@@ -73,8 +76,8 @@ jobs:
             **/build/reports/tests/
           retention-days: 7
 
-  android:
-    name: APK + screenshots
+  apk:
+    name: Debug APK
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -84,9 +87,49 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-      # ubuntu-latest ships an Android SDK (ANDROID_HOME); AGP downloads missing platforms.
-      - name: Accept Android SDK licenses
-        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-read-only: false
+          cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
+
+      # ubuntu-latest ships the Android SDK (ANDROID_HOME) with its licenses accepted; AGP downloads what's missing.
+      - name: Debug APK
+        run: ./gradlew :androidApp:assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v5
+        with:
+          name: orbit-debug-apk
+          path: androidApp/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14
+
+  # Every module's screenshot tests, split over two runners (orbit.screenshots puts each module in a shard). Apart from
+  # the APK, so the launch and e2e tests don't wait for them. Fails when a screen no longer matches its golden in
+  # <module>/src/androidHostTest/screenshots. Intended UI change? Run
+  # ./gradlew :<module>:recordRoborazziAndroidHostTest and commit the PNGs.
+  # Shard 1 also runs the Robolectric tests of Android-only code (:core:media's Media3 player wrapper,
+  # :core:coil-media3), which aren't screenshot tests.
+  screenshots:
+    name: Screenshots (${{ matrix.shard }}/2)
+    runs-on: ubuntu-latest
+    strategy:
+      # Report every changed screen, not just the first shard's.
+      fail-fast: false
+      matrix:
+        include:
+          - shard: 1
+            extra: ':core:media:testAndroidHostTest :core:coil-media3:testAndroidHostTest'
+          - shard: 2
+            extra: ''
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v6
@@ -94,28 +137,15 @@ jobs:
           cache-read-only: false
           cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
 
-      # Every module's screenshot tests (orbit.screenshots). Fails when a screen no longer matches its golden in
-      # <module>/src/androidHostTest/screenshots. Intended UI change? Run
-      # ./gradlew :<module>:recordRoborazziAndroidHostTest and commit the PNGs.
-      # Plus the Robolectric tests of Android-only code (:core:media's Media3 player wrapper, :core:coil-media3).
-      # All share the Android compiles, so one call builds them once.
-      - name: Debug APK, screenshot and Robolectric tests
-        run: ./gradlew :androidApp:assembleDebug verifyRoborazziAndroidHostTest :core:media:testAndroidHostTest :core:coil-media3:testAndroidHostTest --continue
-
-      - name: Upload APK
-        if: ${{ !cancelled() && hashFiles('androidApp/build/outputs/apk/debug/*.apk') != '' }}
-        uses: actions/upload-artifact@v5
-        with:
-          name: orbit-debug-apk
-          path: androidApp/build/outputs/apk/debug/*.apk
-          retention-days: 14
+      - name: Screenshot and Robolectric tests
+        run: ./gradlew verifyScreenshotsShard${{ matrix.shard }} ${{ matrix.extra }} --continue
 
       # The new rendering of each changed screen (*_actual.png) and a side-by-side diff (*_compare.png).
       - name: Upload screenshot diffs on failure
         if: failure()
         uses: actions/upload-artifact@v5
         with:
-          name: screenshot-diffs
+          name: screenshot-diffs-${{ matrix.shard }}
           path: |
             **/src/androidHostTest/screenshots/*_actual.png
             **/src/androidHostTest/screenshots/*_compare.png
@@ -124,10 +154,10 @@ jobs:
           retention-days: 7
 
   # Launch the APK in apksim (droidsim, the in-process simulator in Google's `android` CLI: no emulator, no KVM)
-  # for 20 seconds. Exit 124 = still running at the timeout; 1 = crash, 3 = ANR.
+  # for 10 seconds. Exit 124 = still running at the timeout; 1 = crash, 3 = ANR.
   smoke:
     name: Launch smoke test (apksim)
-    needs: android
+    needs: apk
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
@@ -153,11 +183,11 @@ jobs:
           curl -fsSL -o /tmp/clt.zip "https://dl.google.com/android/repository/$ANDROID_CLI_ZIP"
           unzip -q -o /tmp/clt.zip -d ~/tools/clt
 
-      - name: Launch for 20 seconds
+      - name: Launch for 10 seconds
         run: |
           set +e
           ~/tools/clt/cmdline-tools/bin/android --sdk="$ANDROID_HOME" --no-metrics apksim -- \
-            apk/*.apk --headless --fresh --timeout 20 > apksim.log 2>&1
+            apk/*.apk --headless --fresh --timeout 10 > apksim.log 2>&1
           code=$?
           set -e
           grep -E "AndroidRuntime|ComposeInternal|FATAL" -A20 apksim.log | head -80 || true
@@ -173,20 +203,21 @@ jobs:
 
   # The required status check. Kept under its old name so the "Protect main" ruleset needs no change.
   build:
-    needs: [jvm, android, smoke]
+    needs: [jvm, apk, screenshots, smoke]
     if: always()
     runs-on: ubuntu-latest
     steps:
       - name: All required jobs passed
         run: |
-          echo "jvm=${{ needs.jvm.result }} android=${{ needs.android.result }} smoke=${{ needs.smoke.result }}"
+          echo "jvm=${{ needs.jvm.result }} apk=${{ needs.apk.result }} screenshots=${{ needs.screenshots.result }} smoke=${{ needs.smoke.result }}"
           test "${{ needs.jvm.result }}" = success
-          test "${{ needs.android.result }}" = success
+          test "${{ needs.apk.result }}" = success
+          test "${{ needs.screenshots.result }}" = success
           test "${{ needs.smoke.result }}" = success
 
   e2e:
     name: e2e (Maestro on apksim)
-    needs: android
+    needs: apk
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
@@ -268,6 +299,8 @@ jobs:
     env:
       VERSION_CODE: ${{ github.run_number }}
       VERSION_NAME: 0.1.${{ github.run_number }}
+      # Read the cache the apk job saved; the newest one of any job could be a screenshot shard's, which has less in it.
+      GRADLE_BUILD_ACTION_CACHE_KEY_JOB: apk
     steps:
       - uses: actions/checkout@v5
 
@@ -275,9 +308,6 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-
-      - name: Accept Android SDK licenses
-        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v6
@@ -322,7 +352,7 @@ jobs:
           curl -fsSL -o /tmp/clt.zip "https://dl.google.com/android/repository/$ANDROID_CLI_ZIP"
           unzip -q -o /tmp/clt.zip -d ~/tools/clt
 
-      # Same check as CI's smoke job, on the minified release APK. Exit 124 = still running at the timeout.
+      # Same check as CI's smoke job but longer: no e2e flows run on the minified release APK. Exit 124 = still running at the timeout.
       - name: Launch release APK for 20 seconds
         env:
           ANDROID_CLI_APKSIM: '1'
@@ -353,63 +383,66 @@ jobs:
           path: apksim.log
           retention-days: 7
 
-  publish:
-    name: Publish release
-    needs: [build, e2e, release-apk]
-    if: github.ref == 'refs/heads/main'
+  # Merging a PR that was up to date gives main the very code its CI run tested. `tested` is true only when the merged
+  # PR's head has the same files as this commit and its latest CI run passed as a whole, e2e included.
+  already-tested:
+    name: Tested on the PR?
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+    outputs:
+      tested: ${{ steps.compare.outputs.tested }}
+    steps:
+      - name: Compare with the merged PR's run
+        id: compare
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: repos/${{ github.repository }}
+        run: |
+          tested=false
+          head=$(gh api "$REPO/commits/$GITHUB_SHA/pulls" \
+            --jq "[.[] | select(.merge_commit_sha == \"$GITHUB_SHA\")][0].head.sha // empty") || head=""
+          if [ -n "$head" ]; then
+            main_tree=$(gh api "$REPO/git/commits/$GITHUB_SHA" --jq .tree.sha) || main_tree=""
+            head_tree=$(gh api "$REPO/git/commits/$head" --jq .tree.sha) || head_tree=""
+            result=$(gh api "$REPO/actions/workflows/ci.yml/runs?event=pull_request&head_sha=$head" \
+              --jq '.workflow_runs | max_by(.run_number) | .conclusion // empty') || result=""
+            echo "PR head $head: tree $head_tree (main $main_tree), CI $result"
+            if [ -n "$main_tree" ] && [ "$main_tree" = "$head_tree" ] && [ "$result" = success ]; then tested=true; fi
+          fi
+          echo "tested=$tested" | tee -a "$GITHUB_OUTPUT"
+
+  publish-tested:
+    name: Publish release (tested on the PR)
+    needs: [already-tested, release-apk]
+    if: needs.already-tested.outputs.tested == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       contents: write
-    env:
-      VERSION_CODE: ${{ github.run_number }}
-      VERSION_NAME: 0.1.${{ github.run_number }}
-      KEEP_RELEASES: '10'
-      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v5
-
-      - name: Download release APK
-        uses: actions/download-artifact@v5
+      - uses: ./.github/actions/publish-release
         with:
-          name: orbit-release-apk
+          version-code: ${{ github.run_number }}
 
-      - name: Write manifest
-        run: |
-          sha=$(git rev-parse HEAD)
-          jq -n \
-            --argjson versionCode "$VERSION_CODE" \
-            --arg versionName "$VERSION_NAME" \
-            --arg apkUrl "https://github.com/${{ github.repository }}/releases/download/v$VERSION_NAME/orbit.apk" \
-            --arg sha256 "$(sha256sum orbit.apk | cut -d' ' -f1)" \
-            --arg commit "$sha" \
-            --arg publishedAt "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
-            --arg notes "$(git log -1 --format=%s)" \
-            '$ARGS.named' > latest.json
-          cat latest.json
-
-      # Runs of back-to-back merges can finish out of order, so "latest" goes to the highest version rather than to
-      # whichever run published last. Checked again after each change, in case another run published in between.
-      - name: Publish release
-        run: |
-          gh release create "v$VERSION_NAME" orbit.apk latest.json mapping.txt \
-            --target "$(git rev-parse HEAD)" \
-            --title "Orbit $VERSION_NAME" \
-            --notes "$(git log -1 --format=%B)" \
-            --latest=false
-          newest() {
-            { echo "v$VERSION_NAME"; gh release list --limit 100 --json tagName --jq '.[].tagName'; } \
-              | grep '^v' | sort -V | tail -n 1
-          }
-          marked=""
-          while [ "$(newest)" != "$marked" ]; do
-            marked=$(newest)
-            gh release edit "$marked" --latest
-          done
-
-      # Keep the newest few; older APKs aren't needed once the app has updated past them.
-      - name: Prune old releases
-        run: |
-          gh release list --limit 100 --json tagName,createdAt --jq 'sort_by(.createdAt) | reverse | .[].tagName' \
-            | grep '^v' | tail -n +$((KEEP_RELEASES + 1)) \
-            | while read -r tag; do gh release delete "$tag" --yes --cleanup-tag || echo "$tag is already gone"; done
+  publish:
+    name: Publish release
+    needs: [build, e2e, release-apk, already-tested]
+    # already-tested is skipped on a manual run and may fail; neither should stop a release whose tests passed here.
+    if: >-
+      ${{ !cancelled() && github.ref == 'refs/heads/main' && needs.already-tested.outputs.tested != 'true'
+      && needs.build.result == 'success' && needs.e2e.result == 'success' && needs.release-apk.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/publish-release
+        with:
+          version-code: ${{ github.run_number }}

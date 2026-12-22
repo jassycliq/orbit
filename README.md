@@ -81,8 +81,9 @@ CI builds the debug APK on every push; grab it from the workflow run's artifacts
 
 ## Install and updates
 
-Every green push to main is published as a signed release build (the `release-apk` and `publish` jobs of
-`.github/workflows/ci.yml`; the APK builds beside the tests and is published once they all pass):
+Every green push to main is published as a signed release build (the `release-apk` and `publish*` jobs of
+`.github/workflows/ci.yml`). The APK builds beside the tests. When the merged PR's own CI run already passed on exactly
+the same files, it's published as soon as it's built; otherwise once every test on main has passed:
 
 - APK: https://github.com/jassycliq/orbit/releases/latest/download/orbit.apk
 - Manifest: https://github.com/jassycliq/orbit/releases/latest/download/latest.json
@@ -96,10 +97,11 @@ Build speed: the Gradle build cache, configuration cache (stored and loaded in p
 execution and Kotlin incremental compilation (common sources included) are all on in `gradle.properties`.
 A module whose sources and dependencies didn't change gets its compile and `jvmTest` results from the cache, so
 only the tests of changed modules (and modules that depend on them) run, locally and in CI. CI runs the JVM and
-Android work as parallel jobs (`jvm`, `android`, then `smoke` and `e2e` on the APK), each with a single Gradle
-call; the `build` job is the required check and passes when `jvm`, `android` and `smoke` do. PR branches save
-their own Gradle cache, and with the `GRADLE_ENCRYPTION_KEY` repository secret set, CI also reuses the
-configuration cache between runs.
+Android work as parallel jobs (`jvm`, `apk`, `screenshots` on two runners, then `smoke` and `e2e` on the APK), each
+with a single Gradle call; the `build` job is the required check and passes when all of them but `e2e` do. PR branches
+save their own Gradle cache. `orbit.screenshots` decides which modules' screenshots run on which runner
+(`verifyScreenshotsShard1`/`2`); new modules join the second. CI doesn't reuse the configuration cache between runs
+(`setup-gradle` v6 dropped that).
 
 ## Release build
 
@@ -142,7 +144,7 @@ Screenshot tests live in the module they cover: apply `orbit.screenshots`, put `
 (extending `ScreenshotTest`) in `src/androidHostTest/kotlin` and their goldens land in
 `src/androidHostTest/screenshots`. They build a screen's `<Name>Ui` from a hand-made State (sample data in
 `:core:screenshots`' `Fixtures.kt`) and render it with Robolectric, so a change to one feature only re-runs that
-feature's screenshots. Add one per new screen or notable state. On a failed run, CI uploads `screenshot-diffs` with the `_compare.png` side-by-sides.
+feature's screenshots. Add one per new screen or notable state. On a failed run, CI uploads `screenshot-diffs-<runner>` with the `_compare.png` side-by-sides.
 CI's `e2e` job runs the Maestro flows in apksim (droidsim, the in-process simulator in Google's `android` CLI, run
 with `ANDROID_CLI_APKSIM=1`): about 10 seconds, no emulator or KVM. Stock Maestro can't drive apksim yet, so it
 uses the unofficial [maestro-runner-droidsim](https://github.com/tajchert/maestro-runner-droidsim), built from the
