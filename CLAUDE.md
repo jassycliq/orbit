@@ -102,7 +102,7 @@ and fast tests. Read README.md for the module map.
   (`LoadingState`, `EmptyState`, `ErrorState`). Animations take their specs from `OrbitMotion` (the expressive motion
   scheme), never `tween(...)`; lazy list rows use `animateListItem()`, whole-state swaps `OrbitCrossfade`, small pop-ins `OrbitPopVisibility` and edge friction `rubberBand` (`OrbitTransitions.kt`, `MotionMath.kt`). `design/AUDIT.md` lists the UI fixes still open; `design/MOTION_AUDIT.md` the animation ones.
 - Taps: buttons are the designsystem `OrbitButton`/`OrbitFilledTonalButton`/`OrbitOutlinedButton`/`OrbitTextButton`/
-  `OrbitIconButton`/`OrbitFilledTonalIconButton`/`OrbitExtendedFab`, which throttleFirst the click (`ThrottleFirst` in
+  `OrbitIconButton`/`OrbitFilledTonalIconButton`/`OrbitGlassIconButton` (over media)/`OrbitExtendedFab`, which throttleFirst the click (`ThrottleFirst` in
   `:core:model`) and take `loading = true` while the action they started waits on the network (send, submit, sign in).
   Other taps use `Modifier.throttledClickable`/`throttledCombinedClickable` or `rememberThrottleFirst`.
   The `design-system-imports` compile check fails on raw imports listed in `DesignSystemWrappers.BANNED`
@@ -111,7 +111,7 @@ and fast tests. Read README.md for the module map.
   (snackbar + top-bar scroll wired in), `OrbitTopBar` (+ `rememberOrbitTopBarScroll`), `OrbitTextField`, `OrbitCard`,
   `OrbitListItem`, `OrbitFilterChip`/`OrbitSuggestionChip`/`OrbitInputChip`/`OrbitTagChip`, `OrbitAlertDialog`,
   `OrbitBottomSheet` (menus: `ActionSheet`), `OrbitTabRow`, `OrbitChoiceGroup`, `OrbitLoadingIndicator`/`OrbitLoadingRow`,
-  `OrbitProgressBar`, `OrbitPullToRefresh` (off inside an `OrbitBottomSheet`, where a pull down drags the sheet), `OrbitSwitch`, `OrbitSlider`, `OrbitDivider`, `OrbitBadgedBox`. Raw on
+  `OrbitProgressBar`, `OrbitPullToRefresh` (off inside an `OrbitBottomSheet`, where a pull down drags the sheet), `OrbitSwitch`, `OrbitScrubBar` (seek bar for media), `OrbitDivider`, `OrbitBadgedBox`. Raw on
   purpose: `MaterialTheme`, `Text`, `Icon`, `Surface`, snackbar state types and the adaptive navigation scaffold.
   Need something new? Add a wrapper to designsystem, ban the raw API in `DesignSystemWrappers.BANNED`, and mark the wrapper's own import
   `// ds-wrapper`. One-line lambdas go in named parameters (`content = { Text(x) }`); trailing lambdas are for blocks.

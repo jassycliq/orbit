@@ -10,7 +10,7 @@ PR 14, not on a device, so every timing below is a starting point to tune by han
 Done (motion system PR): M24 (`OrbitMotion` specs and `animateListItem()` in `:core:designsystem`),
 M1 (vote pop, haptic and shape morph), M2 (direction-aware score roll), M3, M4 and M6 (swipe icon, fill and
 release on the motion scheme), M8 (feed, profile and inbox rows, plus the comments list), M16 (flick carries
-the media off screen), M17 (animated double-tap zoom around the tap).
+the media off screen), M17 (animated double-tap zoom around the tap; since dropped, only a pinch zooms).
 
 Done (shared elements PR): M27–M29 (one `SharedElementTransitionLayout` in `OrbitNavHost`, keys in
 `:core:navigation` `SharedElementKeys.kt`, `orbitSharedElement` / `orbitSharedBounds` / `SharedRowElement` /
