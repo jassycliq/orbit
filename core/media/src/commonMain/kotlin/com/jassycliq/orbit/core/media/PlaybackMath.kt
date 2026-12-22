@@ -29,6 +29,24 @@ const val HOLD_SPEED: Float = 2f
 /** Whether a press at [x] on a [width]-wide video is in the right third, where holding speeds it up. */
 fun isFastHoldZone(x: Float, width: Float): Boolean = width > 0f && x >= width * 2f / 3f
 
+/** Which way a double tap on a side of a fullscreen video skips. */
+enum class SkipDirection(val sign: Int) { Back(-1), Forward(1) }
+
+/** How far each tap skips. */
+const val SKIP_SECONDS: Int = 10
+
+/** Where a double tap at [x] on a [width]-wide video skips: back on the left third, forward on the right, nowhere between. */
+fun skipDirection(x: Float, width: Float): SkipDirection? = when {
+    width <= 0f -> null
+    x < width / 3f -> SkipDirection.Back
+    x >= width * 2f / 3f -> SkipDirection.Forward
+    else -> null
+}
+
+/** One skip from [positionMs], clamped to the video. */
+fun skipTarget(positionMs: Long, direction: SkipDirection, durationMs: Long): Long =
+    (positionMs + direction.sign * SKIP_SECONDS * 1_000L).coerceIn(0L, durationMs.coerceAtLeast(0L))
+
 /** "0.25×", "2×"; the UI shows its own "Normal" label for 1×. */
 fun speedLabel(speed: Float): String = "${speed.toString().removeSuffix(".0")}×"
 

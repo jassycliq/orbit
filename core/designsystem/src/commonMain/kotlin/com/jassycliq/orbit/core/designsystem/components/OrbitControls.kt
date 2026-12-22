@@ -5,7 +5,6 @@ import androidx.compose.material3.Badge // ds-wrapper
 import androidx.compose.material3.BadgedBox // ds-wrapper
 import androidx.compose.material3.HorizontalDivider // ds-wrapper
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider // ds-wrapper
 import androidx.compose.material3.Switch // ds-wrapper
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -19,19 +18,6 @@ import androidx.compose.ui.graphics.Color
 @Composable
 fun OrbitSwitch(checked: Boolean, onCheckedChange: ((Boolean) -> Unit)?, modifier: Modifier = Modifier, enabled: Boolean = true) {
     Switch(checked = checked, onCheckedChange = onCheckedChange, modifier = modifier, enabled = enabled)
-}
-
-/** A continuous slider from 0 to 1 (video scrubbing). [onValueChangeFinished] runs when the drag or tap ends. */
-@Suppress("DEPRECATION") // The value overload maps straight onto a player's progress; no SliderState to sync.
-@Composable
-fun OrbitSlider(
-    value: Float,
-    onValueChange: (Float) -> Unit,
-    modifier: Modifier = Modifier,
-    enabled: Boolean = true,
-    onValueChangeFinished: (() -> Unit)? = null,
-) {
-    Slider(value = value, onValueChange = onValueChange, modifier = modifier, enabled = enabled, onValueChangeFinished = onValueChangeFinished)
 }
 
 /** Divider weights: between sections, between list rows, or the faint rule between comments. */

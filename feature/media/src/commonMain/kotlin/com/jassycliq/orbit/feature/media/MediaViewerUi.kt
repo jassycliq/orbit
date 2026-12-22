@@ -28,6 +28,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -52,6 +53,7 @@ import com.jassycliq.orbit.core.designsystem.components.isScreenTransitionRunnin
 import com.jassycliq.orbit.core.designsystem.components.rememberShareText
 import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
 import com.jassycliq.orbit.core.designsystem.resources.toast_link_copied
+import com.jassycliq.orbit.core.designsystem.theme.Dimens
 import com.jassycliq.orbit.core.designsystem.theme.OrbitMotion
 import com.jassycliq.orbit.core.designsystem.theme.SystemBarIcons
 import com.jassycliq.orbit.core.media.AllowRotation
@@ -66,14 +68,15 @@ import dev.zacsweers.metro.AppScope
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.math.sign
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
 
 /**
- * Apollo-style media viewer: swipe sideways through albums, pinch or double-tap to zoom, and flick up or down to
- * dismiss (the backdrop fades with the drag; a short flick springs back). The post's comments are behind the
- * Comments button. Videos and GIFs play inline, picking up where the feed left them. A flick carries the media off
- * screen before the viewer closes.
+ * Apollo-style media viewer: swipe sideways through albums, pinch to zoom, and flick up or down to
+ * dismiss (the backdrop fades with the drag; a short flick springs back). Videos and GIFs play inline,
+ * picking up where the feed left them. A flick carries the media off screen before the viewer closes.
  */
 @CircuitInject(MediaViewerScreen::class, AppScope::class)
 @Composable
@@ -100,9 +103,37 @@ fun MediaViewerUi(state: MediaViewerState, modifier: Modifier = Modifier) {
             chromeDecided = true
         }
     }
+    // Over a playing video the controls go by themselves. That fade is a little softer than the one after a tap: a tap
+    // wants its answer at once, while this one shouldn't pull the eye off the video.
+    val activity = remember { ViewerActivity() }
+    var watching by remember { mutableStateOf(false) }
+    var choosingSave by remember { mutableStateOf(false) }
+    var timedOut by remember { mutableStateOf(false) }
+    val controlsExit = if (timedOut) OrbitMotion.defaultEffects<Float>() else OrbitMotion.fastEffects()
+    ControlsTimeout(
+        running = chromeVisible && watching && !choosingSave && !state.isSaving,
+        activity = activity,
+        onTimeout = {
+            timedOut = true
+            chromeVisible = false
+        },
+    )
+    // True while an album is being paged through and for a moment after.
+    var paging by remember { mutableStateOf(false) }
+    LaunchedEffect(pager) {
+        snapshotFlow { pager.isScrollInProgress }.collectLatest { scrolling ->
+            if (!scrolling) delay(PAGE_COUNT_MS)
+            paging = scrolling
+        }
+    }
     // The chosen playback speed sticks for the rest of this viewer session, across pages.
     var speed by rememberSaveable { mutableFloatStateOf(1f) }
     var unmuteRequests by remember { mutableIntStateOf(0) }
+    // A scrub clears the screen but for its bar, so the frame being looked for shows whole.
+    var scrubbing by remember { mutableStateOf(false) }
+    // What the chrome shows at the bottom (a caption, the linked post's toolbar); a video's controls sit on top of it.
+    var chromeBottomPx by remember { mutableIntStateOf(0) }
+    val controlsInset = with(LocalDensity.current) { if (chromeBottomPx == 0) 0.dp else chromeBottomPx.toDp() + Dimens.space16 }
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
     val share = rememberShareText()
@@ -117,7 +148,7 @@ fun MediaViewerUi(state: MediaViewerState, modifier: Modifier = Modifier) {
         if (share(shareableMediaUrl(item.url))) scope.launch { snackbar.showSnackbar(getString(DsRes.string.toast_link_copied)) }
     }
     // Hardware keyboard: ←/→ (and ↓/↑) page through an album; back on the first page closes, as does Escape.
-    // Return opens the comments, like the Comments button.
+    // Return opens the comments.
     val pageSpec = OrbitMotion.defaultSpatial<Float>()
     // The viewer keeps taking input while its media flies in or out. `dismissing` also covers the stretch before the
     // pop, while the media flies off on its own, and stops it closing twice.
@@ -177,6 +208,7 @@ fun MediaViewerUi(state: MediaViewerState, modifier: Modifier = Modifier) {
     Box(
         modifier
             .fillMaxSize()
+            .then(activity.watch)
             .onGloballyPositioned { heightPx = it.size.height.toFloat() }
             // Volume up unmutes the current video; the key still reaches the system to change the volume.
             .onPreviewKeyEvent { event ->
@@ -236,9 +268,16 @@ fun MediaViewerUi(state: MediaViewerState, modifier: Modifier = Modifier) {
                     unmuteRequests = unmuteRequests,
                     onSave = { state.eventSink(MediaViewerEvent.Save(listOf(state.items[page]))) },
                     onShare = { shareLink(state.items[page]) },
+                    onScrubbingChanged = { scrubbing = it },
+                    onWatchingChanged = { watching = it },
+                    controlsExit = controlsExit,
+                    bottomInset = controlsInset,
                     flying = flying,
                     leaving = leaving,
-                    onTap = { chromeVisible = !chromeVisible },
+                    onTap = {
+                        timedOut = false
+                        chromeVisible = !chromeVisible
+                    },
                 )
             }
         }
@@ -246,9 +285,9 @@ fun MediaViewerUi(state: MediaViewerState, modifier: Modifier = Modifier) {
         // also sliding a few dp so it reads as tucking away rather than blinking out. On the way in it fades with the
         // backdrop, on the same spec.
         AnimatedVisibility(
-            visible = chromeVisible && progress < 0.2f && !leaving,
+            visible = chromeVisible && !scrubbing && progress < 0.2f && !leaving,
             enter = fadeIn(if (settled) OrbitMotion.fastEffects() else OrbitMotion.defaultEffects()),
-            exit = fadeOut(OrbitMotion.fastEffects()),
+            exit = fadeOut(controlsExit),
             modifier = Modifier.drawAboveFlights().fillMaxSize(),
         ) {
             val slide = OrbitMotion.fastSpatial<IntOffset>()
@@ -259,10 +298,8 @@ fun MediaViewerUi(state: MediaViewerState, modifier: Modifier = Modifier) {
                         enter = slideInVertically(slide) { -nudge },
                         exit = slideOutVertically(slide) { -nudge },
                     ),
-                    current = pager.currentPage,
                     count = state.items.size,
                     item = state.items.getOrNull(pager.currentPage),
-                    hasComments = state.hasComments,
                     linkedPost = state.linkedPost,
                     capabilities = state.capabilities,
                     onLinkedPostEvent = state.eventSink,
@@ -271,17 +308,33 @@ fun MediaViewerUi(state: MediaViewerState, modifier: Modifier = Modifier) {
                     onComments = ::openComments,
                     onSave = { state.items.getOrNull(pager.currentPage)?.let { state.eventSink(MediaViewerEvent.Save(listOf(it))) } },
                     onSaveAll = { state.eventSink(MediaViewerEvent.Save(state.items)) },
-                    onShare = { state.items.getOrNull(pager.currentPage)?.let(::shareLink) },
+                    onChoosingSave = { choosingSave = it },
+                    onBottomHeightChanged = { chromeBottomPx = it },
                 )
             }
         }
-        // Apollo's "Saved!" banner, above the video controls and the Comments button.
-        OrbitSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 128.dp))
+        // An album says which of its items is on screen along with the controls, and also while it's being paged through
+        // with them hidden.
+        AnimatedVisibility(
+            visible = state.items.size > 1 && (chromeVisible || paging) && !scrubbing && progress < 0.2f && !leaving,
+            enter = fadeIn(OrbitMotion.fastEffects()),
+            exit = fadeOut(controlsExit),
+            modifier = Modifier.align(Alignment.TopCenter).drawAboveFlights(),
+            content = { PageCount(pager.currentPage, state.items.size) },
+        )
+        // Apollo's "Saved!" banner, above the video controls and whatever is under them.
+        OrbitSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = SNACKBAR_RISE + controlsInset))
     }
 }
 
+/** How long an album's "2 / 5" stays after a swipe with the controls hidden. */
+private const val PAGE_COUNT_MS = 1_500L
+
 private const val DISMISS_FRACTION = 0.18f
 private const val DISMISS_VELOCITY = 2_500f
+
+/** Clears a video's controls. */
+private val SNACKBAR_RISE = 96.dp
 
 /** How far the top bar slides as the chrome hides or shows (MOTION_AUDIT M19). */
 private val CHROME_NUDGE = 8.dp
