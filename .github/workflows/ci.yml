@@ -309,7 +309,7 @@ jobs:
       VERSION_CODE: ${{ github.run_number }}
       VERSION_NAME: 0.1.${{ github.run_number }}
       # What ships is built only from what this job compiled itself: it never gets the shared build cache's variables, and
-      # it keeps its own GitHub cache, because the other jobs' caches hold results they took from the shared one.
+      # it keeps its own GitHub cache, because the other jobs' caches can hold files made from the shared one's results.
       GRADLE_BUILD_ACTION_CACHE_KEY_PREFIX: release-
     steps:
       - uses: actions/checkout@v5
