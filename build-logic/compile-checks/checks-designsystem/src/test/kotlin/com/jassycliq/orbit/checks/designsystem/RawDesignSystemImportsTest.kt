@@ -54,9 +54,10 @@ class RawDesignSystemImportsTest {
             import androidx.compose.material3.ListItem
             import androidx.compose.material3.pulltorefresh.PullToRefreshBox
             import androidx.compose.material3.*
+            import androidx.compose.material3.adaptive.layout.ListDetailPaneScaffold
             """,
         )
-        assertEquals((1..5).toList(), result.errorLines, result.messages)
+        assertEquals((1..6).toList(), result.errorLines, result.messages)
         assertTrue("use OrbitPullToRefresh" in result.messages, result.messages)
         assertTrue("use explicit imports" in result.messages, result.messages)
     }

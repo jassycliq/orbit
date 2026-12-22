@@ -12,20 +12,26 @@ import androidx.navigationevent.NavigationEventDispatcherOwner
 import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
 import com.slack.circuit.foundation.internal.PredictiveBackEventHandler
 import com.slack.circuit.runtime.InternalCircuitApi
+import kotlin.math.abs
 
 /**
  * Handles system back (and predictive back's completion) while [enabled], through the same navigation
  * event dispatcher Circuit's navigation uses, so it takes part in the same ordering: of the enabled handlers,
  * the one registered last wins.
+ *
+ * [onProgress] gets how far a back gesture has come (0..1), for a preview; [onCancel] says it was given up.
  */
 @OptIn(InternalCircuitApi::class)
 @Composable
-fun OrbitBackHandler(enabled: Boolean, onBack: () -> Unit) {
+fun OrbitBackHandler(enabled: Boolean, onProgress: (Float) -> Unit = {}, onCancel: () -> Unit = {}, onBack: () -> Unit) {
+    val currentOnProgress by rememberUpdatedState(onProgress)
+    val currentOnCancel by rememberUpdatedState(onCancel)
     val currentOnBack by rememberUpdatedState(onBack)
     PredictiveBackEventHandler(
         isEnabled = enabled,
-        onBackProgress = { _, _ -> },
-        onBackCancelled = {},
+        // Negative from the right edge; which side it came from doesn't matter here.
+        onBackProgress = { progress, _ -> currentOnProgress(abs(progress)) },
+        onBackCancelled = { currentOnCancel() },
         onBackCompleted = { currentOnBack() },
     )
 }

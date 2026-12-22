@@ -106,7 +106,7 @@ and fast tests. Read README.md for the module map.
   `OrbitListItem`, `OrbitFilterChip`/`OrbitSuggestionChip`/`OrbitInputChip`/`OrbitTagChip`, `OrbitAlertDialog`,
   `OrbitBottomSheet` (menus: `ActionSheet`), `OrbitTabRow`, `OrbitChoiceGroup`, `OrbitLoadingIndicator`/`OrbitLoadingRow`,
   `OrbitProgressBar`, `OrbitPullToRefresh` (off inside an `OrbitBottomSheet`, where a pull down drags the sheet), `OrbitSwitch`, `OrbitSlider`, `OrbitDivider`, `OrbitBadgedBox`. Raw on
-  purpose: `MaterialTheme`, `Text`, `Icon`, `Surface`, snackbar state types and the adaptive pane/navigation scaffolds.
+  purpose: `MaterialTheme`, `Text`, `Icon`, `Surface`, snackbar state types and the adaptive navigation scaffold.
   Need something new? Add a wrapper to designsystem, ban the raw API in `DesignSystemWrappers.BANNED`, and mark the wrapper's own import
   `// ds-wrapper`. One-line lambdas go in named parameters (`content = { Text(x) }`); trailing lambdas are for blocks.
 - Overlays: a screen that opens over the one it came from instead of replacing it (the media viewer) implements
@@ -131,7 +131,10 @@ and fast tests. Read README.md for the module map.
   `:core:coil-media3`) that moves between its views, and a posterless video's still reads through the video cache.
   A video that stops leaves its last frame on its posters. Image loader components go in OrbitApp's one `components {}` block: Coil keeps
   only the last block.
-- Adaptive: read `LocalWindowAdaptiveInfo` (provided in `OrbitApp`) and feed `calculatePaneScaffoldDirective`.
+- Adaptive: a list that opens its items beside it on wide windows is an `OrbitListDetail` (designsystem), never a raw
+  `ListDetailPaneScaffold` (the `design-system-imports` check fails on it). It owns the panes, their keyboard scopes and
+  back: back (button, predictive gesture, keyboard) closes the open detail through `onCloseDetail` before it reaches the
+  tab's stack. Anything else reads `LocalWindowAdaptiveInfo` (provided in `OrbitApp`).
 - Behavior target: Apollo's UX, catalogued in the project's apollo-behaviors checklist (gestures, media viewer,
   comments). Don't copy Apollo's assets or visual design.
 - API keys are user-entered at runtime and stored in DataStore. Never commit keys; the repo is public.
