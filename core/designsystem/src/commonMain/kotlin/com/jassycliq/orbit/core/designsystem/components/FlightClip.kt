@@ -8,9 +8,11 @@ import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
@@ -76,15 +78,26 @@ internal fun Modifier.flightCorners(shared: SharedTransitionScope, end: FlightEn
         if (!shared.isTransitionActive || host == null || here == null) {
             drawContent()
         } else {
+            val bounds = Rect(host.localPositionOf(here), size)
+            val corners = flightOutline(end, shape, bounds, layoutDirection, this)
+            // Noted in case the flight home can't end there ([FlightEnding]).
+            end.landing = if (end.isCovered && end.ends.landing(end.key) != null) FlightFrame(host, bounds, corners, flightWindow(end, bounds)) else null
             outline.reset()
-            outline.addOutline(flightOutline(end, shape, Rect(host.localPositionOf(here), size), layoutDirection, this))
+            outline.addOutline(corners)
             clipPath(outline) { this@drawWithContent.drawContent() }
         }
     }
 }
 
-/** Every flight end the host knows, by shared element key. One per [OrbitSharedElementLayout]. */
+/**
+ * Every flight end the host knows, by shared element key, and the overlays' [MediaFlight]s between them. One per
+ * [OrbitSharedElementLayout].
+ */
 internal class FlightEnds {
+    private val flights = mutableStateListOf<MediaFlight>()
+
+    /** The media of the flights on their way home ([FlightEndings]). */
+    val standIns = mutableStateListOf<FlightStandIn>()
     private val byKey = mutableMapOf<Any, MutableList<FlightEnd>>()
     private val listeners = mutableListOf<(FlightEnd) -> Unit>()
 
@@ -101,7 +114,53 @@ internal class FlightEnds {
         for (index in listeners.indices.reversed()) listeners[index](end)
     }
 
+    fun add(flight: MediaFlight) {
+        flights += flight
+    }
+
+    fun remove(flight: MediaFlight) {
+        flights -= flight
+    }
+
+    /**
+     * [flight]'s overlay is up. Whatever is still landing makes way for it, unless it's the same media, which turns around
+     * where it is.
+     */
+    fun opened(flight: MediaFlight) {
+        for (other in flights) {
+            if (other === flight || !other.isLeaving) continue
+            if (other.key == flight.key) {
+                // Its thumbnail takes off again, so it's no longer where something has landed.
+                other.home = null
+            } else if (other.phase == FlightPhase.Landing) {
+                val home = of(other.key ?: continue).firstOrNull { it.isCovered && it.landing != null } ?: continue
+                other.home = home
+                end(other, home)
+            }
+        }
+    }
+
+    /** The flight on its way home to [key]. Read while drawing, so a flight that starts landing is noticed. */
+    fun landing(key: Any): MediaFlight? = flights.firstOrNull { it.key == key && it.phase == FlightPhase.Landing }
+
+    /** [flight] can't land on [home] any more, in the frame being built: it ends where it was in the last one. */
+    private fun end(flight: MediaFlight, home: FlightEnd) {
+        val frame = home.landing ?: return
+        home.landing = null
+        val rest = home.rest
+        val isHome = rest != null && distance(frame.bounds, rest) <= AS_GOOD_AS_HOME * (rest.width + rest.height)
+        flight.ending = FlightEnding(frame.takeUnless { isHome })
+        // Compose only announces a write made while it applies changes once their frame has drawn.
+        Snapshot.sendApplyNotifications()
+    }
+
     fun add(end: FlightEnd) {
+        for (flight in flights) {
+            if (flight.key != end.key) continue
+            flight.hasLostHome = false
+            // The media has another place to land after all (the page being opened shows it too), and flies on there.
+            if (flight.ending?.isUnderWay == false) flight.ending = null
+        }
         byKey.getOrPut(end.key) { mutableListOf() }.add(end)
     }
 
@@ -111,6 +170,10 @@ internal class FlightEnds {
         val ends = byKey[end.key] ?: return
         ends.remove(end)
         if (ends.isEmpty()) byKey.remove(end.key)
+        if (!end.isCovered) return
+        val landing = landing(end.key)
+        if (landing != null) end(landing, end)
+        flights.forEach { if (it.key == end.key && it.isHeldBySwipe && home(end.key) == null) it.hasLostHome = true }
     }
 
     /** Where an overlay's element with [key] lands when the overlay closes, if anywhere. */
@@ -155,6 +218,9 @@ internal class FlightEnd(val key: Any, val shape: Shape?, val ends: FlightEnds, 
      * what the page has over it (the row's own video), not in the overlay on top of everything.
      */
     var hasLanded by mutableStateOf(false)
+
+    /** The last frame of the flight that's landing here; null when none is. */
+    var landing: FlightFrame? = null
 
     /** How much of the back gesture's shrink is left on the way home ([DetailPreview.flightScale]); null when there is none. */
     fun shrink(): FlightShrink? {
@@ -261,6 +327,9 @@ private const val CUT_SLOP = 0.5f
 
 /** How far off home, all four edges together, a picture still counts as there: less than a pixel each. */
 private const val LANDED_SLOP = 3f
+
+/** How near home, all four edges together, a flight that's cut short can simply be there: a part of its home's size. */
+private const val AS_GOOD_AS_HOME = 0.05f
 
 /** How much of the way, from a cut end, the flight stays inside that end's viewport. */
 private const val HELD = 0.5f
@@ -393,5 +462,5 @@ private fun Rect.within(host: Rect): Rect = Rect(
     bottom = bottom.coerceAtMost(host.bottom),
 )
 
-private fun distance(a: Rect, b: Rect): Float =
+internal fun distance(a: Rect, b: Rect): Float =
     abs(a.left - b.left) + abs(a.top - b.top) + abs(a.right - b.right) + abs(a.bottom - b.bottom)

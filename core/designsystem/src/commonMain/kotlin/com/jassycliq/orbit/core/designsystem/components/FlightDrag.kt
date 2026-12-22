@@ -1,8 +1,12 @@
 package com.jassycliq.orbit.core.designsystem.components
 
+import androidx.compose.animation.EnterExitState
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -18,10 +22,12 @@ import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.geometry.toRect
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
+import com.jassycliq.orbit.core.designsystem.theme.OrbitMotion
 import kotlin.math.roundToInt
 
 /**
@@ -74,9 +80,53 @@ fun rememberFlightDrag(key: Any?): FlightDrag {
     return drag
 }
 
-/** The media [drag] moves: its shared element, for the flight that follows. Goes on a layout with a fixed size. */
+/**
+ * An overlay's media: the shared element with [key] that flies out of its thumbnail and home again, moved by [drag] before
+ * that. It fills the layout it's in, which has a fixed size, and is only drawn while [visible]. It always has an ending:
+ * with no home left when the overlay closes (its row has gone from the list) it shrinks where it is as the overlay fades
+ * around it, and one that loses its home on the way there ends in the air ([FlightEnding]).
+ */
 @Composable
-fun Modifier.orbitDraggedElement(key: Any, drag: FlightDrag): Modifier = layout { measurable, constraints ->
+fun OrbitFlyingMedia(key: Any, drag: FlightDrag, visible: Boolean, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    val flight = currentMediaFlight()
+    val ends = LocalFlightEnds.current
+    val leaving = flight.isLeaving
+    val hasHome = remember(flight, ends, key, leaving) { !leaving || ends?.home(key) != null } && !flight.hasLostHome
+    val shrink = flight.endingScale()
+    val element = when {
+        flight.hasEnded -> Modifier
+        hasHome -> Modifier.orbitSharedElement(key, drag).clip(drag)
+        else -> Modifier.graphicsLayer {
+            scaleX = shrink.value
+            scaleY = shrink.value
+        }.clip(drag)
+    }
+    Box(modifier) {
+        Box(
+            Modifier
+                .draggedLayout(drag)
+                .then(element)
+                .graphicsLayer { alpha = if (visible && flight.ending == null) 1f else 0f },
+            propagateMinConstraints = true,
+            content = { content() },
+        )
+    }
+    if (leaving) StandInForEnding(flight, content)
+}
+
+/** Shrinks as the overlay leaves, on the spec it fades with, and under the finger of a back swipe. */
+@Composable
+private fun MediaFlight.endingScale(): State<Float> {
+    val overlay = transition ?: return remember { mutableFloatStateOf(1f) }
+    val gesture = LocalNavigationGesture.current.value
+    return overlay.animateFloat(
+        transitionSpec = { if (gesture) OrbitMotion.seekLinked() else OrbitMotion.fastEffects() },
+        label = "flightEnding", // not-ui-text: animation label
+        targetValueByState = { if (it == EnterExitState.PostExit) ENDING_SCALE else 1f },
+    )
+}
+
+private fun Modifier.draggedLayout(drag: FlightDrag): Modifier = layout { measurable, constraints ->
     val full = Size(constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat())
     val size = drag.sizeOf(full)
     val placeable = measurable.measure(Constraints.fixed(size.width.roundToInt(), size.height.roundToInt()))
@@ -87,4 +137,4 @@ fun Modifier.orbitDraggedElement(key: Any, drag: FlightDrag): Modifier = layout 
         val drawn = Size(placeable.width.toFloat(), placeable.height.toFloat())
         placeable.place((x * (1f - drawn.width / full.width)).roundToInt(), (y * (1f - drawn.height / full.height)).roundToInt())
     }
-}.orbitSharedElement(key, drag).clip(drag)
+}
