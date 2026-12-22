@@ -42,6 +42,10 @@ plugins {
 val sharedCacheUrl = providers.environmentVariable("ORBIT_BUILD_CACHE_URL").orNull.orEmpty()
 val sharedCachePassword = providers.environmentVariable("ORBIT_BUILD_CACHE_PASSWORD").orNull.orEmpty()
 if (sharedCacheUrl.isNotBlank() && sharedCachePassword.isNotBlank()) {
+    // Gradle only logs a wrong address and builds without the cache, which is easy to miss.
+    require(sharedCacheUrl.startsWith("https://") && sharedCacheUrl.removeSuffix("/").endsWith("/cache")) {
+        "ORBIT_BUILD_CACHE_URL must look like https://<worker address>/cache/"
+    }
     buildCache {
         // One cache, so what GitHub restored on this runner never hides a result the shared one is missing.
         local { isEnabled = false }
