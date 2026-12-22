@@ -37,7 +37,7 @@ The build now fails if any checked pair regresses (the `contrast` entries in `or
 | S5 | Feed, Inbox, Profile | An error with content on screen is a snackbar; an error with nothing to show is `ErrorState` | Good. Keep this rule everywhere. |
 | S6 | Vote buttons | `IconToggleButton` gives pressed, focused and disabled states. The M3 Expressive shape morph on toggle is not used | Done (motion system PR): `IconButtonDefaults.toggleableShapes()` morphs on press and between the round unvoted and the rounded-square voted shape, plus a pop and haptic on toggle. |
 | S7 | Swipe actions | Armed and long-armed states have color, icon scale and haptics. Nothing exposes the four actions to TalkBack or a keyboard (no `customActions` anywhere) | Fixed. `SwipeActions` exposes its actions as accessibility custom actions on every swipeable row. |
-| S8 | Composer | While a post is submitting, the Post button is replaced by a `LoadingIndicator`, so it can't be sent twice | Good. |
+| S8 | Composer | While a post is submitting, the Post button shimmers and ignores taps, so it can't be sent twice | Good. |
 | S9 | Loading | Screens use the M3 Expressive `LoadingIndicator` and search the wavy progress bar; no legacy spinners | Good. |
 
 ## Menus and reach

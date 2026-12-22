@@ -1,8 +1,10 @@
 package com.jassycliq.orbit.core.designsystem.theme
 
 import androidx.compose.animation.core.FiniteAnimationSpec
+import androidx.compose.animation.core.InfiniteRepeatableSpec
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.lazy.LazyItemScope
@@ -82,6 +84,10 @@ object OrbitMotion {
      */
     fun <T> seekLinked(): FiniteAnimationSpec<T> = tween(SEEK_LINKED_MS, easing = LinearEasing)
 
+    /** Light sweeping across a busy button, for as long as it's busy. A loop has no end to settle at, so it's timed, not a spring. */
+    fun loadingSweep(): InfiniteRepeatableSpec<Float> = infiniteRepeatable(tween(LOADING_SWEEP_MS, easing = LinearEasing))
+
+    private const val LOADING_SWEEP_MS = 1_300
     private const val PANE_FLIGHT_STIFFNESS = 700f
     private const val SEEK_LINKED_MS = 300
 }

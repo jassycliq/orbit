@@ -48,8 +48,8 @@ hidden), M10 (loading, error and content fade into each other on feed, post, inb
 M14 (collapsed "+N" badge pops in on the fast spec), M15 (replies from "load more" cascade in 40ms apart, first
 four rows), M18 (pinch to ~0.8x and ~5.5x with friction, springs back to 1x/5x on release), M19 (viewer chrome
 fades with the video controls, top bar slides 8dp), M20 (scrub time label fades), M21 (message thread opens at
-the newest message, animates only when one is added), M22 (every Orbit button's loading indicator pops in over
-its content, the composer's Post button included), M23 (inbox rows already had `animateListItem()`; the Profile
+the newest message, animates only when one is added), M22 (light sweeps across every Orbit button's own label
+or icon while it loads, the composer's Post button included), M23 (inbox rows already had `animateListItem()`; the Profile
 tab's username crossfades on account switch), M25 (`NoMotion` + `snapshotFramesAfter` in `:core:screenshots`;
 `FeedReducedMotionScreenshots` and `MediaViewerReducedMotionScreenshots` check that with animator duration
 scale 0 the Hide Read button, the loaded feed and the hidden chrome are in their end state two frames later.
