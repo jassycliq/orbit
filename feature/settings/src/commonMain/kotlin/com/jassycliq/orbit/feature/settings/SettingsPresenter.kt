@@ -8,6 +8,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import com.jassycliq.orbit.core.navigation.PaneDetailScreen
+import com.jassycliq.orbit.core.navigation.rememberOpenDetail
 import com.jassycliq.orbit.core.coroutines.PresenterScopes
 import com.jassycliq.orbit.core.mediacache.MediaCache
 import com.jassycliq.orbit.core.designsystem.theme.isDynamicColorAvailable
@@ -32,7 +34,6 @@ import com.slack.circuit.foundation.onNavEvent
 import com.slack.circuit.retained.collectAsRetainedState
 import com.slack.circuit.runtime.Navigator
 import com.slack.circuit.runtime.presenter.Presenter
-import com.slack.circuit.runtime.screen.Screen
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 
@@ -53,20 +54,19 @@ class SettingsPresenter(
         val scope = scopes.rememberScope()
         val updates = rememberUpdateCheck(updater, scope)
         val credentials by settings.credentials.collectAsRetainedState(ApiCredentials())
-        var selected by rememberSaveable { mutableStateOf<Screen?>(null) }
+        val openDetail = rememberOpenDetail()
         var query by rememberSaveable { mutableStateOf("") }
-        fun open(page: Screen, pane: Screen, inline: Boolean) {
-            if (inline) selected = pane else navigator.goTo(page)
+        fun open(page: PaneDetailScreen, inline: Boolean) {
+            if (inline) openDetail.screen = page.opened(inPane = true) else navigator.goTo(page)
         }
         val stores = SettingsStores(settings, communityPrefs, appLock, mediaCache)
         val values = collectSettingsValues(settings, communityPrefs, updates.status, appLock, content, mediaCache)
-        return SettingsState(credentials.hasRedditClient, selected, query, values) { event ->
+        return SettingsState(credentials.hasRedditClient, openDetail.screen, query, values) { event ->
             when (event) {
-                is SettingsEvent.OpenApiKeys -> open(ApiKeysScreen(), ApiKeysScreen(inPane = true), event.inline)
-                is SettingsEvent.OpenCategory ->
-                    open(SettingsCategoryScreen(event.category), SettingsCategoryScreen(event.category, inPane = true), event.inline)
+                is SettingsEvent.OpenApiKeys -> open(ApiKeysScreen(), event.inline)
+                is SettingsEvent.OpenCategory -> open(SettingsCategoryScreen(event.category), event.inline)
                 is SettingsEvent.PaneNavigation ->
-                    if (event.event is NavEvent.Pop) selected = null else navigator.onNavEvent(event.event)
+                    if (event.event is NavEvent.Pop) openDetail.screen = null else navigator.onNavEvent(event.event)
                 is SettingsEvent.Search -> query = event.query
                 is SettingsEvent.Change -> scope.launch { applySettingsChange(event.change, stores) }
                 SettingsEvent.OpenBlockedUsers -> navigator.goTo(BlockedUsersScreen)

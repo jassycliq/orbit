@@ -442,6 +442,10 @@ In code, read them through `OrbitMotion` (`:core:designsystem`), and give lazy l
   slide away together and come back on the first upward scroll.
 - Media viewer: drag to dismiss follows the finger 1:1 and the scrim fades with distance; release
   springs back or out.
+- Folding and unfolding (and a window crossing the same width): what's open stays open, and the whole layout moves
+  once (`FoldMotion`). Slide open is the default: the list and rail slide in from the left as the open post moves
+  aside, and back. Settle in, Open like a book and None are in Settings › Appearance. Folding is a little quicker
+  than unfolding, and turning back half way carries on from there. Nothing resizes on the way.
 - Respect "Remove animations": springs settle instantly when animator scale is 0.
 
 ## Voice & Content Strategy

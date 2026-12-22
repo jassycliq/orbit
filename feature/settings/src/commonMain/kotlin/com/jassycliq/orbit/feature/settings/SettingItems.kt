@@ -1,5 +1,7 @@
 package com.jassycliq.orbit.feature.settings
 
+import com.jassycliq.orbit.core.model.FoldAnimation
+import com.jassycliq.orbit.feature.settings.resources.settings_fold_animation
 import com.jassycliq.orbit.core.model.SwipeList
 import com.jassycliq.orbit.core.model.SwipeSlot
 import com.jassycliq.orbit.core.model.SwipeCommand
@@ -190,6 +192,10 @@ fun settingItems(
             },
             commentsThemeItem(appearance.commentsTheme) { theme -> editAppearance { it.copy(commentsTheme = theme) } },
             choiceItem(Res.string.settings_post_size, PostLayout.entries, appearance.postLayout, { it.label() }) { layout -> editAppearance { it.copy(postLayout = layout) } },
+            // Folding and unfolding a foldable, or a window crossing the same width.
+            sheetChoiceItem(Res.string.settings_fold_animation, FoldAnimation.entries, appearance.foldAnimation, { it.label() }) { animation ->
+                editAppearance { it.copy(foldAnimation = animation) }
+            },
             // Apollo's Appearance › Compact Posts.
             choiceItem(Res.string.settings_compact_thumbnail_size, ThumbnailSize.entries, appearance.compactThumbnailSize, { it.label() }) { size ->
                 editAppearance { it.copy(compactThumbnailSize = size) }

@@ -151,6 +151,13 @@ and fast tests. Read README.md for the module map.
   `ListDetailPaneScaffold` (the `design-system-imports` check fails on it). It owns the panes, their keyboard scopes and
   back: back (button, predictive gesture, keyboard) closes the open detail through `onCloseDetail` before it reaches the
   tab's stack. Anything else reads `LocalWindowAdaptiveInfo` (provided in `OrbitApp`).
+- Folding: folding, unfolding and resizing keep what's open open. A list screen is a `PaneListScreen` that names what it
+  `opensBeside` itself, what it opens a `PaneDetailScreen` (`:core:navigation`); the list's presenter keeps its selection
+  in `rememberOpenDetail()`, never in state of its own, and `TabStack.arrange` moves it between pane and page. State a
+  detail must not lose on the way (what it loaded, scroll, a draft) goes in `rememberCarried`/`rememberCarriedSaveable`:
+  pane and page are different places in the composition, so `rememberRetained`/`rememberSaveable` don't follow. The
+  motion is one spring for the whole shell (`FoldMotion`, designsystem; Appearance › Fold and unfold animation): layouts
+  are measured once at their final size and only drawn on the way, so don't animate a pane's or a bar's size on a fold.
 - Behavior target: Apollo's UX, catalogued in the project's apollo-behaviors checklist (gestures, media viewer,
   comments). Don't copy Apollo's assets or visual design.
 - API keys are user-entered at runtime and stored in DataStore. Never commit keys; the repo is public.

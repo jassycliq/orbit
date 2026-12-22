@@ -8,6 +8,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import com.jassycliq.orbit.core.navigation.rememberOpenDetail
 import com.jassycliq.orbit.core.coroutines.PresenterScopes
 import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
 import com.jassycliq.orbit.core.designsystem.resources.error_load_more
@@ -69,7 +70,7 @@ class InboxPresenter(
         var message by rememberRetained { mutableStateOf<String?>(null) }
         var replyingTo by rememberRetained { mutableStateOf<InboxItem?>(null) }
         var sending by remember { mutableStateOf(false) } // presenter-state-ok: in flight, cancelled with the screen
-        var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
+        val openDetail = rememberOpenDetail()
         val scope = scopes.rememberScope { message = it.userMessage() }
 
         scope.LaunchedRetainedEffect(
@@ -134,7 +135,7 @@ class InboxPresenter(
             item.threadId?.let { MessageThreadScreen(it, item.subject) }
                 ?: item.target?.let { PostScreen(it.postId, it.subreddit, commentId = it.commentId) }
 
-        val selected = selectedId?.let { id -> items.firstOrNull { it.ref.key == id } }?.let(::detailFor)
+        val selected = openDetail.screen
 
         return InboxState(
             capabilities = capabilities,
@@ -150,14 +151,14 @@ class InboxPresenter(
             replyingTo = replyingTo,
             isSendingReply = sending,
             selected = selected,
-            selectedId = selectedId,
+            selectedId = selected?.let { open -> items.firstOrNull { detailFor(it) == open } }?.ref?.key,
             message = message,
         ) { event ->
             when (event) {
                 is InboxEvent.SelectBox -> if (event.box != box) {
                     loading = true
                     items = emptyList()
-                    selectedId = null
+                    openDetail.screen = null
                     box = event.box
                 }
                 InboxEvent.Refresh -> {
@@ -189,7 +190,7 @@ class InboxPresenter(
                     val screen = detailFor(event.item)
                     when {
                         screen == null -> scope.launch { message = getString(Res.string.inbox_cant_open) }
-                        event.inline -> selectedId = event.item.ref.key
+                        event.inline -> openDetail.screen = screen
                         else -> navigator.goTo(screen)
                     }
                 }
@@ -233,9 +234,9 @@ class InboxPresenter(
                         }
                     }
                 }
-                InboxEvent.CloseDetail -> selectedId = null
+                InboxEvent.CloseDetail -> openDetail.screen = null
                 is InboxEvent.PaneNavigation ->
-                    if (event.event is NavEvent.Pop) selectedId = null else navigator.onNavEvent(event.event)
+                    if (event.event is NavEvent.Pop) openDetail.screen = null else navigator.onNavEvent(event.event)
                 InboxEvent.SignIn -> navigator.goTo(AccountScreen)
                 InboxEvent.MessageShown -> message = null
             }

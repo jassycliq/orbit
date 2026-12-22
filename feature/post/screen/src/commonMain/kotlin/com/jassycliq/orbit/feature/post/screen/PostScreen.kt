@@ -2,7 +2,8 @@ package com.jassycliq.orbit.feature.post.screen
 
 import com.jassycliq.orbit.core.navigation.CommonParcelable
 import com.jassycliq.orbit.core.navigation.CommonParcelize
-import com.slack.circuit.runtime.screen.Screen
+import com.jassycliq.orbit.core.navigation.PaneContent
+import com.jassycliq.orbit.core.navigation.PaneDetailScreen
 
 /**
  * A post with its comment thread. With [commentId] it opens Apollo's isolated context view instead: the
@@ -17,7 +18,9 @@ data class PostScreen(
     val commentId: String? = null,
     val context: Int = DEFAULT_CONTEXT,
     val showMedia: Boolean = true,
-) : Screen, CommonParcelable {
+) : PaneDetailScreen, CommonParcelable {
+    override val paneContent: PaneContent get() = PaneContent.Post
+
     companion object {
         /** Parents shown above a linked comment, matching the `?context=3` inbox permalinks. */
         const val DEFAULT_CONTEXT = 3

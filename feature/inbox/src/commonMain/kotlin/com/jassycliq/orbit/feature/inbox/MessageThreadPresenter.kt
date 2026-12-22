@@ -1,12 +1,14 @@
 package com.jassycliq.orbit.feature.inbox
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import com.jassycliq.orbit.core.navigation.rememberCarried
 import com.jassycliq.orbit.core.coroutines.PresenterScopes
 import com.jassycliq.orbit.core.designsystem.userMessage
 import com.jassycliq.orbit.core.model.AuthState
@@ -45,8 +47,10 @@ class MessageThreadPresenter(
         val authState by auth.authState.collectAsState()
         val me = (authState as? AuthState.SignedIn)?.username
         var reloadKey by rememberRetained { mutableIntStateOf(0) }
-        var thread by rememberRetained { mutableStateOf<MessageThread?>(null) }
-        var loading by rememberRetained { mutableStateOf(true) }
+        // Goes along when the conversation moves in or out of the pane beside the inbox.
+        val conversation = rememberCarried { Conversation() }
+        var thread by conversation::thread
+        var loading by conversation::loading
         var sending by remember { mutableStateOf(false) } // presenter-state-ok: in flight, cancelled with the screen
         var error by rememberRetained { mutableStateOf<String?>(null) }
         var message by rememberRetained { mutableStateOf<String?>(null) }
@@ -132,4 +136,11 @@ class MessageThreadPresenter(
             }
         }
     }
+}
+
+/** What a [MessageThreadPresenter] has loaded; see its `rememberCarried`. */
+@Stable
+private class Conversation {
+    var thread by mutableStateOf<MessageThread?>(null)
+    var loading by mutableStateOf(true)
 }

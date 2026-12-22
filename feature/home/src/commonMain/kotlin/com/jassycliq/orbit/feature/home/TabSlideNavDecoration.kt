@@ -26,7 +26,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.ProvidedValue
 import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.key
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
@@ -46,8 +48,17 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import com.jassycliq.orbit.core.designsystem.components.FoldMotion
+import com.jassycliq.orbit.core.designsystem.components.foldListBeside
+import com.jassycliq.orbit.core.designsystem.components.foldPage
+import com.jassycliq.orbit.core.navigation.LocalCarriedState
+import com.jassycliq.orbit.core.navigation.LocalOpenDetail
+import com.jassycliq.orbit.core.navigation.OpenDetails
+import com.jassycliq.orbit.core.navigation.PaneDetailScreen
+import com.jassycliq.orbit.core.navigation.PaneListScreen
 import com.jassycliq.orbit.core.designsystem.components.InterruptibleTransition
 import com.jassycliq.orbit.core.designsystem.components.LocalNavigationGesture
+import com.jassycliq.orbit.core.designsystem.components.NoSharedElements
 import com.jassycliq.orbit.core.designsystem.components.rememberInterruptibleTransition
 import com.jassycliq.orbit.core.designsystem.theme.OrbitMotion
 import com.slack.circuit.foundation.NavDecoration
@@ -78,10 +89,16 @@ import kotlin.math.abs
  * [rootKey] is the key of the tab's root. Back goes toward it: system back is off on the root itself, and on a page
  * to its left ([TabStack]'s side page) it slides forward to the root.
  *
+ * [arrangement] changes when the screens were moved between pages and panes for another window size: the stack is then
+ * just as it is, without a slide, and [fold] draws the way there. [details] go with their screens.
+ *
  * [swipeEnabled] pauses the swipe (not system back), e.g. while the keyboard is up.
  */
 internal class TabSlideNavDecoration(
     private val rootKey: () -> String?,
+    private val arrangement: () -> Int,
+    private val fold: FoldMotion,
+    private val details: OpenDetails,
     private val swipeEnabled: @Composable () -> Boolean,
 ) : NavDecoration {
 
@@ -92,6 +109,27 @@ internal class TabSlideNavDecoration(
         modifier: Modifier,
         content: @Composable (T) -> Unit,
     ) {
+        key(
+            arrangement(),
+            block = {
+                Stack(
+                    args,
+                    navigator,
+                    modifier,
+                    content = { shown -> CompositionLocalProvider(*openDetailOf(shown), content = { content(shown) }) },
+                )
+            },
+        )
+    }
+
+    /** The screen's place for what it opens beside itself, or for what it takes along into the pane. */
+    private fun openDetailOf(shown: NavArgument): Array<ProvidedValue<*>> = arrayOf(
+        LocalOpenDetail provides if (shown.screen is PaneListScreen) details.beside(shown.key) else null,
+        LocalCarriedState provides if (shown.screen is PaneDetailScreen) details.page(shown.key) else null,
+    )
+
+    @Composable
+    private fun <T : NavArgument> Stack(args: NavStackList<T>, navigator: Navigator, modifier: Modifier, content: @Composable (T) -> Unit) {
         val current = remember(args) { SlideState(args) }
         val previous = remember(args) { args.backward()?.let(::SlideState) }
         val next = remember(args) { args.forward()?.let(::SlideState) }
@@ -151,7 +189,16 @@ internal class TabSlideNavDecoration(
         val anyGesture = remember(outerGesture) { derivedStateOf { gesture.value || outerGesture.value } }
         CompositionLocalProvider(LocalNavigationGesture provides anyGesture) {
             Box(modifier.fillMaxSize().onSizeChanged { width = it.width.toFloat() }.then(swipe)) {
+                // Folding: the list the page was beside slides off with it. It gives way to a slide or a swipe, which
+                // shows the same list.
+                val list = args.backwardItems.firstOrNull()
+                val listLeaves by remember(args) { derivedStateOf { fold.showsListBeside(args.active.key) && !gesture.value && transition.targetState == current } }
+                if (list != null && listLeaves) {
+                    // Its elements stay put: the page it opened has the same ones, and both are here to stay.
+                    NoSharedElements(content = { Box(Modifier.fillMaxSize().foldListBeside(fold, args.active.key), content = { content(list) }) })
+                }
                 transition.AnimatedContent(
+                    modifier = Modifier.foldPage(fold, args.active.key),
                     transitionSpec = { slide(if (gesture.value) OrbitMotion.seekLinked() else OrbitMotion.screenSlide()) },
                     contentKey = { it.args.active.key },
                 ) { state ->

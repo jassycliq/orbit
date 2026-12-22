@@ -21,11 +21,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.jassycliq.orbit.core.navigation.rememberCarriedSaveable
 import com.jassycliq.orbit.core.designsystem.components.ActionSheet
 import com.jassycliq.orbit.core.designsystem.components.OrbitIconButton
 import com.jassycliq.orbit.core.designsystem.components.OrbitTextField
@@ -98,7 +98,7 @@ fun MessageBubble(message: InboxItem, mine: Boolean, onMarkUnread: () -> Unit, m
 /** Reply bar docked above the keyboard, like Apollo's message composer. */
 @Composable
 fun MessageReplyBar(sending: Boolean, onSend: (text: String, onSent: () -> Unit) -> Unit, modifier: Modifier = Modifier) {
-    var text by rememberSaveable { mutableStateOf("") }
+    var text by rememberCarriedSaveable("draft") { mutableStateOf("") }
     Surface(color = MaterialTheme.colorScheme.surfaceContainer, modifier = modifier.fillMaxWidth()) {
         Row(
             Modifier.padding(horizontal = Dimens.space12, vertical = Dimens.space8),

@@ -12,6 +12,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import com.jassycliq.orbit.core.navigation.rememberOpenDetail
 import com.jassycliq.orbit.core.coroutines.PresenterScopes
 import com.jassycliq.orbit.core.designsystem.components.labelRes
 import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
@@ -117,9 +118,7 @@ class ProfilePresenter(
         var error by rememberRetained { mutableStateOf<String?>(null) }
         var message by rememberRetained { mutableStateOf<String?>(null) }
         val scope = scopes.rememberScope { message = it.userMessage() }
-        var selected by rememberSaveable { mutableStateOf<String?>(null) }
-        // Set when the pane shows a comment's thread (Apollo's isolated context view) instead of the whole post.
-        var selectedComment by rememberSaveable { mutableStateOf<String?>(null) }
+        val openDetail = rememberOpenDetail()
         var friends by rememberRetained { mutableStateOf(emptyList<Friend>()) }
         var categoryFilter by rememberSaveable { mutableStateOf<String?>(null) }
         var savedPrompt by rememberRetained { mutableStateOf<String?>(null) }
@@ -254,7 +253,6 @@ class ProfilePresenter(
         LaunchedEffect(filter, visible.size, items.size, endReached, appending) {
             if (filter != null && !loading && !endReached && !appending && visible.size < FILTER_MIN_ROWS) loadMore()
         }
-        val selectedPost = selected?.let { PostScreen(it, commentId = selectedComment) }
 
         // Edits from a row's menu: show the new text (and the edited pencil) in place.
         val composer = rememberAnsweringNavigator<ComposerScreen.Result>(navigator) { result ->
@@ -284,7 +282,7 @@ class ProfilePresenter(
             endReached = endReached,
             error = error,
             appearance = appearance,
-            selectedPost = selectedPost,
+            selectedPost = openDetail.screen as? PostScreen,
             message = message,
             isSignedIn = activeAccount != null,
             friends = friends,
@@ -314,24 +312,16 @@ class ProfilePresenter(
                     timeRange = event.timeRange
                 }
                 is ProfileEvent.OpenPost -> {
-                    if (event.inline) {
-                        selected = event.post.id
-                        selectedComment = null
-                    } else {
-                        navigator.goTo(PostScreen(event.post.id, event.post.subreddit))
-                    }
+                    val screen = PostScreen(event.post.id, event.post.subreddit)
+                    if (event.inline) openDetail.screen = screen else navigator.goTo(screen)
                 // A profile comment opens its own thread (with parents), not the top of the post.
                 }
                 is ProfileEvent.OpenComment -> {
                     val c = event.comment
-                    if (event.inline) {
-                        selected = c.postId
-                        selectedComment = c.id
-                    } else {
-                        navigator.goTo(PostScreen(c.postId, c.subreddit, commentId = c.id))
-                    }
+                    val screen = PostScreen(c.postId, c.subreddit, commentId = c.id)
+                    if (event.inline) openDetail.screen = screen else navigator.goTo(screen)
                 }
-                ProfileEvent.ClosePostPane -> selected = null
+                ProfileEvent.ClosePostPane -> openDetail.screen = null
                 is ProfileEvent.OpenMedia ->
                     event.post.media.toViewerScreen(postId = event.post.id)?.let { navigator.goTo(it) }
                 is ProfileEvent.OpenSubreddit -> navigator.goTo(FeedScreen(event.name))
@@ -399,7 +389,7 @@ class ProfilePresenter(
                 )
                 // The embedded post's "back" closes the pane instead of popping the profile.
                 is ProfileEvent.PaneNavigation ->
-                    if (event.event is NavEvent.Pop) selected = null else navigator.onNavEvent(event.event)
+                    if (event.event is NavEvent.Pop) openDetail.screen = null else navigator.onNavEvent(event.event)
                 ProfileEvent.ToggleFollow -> relationship(
                     change = { it.copy(isFollowing = !it.isFollowing) },
                     success = if (profile?.isFollowing == true) Res.string.profile_unfollowed else Res.string.profile_following,

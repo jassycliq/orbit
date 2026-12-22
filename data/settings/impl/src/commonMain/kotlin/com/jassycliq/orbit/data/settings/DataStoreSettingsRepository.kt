@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
+import com.jassycliq.orbit.core.model.FoldAnimation
 import com.jassycliq.orbit.core.coroutines.AppCoroutineScope
 import com.jassycliq.orbit.core.coroutines.OrbitDispatchers
 import com.jassycliq.orbit.core.model.ApiCredentials
@@ -103,6 +104,7 @@ internal class DataStoreSettingsRepository(
             hapticFeedback = this[HAPTIC_FEEDBACK] ?: d.hapticFeedback,
             swipes = SwipeLayouts.decode(SwipeList.entries.associateWith { this[swipesKey(it)] }),
             openLinksIn = enumOrNull<LinkOpener>(this[OPEN_LINKS_IN]) ?: d.openLinksIn,
+            foldAnimation = enumOrNull<FoldAnimation>(this[FOLD_ANIMATION]) ?: d.foldAnimation,
         )
     }
 
@@ -239,6 +241,7 @@ internal class DataStoreSettingsRepository(
             val swipes = next.swipes.encode()
             SwipeList.entries.forEach { list -> swipes[list]?.let { prefs[swipesKey(list)] = it } ?: prefs.remove(swipesKey(list)) }
             prefs[OPEN_LINKS_IN] = next.openLinksIn.name
+            prefs[FOLD_ANIMATION] = next.foldAnimation.name
         }
     }
 
@@ -284,6 +287,7 @@ internal class DataStoreSettingsRepository(
         val LOOP_VIDEOS_WITH_AUDIO = booleanPreferencesKey("loop_videos_with_audio")
         val HAPTIC_FEEDBACK = booleanPreferencesKey("haptic_feedback")
         val OPEN_LINKS_IN = stringPreferencesKey("open_links_in")
+        val FOLD_ANIMATION = stringPreferencesKey("fold_animation")
 
         /** One key per list, holding only lists the user changed. */
         fun swipesKey(list: SwipeList) = stringPreferencesKey("swipes_${list.name}") // not-ui-text: preference key
