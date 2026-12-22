@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -17,6 +16,7 @@ import com.jassycliq.orbit.core.designsystem.components.LoadingState
 import com.jassycliq.orbit.core.designsystem.components.OrbitOutlinedButton
 import com.jassycliq.orbit.core.designsystem.components.OrbitScaffold
 import com.jassycliq.orbit.core.designsystem.components.OrbitTopBar
+import com.jassycliq.orbit.core.designsystem.components.scaffoldPadding
 import com.jassycliq.orbit.core.designsystem.theme.Dimens
 import com.jassycliq.orbit.feature.link.resources.Res
 import com.jassycliq.orbit.feature.link.resources.link_failed
@@ -43,7 +43,7 @@ fun LinkUi(state: LinkState, modifier: Modifier = Modifier) {
     ) { padding ->
         if (state.failed) {
             Column(
-                Modifier.fillMaxSize().padding(padding),
+                Modifier.fillMaxSize().scaffoldPadding(padding),
                 verticalArrangement = Arrangement.spacedBy(Dimens.space16, Alignment.CenterVertically),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
@@ -59,7 +59,7 @@ fun LinkUi(state: LinkState, modifier: Modifier = Modifier) {
                 )
             }
         } else {
-            LoadingState(Modifier.padding(padding))
+            LoadingState(Modifier.scaffoldPadding(padding))
         }
     }
 }

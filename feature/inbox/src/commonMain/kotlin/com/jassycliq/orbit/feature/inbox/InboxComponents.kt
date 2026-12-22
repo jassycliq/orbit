@@ -72,6 +72,7 @@ import com.jassycliq.orbit.core.designsystem.components.SwipeActions
 import com.jassycliq.orbit.core.designsystem.components.rememberOrbitTopBarScroll
 import com.jassycliq.orbit.core.designsystem.components.throttledClickable
 import com.jassycliq.orbit.core.designsystem.components.tint
+import com.jassycliq.orbit.core.designsystem.components.scaffoldPadding
 import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
 import com.jassycliq.orbit.core.designsystem.resources.action_cancel
 import com.jassycliq.orbit.core.designsystem.resources.action_downvote
@@ -169,7 +170,7 @@ fun InboxListPane(state: InboxState, listState: LazyListState, twoPane: Boolean,
             )
         },
     ) { padding ->
-        Column(Modifier.padding(padding).fillMaxSize()) {
+        Column(Modifier.scaffoldPadding(padding).fillMaxSize()) {
             BoxChips(selected = state.box, boxes = state.capabilities.inboxBoxes, onSelect = { state.eventSink(InboxEvent.SelectBox(it)) })
             val phase = when {
                 state.isLoading -> BodyPhase.Loading

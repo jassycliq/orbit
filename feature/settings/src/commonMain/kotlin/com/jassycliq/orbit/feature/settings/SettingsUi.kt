@@ -71,7 +71,7 @@ private fun CategoryList(state: SettingsState, shownInPane: Any?, modifier: Modi
         Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background), contentAlignment = Alignment.TopCenter) {
             LazyColumn(
                 Modifier.fillMaxWidth().then(if (inline) Modifier else Modifier.widthIn(max = Dimens.contentMaxWidth)),
-                contentPadding = padding,
+                contentPadding = padding.values,
             ) {
                 item(key = "search", content = { SettingsSearchField(state.query, onQueryChange = { state.eventSink(SettingsEvent.Search(it)) }) })
                 when {

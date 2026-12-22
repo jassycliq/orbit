@@ -48,7 +48,7 @@ fun SettingsCategoryUi(state: SettingsCategoryState, modifier: Modifier = Modifi
                 onOpenBlockedUsers = { state.eventSink(SettingsCategoryEvent.OpenBlockedUsers) },
                 onChange = { state.eventSink(SettingsCategoryEvent.Change(it)) },
             )
-            LazyColumn(Modifier.widthIn(max = Dimens.contentMaxWidth).fillMaxWidth(), contentPadding = padding) {
+            LazyColumn(Modifier.widthIn(max = Dimens.contentMaxWidth).fillMaxWidth(), contentPadding = padding.values) {
                 items(items, key = { it.key }, itemContent = { item -> Box(animateListItem(), content = { item.content() }) })
             }
         }

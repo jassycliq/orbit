@@ -42,6 +42,7 @@ import com.jassycliq.orbit.core.designsystem.components.OrbitTopBar
 import com.jassycliq.orbit.core.designsystem.components.OrbitTopBarSize
 import com.jassycliq.orbit.core.designsystem.components.SheetAction
 import com.jassycliq.orbit.core.designsystem.components.rememberOrbitTopBarScroll
+import com.jassycliq.orbit.core.designsystem.components.scaffoldPadding
 import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
 import com.jassycliq.orbit.core.designsystem.resources.action_favorite
 import com.jassycliq.orbit.core.designsystem.resources.action_unfavorite
@@ -127,7 +128,7 @@ fun CommunitiesUi(state: CommunitiesState, modifier: Modifier = Modifier) {
         },
     ) { padding ->
         Box(
-            Modifier.fillMaxSize().padding(padding).background(MaterialTheme.colorScheme.surface),
+            Modifier.fillMaxSize().scaffoldPadding(padding).background(MaterialTheme.colorScheme.surface),
             contentAlignment = Alignment.TopCenter,
         ) {
             // The index sits beside the list (not over it), so it never covers a row's star.

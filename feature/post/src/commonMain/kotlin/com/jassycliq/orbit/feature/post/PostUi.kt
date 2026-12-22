@@ -64,6 +64,7 @@ import com.jassycliq.orbit.core.designsystem.components.OrbitTopBar
 import com.jassycliq.orbit.core.designsystem.components.OrbitTopBarScroll
 import com.jassycliq.orbit.core.designsystem.components.SavedCategoryDialog
 import com.jassycliq.orbit.core.designsystem.components.rememberOrbitTopBarScroll
+import com.jassycliq.orbit.core.designsystem.components.scaffoldPadding
 import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
 import com.jassycliq.orbit.core.designsystem.resources.action_cancel
 import com.jassycliq.orbit.core.designsystem.resources.action_category
@@ -241,7 +242,7 @@ fun PostUi(state: PostState, modifier: Modifier = Modifier) {
         },
     ) { padding ->
         Box(
-            Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(padding).consumeWindowInsets(padding),
+            Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).scaffoldPadding(padding).consumeWindowInsets(padding.values),
             contentAlignment = Alignment.TopCenter,
         ) {
             val post = state.post
