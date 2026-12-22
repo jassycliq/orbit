@@ -277,7 +277,6 @@ fun MediaViewerUi(state: MediaViewerState, modifier: Modifier = Modifier) {
                     onComments = ::openComments,
                     onSave = { state.items.getOrNull(pager.currentPage)?.let { state.eventSink(MediaViewerEvent.Save(listOf(it))) } },
                     onSaveAll = { state.eventSink(MediaViewerEvent.Save(state.items)) },
-                    onShare = { state.items.getOrNull(pager.currentPage)?.let(::shareLink) },
                     onBottomHeightChanged = { chromeBottomPx = it },
                 )
             }

@@ -447,6 +447,8 @@ In code, read them through `OrbitMotion` (`:core:designsystem`), and give lazy l
   fades out. The bar is `primaryFixedDim`, light in both themes, as it always sits on a darkened picture. Buttons over
   media are see-through circles with white icons (`OrbitGlassIconButton`). A double tap on a video's left or right
   third skips 10 seconds, counted in the same kind of circle on that side. Only a pinch zooms.
+  The viewer has no overflow menu: Save is its one action button and shows its own progress; sharing and the browser are
+  in the media's hold menu.
 - Folding and unfolding (and a window crossing the same width): what's open stays open, and the whole layout moves
   once (`FoldMotion`). Slide open is the default: the list and rail slide in from the left as the open post moves
   aside, and back. Settle in, Open like a book and None are in Settings › Appearance. Folding is a little quicker

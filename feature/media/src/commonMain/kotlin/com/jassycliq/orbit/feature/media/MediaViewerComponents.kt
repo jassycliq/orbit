@@ -37,8 +37,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Done
-import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Icon
@@ -77,6 +75,8 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.semantics.onLongClick
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -261,6 +261,7 @@ fun MediaPage(
     val video = if (item.isVideo && inlineVideoSupported) rememberViewerPlayer(item, active, speed, playback) else null
     val player = video?.player
     var menuOpen by remember { mutableStateOf(false) }
+    val moreLabel = stringResource(DsRes.string.action_more)
     // Apollo-Reborn's hold for 2×: only while the finger stays down on the video's right third.
     var holdingFast by remember { mutableStateOf(false) }
     var skips by remember(player) { mutableStateOf<SkipRun?>(null) }
@@ -283,6 +284,8 @@ fun MediaPage(
     Box(
         modifier
             .fillMaxSize()
+            // The hold menu, for accessibility services, which can't hold.
+            .semantics { onLongClick(label = moreLabel) { menuOpen = true; true } }
             // Declared before the zoom handler so a zoomed pan (which that handler consumes) never scrubs.
             .then(if (player != null) Modifier.scrubGesture(player, isZoomed = { scale > 1f }) else Modifier)
             .pointerInput(item.url, player) {
@@ -633,7 +636,7 @@ private fun MediaMenu(
     ActionSheet(
         onDismiss = onDismiss,
         actions = buildList {
-            add(SheetAction(saveLabel(item), Icons.Filled.Done, onClick = onSave))
+            add(SheetAction(saveLabel(item), MediaIcons.Save, onClick = onSave))
             add(SheetAction(stringResource(DsRes.string.action_share_link), Icons.Filled.Share, onClick = onShare))
             speed?.let { current ->
                 PlaybackSpeeds.forEach { option ->
@@ -692,12 +695,9 @@ fun BoxScope.ViewerChrome(
     onComments: () -> Unit,
     onSave: () -> Unit,
     onSaveAll: () -> Unit,
-    onShare: () -> Unit,
     onBottomHeightChanged: (Int) -> Unit,
     topBarModifier: Modifier = Modifier,
 ) {
-    val uriHandler = LocalUriHandler.current
-    var menuOpen by remember { mutableStateOf(false) }
     Row(
         topBarModifier.align(Alignment.TopCenter).fillMaxWidth().statusBarsPadding().padding(Dimens.space8),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -711,28 +711,7 @@ fun BoxScope.ViewerChrome(
                 content = { Text(stringResource(Res.string.media_page_position, current + 1, count), Modifier.padding(horizontal = Dimens.space12, vertical = Dimens.space4), color = Color.White) },
             )
         }
-        Box {
-            OrbitGlassIconButton(
-                onClick = { menuOpen = true },
-                glass = OrbitGlass.Dark,
-                content = { if (isSaving) OrbitLoadingIndicator(size = OrbitLoadingSize.Icon) else Icon(Icons.Filled.MoreVert, stringResource(DsRes.string.action_more)) },
-            )
-            if (menuOpen && item != null) {
-                ActionSheet(
-                    onDismiss = { menuOpen = false },
-                    actions = buildList {
-                        // Save rows leave while a save runs, so it can't start twice.
-                        if (!isSaving) {
-                            add(SheetAction(saveLabel(item), Icons.Filled.Done, onClick = onSave))
-                            // Apollo's Save All Media for galleries.
-                            if (count > 1) add(SheetAction(stringResource(Res.string.media_save_all, count), Icons.Filled.Done, onClick = onSaveAll))
-                        }
-                        add(SheetAction(stringResource(DsRes.string.action_share_link), Icons.Filled.Share, onClick = onShare))
-                        add(SheetAction(stringResource(DsRes.string.action_open_in_browser), Icons.AutoMirrored.Filled.ExitToApp) { uriHandler.openUri(item.url) })
-                    },
-                )
-            }
-        }
+        if (item != null) SaveButton(item, count, isSaving, onSave, onSaveAll) else Spacer(Modifier.size(Dimens.touchTarget))
     }
     Column(
         Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().padding(Dimens.space16).onSizeChanged { onBottomHeightChanged(it.height) },
@@ -747,6 +726,31 @@ fun BoxScope.ViewerChrome(
             )
         }
         if (linkedPost != null) LinkedPostToolbar(linkedPost, capabilities, onComments, onLinkedPostEvent)
+    }
+}
+
+/**
+ * Saves what's on screen, and shows that it's saving in its own place. In an album it first asks whether to save this
+ * one or all of them (Apollo's Save All Media). Sharing and the browser are in the media's hold menu.
+ */
+@Composable
+private fun SaveButton(item: MediaItem, count: Int, isSaving: Boolean, onSave: () -> Unit, onSaveAll: () -> Unit) {
+    var choosing by remember { mutableStateOf(false) }
+    val label = saveLabel(item)
+    OrbitGlassIconButton(
+        onClick = { if (count > 1) choosing = true else onSave() },
+        glass = OrbitGlass.Dark,
+        loading = isSaving,
+        content = { Icon(MediaIcons.Save, label) },
+    )
+    if (choosing) {
+        ActionSheet(
+            onDismiss = { choosing = false },
+            actions = listOf(
+                SheetAction(label, MediaIcons.Save, onClick = onSave),
+                SheetAction(stringResource(Res.string.media_save_all, count), MediaIcons.SaveAll, onClick = onSaveAll),
+            ),
+        )
     }
 }
 

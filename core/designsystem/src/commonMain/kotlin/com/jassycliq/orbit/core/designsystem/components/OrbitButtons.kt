@@ -151,14 +151,15 @@ fun OrbitGlassIconButton(
     glass: OrbitGlass,
     modifier: Modifier = Modifier,
     size: Dp = Dimens.touchTarget,
+    loading: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     IconButton(
-        onClick = rememberThrottleFirst(onClick),
-        modifier = modifier.size(size),
+        onClick = rememberLoadingClick(loading, onClick),
+        modifier = modifier.size(size).loadingSemantics(loading),
         colors = IconButtonDefaults.iconButtonColors(containerColor = glass.color, contentColor = Color.White),
         shape = CircleShape,
-        content = content,
+        content = { LoadingContent(loading, content = { content() }) },
     )
 }
 

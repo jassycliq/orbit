@@ -49,6 +49,7 @@ class VideoControlsScreenshots : ScreenshotTest() {
     val compose = createComposeRule()
 
     private val player = StillPlayer()
+    private val events = mutableListOf<MediaViewerEvent>()
 
 
     @Test
@@ -213,6 +214,14 @@ class VideoControlsScreenshots : ScreenshotTest() {
         compose.waitForIdle()
     }
 
+    @Test
+    fun savesWithOneTap() {
+        start()
+        compose.onNodeWithContentDescription("Download video").performClick() // not-ui-text: finds the button
+        settle()
+        assertTrue("$events", events.single() is MediaViewerEvent.Save)
+    }
+
     private fun bar() = compose.onNodeWithContentDescription(BAR)
 
     private fun bars() = compose.onAllNodesWithContentDescription(BAR).fetchSemanticsNodes().size
@@ -240,7 +249,7 @@ class VideoControlsScreenshots : ScreenshotTest() {
             message = null,
             playback = ViewerPlayback(showControls = showControls),
             linkedPost = linkedPost,
-            eventSink = {},
+            eventSink = { events += it },
         )
         val players = SharedVideoPlayers(PlaybackMemory(), Engine(player), HostedVideoLookup.None)
         compose.setContent {
