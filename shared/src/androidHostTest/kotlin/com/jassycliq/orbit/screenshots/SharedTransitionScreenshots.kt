@@ -12,6 +12,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.background
 import android.graphics.Bitmap
+import android.os.SystemClock
+import android.view.MotionEvent
+import android.view.View
 import com.jassycliq.orbit.core.media.VideoSource
 import com.jassycliq.orbit.core.media.VideoPreload
 import com.jassycliq.orbit.core.media.VideoPlayer
@@ -40,9 +43,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.onRoot
+import com.dropbox.differ.SimpleImageComparator
+import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.jassycliq.orbit.core.model.CommentSort
 import com.jassycliq.orbit.core.model.CommentTree
@@ -62,6 +68,7 @@ import com.jassycliq.orbit.data.settings.FeedSettings
 import com.jassycliq.orbit.data.settings.PostLayout
 import com.jassycliq.orbit.feature.feed.FeedState
 import com.jassycliq.orbit.feature.feed.FeedUi
+import com.jassycliq.orbit.feature.media.MediaViewerEvent
 import com.jassycliq.orbit.feature.media.MediaViewerState
 import com.jassycliq.orbit.feature.media.ViewerPlayback
 import com.jassycliq.orbit.feature.media.MediaViewerUi
@@ -231,10 +238,65 @@ class SharedTransitionScreenshots : ScreenshotTest() {
         assertNotEquals(picture, frame[left + 2, top + 2], "The picture's corner is square")
     }
 
-    /** Closing with a back gesture: the shrunk post fades where the finger left it, instead of growing back to fly home. */
+    /** A slow drag on the viewer is the start of the flight home: the media shrinks toward its thumbnail under the finger. */
+    @Test
+    fun viewerDrag() = dragViewer("transition_viewer_drag", from = { FeedUi(feed()) })
+
+    @Test
+    @Config(qualifiers = WIDE_FOLDABLE)
+    fun viewerDragFoldable() = dragViewer("transition_viewer_drag_foldable", from = { FeedPanes(null, PostLayout.Compact) })
+
     @Test
     @Config(qualifiers = Devices.TABLET)
-    fun tabletBackGestureFadesInPlace() {
+    fun viewerDragTablet() = dragViewer("transition_viewer_drag_tablet", from = { FeedPanes(null, PostLayout.Compact) })
+
+    /** With the post open, the media goes home to the picture in the pane. */
+    @Test
+    @Config(qualifiers = Devices.TABLET)
+    fun viewerDragOverPost() = dragViewer("transition_viewer_drag_over_post", from = { FeedPanes(mediaPost, PostLayout.Compact) })
+
+    /** Drags the open viewer slowly down (held: [name]), then lets go: the flight goes on from there ([name]_released). */
+    private fun dragViewer(name: String, from: @Composable () -> Unit) {
+        lateinit var view: View
+        val closed = mutableStateOf(false)
+        val state = viewer.copy(eventSink = { if (it == MediaViewerEvent.Dismiss) closed.value = true })
+        fly(afterMs = SETTLE_MS) { open ->
+            view = LocalView.current
+            Overlay(open && !closed.value, from, { MediaViewerUi(state) })
+        }
+        compose.waitForIdle()
+        val start = SystemClock.uptimeMillis()
+        fun touch(action: Int, step: Int) {
+            compose.runOnUiThread {
+                val y = view.height * (0.4f + DRAG_DISTANCE * step / DRAG_STEPS)
+                val event = MotionEvent.obtain(start, start + step * FRAME_MS, action, view.width / 2f, y, 0)
+                view.dispatchTouchEvent(event)
+                event.recycle()
+                Snapshot.sendApplyNotifications()
+            }
+            compose.mainClock.advanceTimeByFrame()
+            compose.waitForIdle()
+        }
+        touch(MotionEvent.ACTION_DOWN, 0)
+        (1..DRAG_STEPS).forEach { touch(MotionEvent.ACTION_MOVE, it) }
+        compose.onRoot().captureRoboImage(goldenPath(name))
+        touch(MotionEvent.ACTION_UP, DRAG_STEPS)
+        assertTrue(closed.value, "The drag didn't close the viewer")
+        compose.mainClock.advanceTimeBy(MID_FLIGHT_MS)
+        compose.onRoot().captureRoboImage(goldenPath("${name}_released"))
+    }
+
+    /** Closing with a long back gesture: the post flies home as one card from where the finger left it, still shrunk. */
+    @Test
+    @Config(qualifiers = Devices.TABLET)
+    fun tabletBackGesture() = closeByGesture("transition_tablet_back_gesture", progress = 0.8f)
+
+    /** A quick flick back, let go before the post shrank much, is the same flight. */
+    @Test
+    @Config(qualifiers = Devices.TABLET)
+    fun tabletBackFlick() = closeByGesture("transition_tablet_back_flick", progress = 0.05f)
+
+    private fun closeByGesture(name: String, progress: Float) {
         lateinit var back: OnBackPressedDispatcher
         val open = mutableStateOf<Post?>(null)
         onClosePane = { open.value = null }
@@ -244,17 +306,23 @@ class SharedTransitionScreenshots : ScreenshotTest() {
         }
         compose.runOnUiThread {
             back.dispatchOnBackStarted(BackEventCompat(1f, 400f, 0f, BackEventCompat.EDGE_LEFT))
-            listOf(0.3f, 0.8f).forEach { back.dispatchOnBackProgressed(BackEventCompat(1f + it * 200f, 400f, it, BackEventCompat.EDGE_LEFT)) }
+            listOf(progress / 2, progress).forEach { back.dispatchOnBackProgressed(BackEventCompat(1f + it * 200f, 400f, it, BackEventCompat.EDGE_LEFT)) }
+            Snapshot.sendApplyNotifications()
         }
-        compose.mainClock.advanceTimeByFrame()
+        // The post has shrunk under the finger by the time it lets go.
+        repeat(4) {
+            compose.waitForIdle()
+            compose.mainClock.advanceTimeByFrame()
+        }
         compose.waitForIdle()
         compose.runOnUiThread {
             back.onBackPressed()
             Snapshot.sendApplyNotifications()
         }
+        compose.waitForIdle()
         compose.mainClock.advanceTimeByFrame()
         compose.mainClock.advanceTimeBy(MID_FLIGHT_MS)
-        compose.onRoot().captureRoboImage(goldenPath("transition_tablet_back_gesture"))
+        compose.onRoot().captureRoboImage(goldenPath(name), roborazziOptions = softEdges)
     }
 
     /** Two-pane, no post open: a row's thumbnail flies into the viewer, as on a phone. */
@@ -345,9 +413,21 @@ class SharedTransitionScreenshots : ScreenshotTest() {
     }
 
     private companion object {
+        /** The rounding of a shrunk card is off by a fraction of a pixel from run to run, a shade in its corners. */
+        val softEdges = RoborazziOptions(
+            compareOptions = RoborazziOptions.CompareOptions(imageComparator = SimpleImageComparator(maxDistance = 0.05f), changeThreshold = 0f),
+        )
         const val SETTLE_MS = 2_000L
         const val MID_FLIGHT_MS = 64L
         const val LANDING_FRAMES = 60
+        const val FRAME_MS = 16L
+        const val DRAG_STEPS = 40
+
+        /** Of the window's height. */
+        const val DRAG_DISTANCE = 0.3f
+
+        /** A large foldable's inner screen in landscape, wide enough for two panes. */
+        const val WIDE_FOLDABLE = "w932dp-h704dp-large-notlong-notround-any-420dpi-keyshidden-nonav"
     }
 
     /** Robolectric has no decoder, so a stand-in player draws plain red. */

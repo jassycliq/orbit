@@ -100,7 +100,8 @@ import com.jassycliq.orbit.core.designsystem.components.OrbitScrubBar
 import com.jassycliq.orbit.core.designsystem.components.TABULAR_FIGURES
 import com.jassycliq.orbit.core.designsystem.components.RemoteImage
 import com.jassycliq.orbit.core.designsystem.components.SheetAction
-import com.jassycliq.orbit.core.designsystem.components.orbitSharedElement
+import com.jassycliq.orbit.core.designsystem.components.FlightDrag
+import com.jassycliq.orbit.core.designsystem.components.orbitDraggedElement
 import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
 import com.jassycliq.orbit.core.designsystem.resources.action_close
 import com.jassycliq.orbit.core.designsystem.resources.action_more
@@ -878,13 +879,14 @@ private val ZOOM_LIMITS = ZoomLimits(min = 1f, max = 5f, underTravel = 0.2f, ove
 /**
  * The image that flies between the tapped thumbnail and the viewer (shared element [key]): the item's
  * preview, and over it a video as soon as it plays (one opened mid-play starts from the frame the thumbnail
- * was on), cropped like the thumbnail and fitted to the media's shape. It's only drawn while [visible] (a flight is running); at rest
+ * was on), cropped like the thumbnail and fitted to the media's shape. It's only drawn while [visible] (a flight is running, or a [drag] is
+ * starting one); at rest
  * the pager shows the real media in the same place. When the source gives no size (Lemmy and PieFed often
  * don't), the shape comes from the image itself once it loads, so the flight lands where the page shows the
  * media instead of filling the screen and then shrinking.
  */
 @Composable
-fun FlightImage(key: Any, item: MediaItem?, hosted: HostedSource?, visible: Boolean, modifier: Modifier = Modifier) {
+fun FlightImage(key: Any, item: MediaItem?, hosted: HostedSource?, visible: Boolean, drag: FlightDrag, modifier: Modifier = Modifier) {
     val source = item?.takeIf { it.isVideo }?.videoSource()
     HoldVideoStill(source)
     val url = item?.posterUrl ?: item?.url?.takeUnless { item.isVideo } ?: hosted?.coverUrl
@@ -901,7 +903,7 @@ fun FlightImage(key: Any, item: MediaItem?, hosted: HostedSource?, visible: Bool
     Box(modifier, contentAlignment = Alignment.Center) {
         val fit = if (ratio != null) Modifier.aspectRatio(ratio) else Modifier.fillMaxSize()
         Box(
-            fit.orbitSharedElement(key).graphicsLayer { alpha = if (visible) 1f else 0f },
+            fit.orbitDraggedElement(key, drag).graphicsLayer { alpha = if (visible) 1f else 0f },
             content = {
                 RemoteImage(
                     url,

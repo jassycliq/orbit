@@ -17,6 +17,7 @@ import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.Transition
 import androidx.compose.animation.core.TwoWayConverter
 import androidx.compose.animation.core.VectorizedFiniteAnimationSpec
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.updateTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -28,9 +29,11 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
@@ -195,11 +198,13 @@ fun Modifier.orbitSharedElement(key: Any, shape: Shape? = RectangleShape, source
     val animated = shared.activeScope() ?: return this
     val bounds = orbitBoundsTransform(inPane = animated.isPaneFlight(shared))
     val end = rememberFlightEnd(key, shape)
+    val covered = animated === shared.findAnimatedScope(OverlayCoverScope)
+    SideEffect { end?.isCovered = covered }
     val state = shared.rememberFlightState(key)
     val pane = shared.findAnimatedScope(DetailPaneScope)
     if (pane != null && LocalRowScope.current == null) {
-        val enter = if (animated === pane) paneFlightEnter() else EnterTransition.None
-        val exit = if (animated === pane) paneFlightExit() else ExitTransition.None
+        // Nothing to fade while the whole screen is pushed or covered.
+        val fade = if (animated === pane) animated.flightFade(paneFlightEnter(), paneFlightExit()) else null
         return with(shared) {
             this@orbitSharedElement
                 .flightEnd(shared, end)
@@ -208,12 +213,14 @@ fun Modifier.orbitSharedElement(key: Any, shape: Shape? = RectangleShape, source
                 .sharedBounds(
                     sharedContentState = state,
                     animatedVisibilityScope = animated,
-                    enter = enter,
-                    exit = exit,
+                    enter = EnterTransition.None,
+                    exit = ExitTransition.None,
                     boundsTransform = bounds,
                     resizeMode = SharedTransitionScope.ResizeMode.RemeasureToBounds,
                     clipInOverlayDuringTransition = flightClip(end),
                 )
+                .flightShrink(shared, end, state)
+                .flightFade(fade, state)
                 .flightCorners(shared, end, shape)
                 .hiddenWhileCovered(animated, state)
         }
@@ -274,25 +281,26 @@ fun Modifier.orbitSharedBounds(
     val bounds = orbitBoundsTransform(inPane)
     val gesture = LocalNavigationGesture.current.value
     val enter = when {
-        gesture -> fadeIn(OrbitMotion.seekLinked())
+        gesture -> OrbitMotion.seekLinked()
         // The card covers what's behind it before its parts show, so they never cross the feed's text.
-        fit == FlightFit.Page -> fadeIn(OrbitMotion.fastEffects())
+        fit == FlightFit.Page -> OrbitMotion.fastEffects()
         inPane -> paneFlightEnter()
-        else -> fadeIn(OrbitMotion.defaultEffects())
+        else -> OrbitMotion.defaultEffects<Float>()
     }
     val exit = when {
-        gesture -> fadeOut(OrbitMotion.seekLinked())
+        gesture -> OrbitMotion.seekLinked()
         inPane -> paneFlightExit()
-        else -> fadeOut(OrbitMotion.fastEffects())
+        else -> OrbitMotion.fastEffects<Float>()
     }
-    val end = rememberFlightEnd(key, shape)
+    val fade = animated.flightFade(enter, exit)
+    val end = rememberFlightEnd(key, shape, isPage = fit == FlightFit.Page)
     val state = shared.rememberFlightState(key)
     return with(shared) {
         this@orbitSharedBounds.flightEnd(shared, end).sharedBounds(
             sharedContentState = state,
             animatedVisibilityScope = animated,
-            enter = enter,
-            exit = exit,
+            enter = EnterTransition.None,
+            exit = ExitTransition.None,
             boundsTransform = bounds,
             resizeMode = when (fit) {
                 FlightFit.Whole -> scaleToBounds(ContentScale.Fit, Alignment.CenterStart)
@@ -309,17 +317,32 @@ fun Modifier.orbitSharedBounds(
                 FlightFit.Top -> flightClip(end, ShowsTop)
                 FlightFit.Page -> flightClip(end, shape)
             },
-        )
+        ).flightShrink(shared, end, state).flightFade(fade, state)
     }
 }
 
 /** What flies into a pane fades in as it grows out of its row: the row keeps its own copy, so nothing leaves it. */
 @Composable
-private fun paneFlightEnter(): EnterTransition = fadeIn(OrbitMotion.slowEffects())
+private fun paneFlightEnter(): FiniteAnimationSpec<Float> = OrbitMotion.slowEffects()
 
 /** And fades out as it shrinks back toward the row, sooner than it came. */
 @Composable
-private fun paneFlightExit(): ExitTransition = fadeOut(OrbitMotion.defaultEffects())
+private fun paneFlightExit(): FiniteAnimationSpec<Float> = OrbitMotion.defaultEffects()
+
+/**
+ * How far the side of a flight in this scope has faded in. Compose's own enter and exit fades cut what they fade to the
+ * flying bounds, and a flight that leaves a shrunk detail is drawn beside them ([flightShrink]), so this one goes inside.
+ */
+@Composable
+private fun AnimatedVisibilityScope.flightFade(enter: FiniteAnimationSpec<Float>, exit: FiniteAnimationSpec<Float>): State<Float> =
+    transition.animateFloat(
+        transitionSpec = { if (targetState == EnterExitState.Visible) enter else exit },
+        label = "flightFade", // not-ui-text: animation label
+        targetValueByState = { if (it == EnterExitState.Visible) 1f else 0f },
+    )
+
+private fun Modifier.flightFade(fade: State<Float>?, state: SharedTransitionScope.SharedContentState): Modifier =
+    if (fade == null) this else graphicsLayer { alpha = if (state.isMatchFound) fade.value else 1f }
 
 /**
  * A list row whose parts ([SharedRowElement]) fly into the detail pane beside it. [openInPane] says whether the
@@ -520,18 +543,26 @@ private fun SharedElementTransitionScope.rememberFlightState(key: Any): SharedTr
     val cover = findAnimatedScope(OverlayCoverScope)?.transition
     val push = navigationScope(withCover = false)?.transition
     val staysOutOfPushes = LocalRowScope.current != null || (!LocalPushFlights.current && cover != null)
-    val shrunk = LocalDetailShrunk.current
-    val config = remember(cover, push, staysOutOfPushes, shrunk) {
-        FlightConfig(enabled = { !shrunk() && (!staysOutOfPushes || push == null || push.isSettled || cover?.isSettled == false) })
+    val config = remember(cover, push, staysOutOfPushes) {
+        FlightConfig(enabled = { !staysOutOfPushes || push == null || push.isSettled || cover?.isSettled == false })
     }
     return rememberSharedContentState(LayoutKey(key, twoPane = LocalPushFlights.current), config)
 }
 
-/**
- * Whether a back gesture has shrunk the detail this is in ([OrbitListDetail]). Flights take off from where elements
- * are laid out, so one from there would first jump back to full size: a detail closed by the gesture just fades.
- */
-internal val LocalDetailShrunk = staticCompositionLocalOf<() -> Boolean> { { false } }
+/** How far the detail this is in has flown home: 0 while it's open, 1 once it has landed in its row. */
+@Composable
+internal fun detailFlown(): State<Float> {
+    val transition = currentSharedScope()?.findAnimatedScope(DetailPaneScope)?.transition ?: return remember { mutableFloatStateOf(0f) }
+    return transition.animateFloat(
+        // The flight's own spec, so the two land together.
+        transitionSpec = { OrbitMotion.paneFlight() },
+        label = "detailFlown", // not-ui-text: animation label
+        targetValueByState = { if (it == EnterExitState.PostExit) 1f else 0f },
+    )
+}
+
+/** How a back gesture has shrunk the detail this is in ([OrbitListDetail]); null outside one. */
+internal val LocalDetailPreview = staticCompositionLocalOf<DetailPreview?> { null }
 
 private class FlightConfig(private val enabled: () -> Boolean) : SharedTransitionScope.SharedContentConfig {
     override val SharedTransitionScope.SharedContentState.isEnabled: Boolean get() = enabled()

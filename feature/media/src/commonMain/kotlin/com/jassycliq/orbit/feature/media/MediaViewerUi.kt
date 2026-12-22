@@ -20,6 +20,8 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -34,6 +36,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
@@ -44,12 +47,15 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.center
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.toOffset
 import com.jassycliq.orbit.core.designsystem.components.drawAboveFlights
 import com.jassycliq.orbit.core.designsystem.components.isScreenLeaving
 import com.jassycliq.orbit.core.designsystem.components.isScreenSettled
 import com.jassycliq.orbit.core.designsystem.components.OrbitSnackbarHost
 import com.jassycliq.orbit.core.designsystem.components.isScreenTransitionRunning
+import com.jassycliq.orbit.core.designsystem.components.rememberFlightDrag
 import com.jassycliq.orbit.core.designsystem.components.rememberShareText
 import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
 import com.jassycliq.orbit.core.designsystem.resources.toast_link_copied
@@ -76,7 +82,8 @@ import org.jetbrains.compose.resources.getString
 /**
  * Apollo-style media viewer: swipe sideways through albums, pinch to zoom, and flick up or down to
  * dismiss (the backdrop fades with the drag; a short flick springs back). Videos and GIFs play inline,
- * picking up where the feed left them. A flick carries the media off screen before the viewer closes.
+ * picking up where the feed left them. Media that came from a thumbnail shrinks toward it as it's dragged and
+ * flies on into it when let go; anything else a flick carries off screen before the viewer closes.
  */
 @CircuitInject(MediaViewerScreen::class, AppScope::class)
 @Composable
@@ -85,12 +92,16 @@ fun MediaViewerUi(state: MediaViewerState, modifier: Modifier = Modifier) {
     val dismissOffset = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
     var heightPx by remember { mutableStateOf(1f) }
+    var middle by remember { mutableStateOf(Offset.Zero) }
     // Smart Rotation Lock keeps the app in portrait, but media follows the device into landscape.
     AllowRotation()
     // Apollo's opening: the media flies out of the tapped thumbnail (a shared element) while the backdrop
     // fades in, and flies back into it on close. While it flies, it stands in for the pager's media.
     val sharedKey = state.sharedPostId?.let { PostMediaKey(it) }
-    val flying = sharedKey != null && isScreenTransitionRunning
+    // A drag starts the same flight: the media shrinks toward its thumbnail under the finger, and goes on from there.
+    val drag = rememberFlightDrag(sharedKey)
+    val dragging by remember(drag) { derivedStateOf { drag.isUnderWay } }
+    val flying = sharedKey != null && (isScreenTransitionRunning || dragging)
     var zoomed by remember { mutableStateOf(false) }
     // "Show Controls When Opened": chrome (and video controls) start visible or hidden per the setting once
     // it loads; a tap toggles them.
@@ -173,7 +184,8 @@ fun MediaViewerUi(state: MediaViewerState, modifier: Modifier = Modifier) {
         (target in 0 until pager.pageCount).also { if (it) scope.launch { pager.animateScrollToPage(target, animationSpec = pageSpec) } }
     }
     val progress = (abs(dismissOffset.value) / (heightPx * 0.5f)).coerceIn(0f, 1f)
-    // A flick past the threshold keeps the media moving off screen with the finger's velocity while the
+    SideEffect { drag.fraction = progress * DRAG_HOMEWARD }
+    // With no thumbnail to go to, a flick past the threshold keeps the media moving off screen with the finger's velocity while the
     // backdrop fades out, then the viewer closes. Releasing short of it springs back.
     var exitFrom by remember { mutableStateOf<Float?>(null) }
     val exitFade = exitFrom?.let { from ->
@@ -209,7 +221,10 @@ fun MediaViewerUi(state: MediaViewerState, modifier: Modifier = Modifier) {
         modifier
             .fillMaxSize()
             .then(activity.watch)
-            .onGloballyPositioned { heightPx = it.size.height.toFloat() }
+            .onGloballyPositioned {
+                heightPx = it.size.height.toFloat()
+                middle = it.size.center.toOffset()
+            }
             // Volume up unmutes the current video; the key still reaches the system to change the volume.
             .onPreviewKeyEvent { event ->
                 if (event.type == KeyEventType.KeyDown && event.key == Key.VolumeUp) unmuteRequests++
@@ -222,6 +237,7 @@ fun MediaViewerUi(state: MediaViewerState, modifier: Modifier = Modifier) {
                 orientation = Orientation.Vertical,
                 enabled = !zoomed && !dismissing,
                 state = rememberDraggableState { delta -> scope.launch { dismissOffset.snapTo(dismissOffset.value + delta) } },
+                onDragStarted = { start -> if (dismissOffset.value == 0f) drag.grab = start - middle },
                 onDragStopped = { velocity ->
                     if (dismissing) return@draggable
                     val flicked = abs(dismissOffset.value) > heightPx * DISMISS_FRACTION || abs(velocity) > DISMISS_VELOCITY
@@ -245,6 +261,7 @@ fun MediaViewerUi(state: MediaViewerState, modifier: Modifier = Modifier) {
                 item = state.items.getOrNull(pager.currentPage),
                 hosted = state.hosted,
                 visible = flying,
+                drag = drag,
                 modifier = pageModifier,
             )
         }
@@ -332,6 +349,9 @@ private const val PAGE_COUNT_MS = 1_500L
 
 private const val DISMISS_FRACTION = 0.18f
 private const val DISMISS_VELOCITY = 2_500f
+
+/** How far toward its thumbnail's size a drag takes the media at most, so there's always some of it past the finger. */
+private const val DRAG_HOMEWARD = 0.6f
 
 /** Clears a video's controls. */
 private val SNACKBAR_RISE = 96.dp

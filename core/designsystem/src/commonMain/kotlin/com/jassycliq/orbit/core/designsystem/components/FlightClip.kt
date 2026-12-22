@@ -18,12 +18,15 @@ import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.geometry.toRect
+import androidx.compose.ui.geometry.center
+import androidx.compose.ui.graphics.Matrix
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathOperation
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.addOutline
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -89,6 +92,9 @@ internal class FlightEnds {
         if (ends.isEmpty()) byKey.remove(end.key)
     }
 
+    /** Where an overlay's element with [key] lands when the overlay closes, if anywhere. */
+    fun home(key: Any): FlightEnd? = byKey[key]?.firstOrNull { it.isCovered && it.rest != null }
+
     /** The other end of [end]'s flight: of the elements with its key, the one nearest the flying [bounds]. */
     fun otherEnd(end: FlightEnd, bounds: Rect): FlightEnd? =
         byKey[end.key]?.filter { it !== end && it.rest != null }?.minByOrNull { distance(it.rest!!, bounds) }
@@ -96,9 +102,10 @@ internal class FlightEnds {
 
 /**
  * One element taking part in flights: its [shape] at rest (null: unclipped), where it rests and what its
- * containers let show, in host coordinates.
+ * containers let show, in host coordinates. [preview] is how a back gesture has shrunk the detail it's in, if it is in
+ * one; it rounds the corners of the detail itself ([isPage]).
  */
-internal class FlightEnd(val key: Any, val shape: Shape?, val ends: FlightEnds) {
+internal class FlightEnd(val key: Any, val shape: Shape?, val ends: FlightEnds, val preview: DetailPreview?, private val isPage: Boolean) {
     var host: LayoutCoordinates? = null
     var hostSize: Size = Size.Unspecified
     var restSize: Size = Size.Unspecified
@@ -106,6 +113,50 @@ internal class FlightEnd(val key: Any, val shape: Shape?, val ends: FlightEnds) 
 
     /** The edges its containers cut it at; an edge nothing cuts is infinite. */
     var viewport: Rect = Unbounded
+
+    /** Under an overlay: it's what flew into it, and where that lands. */
+    var isCovered = false
+
+    /** How much of the back gesture's shrink is left on the way home ([DetailPreview.flightScale]); null when there is none. */
+    fun shrink(): FlightShrink? {
+        val scale = preview?.flightScale?.takeIf { it < 1f } ?: return null
+        val place = preview.place?.takeIf { it.isAttached } ?: return null
+        val host = host?.takeIf { it.isAttached } ?: return null
+        return FlightShrink(scale, host.localPositionOf(place, place.size.toSize().center))
+    }
+
+    /** Rounded by a back gesture, whatever its [shape]. */
+    val isRounded: Boolean get() = isPage && preview != null && preview.scale < 1f
+
+    /** Its corners on something of [size]; null if its shape has none to blend. */
+    fun corners(size: Size, layoutDirection: LayoutDirection, density: Density): RoundRect? =
+        if (preview != null && isRounded) {
+            RoundRect(size.toRect(), CornerRadius(with(density) { preview.corner.toPx() }))
+        } else {
+            shape?.createOutline(size, layoutDirection, density)?.corners()
+        }
+}
+
+/** Everything in a flight is drawn at [scale] around [pivot] (in the host), the way the whole detail was. */
+internal class FlightShrink(val scale: Float, val pivot: Offset)
+
+/**
+ * Draws a flight as small as a back gesture has left its detail ([FlightEnd.shrink]). The flight is drawn by the host,
+ * outside the detail, so the detail's own shrinking doesn't reach it.
+ */
+internal fun Modifier.flightShrink(shared: SharedTransitionScope, end: FlightEnd?, state: SharedTransitionScope.SharedContentState): Modifier {
+    if (end?.preview == null) return this
+    var place: LayoutCoordinates? = null
+    return onPlaced { place = it }.drawWithContent {
+        val shrink = if (shared.isTransitionActive && state.isMatchFound) end.shrink() else null
+        val host = end.host?.takeIf { it.isAttached }
+        val here = place?.takeIf { it.isAttached }
+        if (shrink == null || host == null || here == null) {
+            drawContent()
+        } else {
+            scale(shrink.scale, pivot = here.localPositionOf(host, shrink.pivot), block = { this@drawWithContent.drawContent() })
+        }
+    }
 }
 
 internal val LocalFlightEnds = staticCompositionLocalOf<FlightEnds?> { null }
@@ -114,9 +165,10 @@ private val Unbounded = Rect(Float.NEGATIVE_INFINITY, Float.NEGATIVE_INFINITY, F
 
 /** This element's [FlightEnd], registered with the host while it's composed; null outside a host. */
 @Composable
-internal fun rememberFlightEnd(key: Any, shape: Shape?): FlightEnd? {
+internal fun rememberFlightEnd(key: Any, shape: Shape?, isPage: Boolean = false): FlightEnd? {
     val ends = LocalFlightEnds.current ?: return null
-    val end = remember(ends, key, shape) { FlightEnd(key, shape, ends) }
+    val preview = LocalDetailPreview.current
+    val end = remember(ends, key, shape, preview, isPage) { FlightEnd(key, shape, ends, preview, isPage) }
     DisposableEffect(end) {
         ends.add(end)
         onDispose { ends.remove(end) }
@@ -193,6 +245,11 @@ private class FlightClip(private val end: FlightEnd?, private val shape: Shape?)
         if (shape != null) {
             outline.addOutline(flightOutline(end, shape, bounds, layoutDirection, density))
             outline.translate(bounds.topLeft)
+            end?.shrink()?.let { shrink ->
+                outline.translate(-shrink.pivot)
+                outline.transform(Matrix().apply { scale(shrink.scale, shrink.scale) })
+                outline.translate(shrink.pivot)
+            }
         }
         if (visible == null) return outline
         window.reset()
@@ -214,7 +271,7 @@ private class FlightClip(private val end: FlightEnd?, private val shape: Shape?)
 internal fun flightOutline(end: FlightEnd?, shape: Shape, bounds: Rect, layoutDirection: LayoutDirection, density: Density): Outline {
     val own = shape.createOutline(bounds.size, layoutDirection, density)
     val ends = end?.ends?.of(end.key).orEmpty()
-    if (ends.all { it.shape == shape } || own.corners() == null) return own
+    if (ends.all { it.shape == shape && !it.isRounded } || own.corners() == null) return own
     var total = 0f
     var topLeft = Offset.Zero
     var topRight = Offset.Zero
@@ -222,7 +279,7 @@ internal fun flightOutline(end: FlightEnd?, shape: Shape, bounds: Rect, layoutDi
     var bottomLeft = Offset.Zero
     ends.forEach {
         val rest = it.rest ?: return@forEach
-        val corners = it.shape?.createOutline(bounds.size, layoutDirection, density)?.corners() ?: return@forEach
+        val corners = it.corners(bounds.size, layoutDirection, density) ?: return@forEach
         val weight = 1f / (distance(rest, bounds) + AT_REST)
         total += weight
         topLeft += corners.topLeftCornerRadius.toOffset() * weight
