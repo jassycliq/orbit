@@ -1,0 +1,283 @@
+@file:OptIn(ExperimentalSharedTransitionApi::class)
+
+package com.jassycliq.orbit.core.designsystem.components
+
+import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.EnterExitState
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.animation.core.Transition
+import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.node.ModifierNodeElement
+import androidx.compose.ui.node.ObserverModifierNode
+import androidx.compose.ui.node.observeReads
+import com.slack.circuit.sharedelements.ProvideAnimatedTransitionScope
+import com.slack.circuit.sharedelements.SharedElementTransitionScope.AnimatedScope.Navigation
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+
+/** Where a [MediaFlight] is. Who owns touches, the picture, the video and the system bars follows from it alone. */
+enum class FlightPhase {
+    /** On its way out of its thumbnail (or back there after a gesture was given up). The overlay owns everything. */
+    Opening,
+
+    /** At rest in the overlay. */
+    Open,
+
+    /** Under a finger that may close it: a drag, or a back swipe. The overlay still owns every input. */
+    Held,
+
+    /** Closed and on its way home. It only draws and plays: input, system bars and rotation are the screen's underneath. */
+    Landing,
+
+    /** Home: its thumbnail shows the picture it came with, and the overlay's copy is done. */
+    Landed,
+}
+
+/**
+ * One trip of media from its thumbnail into an overlay (the media viewer) and home again. There is one per opened overlay,
+ * from its first frame until it's gone ([MediaFlightHost] makes it), and everything that depends on whether that media is
+ * still flying asks it, rather than working it out from Compose's transitions: those end at different moments, and some
+ * belong to the whole window.
+ */
+@Stable
+class MediaFlight internal constructor(private val transition: Transition<EnterExitState>?, private val isOnTop: () -> Boolean) {
+    private var isOnStack by mutableStateOf(true)
+    private var isLanded by mutableStateOf(false)
+    private var backSwipe by mutableStateOf<Float?>(null)
+    internal var drag by mutableStateOf<FlightDrag?>(null)
+
+    /** The shared element that flies. */
+    internal var key: Any? = null
+    private val landingListeners = mutableListOf<(Boolean) -> Unit>()
+
+    /** The overlay is on its way out: closed, or under a back swipe. */
+    val isLeaving: Boolean get() = transition?.targetState == EnterExitState.PostExit
+
+    val phase: FlightPhase
+        get() = when {
+            isLeaving && isOnStack -> FlightPhase.Held
+            isLeaving -> if (isLanded) FlightPhase.Landed else FlightPhase.Landing
+            drag?.isUnderWay == true -> FlightPhase.Held
+            transition == null || (transition.currentState == EnterExitState.Visible && transition.targetState == EnterExitState.Visible) -> FlightPhase.Open
+            else -> FlightPhase.Opening
+        }
+
+    /** Its video still has something to play for. False once it has landed, also under a back swipe that took it all the way. */
+    val isPlaying: Boolean get() = !(isLeaving && isLanded)
+
+    /** Whether the overlay is what's mostly on screen, for what can only follow one of the two (system bar icons). */
+    val isOverlayShowing: Boolean
+        get() = when {
+            isLeaving -> isOnStack && (backSwipe ?: 0f) < 0.5f
+            else -> true
+        }
+
+    /**
+     * Closes the overlay with [pop], unless it's closed already. Every way out goes through here (its buttons, a flick, back),
+     * so two of them together never close the screen underneath as well.
+     */
+    fun close(pop: () -> Unit) {
+        if (isOnTop()) pop()
+    }
+
+    /** A back swipe has come this far toward closing it; null when there is none. */
+    fun swipeBack(fraction: Float?) {
+        backSwipe = fraction
+    }
+
+    internal fun update(isOnStack: Boolean) {
+        this.isOnStack = isOnStack
+    }
+
+    internal fun land(landed: Boolean) {
+        if (isLanded == landed) return
+        isLanded = landed
+        landingListeners.toList().forEach { it(landed) }
+    }
+
+    internal fun addLandingListener(listener: (Boolean) -> Unit) {
+        landingListeners += listener
+    }
+
+    internal fun removeLandingListener(listener: (Boolean) -> Unit) {
+        landingListeners -= listener
+    }
+
+    internal val isHeldBySwipe: Boolean get() = isLeaving && isOnStack
+}
+
+/** The flight of the overlay around this content; null in any other screen. */
+val LocalMediaFlight = staticCompositionLocalOf<MediaFlight?> { null }
+
+/** [LocalMediaFlight], or for an overlay shown as an ordinary screen (opened from a link) one that has nowhere to land. */
+@Composable
+fun currentMediaFlight(): MediaFlight {
+    LocalMediaFlight.current?.let { return it }
+    val transition = currentSharedScope()?.navigationScope()?.transition
+    return remember(transition) { MediaFlight(transition, isOnTop = { true }) }
+}
+
+/**
+ * An overlay's [content] and its [MediaFlight], in the scope that animates the overlay. [isOnStack] turns false when it's
+ * closed; [isOnTop] is asked at the moment something closes it, and has to know of a pop made in the same frame.
+ */
+@Composable
+fun AnimatedVisibilityScope.MediaFlightHost(
+    isOnStack: Boolean,
+    isOnTop: () -> Boolean = { isOnStack },
+    onFlight: (MediaFlight) -> Unit = {},
+    content: @Composable () -> Unit,
+) {
+    val onTop by rememberUpdatedState(isOnTop)
+    val flight = remember(transition) { MediaFlight(transition, isOnTop = { onTop() }) }
+    SideEffect {
+        flight.update(isOnStack)
+        if (isOnStack) onFlight(flight)
+    }
+    ProvideAnimatedTransitionScope(Navigation, this) {
+        val landing = Modifier.trackLanding(flight)
+        CompositionLocalProvider(
+            LocalMediaFlight provides flight,
+            content = { Box(landing, propagateMinConstraints = true, content = { content() }) },
+        )
+    }
+}
+
+/**
+ * Runs [onChange] with true when the overlay's media has landed, so whatever its screen was still showing of it can be
+ * handed over: the overlay stays in composition for a while after that. It comes before the first frame at rest is drawn;
+ * composition would only find out in the next one. A flight that takes off again (a back swipe let go) gives a false.
+ */
+@Composable
+fun OnFlightLanded(onChange: (landed: Boolean) -> Unit) {
+    val flight = LocalMediaFlight.current ?: return
+    val current by rememberUpdatedState(onChange)
+    DisposableEffect(flight) {
+        val listener = { landed: Boolean -> current(landed) }
+        flight.addLandingListener(listener)
+        onDispose { flight.removeLandingListener(listener) }
+    }
+}
+
+@Composable
+private fun Modifier.trackLanding(flight: MediaFlight): Modifier {
+    val shared = currentSharedScope() ?: return this
+    val ends = LocalFlightEnds.current ?: return this
+    return then(LandingElement(flight, shared, ends))
+}
+
+private data class LandingElement(val flight: MediaFlight, val shared: SharedTransitionScope, val ends: FlightEnds) :
+    ModifierNodeElement<LandingNode>() {
+    override fun create() = LandingNode(flight, shared, ends)
+
+    override fun update(node: LandingNode) = node.set(flight, shared, ends)
+}
+
+/**
+ * Finds out when [flight] has landed: its picture has come to rest on its own home, whatever else is flying in the window.
+ * Compose doesn't say so for one element. It does say when nothing flies any more, which also counts, as a flight can end
+ * without its last stretch being seen.
+ */
+private class LandingNode(private var flight: MediaFlight, private var shared: SharedTransitionScope, private var ends: FlightEnds) :
+    Modifier.Node(), ObserverModifierNode {
+    /** Something flew since it started leaving. */
+    private var hasFlown = false
+
+    /** The picture has been away from its home on this trip, so finding it there means it came back. */
+    private var hasLeft = false
+    private var settling: Job? = null
+
+    /** The home it landed on, while this overlay is still around. */
+    private var home: FlightEnd? = null
+    private val onMoved = { end: FlightEnd -> if (end.key == flight.key && end.isCovered) homeMoved(end) }
+
+    override fun onAttach() {
+        ends.addListener(onMoved)
+        observe()
+    }
+
+    override fun onDetach() {
+        ends.removeListener(onMoved)
+        hasFlown = false
+        hasLeft = false
+        settling = null
+        home?.hasLanded = false
+        home = null
+    }
+
+    private fun takeOff() {
+        home?.hasLanded = false
+        home = null
+        flight.land(false)
+    }
+
+    override fun onObservedReadsChanged() = observe()
+
+    fun set(flight: MediaFlight, shared: SharedTransitionScope, ends: FlightEnds) {
+        this.ends.removeListener(onMoved)
+        this.flight = flight
+        this.shared = shared
+        this.ends = ends
+        ends.addListener(onMoved)
+        observe()
+    }
+
+    private fun observe() {
+        var leaving = false
+        var flying = false
+        observeReads {
+            leaving = flight.isLeaving
+            flying = shared.isTransitionActive
+        }
+        if (!leaving) {
+            hasFlown = false
+            hasLeft = false
+            settling?.cancel()
+            settling = null
+            takeOff()
+            return
+        }
+        hasFlown = hasFlown || flying
+        if (hasFlown && !flying) flight.land(true)
+    }
+
+    /** The thumbnail, which draws the flight home, has been placed somewhere. */
+    private fun homeMoved(end: FlightEnd) {
+        if (!flight.isLeaving || !shared.isTransitionActive) return
+        if (!end.isAtRest(shared)) {
+            hasLeft = true
+            settling?.cancel()
+            settling = null
+            // A back swipe pulled it out again.
+            if (flight.isHeldBySwipe) takeOff()
+            return
+        }
+        if (!hasLeft || settling != null) return
+        // A spring may only be passing through: it has to stay there. Placement is no time to copy a video's frame either.
+        settling = coroutineScope.launch {
+            repeat(SETTLED_FRAMES) { withFrameNanos {} }
+            if (flight.isLeaving && end.isAtRest(shared)) {
+                home = end
+                end.hasLanded = true
+                flight.land(true)
+            }
+            settling = null
+        }
+    }
+}
+
+private const val SETTLED_FRAMES = 2

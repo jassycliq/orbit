@@ -20,6 +20,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import com.jassycliq.orbit.core.designsystem.components.LocalMediaFlight
 import com.jassycliq.orbit.core.designsystem.components.isScreenSettled
 import com.jassycliq.orbit.core.designsystem.components.isScreenShowing
 import com.jassycliq.orbit.core.designsystem.theme.OrbitMotion
@@ -187,7 +188,9 @@ fun rememberSharedVideoPlayer(
     val player = video.player
     // A screen on its way out (the viewer flying home) plays until it's gone; the view it hands over to carries on.
     val settled = isScreenSettled
-    val playing = active && (isScreenShowing || !settled)
+    val flight = LocalMediaFlight.current
+    // An overlay's media plays until it has landed, however many screens its overlay is under by then.
+    val playing = active && (flight?.isPlaying ?: (isScreenShowing || !settled))
     LaunchedEffect(video, owner, playing) {
         if (owner) if (playing) player.play() else player.pause()
     }

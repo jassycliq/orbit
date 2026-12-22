@@ -4,11 +4,14 @@ package com.jassycliq.orbit.core.designsystem.components
 
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
-import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
@@ -16,9 +19,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.center
 import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.geometry.toRect
-import androidx.compose.ui.geometry.center
 import androidx.compose.ui.graphics.Matrix
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
@@ -63,7 +66,11 @@ internal fun Modifier.flightCorners(shared: SharedTransitionScope, end: FlightEn
     if (end == null || shape == null) return this
     val outline = Path()
     var place: LayoutCoordinates? = null
-    return onPlaced { place = it }.drawWithContent {
+    return onPlaced {
+        place = it
+        end.place = it
+        end.ends.moved(end)
+    }.drawWithContent {
         val host = end.host?.takeIf { it.isAttached }
         val here = place?.takeIf { it.isAttached }
         if (!shared.isTransitionActive || host == null || here == null) {
@@ -79,6 +86,20 @@ internal fun Modifier.flightCorners(shared: SharedTransitionScope, end: FlightEn
 /** Every flight end the host knows, by shared element key. One per [OrbitSharedElementLayout]. */
 internal class FlightEnds {
     private val byKey = mutableMapOf<Any, MutableList<FlightEnd>>()
+    private val listeners = mutableListOf<(FlightEnd) -> Unit>()
+
+    /** [listener] hears of every end that has been placed, in flight or at rest ([MediaFlight]). */
+    fun addListener(listener: (FlightEnd) -> Unit) {
+        listeners += listener
+    }
+
+    fun removeListener(listener: (FlightEnd) -> Unit) {
+        listeners -= listener
+    }
+
+    fun moved(end: FlightEnd) {
+        for (index in listeners.indices.reversed()) listeners[index](end)
+    }
 
     fun add(end: FlightEnd) {
         byKey.getOrPut(end.key) { mutableListOf() }.add(end)
@@ -111,11 +132,29 @@ internal class FlightEnd(val key: Any, val shape: Shape?, val ends: FlightEnds, 
     var restSize: Size = Size.Unspecified
     var rest: Rect? = null
 
+    /** The element itself, wherever a flight has it. */
+    var place: LayoutCoordinates? = null
+
+    /** The element is where its layout puts it: no flight has it anywhere else. */
+    fun isAtRest(shared: SharedTransitionScope): Boolean {
+        val host = host?.takeIf { it.isAttached } ?: return false
+        val here = place?.takeIf { it.isAttached } ?: return false
+        val size = restSize.takeIf { it.isSpecified() } ?: return false
+        val home = with(shared) { host.localLookaheadPositionOf(here) }
+        return distance(Rect(home, size), Rect(host.localPositionOf(here), here.size.toSize())) <= LANDED_SLOP
+    }
+
     /** The edges its containers cut it at; an edge nothing cuts is infinite. */
     var viewport: Rect = Unbounded
 
     /** Under an overlay: it's what flew into it, and where that lands. */
     var isCovered = false
+
+    /**
+     * What flew home to it has landed, though the window's flights go on. It's part of its page again: drawn there, under
+     * what the page has over it (the row's own video), not in the overlay on top of everything.
+     */
+    var hasLanded by mutableStateOf(false)
 
     /** How much of the back gesture's shrink is left on the way home ([DetailPreview.flightScale]); null when there is none. */
     fun shrink(): FlightShrink? {
@@ -219,6 +258,9 @@ private fun cutEdges(host: LayoutCoordinates, coordinates: LayoutCoordinates): R
 }
 
 private const val CUT_SLOP = 0.5f
+
+/** How far off home, all four edges together, a picture still counts as there: less than a pixel each. */
+private const val LANDED_SLOP = 3f
 
 /** How much of the way, from a cut end, the flight stays inside that end's viewport. */
 private const val HELD = 0.5f

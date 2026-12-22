@@ -28,6 +28,8 @@ import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.node.PointerInputModifierNode
 import androidx.compose.ui.unit.IntSize
 import com.jassycliq.orbit.core.designsystem.components.LocalNavigationGesture
+import com.jassycliq.orbit.core.designsystem.components.MediaFlight
+import com.jassycliq.orbit.core.designsystem.components.MediaFlightHost
 import com.jassycliq.orbit.core.designsystem.components.OverlayUnderlay
 import com.jassycliq.orbit.core.designsystem.components.rememberInterruptibleTransition
 import com.jassycliq.orbit.core.designsystem.theme.OrbitMotion
@@ -41,8 +43,6 @@ import com.slack.circuit.runtime.Navigator
 import com.slack.circuit.runtime.navigation.NavArgument
 import com.slack.circuit.runtime.navigation.NavStackList
 import com.slack.circuit.runtime.navigation.navStackListOf
-import com.slack.circuit.sharedelements.ProvideAnimatedTransitionScope
-import com.slack.circuit.sharedelements.SharedElementTransitionScope.AnimatedScope.Navigation
 import kotlin.math.abs
 
 /**
@@ -54,15 +54,15 @@ import kotlin.math.abs
  * screen below had to come back first, so a drag-down showed an empty window behind the media and the
  * flight only began once the screen had been rebuilt.
  *
- * The viewer gets a `Navigation` scope from this decoration's own transition; the screen underneath gets
- * an [OverlayUnderlay] scope on the same transition, so the tapped thumbnail and the viewer's image are
- * one shared element. Back (and Android's predictive back) seeks that transition, so a back swipe scrubs
+ * The viewer gets a `Navigation` scope from this decoration's own transition and a [MediaFlight] on it; the
+ * screen underneath gets an [OverlayUnderlay] scope on the same transition, so the tapped thumbnail and the
+ * viewer's image are one shared element. Back (and Android's predictive back) seeks that transition, so a back swipe scrubs
  * the flight under the finger instead of shrinking the viewer into a card first.
  *
  * An overlay at the root (a viewer opened from a link) has nothing to open over, so [base] shows it as a
  * screen.
  */
-internal class OverlayNavDecoration(private val base: NavDecoration) : NavDecoration {
+class OverlayNavDecoration(private val base: NavDecoration) : NavDecoration {
 
     @Composable
     override fun <T : NavArgument> DecoratedContent(
@@ -86,6 +86,8 @@ internal class OverlayNavDecoration(private val base: NavDecoration) : NavDecora
             transformToChildState = { state -> if (state.record == null) EnterExitState.Visible else EnterExitState.PostExit },
         )
         val currentNavigator by rememberUpdatedState(navigator)
+        // The open overlay's flight, for the back gesture; one that's still landing has its own.
+        val open = remember { OpenFlight() }
         CompositionLocalProvider(LocalNavigationGesture provides gesture) {
             Box(modifier.fillMaxSize()) {
                 // The overlay owns back and the keyboard for as long as it's on the stack (opening, open, under a
@@ -100,9 +102,15 @@ internal class OverlayNavDecoration(private val base: NavDecoration) : NavDecora
                 PredictiveBackEventHandler(
                     isEnabled = overlay != null,
                     // Neither waits: the transition follows the finger on its own, so the pop is never held up.
-                    onBackProgress = { progress, _ -> motion.seekTo(abs(progress), closed) },
-                    onBackCancelled = { motion.release() },
-                    onBackCompleted = { currentNavigator.pop() },
+                    onBackProgress = { progress, _ ->
+                        open.flight?.swipeBack(abs(progress))
+                        motion.seekTo(abs(progress), closed)
+                    },
+                    onBackCancelled = {
+                        open.flight?.swipeBack(null)
+                        motion.release()
+                    },
+                    onBackCompleted = { open.flight?.close { currentNavigator.pop() } ?: currentNavigator.pop() },
                 )
                 // Once the overlay is off the stack, its flight home is just drawing: touches go through it to
                 // the screen it lands on (a swipe on Home mid-flight), not to the viewer that's leaving. The two
@@ -118,7 +126,13 @@ internal class OverlayNavDecoration(private val base: NavDecoration) : NavDecora
                     ) { state ->
                         val record = state.record
                         if (record != null) {
-                            ProvideAnimatedTransitionScope(Navigation, this, content = { Box(propagateMinConstraints = true, content = { content(record) }) })
+                            MediaFlightHost(
+                                isOnStack = overlay?.key == record.key,
+                                // The stack itself: a pop shows there at once, in composition a frame later.
+                                isOnTop = { currentNavigator.peek() == record.screen },
+                                onFlight = { open.flight = it },
+                                content = { content(record) },
+                            )
                         }
                     }
                     Box(Modifier.matchParentSize().touchLayer(sharesBelow = !popped))
@@ -154,6 +168,10 @@ private class TouchLayerNode(var sharesBelow: Boolean) : Modifier.Node(), Pointe
 @Composable
 private fun WithoutBackOrKeys(off: Boolean, content: @Composable () -> Unit) {
     BackHandlersEnabled(!off, content = { KeyCommandsEnabled(!off, content = content) })
+}
+
+private class OpenFlight {
+    var flight: MediaFlight? = null
 }
 
 /** The overlay on top, or null; equal when it's the same record. */

@@ -154,7 +154,8 @@ class SharedVideoPlayers(private val memory: PlaybackMemory, private val engine:
     /**
      * [video]'s view has flown home, onto a thumbnail that shows its [still] from now on. That frame is where the
      * video stops: its view is around for a few more frames, and its player for longer (a [warm] hold), and anything
-     * played in that time would change the picture under the user's eyes, or start the next view further on.
+     * played in that time would change the picture under the user's eyes, or start the next view further on. A view
+     * waiting there (a row that plays its videos) takes over right away, so the picture isn't held up either.
      */
     internal fun land(video: SharedVideo) {
         val stream = streams[video.key] ?: return
@@ -163,14 +164,21 @@ class SharedVideoPlayers(private val memory: PlaybackMemory, private val engine:
         video.player.pause()
         val frame = video.player.captureFrame()
         if (frame != null) redrawingPosters { stills[video.key] = frame }
-        stream.landing = Landing(wasPlaying, hasFrame = frame != null)
+        stream.landing = Landing(video, wasPlaying, hasFrame = frame != null)
+        if (stream.leases.size > 1) {
+            stream.leases.remove(video)
+            stream.leases.add(0, video)
+            stream.updateOwner()
+        }
     }
 
     /** [video]'s view flies again after it had landed (a back swipe that's let go): it plays on. */
     internal fun takeOff(video: SharedVideo) {
-        val landing = streams[video.key]?.landing ?: return
-        streams[video.key]?.landing = null
-        if (landing.wasPlaying && video.isOwner) video.player.play()
+        val stream = streams[video.key] ?: return
+        val landing = stream.landing?.takeIf { it.video === video } ?: return
+        stream.landing = null
+        if (!video.isOwner) claim(video)
+        if (landing.wasPlaying) video.player.play()
     }
 
     /** The video is playing in its new place, so the still has done its job. */
@@ -230,13 +238,13 @@ class SharedVideoPlayers(private val memory: PlaybackMemory, private val engine:
         const val MAX_KEPT_STILLS = 10
     }
 
-    /** What [land] stopped: whether the video [wasPlaying], and whether the thumbnail got the frame it was on. */
-    private class Landing(val wasPlaying: Boolean, val hasFrame: Boolean)
+    /** What [land] stopped: the view that landed, whether its [video] [wasPlaying], and whether the thumbnail got the frame it was on. */
+    private class Landing(val video: SharedVideo, val wasPlaying: Boolean, val hasFrame: Boolean)
 
     private class Stream(val player: VideoPlayer) {
         val leases = ArrayList<SharedVideo>()
 
-        /** Set while the owner's view has landed on a thumbnail and no other view has taken over. */
+        /** Set from a view's landing on a thumbnail until it's gone, or takes off again. */
         var landing: Landing? = null
 
         /** [warm] holds: they keep the player alive but never own it. */
