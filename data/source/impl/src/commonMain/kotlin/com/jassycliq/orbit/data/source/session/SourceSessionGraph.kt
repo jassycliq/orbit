@@ -34,6 +34,9 @@ import kotlinx.coroutines.cancel
  */
 @GraphExtension(SourceSessionScope::class)
 interface SourceSessionGraph : CloseableGraph {
+    /** What this graph was made for. */
+    val session: SourceSession
+
     /** The session's own scope; [SourceSessions] waits for it to finish after closing the graph. */
     @SessionCoroutineScope val coroutineScope: CoroutineScope
 

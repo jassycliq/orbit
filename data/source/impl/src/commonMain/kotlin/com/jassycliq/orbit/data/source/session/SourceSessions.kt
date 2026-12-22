@@ -8,6 +8,7 @@ import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -19,6 +20,9 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.job
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 /**
  * The active source session's graph, following Settings › API keys. Switching source closes the old session's
@@ -35,14 +39,17 @@ class SourceSessions internal constructor(
     constructor(settings: SettingsRepository, factory: SourceSessionGraph.Factory, @AppCoroutineScope appScope: CoroutineScope) :
         this(settings.credentials.map(SourceSession::of), factory, appScope)
 
-    // Only this flow's single collector touches it, so it needs no lock.
+    // One graph per session at a time: the active one and those [withSession] opens take turns on this.
+    private val mutex = Mutex()
     private var open: SourceSessionGraph? = null
 
     val current: SharedFlow<SourceSessionGraph> = sessions
         .distinctUntilChanged()
         .map { session ->
-            open?.let { closeAndAwait(it) }
-            factory.createSourceSessionGraph(session).also { open = it }
+            mutex.withLock {
+                open?.let { closeAndAwait(it) }
+                factory.createSourceSessionGraph(session).also { open = it }
+            }
         }
         .shareIn(appScope, SharingStarted.Eagerly, replay = 1)
 
@@ -51,6 +58,20 @@ class SourceSessions internal constructor(
 
     /** The active session's graph if settings have loaded, for calls that can't suspend (routing a tapped link). */
     fun now(): SourceSessionGraph? = current.replayCache.lastOrNull()
+
+    /**
+     * Runs [block] on [session]'s graph without switching to it: the active graph if that's the one, otherwise one
+     * opened for the call and closed after it. Switches wait for [block], so it mustn't ask for one.
+     */
+    suspend fun <T> withSession(session: SourceSession, block: suspend (SourceSessionGraph) -> T): T = mutex.withLock {
+        open?.takeIf { it.session == session }?.let { return@withLock block(it) }
+        val graph = factory.createSourceSessionGraph(session)
+        try {
+            block(graph)
+        } finally {
+            withContext(NonCancellable) { closeAndAwait(graph) }
+        }
+    }
 
     private suspend fun closeAndAwait(graph: SourceSessionGraph) {
         graph.close()

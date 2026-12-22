@@ -24,6 +24,8 @@ internal class ActiveAuthRepository(private val sessions: SourceSessions) : Auth
 
     override val accounts: StateFlow<Accounts> = sessions.follow(Accounts()) { it.auth.accounts }
 
+    override suspend fun awaitAccounts(): Accounts = source().awaitAccounts()
+
     override suspend fun beginAuthorization(): AuthorizationRequest = source().beginAuthorization()
 
     override suspend fun completeAuthorization(redirectUrl: String): Result<AuthState.SignedIn> =

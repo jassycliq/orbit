@@ -55,6 +55,9 @@ internal class LemmySession(
         sessionScope.launch { mutex.withLock { ensureLoaded() } }
     }
 
+    /** [accounts] once they've been read. */
+    suspend fun awaitAccounts(): Accounts = read { it.toAccounts() }
+
     /** The active account's token. */
     suspend fun token(): String? = read { it.active?.let { name -> it.tokens[name.lowercase()] } }
 

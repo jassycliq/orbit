@@ -18,4 +18,7 @@ internal class ResolverVideoLookup(private val resolver: MediaResolver) : Hosted
     override suspend fun videoOf(media: HostedMedia): VideoSource? =
         runSuspendCatching { resolver.resolve(media) }.getOrNull()?.singleOrNull()?.takeIf { it.isVideo }
             ?.let { VideoSource(url = it.url, isGif = !it.hasSound) }
+
+    override suspend fun coverOf(media: HostedMedia): String? =
+        runSuspendCatching { resolver.resolve(media) }.getOrNull()?.firstOrNull()?.let { it.posterUrl ?: it.url.takeUnless { _ -> it.isVideo } }
 }

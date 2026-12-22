@@ -15,11 +15,13 @@ import com.jassycliq.orbit.core.model.Multireddit
 import com.jassycliq.orbit.core.model.SourceKind
 import com.jassycliq.orbit.core.model.Subreddit
 import com.jassycliq.orbit.core.model.missingApiKeyService
+import com.jassycliq.orbit.data.auth.AccountDirectory
 import com.jassycliq.orbit.data.auth.AuthRepository
 import com.jassycliq.orbit.data.settings.CommunityPrefsRepository
 import com.jassycliq.orbit.data.settings.DefaultFeed
 import com.jassycliq.orbit.data.settings.SettingsRepository
 import com.jassycliq.orbit.data.source.ContentRepository
+import com.jassycliq.orbit.feature.account.screen.AddAccountScreen
 import com.jassycliq.orbit.feature.communities.resources.Res
 import com.jassycliq.orbit.feature.communities.resources.communities_default_set
 import com.jassycliq.orbit.feature.communities.resources.communities_load_failed
@@ -36,7 +38,6 @@ import com.slack.circuit.runtime.Navigator
 import com.slack.circuit.runtime.presenter.Presenter
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
-import kotlinx.coroutines.flow.first
 import org.jetbrains.compose.resources.getString
 
 @CircuitInject(CommunitiesScreen::class, AppScope::class)
@@ -47,6 +48,7 @@ class CommunitiesPresenter(
     private val prefs: CommunityPrefsRepository,
     private val settings: SettingsRepository,
     private val auth: AuthRepository,
+    private val directory: AccountDirectory,
     private val scopes: PresenterScopes,
 ) : Presenter<CommunitiesState> {
     @Composable
@@ -54,6 +56,7 @@ class CommunitiesPresenter(
         val capabilities by source.capabilities.collectAsState()
         val status by source.status.collectAsState()
         val accounts by auth.accounts.collectAsState()
+        val allAccounts by directory.accounts.collectAsState()
         // Adding keys in Settings › API keys reloads the list.
         val credentials by settings.credentials.collectAsRetainedState(null)
         val favoriteNames by prefs.favorites.collectAsRetainedState(emptyList())
@@ -69,17 +72,6 @@ class CommunitiesPresenter(
         var reloadKey by rememberRetained { mutableIntStateOf(0) }
         val scope = scopes.rememberScope { message = it.userMessage() }
         val signedIn = accounts.active != null
-
-        // Apollo pushes the default feed over this list at launch. Saved with the tab, so coming back to the
-        // list (back, or re-tapping the tab) leaves it showing.
-        var launched by rememberSaveable { mutableStateOf(false) }
-        scope.LaunchedEffect(Unit) {
-            if (!launched) {
-                launched = true
-                val feed = prefs.defaultFeed.first()
-                navigator.goTo(FeedScreen(feed.community, feed.title))
-            }
-        }
 
         scope.LaunchedRetainedEffect(
             accounts.active,
@@ -111,6 +103,7 @@ class CommunitiesPresenter(
         return CommunitiesState(
             isReddit = status.kind == SourceKind.Reddit,
             query = query,
+            accounts = allAccounts,
             favorites = favorites,
             favoriteNames = favoriteNames.mapTo(HashSet()) { it.lowercase() },
             multireddits = shownMultis,
@@ -126,7 +119,9 @@ class CommunitiesPresenter(
         ) { event ->
             when (event) {
                 is CommunitiesEvent.QueryChanged -> query = event.query
-                is CommunitiesEvent.Open -> navigator.goTo(FeedScreen(event.feed, event.title))
+                // The default feed is the tab's root already: go to it instead of opening a second one.
+                is CommunitiesEvent.Open ->
+                    navigator.goTo(if (event.feed == defaultFeed.community) FeedScreen(isDefaultFeed = true) else FeedScreen(event.feed, event.title))
                 CommunitiesEvent.GoToQuery -> FeedTarget.normalize(query)?.let { navigator.goTo(FeedScreen(it)) }
                 is CommunitiesEvent.OpenAbout -> navigator.goTo(CommunityInfoScreen(event.name))
                 is CommunitiesEvent.SetFavorite -> scope.launch { prefs.setFavorite(event.name, event.favorite) }
@@ -162,6 +157,8 @@ class CommunitiesPresenter(
                     prefs.setDefaultFeed(event.feed)
                     message = getString(Res.string.communities_default_set, event.label)
                 }
+                is CommunitiesEvent.ChangeAccount -> scope.launch { directory.apply(event.change) }
+                CommunitiesEvent.AddAccount -> navigator.goTo(AddAccountScreen)
                 CommunitiesEvent.ToggleEditing -> editing = !editing
                 CommunitiesEvent.Refresh -> {
                     loading = true

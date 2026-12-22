@@ -34,6 +34,8 @@ internal class LemmyAuthRepository(
 
     override val accounts: StateFlow<Accounts> = session.accounts
 
+    override suspend fun awaitAccounts(): Accounts = session.awaitAccounts()
+
     override val authState: StateFlow<AuthState> = session.accounts
         .map { accounts -> accounts.active?.let(AuthState::SignedIn) ?: AuthState.SignedOut }
         .stateIn(sessionScope, SharingStarted.Eagerly, AuthState.SignedOut)

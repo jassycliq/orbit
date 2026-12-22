@@ -31,6 +31,7 @@ import kotlin.io.encoding.ExperimentalEncodingApi
 import kotlin.random.Random
 import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -67,6 +68,13 @@ internal class RedditAuthRepository(
     private val _authState = MutableStateFlow<AuthState>(AuthState.SignedOut)
     override val authState: StateFlow<AuthState> = _authState.asStateFlow()
 
+    private val loaded = CompletableDeferred<Unit>()
+
+    override suspend fun awaitAccounts(): Accounts {
+        loaded.await()
+        return accounts.value
+    }
+
     private var pendingState: String? = null
 
     /** The active account's access token, cached in memory; keyed by username so a switch never reuses it. */
@@ -82,6 +90,7 @@ internal class RedditAuthRepository(
                 }
                 publish(AccountKeys.read(dataStore.data.first()))
             }
+            loaded.complete(Unit)
         }
     }
 

@@ -1,7 +1,9 @@
-# The Posts tab opens the default feed over Apollo's subreddit list: back shows the list (Home, Popular, All),
-# a row opens its feed, and long-pressing the Posts tab opens the Jump Bar. Signed out, no network needed.
+# The Posts tab opens on the default feed, with Apollo's subreddit list as a page beside it: the feed's top-left
+# button shows the list (Home, Popular, All), back hides it, a row opens its feed over the default one, and
+# re-tapping the tab stops at the default feed. Long-pressing the Posts tab opens the Jump Bar. Signed out, no
+# network needed.
 appId: com.jassycliq.orbit
-name: Subreddit list under the default feed, and the Jump Bar
+name: Subreddit list beside the default feed, and the Jump Bar
 tags:
   - smoke
 ---
@@ -10,20 +12,33 @@ tags:
 - extendedWaitUntil:
     visible: "Reddit needs an API key"
     timeout: 60000
-# Back from the default feed lands on the subreddit list instead of leaving the app.
-- back
+- tapOn: "Communities"
 - extendedWaitUntil:
     visible: "Subreddits"
     timeout: 10000
 - assertVisible: "Search or go to a community"
+# Back hides the list again.
+- back
+- extendedWaitUntil:
+    visible: "Reddit needs an API key"
+    timeout: 10000
+- tapOn: "Communities"
+- extendedWaitUntil:
+    visible: "Subreddits"
+    timeout: 10000
 - tapOn: "Popular"
 - extendedWaitUntil:
     visible: "Reddit needs an API key"
     timeout: 30000
-- back
-- extendedWaitUntil:
-    visible: "Subreddits"
-    timeout: 10000
+# Re-tapping the tab goes to the default feed (the one with the list's button), not on to the list. Tabs throttle
+# repeat taps, so retry.
+- retry:
+    maxRetries: 3
+    commands:
+      - tapOn:
+          point: "10%,98%"
+      - assertVisible: "Communities"
+- assertNotVisible: "Subreddits"
 # Long-press the Posts tab: the Jump Bar sheet with its search field.
 - longPressOn: "Posts"
 - extendedWaitUntil:
@@ -31,5 +46,5 @@ tags:
     timeout: 10000
 - back
 - extendedWaitUntil:
-    visible: "Subreddits"
+    visible: "Reddit needs an API key"
     timeout: 10000

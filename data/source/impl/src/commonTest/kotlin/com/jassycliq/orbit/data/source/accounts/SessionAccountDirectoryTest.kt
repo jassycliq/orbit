@@ -1,0 +1,139 @@
+package com.jassycliq.orbit.data.source.accounts
+
+import com.jassycliq.orbit.core.model.AccountChange
+import com.jassycliq.orbit.core.model.Accounts
+import com.jassycliq.orbit.core.model.ApiCredentials
+import com.jassycliq.orbit.core.model.AuthState
+import com.jassycliq.orbit.core.model.SourceAccount
+import com.jassycliq.orbit.core.model.SourceKind
+import com.jassycliq.orbit.data.auth.AuthRepository
+import com.jassycliq.orbit.data.auth.AuthorizationRequest
+import com.jassycliq.orbit.data.settings.testing.InMemorySettingsRepository
+import com.jassycliq.orbit.data.source.session.FakeSessionGraph
+import com.jassycliq.orbit.data.source.session.SourceSessions
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+
+class SessionAccountDirectoryTest {
+    private val settings = InMemorySettingsRepository().apply {
+        credentials.value = ApiCredentials(source = SourceKind.Lemmy, lemmyInstance = "https://lemmy.world/", piefedInstance = "piefed.social")
+    }
+
+    /** Each service's stored accounts, by storage scope: what outlives its session graphs. */
+    private val stored = mutableMapOf(
+        null to MutableStateFlow(Accounts(listOf("red"), "red")),
+        "lemmy@lemmy.world" to MutableStateFlow(Accounts(listOf("lem", "alt"), "lem")),
+        "piefed@piefed.social" to MutableStateFlow(Accounts(listOf("pie"), "pie")),
+    )
+    private val store = MemoryStore()
+    private val opened = mutableListOf<String?>()
+
+    private val red = SourceAccount(SourceKind.Reddit, "", "red")
+    private val lem = SourceAccount(SourceKind.Lemmy, "lemmy.world", "lem")
+    private val alt = lem.copy(username = "alt")
+    private val pie = SourceAccount(SourceKind.PieFed, "piefed.social", "pie")
+
+    @Test
+    fun theFirstRunCollectsEveryServicesAccounts() = runTest {
+        val directory = directory()
+        assertEquals(setOf(red, lem, alt, pie), directory.accounts.value.accounts.toSet())
+        assertEquals(lem, directory.accounts.value.active)
+        assertEquals(directory.accounts.value.accounts, store.saved)
+    }
+
+    @Test
+    fun switchingToAnotherServiceOpensItOnThatAccount() = runTest {
+        val directory = directory()
+        directory.apply(AccountChange.SwitchTo(red))
+        runCurrent()
+        assertEquals(red, directory.accounts.value.active)
+        assertEquals(SourceKind.Reddit, settings.credentials.value.source)
+        // Back to Lemmy's other account; the instance the user typed stays as it was.
+        directory.apply(AccountChange.SwitchTo(alt))
+        runCurrent()
+        assertEquals(alt, directory.accounts.value.active)
+        assertEquals("alt", stored.getValue("lemmy@lemmy.world").value.active)
+        assertEquals(4, directory.accounts.value.accounts.size)
+    }
+
+    @Test
+    fun signingOutOfAnotherServiceLeavesTheAppWhereItIs() = runTest {
+        val directory = directory()
+        directory.apply(AccountChange.SignOut(pie))
+        runCurrent()
+        assertEquals(lem, directory.accounts.value.active)
+        assertEquals(setOf(red, lem, alt), directory.accounts.value.accounts.toSet())
+        assertTrue(stored.getValue("piefed@piefed.social").value.isEmpty)
+        assertEquals(SourceKind.Lemmy, settings.credentials.value.source)
+    }
+
+    @Test
+    fun signingInElsewhereSwitchesOnlyOnceItWorked() = runTest {
+        val directory = directory()
+        assertTrue(directory.signInWithPassword(SourceKind.Lemmy, "lemmy.ml", "new", "wrong").isFailure)
+        runCurrent()
+        assertEquals(lem, directory.accounts.value.active)
+        assertEquals("https://lemmy.world/", settings.credentials.value.lemmyInstance)
+
+        val added = directory.signInWithPassword(SourceKind.Lemmy, "https://lemmy.ml/", "new", PASSWORD).getOrThrow()
+        runCurrent()
+        assertEquals(SourceAccount(SourceKind.Lemmy, "lemmy.ml", "new"), added)
+        assertEquals(added, directory.accounts.value.active)
+        // The other instance's accounts are still listed.
+        assertTrue(lem in directory.accounts.value.accounts)
+    }
+
+    @Test
+    fun aStoredListIsUsedWithoutOpeningEveryService() = runTest {
+        store.saved = listOf(pie, lem, alt)
+        val directory = directory()
+        assertEquals(listOf(pie, lem, alt), directory.accounts.value.accounts)
+        assertEquals(listOf<String?>("lemmy@lemmy.world"), opened)
+        directory.apply(AccountChange.Move(0, 2))
+        assertEquals(listOf(lem, alt, pie), store.saved)
+    }
+
+    private fun TestScope.directory(): SessionAccountDirectory {
+        val sessions = SourceSessions(
+            settings,
+            { session ->
+                opened += session.storageScope
+                FakeSessionGraph(session, backgroundScope, FakeAccounts(stored.getOrPut(session.storageScope) { MutableStateFlow(Accounts()) }))
+            },
+            backgroundScope,
+        )
+        return SessionAccountDirectory(sessions, settings, store, backgroundScope).also { runCurrent() }
+    }
+
+    private class MemoryStore : AccountListStore {
+        var saved: List<SourceAccount>? = null
+        override suspend fun load() = saved
+        override suspend fun save(accounts: List<SourceAccount>) {
+            saved = accounts
+        }
+    }
+
+    private class FakeAccounts(override val accounts: MutableStateFlow<Accounts>) : AuthRepository {
+        override val authState = MutableStateFlow<AuthState>(AuthState.SignedOut)
+        override suspend fun switchAccount(username: String) { accounts.value = accounts.value.switchTo(username) }
+        override suspend fun removeAccount(username: String) { accounts.value = accounts.value.remove(username) }
+        override suspend fun moveAccount(from: Int, to: Int) = Unit
+        override suspend fun signOut() = Unit
+        override suspend fun beginAuthorization(): AuthorizationRequest = error("unused")
+        override suspend fun completeAuthorization(redirectUrl: String): Result<AuthState.SignedIn> = error("unused")
+        override suspend fun signInWithPassword(username: String, password: String, twoFactorCode: String?): Result<AuthState.SignedIn> {
+            if (password != PASSWORD) return Result.failure(IllegalArgumentException("Wrong password"))
+            accounts.value = accounts.value.add(username)
+            return Result.success(AuthState.SignedIn(username))
+        }
+    }
+
+    private companion object {
+        const val PASSWORD = "right"
+    }
+}

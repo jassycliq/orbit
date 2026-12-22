@@ -1,0 +1,33 @@
+# The Communities page holds the accounts of every service: open the card, add an account, and pick a service.
+# Browsing Lemmy without an account switches the app to it. Signed out, no network needed.
+appId: com.jassycliq.orbit
+name: Accounts for every service on the Communities page
+tags:
+  - smoke
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "Reddit needs an API key"
+    timeout: 60000
+- tapOn: "Communities"
+- extendedWaitUntil:
+    visible: "Not signed in"
+    timeout: 10000
+- tapOn: "Not signed in"
+- tapOn: "Add account"
+- extendedWaitUntil:
+    visible: "Sign in to Reddit"
+    timeout: 10000
+- tapOn: "Lemmy"
+- extendedWaitUntil:
+    visible: "Sign in to Lemmy"
+    timeout: 10000
+- tapOn: "Server"
+- inputText: "lemmy.world"
+- hideKeyboard
+- tapOn: "Browse Lemmy without an account"
+# Back on the page, now on Lemmy.
+- extendedWaitUntil:
+    visible: "Lemmy . lemmy.world"
+    timeout: 20000

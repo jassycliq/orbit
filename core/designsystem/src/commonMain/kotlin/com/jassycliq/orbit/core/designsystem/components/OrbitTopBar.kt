@@ -9,6 +9,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -39,18 +40,19 @@ import androidx.compose.ui.unit.dp
 import com.jassycliq.orbit.core.designsystem.resources.Res
 import com.jassycliq.orbit.core.designsystem.resources.action_back
 import com.jassycliq.orbit.core.designsystem.resources.action_close
+import com.jassycliq.orbit.core.designsystem.resources.action_communities
 import com.jassycliq.orbit.core.designsystem.theme.Dimens
 import org.jetbrains.compose.resources.stringResource
 
 /** [OrbitTopBar] sizes: a single row, or M3 Expressive's large flexible bar that collapses into one. */
 enum class OrbitTopBarSize { Small, Large }
 
-/** The leading control of an [OrbitTopBar]. */
-enum class OrbitNavigation { Back, Close }
+/** The leading control of an [OrbitTopBar]. [Communities] opens the community list beside the default feed. */
+enum class OrbitNavigation { Back, Close, Communities }
 
 /**
  * Orbit's top app bar. Titles and subtitles are plain text so every screen gets the same type scale and
- * ellipsis ([titleModifier] carries a shared-element key onto the title); [onNavigate] draws the standard Back (or Close) button with its label from the design system.
+ * ellipsis ([titleModifier] carries a shared-element key onto the title); [onNavigate] draws the standard Back (or [navigation]'s other) button with its label from the design system.
  * [actions] holds the bar's trailing icon buttons and sheet buttons. With [onTitleClick] the title gets a ▾ and
  * opens something (the feed's Jump Bar), announced to TalkBack as [titleClickLabel].
  */
@@ -255,6 +257,7 @@ private fun NavigationButton(navigation: OrbitNavigation, onClick: () -> Unit) {
     val (icon, label) = when (navigation) {
         OrbitNavigation.Back -> Icons.AutoMirrored.Filled.ArrowBack to Res.string.action_back
         OrbitNavigation.Close -> Icons.Filled.Close to Res.string.action_close
+        OrbitNavigation.Communities -> Icons.Filled.Menu to Res.string.action_communities
     }
     OrbitIconButton(onClick = onClick, content = { Icon(icon, contentDescription = stringResource(label)) })
 }

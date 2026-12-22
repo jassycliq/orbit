@@ -21,11 +21,25 @@ fun Media.rowThumbnailUrl(thumbnailUrl: String?): String? = when (this) {
     else -> previewImageUrl() ?: thumbnailUrl
 }
 
+/** Where to get a picture for media whose source sent none, so it still has a thumbnail to show and tap. */
+sealed interface MediaStill {
+    /** A frame from the video file at [url]. */
+    data class VideoFrame(val url: String) : MediaStill
+
+    /** The cover [page]'s host has for it, which takes a lookup there. */
+    data class HostedCover(val page: HostedMedia) : MediaStill
+}
+
 /**
- * A video that came with no poster (Lemmy and PieFed often send none for direct .mp4 links): its file, so a row
- * can show a frame from it instead of nothing. Null when there's a poster or the media isn't a video.
+ * The stand-in for a missing poster (Lemmy and PieFed often send no thumbnail for videos): a frame from a video
+ * file, or the host's own cover for a page (RedGIFs, Streamable, an Imgur album). Null when the media has a
+ * picture of its own, or isn't something the viewer opens.
  */
-fun Media.posterlessVideoUrl(): String? = (this as? Media.Video)?.takeIf { posterUrl == null }?.url
+fun Media.posterlessStill(): MediaStill? = when (this) {
+    is Media.Video -> if (posterUrl == null) MediaStill.VideoFrame(url) else null
+    is Media.Hosted -> if (previewUrl == null) MediaStill.HostedCover(HostedMedia(host, id)) else null
+    is Media.Image, is Media.Gallery, is Media.Link, Media.None -> null
+}
 
 /** The largest still for the long-press peek: the full image, a video's poster, or a hosted cover. Links have none. */
 fun Media.peekImageUrl(): String? = when (this) {

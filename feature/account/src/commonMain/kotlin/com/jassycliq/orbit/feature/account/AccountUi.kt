@@ -54,12 +54,10 @@ fun AccountUi(state: AccountState, modifier: Modifier = Modifier) {
     ) { padding ->
         if (state.showSwitcher) {
             AccountSwitcherSheet(
-                accounts = state.accounts,
+                accounts = state.allAccounts,
                 onDismiss = { state.eventSink(AccountEvent.DismissSwitcher) },
-                onSwitch = { state.eventSink(AccountEvent.SwitchAccount(it)) },
-                onAdd = { state.eventSink(AccountEvent.SignIn) },
-                onMove = { from, to -> state.eventSink(AccountEvent.MoveAccount(from, to)) },
-                onRemove = { state.eventSink(AccountEvent.RemoveAccount(it)) },
+                onChange = { state.eventSink(AccountEvent.ChangeAccount(it)) },
+                onAdd = { state.eventSink(AccountEvent.AddAccount) },
             )
         }
         Box(
@@ -75,18 +73,16 @@ fun AccountUi(state: AccountState, modifier: Modifier = Modifier) {
                 verticalArrangement = Arrangement.spacedBy(Dimens.space16),
             ) {
                 val sourceName = state.source.label()
-                val signedIn = state.auth is AuthState.SignedIn
                 if (state.showPasswordForm) {
                     PasswordSignInCard(
                         sourceName = sourceName,
                         working = state.isWorking,
-                        onCancel = if (signedIn) ({ state.eventSink(AccountEvent.CancelPasswordForm) }) else null,
                         onOpenKeys = { state.eventSink(AccountEvent.OpenApiKeys) },
                     ) { username, password, code -> state.eventSink(AccountEvent.SubmitPassword(username, password, code)) }
                 }
                 when (val auth = state.auth) {
                     is AuthState.SignedIn -> {
-                        SignedInCard(auth.username, state.accounts.usernames.size) { state.eventSink(AccountEvent.OpenSwitcher) }
+                        SignedInCard(auth.username, state.allAccounts.accounts.size) { state.eventSink(AccountEvent.OpenSwitcher) }
                         ProfileSectionsCard(state.sections) { state.eventSink(AccountEvent.OpenSection(it)) }
                         if (state.isWorking) OrbitLoadingIndicator()
                     }

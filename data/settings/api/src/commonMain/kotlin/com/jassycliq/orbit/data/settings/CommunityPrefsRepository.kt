@@ -31,7 +31,7 @@ interface CommunityPrefsRepository {
 }
 
 /**
- * "Default Reddit to Load": the feed pushed over the subreddit list at launch. [community] uses the data API's
+ * "Default Reddit to Load": the feed the Posts tab is rooted at. [community] uses the data API's
  * feed spec (null = Home, "popular", "all", a community, or `a+b` for a multireddit); [title] names a multireddit.
  */
 data class DefaultFeed(val community: String? = null, val title: String? = null)
