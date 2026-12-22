@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.displayCutout
@@ -74,6 +75,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -156,10 +158,10 @@ import com.jassycliq.orbit.feature.media.resources.hosted_video_failed_title
 import com.jassycliq.orbit.feature.media.resources.media_hold_speed
 import com.jassycliq.orbit.feature.media.resources.media_host_error
 import com.jassycliq.orbit.feature.media.resources.media_page_position
+import com.jassycliq.orbit.feature.media.resources.media_page_position_spoken
 import com.jassycliq.orbit.feature.media.resources.media_pause
 import com.jassycliq.orbit.feature.media.resources.media_play
 import com.jassycliq.orbit.feature.media.resources.media_play_video
-import com.jassycliq.orbit.feature.media.resources.media_playback_position
 import com.jassycliq.orbit.feature.media.resources.media_playback_speed
 import com.jassycliq.orbit.feature.media.resources.media_save_all
 import com.jassycliq.orbit.feature.media.resources.media_scrub_bar
@@ -653,7 +655,6 @@ private val HOLD_BADGE_TOP = 72.dp
 
 @Composable
 fun BoxScope.ViewerChrome(
-    current: Int,
     count: Int,
     item: MediaItem?,
     isSaving: Boolean,
@@ -674,13 +675,6 @@ fun BoxScope.ViewerChrome(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         OrbitGlassIconButton(onClick = onClose, glass = OrbitGlass.Dark, content = { Icon(Icons.Filled.Close, stringResource(DsRes.string.action_close)) })
-        if (count > 1) {
-            Surface(
-                shape = MaterialTheme.shapes.extraLarge,
-                color = Color.Black.copy(alpha = 0.6f),
-                content = { Text(stringResource(Res.string.media_page_position, current + 1, count), Modifier.padding(horizontal = Dimens.space12, vertical = Dimens.space4), color = Color.White) },
-            )
-        }
         if (item != null) SaveButton(item, count, isSaving, onSave, onSaveAll, onChoosingSave) else Spacer(Modifier.size(Dimens.touchTarget))
     }
     Column(
@@ -696,6 +690,24 @@ fun BoxScope.ViewerChrome(
             )
         }
         if (linkedPost != null) LinkedPostToolbar(linkedPost, capabilities, onComments, onLinkedPostEvent)
+    }
+}
+
+/** Which of an album's [count] items is on screen, level with the top bar's buttons. */
+@Composable
+fun PageCount(current: Int, count: Int, modifier: Modifier = Modifier) {
+    val spoken = stringResource(Res.string.media_page_position_spoken, current + 1, count)
+    Box(modifier.statusBarsPadding().padding(Dimens.space8).heightIn(min = Dimens.touchTarget), contentAlignment = Alignment.Center) {
+        Text(
+            stringResource(Res.string.media_page_position, current + 1, count),
+            Modifier
+                .background(OrbitGlass.Dark.color, MaterialTheme.shapes.extraLarge)
+                .padding(horizontal = Dimens.space12, vertical = Dimens.space4)
+                .semantics { contentDescription = spoken },
+            color = Color.White,
+            style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = TABULAR_FIGURES),
+            maxLines = 1,
+        )
     }
 }
 

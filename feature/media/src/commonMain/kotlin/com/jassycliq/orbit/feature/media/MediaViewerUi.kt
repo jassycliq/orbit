@@ -28,6 +28,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -67,6 +68,8 @@ import dev.zacsweers.metro.AppScope
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.math.sign
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
 
@@ -115,6 +118,14 @@ fun MediaViewerUi(state: MediaViewerState, modifier: Modifier = Modifier) {
             chromeVisible = false
         },
     )
+    // True while an album is being paged through and for a moment after.
+    var paging by remember { mutableStateOf(false) }
+    LaunchedEffect(pager) {
+        snapshotFlow { pager.isScrollInProgress }.collectLatest { scrolling ->
+            if (!scrolling) delay(PAGE_COUNT_MS)
+            paging = scrolling
+        }
+    }
     // The chosen playback speed sticks for the rest of this viewer session, across pages.
     var speed by rememberSaveable { mutableFloatStateOf(1f) }
     var unmuteRequests by remember { mutableIntStateOf(0) }
@@ -287,7 +298,6 @@ fun MediaViewerUi(state: MediaViewerState, modifier: Modifier = Modifier) {
                         enter = slideInVertically(slide) { -nudge },
                         exit = slideOutVertically(slide) { -nudge },
                     ),
-                    current = pager.currentPage,
                     count = state.items.size,
                     item = state.items.getOrNull(pager.currentPage),
                     linkedPost = state.linkedPost,
@@ -303,10 +313,22 @@ fun MediaViewerUi(state: MediaViewerState, modifier: Modifier = Modifier) {
                 )
             }
         }
+        // An album says which of its items is on screen along with the controls, and also while it's being paged through
+        // with them hidden.
+        AnimatedVisibility(
+            visible = state.items.size > 1 && (chromeVisible || paging) && !scrubbing && progress < 0.2f && !leaving,
+            enter = fadeIn(OrbitMotion.fastEffects()),
+            exit = fadeOut(controlsExit),
+            modifier = Modifier.align(Alignment.TopCenter).drawAboveFlights(),
+            content = { PageCount(pager.currentPage, state.items.size) },
+        )
         // Apollo's "Saved!" banner, above the video controls and whatever is under them.
         OrbitSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = SNACKBAR_RISE + controlsInset))
     }
 }
+
+/** How long an album's "2 / 5" stays after a swipe with the controls hidden. */
+private const val PAGE_COUNT_MS = 1_500L
 
 private const val DISMISS_FRACTION = 0.18f
 private const val DISMISS_VELOCITY = 2_500f

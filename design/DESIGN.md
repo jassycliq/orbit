@@ -450,6 +450,8 @@ In code, read them through `OrbitMotion` (`:core:designsystem`), and give lazy l
   Three seconds after the last touch the controls fade out by themselves while a video plays (`ControlsTimeout`), a little
   softer than after a tap. They stay while it's paused or loading, while a finger is down, a menu is open or something is
   saving, and with a screen reader on.
+- Albums: "2 / 5" (`PageCount`) sits at the top with the controls. With the controls hidden it still shows while a swipe
+  turns the page and for a moment after.
   The viewer has no overflow menu: Save is its one action button and shows its own progress; sharing and the browser are
   in the media's hold menu.
 - Folding and unfolding (and a window crossing the same width): what's open stays open, and the whole layout moves
