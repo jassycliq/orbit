@@ -20,9 +20,8 @@ the custom zoom; a flick from a thumbnail-opened viewer flies back home, other v
 → profile name; `SharedElementSources` picks the tapped one among many), M33 (inbox subject → message thread,
 pushed or in the pane), M35–M37 (two-pane feed, profile and inbox: ghost rows fly into the detail pane and
 back), M39, M40–M43 (posters, not video surfaces; blurred media only matches blurred media), M44
-(`SharedTransitionScreenshots`, frozen mid-flight on phone and tablet). Not done: M38. A test that resized
-the window with a post open showed the panes already in their final place one frame later, with
-`animateBounds` on the panes or not, so fold, unfold, rotation and resize keep the instant relayout. The
+(`SharedTransitionScreenshots`, frozen mid-flight on phone and tablet). M38 came later, as one motion of the whole
+layout instead of `animateBounds` on the panes: see `FoldMotion` and the Motion section of `DESIGN.md`. The
 avatar part of M32 has no source (posts don't show avatars).
 
 Changed on 2026-12-21 (dual-pane PR): M31, M32 and M33 no longer fly on a single pane, where a push only slides, and neither
@@ -55,7 +54,7 @@ tab's username crossfades on account switch), M25 (`NoMotion` + `snapshotFramesA
 `FeedReducedMotionScreenshots` and `MediaViewerReducedMotionScreenshots` check that with animator duration
 scale 0 the Hide Read button, the loaded feed and the hidden chrome are in their end state two frames later.
 Hand-driven motion (swipes, pinch, dismiss drag) snaps to the finger and isn't scaled, so it still follows it).
-Open: M38 stays instant (see above); the vote shape morph belongs to the design leftovers work.
+Open: the vote shape morph belongs to the design leftovers work.
 
 ## How the rules translate to Compose
 

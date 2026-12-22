@@ -18,6 +18,10 @@ import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
+import com.jassycliq.orbit.core.designsystem.components.FoldMotion
+import com.jassycliq.orbit.core.navigation.OpenDetails
+import com.jassycliq.orbit.core.navigation.rememberOpenDetails
+import com.jassycliq.orbit.core.designsystem.components.rememberFoldMotion
 import com.jassycliq.orbit.core.navigation.LocalNavigationGestures
 import com.slack.circuit.foundation.NavDecoration
 import kotlin.math.abs
@@ -69,11 +73,21 @@ internal fun rememberTabNavigator(
  * actions or a horizontal list takes stays theirs, and a direction with nowhere to go is left alone. Off with
  * "Disable Navigation Gestures" and while the keyboard is up (text fields need horizontal drags); system back
  * and predictive back drive the same slide either way, except on the tab's own root ([stack]'s): back leaves
- * the tab there, even with a side page to swipe to.
+ * the tab there, even with a side page to swipe to. [fold] and [details] are the shell's.
  */
 @Composable
-internal fun rememberTabNavDecoration(stack: NavStack<out NavStack.Record>): NavDecoration = remember(stack) {
-    TabSlideNavDecoration(rootKey = { stack.rootRecord?.key }, swipeEnabled = { LocalNavigationGestures.current && WindowInsets.ime.getBottom(LocalDensity.current) == 0 })
+internal fun rememberTabNavDecoration(
+    stack: NavStack<out NavStack.Record>,
+    fold: FoldMotion = rememberFoldMotion(open = true),
+    details: OpenDetails = rememberOpenDetails(),
+): NavDecoration = remember(stack, fold, details) {
+    TabSlideNavDecoration(
+        rootKey = { stack.rootRecord?.key },
+        arrangement = { (stack as? TabStack)?.arrangement ?: 0 },
+        fold = fold,
+        details = details,
+        swipeEnabled = { LocalNavigationGestures.current && WindowInsets.ime.getBottom(LocalDensity.current) == 0 },
+    )
 }
 
 /**

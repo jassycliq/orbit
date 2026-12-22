@@ -1,5 +1,6 @@
 package com.jassycliq.orbit.data.settings
 
+import com.jassycliq.orbit.core.model.FoldAnimation
 import com.jassycliq.orbit.core.model.ApiCredentials
 import com.jassycliq.orbit.core.model.AutoplayMode
 import com.jassycliq.orbit.core.model.CollapseTapTarget
@@ -101,6 +102,8 @@ data class AppearanceSettings(
     val hapticFeedback: Boolean = true,
     /** Apollo's General › "Open Links in" (default the in-app browser). */
     val openLinksIn: LinkOpener = LinkOpener.InApp,
+    /** How the layout changes when you fold or unfold the phone. */
+    val foldAnimation: FoldAnimation = FoldAnimation.SlideOpen,
 )
 
 /** Apollo's Mark Read / Hiding Posts and General › Other feed options, plus per-subreddit post size and filters. */

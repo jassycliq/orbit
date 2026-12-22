@@ -14,7 +14,6 @@ kotlin {
         api(libs.material3.adaptive)
         // The two-pane layout (OrbitListDetail.kt), its directive (WindowAdaptive.kt) and its back handling.
         implementation(libs.material3.adaptive.layout)
-        implementation(libs.material3.adaptive.navigation)
         implementation(project(":core:navigation"))
         api(libs.coil.compose)
         // Shared element transitions: the root layout and the Navigation scope come from Circuit.

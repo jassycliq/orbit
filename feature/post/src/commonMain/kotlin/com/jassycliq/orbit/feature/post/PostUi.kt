@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.unit.dp
+import com.jassycliq.orbit.core.navigation.rememberCarriedSaveable
 import com.jassycliq.orbit.core.designsystem.components.orbitSharedPage
 import com.jassycliq.orbit.core.designsystem.components.OrbitLoadingRow
 import com.jassycliq.orbit.core.designsystem.components.orbitSharedBounds
@@ -35,7 +36,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
@@ -46,7 +47,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -98,7 +98,8 @@ import org.jetbrains.compose.resources.stringResource
 @CircuitInject(PostScreen::class, AppScope::class)
 @Composable
 fun PostUi(state: PostState, modifier: Modifier = Modifier) {
-    val listState = rememberLazyListState()
+    // Your place in the thread goes along when the post moves in or out of the pane.
+    val listState = rememberCarriedSaveable("list", LazyListState.Saver) { LazyListState() }
     // Re-tapping the tab or tapping the top bar scrolls this list to the top (and back).
     ScrollToTopEffect(listState)
     val scope = rememberCoroutineScope()
@@ -151,7 +152,7 @@ fun PostUi(state: PostState, modifier: Modifier = Modifier) {
     val headerItems = 1
 
     // Context view: land on the linked comment, and again after parents load above it.
-    var landedFor by rememberSaveable { mutableStateOf<String?>(null) }
+    var landedFor by rememberCarriedSaveable("landedFor") { mutableStateOf<String?>(null) }
     val topId = state.rows.firstOrNull()?.node?.id
     LaunchedEffect(state.focusedIndex, topId) {
         val index = state.focusedIndex ?: return@LaunchedEffect
@@ -197,7 +198,7 @@ fun PostUi(state: PostState, modifier: Modifier = Modifier) {
     val matchIds = remember(state.find?.matchIds) { state.find?.matchIds.orEmpty().toSet() }
 
     // Live sort: what arrived while you were away from the top counts toward the "N new" pill.
-    var seenArrivals by rememberSaveable { mutableIntStateOf(state.liveArrivals) }
+    var seenArrivals by rememberCarriedSaveable("seenArrivals") { mutableIntStateOf(state.liveArrivals) }
     val atTop by remember { derivedStateOf { listState.firstVisibleItemIndex == 0 } }
     LaunchedEffect(atTop, state.liveArrivals) {
         if (atTop) seenArrivals = state.liveArrivals

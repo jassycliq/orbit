@@ -182,6 +182,11 @@
     <string name="lock_delay_five_minutes">After 5 minutes</string>
     <string name="lock_delay_fifteen_minutes">After 15 minutes</string>
     <string name="lock_delay_one_hour">After 1 hour</string>
+    <string name="settings_fold_animation">Fold and unfold animation</string>
+    <string name="fold_animation_slide_open">Slide open</string>
+    <string name="fold_animation_settle_in">Settle in</string>
+    <string name="fold_animation_book">Open like a book</string>
+    <string name="fold_animation_none">None</string>
     <string name="settings_open_links_in">Open links in</string>
     <string name="link_opener_in_app">In-app browser</string>
     <string name="link_opener_browser">Browser app</string>

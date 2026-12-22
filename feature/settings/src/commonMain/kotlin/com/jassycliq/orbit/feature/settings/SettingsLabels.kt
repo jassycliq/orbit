@@ -1,5 +1,10 @@
 package com.jassycliq.orbit.feature.settings
 
+import com.jassycliq.orbit.core.model.FoldAnimation
+import com.jassycliq.orbit.feature.settings.resources.fold_animation_slide_open
+import com.jassycliq.orbit.feature.settings.resources.fold_animation_settle_in
+import com.jassycliq.orbit.feature.settings.resources.fold_animation_book
+import com.jassycliq.orbit.feature.settings.resources.fold_animation_none
 import com.jassycliq.orbit.core.model.ByteSize
 import com.jassycliq.orbit.feature.settings.resources.byte_size_gb
 import com.jassycliq.orbit.feature.settings.resources.byte_size_mb
@@ -250,6 +255,16 @@ fun LinkOpener.label(): String = stringResource(
     when (this) {
         LinkOpener.InApp -> Res.string.link_opener_in_app
         LinkOpener.Browser -> Res.string.link_opener_browser
+    },
+)
+
+@Composable
+fun FoldAnimation.label(): String = stringResource(
+    when (this) {
+        FoldAnimation.SlideOpen -> Res.string.fold_animation_slide_open
+        FoldAnimation.SettleIn -> Res.string.fold_animation_settle_in
+        FoldAnimation.Book -> Res.string.fold_animation_book
+        FoldAnimation.None -> Res.string.fold_animation_none
     },
 )
 

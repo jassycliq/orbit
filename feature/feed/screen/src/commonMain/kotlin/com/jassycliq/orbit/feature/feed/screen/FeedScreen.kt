@@ -2,7 +2,8 @@ package com.jassycliq.orbit.feature.feed.screen
 
 import com.jassycliq.orbit.core.navigation.CommonParcelable
 import com.jassycliq.orbit.core.navigation.CommonParcelize
-import com.slack.circuit.runtime.screen.Screen
+import com.jassycliq.orbit.core.navigation.PaneContent
+import com.jassycliq.orbit.core.navigation.PaneListScreen
 
 /**
  * A post feed. [subreddit] null = front page; also accepts "all", "popular", or "a+b" multis. [title] names a
@@ -17,4 +18,6 @@ data class FeedScreen(
     val title: String? = null,
     val query: String? = null,
     val isDefaultFeed: Boolean = false,
-) : Screen, CommonParcelable
+) : PaneListScreen, CommonParcelable {
+    override val opensBeside: Set<PaneContent> get() = setOf(PaneContent.Post)
+}

@@ -13,6 +13,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import com.jassycliq.orbit.core.navigation.rememberOpenDetail
 import com.jassycliq.orbit.core.coroutines.PresenterScopes
 import com.jassycliq.orbit.core.coroutines.runSuspendCatching
 import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
@@ -183,7 +184,7 @@ class FeedPresenter(
         var message by rememberRetained { mutableStateOf<String?>(null) }
         val scope = scopes.rememberScope { message = it.userMessage() }
         var savingMedia by remember { mutableStateOf(false) } // presenter-state-ok: in flight, cancelled with the screen
-        var selected by rememberSaveable { mutableStateOf<String?>(null) }
+        val openDetail = rememberOpenDetail()
         // Optimistic vote/save edits layered over the loaded pages.
         val overrides = rememberRetained { mutableStateMapOf<String, Post>() }
         var posted by rememberRetained { mutableStateOf<PostScreen?>(null) }
@@ -217,6 +218,8 @@ class FeedPresenter(
         fun hide(toHide: List<Post>, announce: Boolean = true) {
             if (toHide.isEmpty()) return
             hiddenIds = hiddenIds + toHide.map { it.id }
+            // Hiding the post you have open closes it.
+            if (announce && toHide.any { it.id == (openDetail.screen as? PostScreen)?.postId }) openDetail.screen = null
             if (announce) {
                 scope.launch {
                     message = if (toHide.size == 1) getString(Res.string.feed_post_hidden) else getPluralString(Res.plurals.feed_posts_hidden, toHide.size, toHide.size)
@@ -377,7 +380,6 @@ class FeedPresenter(
             else -> FeedEmptyReason.Filtered
         }
         val singleSubreddit = singleCommunity
-        val selectedPost = selected?.let { id -> visible.firstOrNull { it.id == id } }?.let { PostScreen(it.id, it.subreddit) }
 
         return FeedState(
             capabilities = capabilities,
@@ -408,7 +410,7 @@ class FeedPresenter(
             hasReadPosts = ReadMarking.readPosts(visible, readIds).isNotEmpty(),
             subreddit = singleSubreddit,
             canFilterSubreddits = FeedFilters.appliesSubredditFilters(feedSpec),
-            selectedPost = selectedPost,
+            selectedPost = openDetail.screen as? PostScreen,
             canGoBack = !screen.isDefaultFeed,
             community = community,
             isFavorite = singleCommunity != null && CommunityList.isFavorite(favorites, singleCommunity),
@@ -467,9 +469,10 @@ class FeedPresenter(
                 }
                 is FeedEvent.OpenPost -> {
                     source.holdPost(event.post)
-                    if (event.inline) selected = event.post.id else navigator.goTo(PostScreen(event.post.id, event.post.subreddit))
+                    val screen = PostScreen(event.post.id, event.post.subreddit)
+                    if (event.inline) openDetail.screen = screen else navigator.goTo(screen)
                 }
-                FeedEvent.ClosePostPane -> selected = null
+                FeedEvent.ClosePostPane -> openDetail.screen = null
                 is FeedEvent.OpenMedia ->
                     // Only the first image flies from its tile; a later mosaic tile opens without the flight.
                     event.post.media.toViewerScreen(event.index, event.post.id)
@@ -629,7 +632,7 @@ class FeedPresenter(
                 FeedEvent.PostedShown -> posted = null
                 // The embedded post's "back" closes the pane instead of popping the feed.
                 is FeedEvent.PaneNavigation ->
-                    if (event.event is NavEvent.Pop) selected = null else navigator.onNavEvent(event.event)
+                    if (event.event is NavEvent.Pop) openDetail.screen = null else navigator.onNavEvent(event.event)
                 FeedEvent.ToggleSubscribe -> {
                     val current = community
                     if (current != null && singleCommunity != null) {

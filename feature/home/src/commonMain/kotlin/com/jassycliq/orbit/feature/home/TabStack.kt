@@ -4,11 +4,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
+import com.jassycliq.orbit.core.navigation.OpenDetails
+import com.jassycliq.orbit.core.navigation.PaneDetailScreen
+import com.jassycliq.orbit.core.navigation.PaneListScreen
 import com.jassycliq.orbit.core.navigation.AccountFreeScreen
 import com.slack.circuit.foundation.navstack.rememberSaveableNavStack
 import com.slack.circuit.runtime.navigation.NavStack
@@ -49,6 +53,10 @@ internal class TabStack(
 
     /** Keys of screens whose account isn't the one in use anymore. */
     private val leftBehind = mutableSetOf<String>()
+
+    /** Goes up when [arrange] moves a screen: a change of layout, not a step back or forward to slide to. */
+    var arrangement by mutableIntStateOf(0)
+        private set
 
     private val showing: NavStack<out NavStack.Record> get() = side?.takeIf { sideShowing } ?: main
 
@@ -114,6 +122,35 @@ internal class TabStack(
         }
     }
 
+    /**
+     * The window now shows lists with their details beside them ([twoPane]), or one screen at a time: moves the detail
+     * on show accordingly, so it stays open. A page over the list that opens it goes into that list's pane; what's open
+     * in the pane becomes a page over the list. False when there was nothing to move.
+     */
+    fun arrange(twoPane: Boolean, details: OpenDetails): Boolean = Snapshot.withMutableSnapshot {
+        val current = currentRecord
+        val moved = current != null && if (twoPane) moveBeside(current, details) else moveToPage(current, details)
+        if (moved) arrangement++
+        moved
+    }
+
+    private fun moveBeside(page: NavStack.Record, details: OpenDetails): Boolean {
+        val detail = page.screen as? PaneDetailScreen ?: return false
+        val row = showing.rootToTop()
+        val list = row.getOrNull(row.indexOfFirst { it.key == page.key } - 1) ?: return false
+        if (!list.opensBeside(detail)) return false
+        showing.pop()
+        details.moveBeside(page.key, list.key, detail.opened(inPane = true))
+        return true
+    }
+
+    private fun moveToPage(list: NavStack.Record, details: OpenDetails): Boolean {
+        val detail = details.beside(list.key).screen as? PaneDetailScreen ?: return false
+        if (!list.opensBeside(detail) || !showing.push(detail.opened(inPane = false))) return false
+        currentRecord?.let { details.moveToPage(list.key, it.key) }
+        return true
+    }
+
     /** Drops [leftBehind] screens from the top, forward ones included, and stays where it was if that's still there. */
     private fun NavStack<out NavStack.Record>.dropLeftBehind() {
         if (leftBehind.isEmpty()) return
@@ -153,6 +190,8 @@ internal class TabStack(
     override fun peekState(): List<Screen> = emptyList()
     override fun removeState(screen: Screen): Boolean = false
 }
+
+private fun NavStack.Record.opensBeside(detail: PaneDetailScreen): Boolean = (screen as? PaneListScreen)?.opensBeside?.contains(detail.paneContent) == true
 
 /** Every record, forward ones included, root first. */
 private fun NavStack<out NavStack.Record>.rootToTop(): List<NavStack.Record> = snapshot()?.toList().orEmpty().asReversed()

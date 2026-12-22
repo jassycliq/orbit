@@ -96,6 +96,25 @@ class FeedPresenterTest {
     }
 
     @Test
+    fun thePostInThePaneStaysOpenUntilItIsHidden() = runTest {
+        val graph = graph()
+        graph.presenter().test(LocalDensity provides Density(1f)) {
+            val state = awaitLoaded()
+            state.eventSink(FeedEvent.OpenPost(state.posts.last(), inline = true))
+            var shown = expectMostRecentItem()
+            assertEquals("b", shown.selectedPost?.postId)
+            shown.eventSink(FeedEvent.Hide(shown.posts.first()))
+            testScheduler.advanceUntilIdle()
+            shown = expectMostRecentItem()
+            assertEquals("b", shown.selectedPost?.postId)
+            shown.eventSink(FeedEvent.Hide(shown.posts.last()))
+            testScheduler.advanceUntilIdle()
+            assertEquals(null, expectMostRecentItem().selectedPost)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
     fun theTabRootShowsTheDefaultFeedAndFollowsIt() = runTest {
         val graph = graph()
         graph.communityPrefs.defaultFeed.value = DefaultFeed("popular")

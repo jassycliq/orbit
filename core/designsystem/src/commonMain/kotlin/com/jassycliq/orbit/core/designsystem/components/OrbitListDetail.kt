@@ -12,10 +12,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.layout.AnimatedPane
 import androidx.compose.material3.adaptive.layout.ListDetailPaneScaffold // ds-wrapper
+import androidx.compose.material3.adaptive.layout.ListDetailPaneScaffoldDefaults
 import androidx.compose.material3.adaptive.layout.ListDetailPaneScaffoldRole
-import androidx.compose.material3.adaptive.navigation.rememberListDetailPaneScaffoldNavigator // ds-wrapper
+import androidx.compose.material3.adaptive.layout.MutableThreePaneScaffoldState
+import androidx.compose.material3.adaptive.layout.ThreePaneScaffoldDestinationItem
+import androidx.compose.material3.adaptive.layout.calculateThreePaneScaffoldValue
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -32,6 +34,8 @@ import com.jassycliq.orbit.core.keyboard.KeyCommandHandler
 import com.jassycliq.orbit.core.keyboard.ListCommands
 import com.jassycliq.orbit.core.keyboard.NestedKeyCommands
 import com.jassycliq.orbit.core.keyboard.keyboardPane
+import com.jassycliq.orbit.core.navigation.LocalCarriedState
+import com.jassycliq.orbit.core.navigation.LocalOpenDetail
 import com.jassycliq.orbit.core.navigation.OrbitBackHandler
 import com.slack.circuit.foundation.LocalRecordLifecycle
 
@@ -60,15 +64,18 @@ fun <T : Any> OrbitListDetail(
 ) {
     val directive = orbitPaneDirective()
     val twoPane = directive.isTwoPane
-    val paneNavigator = rememberListDetailPaneScaffoldNavigator(scaffoldDirective = directive)
-    val detailKey = detail?.let(contentKey)
-    LaunchedEffect(detailKey, twoPane) {
-        if (detail != null && twoPane) {
-            paneNavigator.navigateTo(ListDetailPaneScaffoldRole.Detail)
-        } else if (paneNavigator.canNavigateBack()) {
-            paneNavigator.navigateBack()
-        }
+    // Both panes show whenever there's room for two. A new scaffold state for each layout, rather than one that moves
+    // between them: that would animate by itself, a frame late and on top of the fold's own motion ([FoldMotion]).
+    val scaffoldState = remember(twoPane) {
+        MutableThreePaneScaffoldState(
+            calculateThreePaneScaffoldValue(
+                maxHorizontalPartitions = directive.maxHorizontalPartitions,
+                adaptStrategies = ListDetailPaneScaffoldDefaults.adaptStrategies(),
+                currentDestination = ThreePaneScaffoldDestinationItem<Nothing>(ListDetailPaneScaffoldRole.List),
+            ),
+        )
     }
+    val detailKey = detail?.let(contentKey)
 
     // Registered before the panes, so a handler inside the detail wins over this one. Off while another screen is on
     // top: this one stays composed for the slide, and must not take that screen's back.
@@ -84,10 +91,10 @@ fun <T : Any> OrbitListDetail(
     Box(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         ListDetailPaneScaffold(
             directive = directive,
-            scaffoldState = paneNavigator.scaffoldState,
+            scaffoldState = scaffoldState,
             listPane = { AnimatedPane(modifier = Modifier.keyboardPane(), content = { list(twoPane) }) },
             detailPane = {
-                AnimatedPane(modifier = Modifier.keyboardPane()) {
+                AnimatedPane(modifier = Modifier.foldPane().keyboardPane()) {
                     // The detail's keys (paging, Find in Comments) go to the pane, then Back closes it; ↓/↑ and
                     // Return stay with the list beside it.
                     NestedKeyCommands(leaveToParents = ListCommands) {
@@ -97,6 +104,9 @@ fun <T : Any> OrbitListDetail(
                             Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainerLow)) {
                                 DetailPaneContent(detail, contentKey = { shown -> shown?.let(contentKey) }) { shown ->
                                     if (shown != null) {
+                                        // What it has loaded goes with it when folding turns it into a page.
+                                        val openDetail = LocalOpenDetail.current
+                                        val carried = remember { openDetail?.carried }
                                         val open = contentKey(shown) == detailKey
                                         val shrink = closePreviewFraction(preview.takeIf { open })
                                         Box(
@@ -104,6 +114,7 @@ fun <T : Any> OrbitListDetail(
                                             content = {
                                                 CompositionLocalProvider(
                                                     LocalDetailShrunk provides remember(shrink) { { shrink.value > 0f } },
+                                                    LocalCarriedState provides carried,
                                                     content = { detailContent(shown) },
                                                 )
                                             },

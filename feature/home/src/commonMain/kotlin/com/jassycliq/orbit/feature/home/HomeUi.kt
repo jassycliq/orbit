@@ -17,6 +17,7 @@ import androidx.compose.material3.adaptive.navigationsuite.rememberNavigationSui
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -30,6 +31,12 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.style.TextOverflow
+import com.jassycliq.orbit.core.designsystem.components.LocalFoldMotion
+import com.jassycliq.orbit.core.designsystem.components.foldContent
+import com.jassycliq.orbit.core.designsystem.components.foldShell
+import com.jassycliq.orbit.core.designsystem.components.isTwoPaneWindow
+import com.jassycliq.orbit.core.designsystem.components.rememberFoldMotion
+import com.jassycliq.orbit.core.navigation.rememberOpenDetails
 import com.jassycliq.orbit.core.designsystem.components.AccountSwitcherSheet
 import com.jassycliq.orbit.core.designsystem.components.BarsVisibility
 import com.jassycliq.orbit.core.designsystem.components.LocalBarsVisibility
@@ -68,6 +75,9 @@ import org.jetbrains.compose.resources.stringResource
  * Posts' first screen, the default feed, leaves the app. The subreddit list is a page beside that feed
  * ([TabStack]): swipe right on the feed to show it, left to hide it. Within a tab, full-width swipes go back and forward
  * ([rememberTabNavDecoration]); sliding along the tab bar switches tabs.
+ *
+ * Folding and unfolding (or resizing) moves the open post, conversation or settings page between a page of its own and
+ * the pane beside its list ([TabStack.arrange]), as one motion ([rememberFoldMotion]).
  */
 @CircuitInject(HomeScreen::class, AppScope::class)
 @Composable
@@ -77,15 +87,35 @@ fun HomeUi(state: HomeState, modifier: Modifier = Modifier) {
     // Retained state per tab too, so a tab's screens (the feed's loaded posts) outlive switching to another tab.
     val tabRetained = rememberRetainedStateHolder()
     val stacks = rememberTabStacks()
+    val details = rememberOpenDetails()
     // Switching accounts closes the screens of the one being left, in every tab. Done while composing, before the
     // stacks are read, so none of them runs even once as the new account.
     var stacksAccount by rememberSaveable { mutableStateOf(state.accountKey) }
     if (state.accountKey != null && state.accountKey != stacksAccount) {
-        if (stacksAccount != null) stacks.values.forEach { it.leaveAccount() }
+        if (stacksAccount != null) {
+            stacks.values.forEach { it.leaveAccount() }
+            details.leaveAccount()
+        }
         stacksAccount = state.accountKey
     }
     val tab = state.selectedTab
     val stack = stacks.getValue(tab)
+    val isBottomBar = suiteType == NavigationSuiteType.ShortNavigationBarCompact ||
+        suiteType == NavigationSuiteType.ShortNavigationBarMedium ||
+        suiteType == NavigationSuiteType.NavigationBar
+    // Folding and unfolding, also before the stacks are read: what's open stays open, in the new layout's place for it.
+    val fold = rememberFoldMotion(open = !isBottomBar)
+    val twoPane = isTwoPaneWindow()
+    var stacksTwoPane by rememberSaveable { mutableStateOf(twoPane) }
+    if (twoPane != stacksTwoPane) {
+        stacksTwoPane = twoPane
+        stacks.forEach { (each, tabStack) ->
+            if (tabStack.arrange(twoPane, details) && each == tab) {
+                if (twoPane) fold.pageWentBeside() else tabStack.currentRecord?.let { fold.pageCameOut(it.key) }
+            }
+        }
+    }
+    SideEffect { details.keepOnly(stacks.values.flatMapTo(mutableSetOf()) { each -> each.snapshot()?.map { it.key }.orEmpty() }) }
     val navigator = rememberTabNavigator(
         stack = stack,
         openFullWindow = { state.eventSink(HomeEvent.ChildNavigation(NavEvent.GoTo(it))) },
@@ -96,7 +126,7 @@ fun HomeUi(state: HomeState, modifier: Modifier = Modifier) {
     OrbitBackHandler(enabled = tab != HomeTab.Posts && stack.isAtRoot) { state.eventSink(HomeEvent.TabRootBack) }
     // One scroll-to-top target per tab: re-tapping the tab at its first screen, or tapping the top bar, scrolls.
     val scrollHosts = remember { HomeTab.entries.associateWith { ScrollToTopHost() } }
-    val decoration = rememberTabNavDecoration(stack)
+    val decoration = rememberTabNavDecoration(stack, fold, details)
     // Hardware keyboard: what the tab's screen doesn't take. Back and forward move through the tab's stack like
     // the swipes (back keeps the screen as forward history), Ctrl+1–5 pick a tab, Ctrl+K opens the Jump Bar.
     KeyCommandHandler { command ->
@@ -115,9 +145,6 @@ fun HomeUi(state: HomeState, modifier: Modifier = Modifier) {
     // Hide Bars on Scroll: feeds flip this while scrolling. Only the bottom bar hides; a rail has room.
     val bars = remember { BarsVisibility() }
     val suiteState = rememberNavigationSuiteScaffoldState()
-    val isBottomBar = suiteType == NavigationSuiteType.ShortNavigationBarCompact ||
-        suiteType == NavigationSuiteType.ShortNavigationBarMedium ||
-        suiteType == NavigationSuiteType.NavigationBar
     // A full-window screen (the composer, opened for a result) covers the bar even on a tab's stack.
     val showBar = (bars.visible || !isBottomBar) && topScreen !is FullWindowScreen
     LaunchedEffect(showBar) { if (showBar) suiteState.show() else suiteState.hide() }
@@ -125,7 +152,7 @@ fun HomeUi(state: HomeState, modifier: Modifier = Modifier) {
     NavigationSuiteScaffold(
         navigationSuiteType = suiteType,
         state = suiteState,
-        modifier = modifier.fillMaxSize(),
+        modifier = modifier.fillMaxSize().foldShell(fold),
         navigationItems = {
             HomeTab.entries.forEach { tab ->
                 // throttleFirst: a double tap on a tab switches once instead of switching and then popping
@@ -210,7 +237,7 @@ fun HomeUi(state: HomeState, modifier: Modifier = Modifier) {
                 onDismiss = { state.eventSink(HomeEvent.FeedSwitcherClosed(opened = false)) },
             )
         }
-        CompositionLocalProvider(LocalBarsVisibility provides bars, LocalScrollToTopHost provides scrollHosts.getValue(tab)) {
+        CompositionLocalProvider(LocalBarsVisibility provides bars, LocalScrollToTopHost provides scrollHosts.getValue(tab), LocalFoldMotion provides fold) {
             tabStates.SaveableStateProvider(tab.name) {
                 tabRetained.RetainedStateProvider(tab.name) {
                     key(
@@ -218,7 +245,11 @@ fun HomeUi(state: HomeState, modifier: Modifier = Modifier) {
                         block = {
                             NestedKeyCommands(
                                 content = {
-                                    NestedNavigation(content = { NavigableCircuitContent(navigator = navigator, navStack = stack, decoration = decoration) })
+                                    NestedNavigation(
+                                        content = {
+                                            NavigableCircuitContent(navigator = navigator, navStack = stack, modifier = Modifier.foldContent(fold), decoration = decoration)
+                                        },
+                                    )
                                 },
                             )
                         },

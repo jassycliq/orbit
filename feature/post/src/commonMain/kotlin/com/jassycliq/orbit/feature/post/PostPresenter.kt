@@ -2,13 +2,15 @@ package com.jassycliq.orbit.feature.post
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import com.jassycliq.orbit.core.navigation.rememberCarried
+import com.jassycliq.orbit.core.navigation.rememberCarriedSaveable
 import com.jassycliq.orbit.core.coroutines.PresenterScopes
 import com.jassycliq.orbit.core.coroutines.runSuspendCatching
 import com.jassycliq.orbit.core.designsystem.components.FlairPicker
@@ -99,15 +101,24 @@ class PostPresenter(
     override fun present(): PostState {
         val capabilities by source.capabilities.collectAsState()
         val isContextView = screen.commentId != null
+        // What's loaded and shown, which moves with the post when it goes in or out of the pane beside a list (a fold).
+        // Opened from a list, the page starts with the post as its row showed it; the thread follows. A comment's
+        // context view waits for the thread, as it opens on the comment rather than the header.
+        val thread = rememberCarried {
+            PostThread(
+                heldPost = if (isContextView) null else source.heldPost(screen.postId),
+                anchor = screen.commentId?.let { Anchor(it, screen.context) },
+            )
+        }
         // Null until the opening sort is worked out (remembered, suggested or default; see CommentSortChoice).
-        var chosenSort by rememberSaveable { mutableStateOf<CommentSort?>(null) }
+        var chosenSort by rememberCarriedSaveable("sort") { mutableStateOf<CommentSort?>(null) }
         // You picked a sort here, so a suggested sort that arrives with the thread doesn't override it.
-        var sortPicked by rememberSaveable { mutableStateOf(false) }
-        var suggestionChecked by rememberSaveable { mutableStateOf(false) }
+        var sortPicked by rememberCarriedSaveable("sortPicked") { mutableStateOf(false) }
+        var suggestionChecked by rememberCarriedSaveable("suggestionChecked") { mutableStateOf(false) }
         // Find in Comments (null = closed) and the Live sort's additions.
-        var find by rememberRetained { mutableStateOf<CommentFind?>(null) }
-        var liveIds by rememberRetained { mutableStateOf(emptySet<String>()) }
-        var liveArrivals by rememberRetained { mutableIntStateOf(0) }
+        var find by thread::find
+        var liveIds by thread::liveIds
+        var liveArrivals by thread::liveArrivals
         val categories by savedCategories.categories.collectAsRetainedState(emptyList())
         val categoryOf by savedCategories.assignments.collectAsRetainedState(emptyMap())
         // "Saved!" toast with its Category button, and the category picker it opens.
@@ -116,22 +127,20 @@ class PostPresenter(
         var flairPicker by rememberRetained { mutableStateOf<FlairPicker?>(null) }
         // Retained so returning from the composer or media viewer keeps the thread (and the reply we
         // just inserted) instead of refetching it.
-        var reloadKey by rememberRetained { mutableIntStateOf(0) }
+        var reloadKey by thread::reloadKey
         // Context view: the comment the request is anchored on and how many parents to fetch above it.
         // "Load parent comments" re-anchors on the topmost one, so any depth can be reached.
-        var anchor by rememberRetained { mutableStateOf(screen.commentId?.let { Anchor(it, screen.context) }) }
-        var loadedKey by rememberRetained { mutableStateOf<LoadKey?>(null) }
-        var hasMoreParents by rememberRetained { mutableStateOf(false) }
+        var anchor by thread::anchor
+        var loadedKey by thread::loadedKey
+        var hasMoreParents by thread::hasMoreParents
         var loadingParents by remember { mutableStateOf(false) } // presenter-state-ok: in flight, cancelled with the screen
-        // Opened from a list, the page starts with the post as its row showed it; the thread follows. A comment's
-        // context view waits for the thread, as it opens on the comment rather than the header.
-        var post by rememberRetained { mutableStateOf(if (isContextView) null else source.heldPost(screen.postId)) }
-        var tree by rememberRetained { mutableStateOf(emptyList<CommentNode>()) }
-        var collapsed by rememberSaveable { mutableStateOf(emptySet<String>()) }
-        var loading by rememberRetained { mutableStateOf(true) }
+        var post by thread::post
+        var tree by thread::tree
+        var collapsed by rememberCarriedSaveable("collapsed") { mutableStateOf(emptySet<String>()) }
+        var loading by thread::loading
         var refreshing by remember { mutableStateOf(false) } // presenter-state-ok: in flight, cancelled with the screen
         var loadingMore by remember { mutableStateOf(emptySet<String>()) } // presenter-state-ok: in flight, cancelled with the screen
-        var error by rememberRetained { mutableStateOf<String?>(null) }
+        var error by thread::error
         var message by rememberRetained { mutableStateOf<String?>(null) }
         val scope = scopes.rememberScope { message = it.userMessage() }
         var externalUrl by rememberRetained { mutableStateOf<String?>(null) }
@@ -160,8 +169,8 @@ class PostPresenter(
 
         // New Comments Highlightifier: snapshot the previous visit once per screen, then record this one.
         // The context view doesn't count as a visit, so opening the full thread afterwards still highlights.
-        var previousVisit by rememberRetained { mutableStateOf<Long?>(null) }
-        var visitRecorded by rememberRetained { mutableStateOf(false) }
+        var previousVisit by thread::previousVisit
+        var visitRecorded by thread::visitRecorded
         // Without a stored visit nothing is highlighted, which is also what a failed lookup should show.
         scope.LaunchedEffect(Unit, onError = { visitRecorded = true }) {
             if (visitRecorded || isContextView) return@LaunchedEffect
@@ -245,7 +254,7 @@ class PostPresenter(
         }
 
         // Apollo's auto-collapse settings apply once, when the full thread first loads.
-        var autoCollapsed by rememberSaveable { mutableStateOf(false) }
+        var autoCollapsed by rememberCarriedSaveable("autoCollapsed") { mutableStateOf(false) }
         LaunchedEffect(loadedKey, commentSettings) {
             val cs = commentSettings ?: return@LaunchedEffect
             if (autoCollapsed || loadedKey == null || isContextView) return@LaunchedEffect
@@ -563,6 +572,24 @@ class PostPresenter(
 private data class Anchor(val commentId: String, val context: Int)
 
 private data class LoadKey(val sort: CommentSort, val reload: Int, val anchor: Anchor?)
+
+/** What a [PostPresenter] has loaded and is showing; see its `rememberCarried`. */
+@Stable
+private class PostThread(heldPost: Post?, anchor: Anchor?) {
+    var find by mutableStateOf<CommentFind?>(null)
+    var liveIds by mutableStateOf(emptySet<String>())
+    var liveArrivals by mutableIntStateOf(0)
+    var reloadKey by mutableIntStateOf(0)
+    var anchor by mutableStateOf(anchor)
+    var loadedKey by mutableStateOf<LoadKey?>(null)
+    var hasMoreParents by mutableStateOf(false)
+    var post by mutableStateOf(heldPost)
+    var tree by mutableStateOf(emptyList<CommentNode>())
+    var loading by mutableStateOf(true)
+    var error by mutableStateOf<String?>(null)
+    var previousVisit by mutableStateOf<Long?>(null)
+    var visitRecorded by mutableStateOf(false)
+}
 
 /** How often the Live sort looks for new comments, and how many it asks for (Apollo: 10 s, 20). */
 private val LIVE_INTERVAL = 10.seconds
