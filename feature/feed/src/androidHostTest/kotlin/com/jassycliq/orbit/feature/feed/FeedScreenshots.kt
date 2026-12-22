@@ -1,5 +1,8 @@
 package com.jassycliq.orbit.feature.feed
 
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import com.jassycliq.orbit.core.model.CommunityInfo
 import com.jassycliq.orbit.core.model.FeedSort
 import com.jassycliq.orbit.core.model.Media
@@ -11,8 +14,10 @@ import com.jassycliq.orbit.core.model.SourceRequirement
 import com.jassycliq.orbit.core.screenshots.Devices
 import com.jassycliq.orbit.core.screenshots.Fixtures
 import com.jassycliq.orbit.core.screenshots.LARGEST_FONT_SCALE
+import com.jassycliq.orbit.core.screenshots.ROW_WIDTHS_WINDOW
 import com.jassycliq.orbit.core.screenshots.ScreenshotTest
 import com.jassycliq.orbit.core.screenshots.snapshot
+import com.jassycliq.orbit.core.screenshots.widthsSnapshot
 import com.jassycliq.orbit.data.settings.AppearanceSettings
 import com.jassycliq.orbit.data.settings.FeedSettings
 import com.jassycliq.orbit.data.settings.PostLayout
@@ -148,6 +153,43 @@ class FeedScreenshots : ScreenshotTest() {
 
     @Test
     fun compact() = snapshot("feed_compact", content = { FeedUi(feed(layout = PostLayout.Compact)) })
+
+    /** Compact rows from a phone's width down to a split screen's: details move to a second line whole, never inside a word. */
+    @Test
+    @Config(qualifiers = ROW_WIDTHS_WINDOW)
+    fun compactWidths() = widthsSnapshot("feed_compact_widths", rows = { Rows(PostLayout.Compact) })
+
+    @Test
+    @Config(qualifiers = ROW_WIDTHS_WINDOW)
+    fun compactWidthsLargestFont() = widthsSnapshot("feed_compact_widths_font_200", fontScale = LARGEST_FONT_SCALE, rows = { Rows(PostLayout.Compact, Fixtures.longNamePosts.take(2)) })
+
+    /** Large cards at the same widths: the votes and ••• go below the details when the two don't fit side by side. */
+    @Test
+    @Config(qualifiers = ROW_WIDTHS_WINDOW)
+    fun largeWidths() = widthsSnapshot("feed_large_widths", rows = { Rows(PostLayout.Large) })
+
+    @Test
+    @Config(qualifiers = ROW_WIDTHS_WINDOW)
+    fun largeWidthsLargestFont() = widthsSnapshot("feed_large_widths_font_200", fontScale = LARGEST_FONT_SCALE, rows = { Rows(PostLayout.Large, Fixtures.longNamePosts.take(2)) })
+
+    @Composable
+    private fun Rows(layout: PostLayout, posts: List<Post> = Fixtures.longNamePosts) {
+        val playback = remember { FeedPlayback(mutableStateOf(null), mutableStateOf(null), showProgress = false, autoplay = false) }
+        posts.forEachIndexed { index, post ->
+            PostRow(
+                // All but one with media, so the details have a thumbnail beside them.
+                post = if (index == 3) post else post.copy(media = Media.Image("https://example.com/${post.id}.jpg", 1200, 900)),
+                appearance = AppearanceSettings(postLayout = layout),
+                layout = layout,
+                isRead = false,
+                canFilterSubreddit = false,
+                playback = playback,
+                selected = false,
+                twoPane = false,
+                onEvent = {},
+            )
+        }
+    }
 
     /** 200% font size: titles and metadata wrap, and the vote and ••• buttons keep their size. */
     @Test

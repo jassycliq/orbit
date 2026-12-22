@@ -5,9 +5,11 @@ import com.jassycliq.orbit.core.model.CommentTree
 import com.jassycliq.orbit.core.model.CommentsTheme
 import com.jassycliq.orbit.core.screenshots.Fixtures
 import com.jassycliq.orbit.core.screenshots.LARGEST_FONT_SCALE
+import com.jassycliq.orbit.core.screenshots.ROW_WIDTHS_WINDOW
 import com.jassycliq.orbit.core.screenshots.ScreenshotTest
 import com.jassycliq.orbit.core.screenshots.screenSnapshot
 import com.jassycliq.orbit.core.screenshots.snapshot
+import com.jassycliq.orbit.core.screenshots.widthsSnapshot
 import com.jassycliq.orbit.core.designsystem.components.ShareAsImageSheet
 import com.jassycliq.orbit.core.designsystem.components.ShareCommentCard
 import com.jassycliq.orbit.core.designsystem.components.ShareImageParts
@@ -86,6 +88,17 @@ class PostScreenshots : ScreenshotTest() {
     /** 200% font size: the header links, comment metadata and bodies wrap instead of clipping. */
     @Test
     fun commentsLargestFont() = snapshot("post_comments_font_200", fontScale = LARGEST_FONT_SCALE, content = { PostUi(post()) })
+
+    /** The post's header and comments with name@instance names, from a phone's width down to a split screen's. */
+    @Test
+    @Config(qualifiers = ROW_WIDTHS_WINDOW)
+    fun longNameWidths() = widthsSnapshot("post_long_name_widths") {
+        PostHeader(Fixtures.longNamePosts[0], isMine = false, allCollapsed = false, appearance = AppearanceSettings(), onEvent = {}, onRequestDelete = {})
+        CommentTree.flatten(Fixtures.comments, setOf("c2")).forEach { row ->
+            val comment = row.node as? CommentNode.Comment ?: return@forEach
+            CommentItem(row, comment.copy(author = "${comment.author}@lemmy.world", isSaved = comment.depth == 0, editedUtcSeconds = comment.createdUtcSeconds + 60), onEvent = {}, onLongPress = {})
+        }
+    }
 
     /** Find in Comments: the bar above the keyboard with its n/m count, matches tinted, the selected one strongest. */
     @Test
