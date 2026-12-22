@@ -24,8 +24,6 @@ data class MediaViewerState(
     val hostedFailure: MediaFailure? = null,
     /** Apollo's General › Media options; null until the settings load (the pages wait for them). */
     val playback: ViewerPlayback? = null,
-    /** The post an upward flick opens over the media, as a comments sheet. */
-    val commentsPostId: String? = null,
     /** The post whose self text linked here (Apollo's linked albums keep its toolbar); null until it loads. */
     val linkedPost: Post? = null,
     val capabilities: SourceCapabilities = SourceCapabilities.All,

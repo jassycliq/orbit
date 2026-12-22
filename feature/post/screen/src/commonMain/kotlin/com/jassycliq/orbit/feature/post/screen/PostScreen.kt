@@ -8,8 +8,7 @@ import com.jassycliq.orbit.core.navigation.PaneDetailScreen
 /**
  * A post with its comment thread. With [commentId] it opens Apollo's isolated context view instead: the
  * linked comment, its replies and up to [context] parents, with "Load parent comments" and "View all
- * comments" to widen it (comment permalinks and inbox replies). With [showMedia] false the header leaves out
- * the post's media (the media viewer's comments sheet sits over that media already).
+ * comments" to widen it (comment permalinks and inbox replies).
  */
 @CommonParcelize
 data class PostScreen(
@@ -17,7 +16,6 @@ data class PostScreen(
     val subreddit: String = "",
     val commentId: String? = null,
     val context: Int = DEFAULT_CONTEXT,
-    val showMedia: Boolean = true,
 ) : PaneDetailScreen, CommonParcelable {
     override val paneContent: PaneContent get() = PaneContent.Post
 
