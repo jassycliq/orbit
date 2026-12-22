@@ -41,7 +41,6 @@ import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Composable
-import com.jassycliq.orbit.core.designsystem.components.OrbitLoadingRow
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.runtime.LaunchedEffect
@@ -316,12 +315,6 @@ fun PostUi(state: PostState, modifier: Modifier = Modifier) {
                                         state.eventSink(PostEvent.LoadMore(node))
                                     }
                                 }
-                            }
-                            // The post is here before its comments when only its row was loaded.
-                            if (state.rows.isEmpty() && state.isLoading) {
-                                item(key = "loading", content = { OrbitLoadingRow() })
-                            } else if (state.rows.isEmpty() && state.error != null) {
-                                item(key = "error", content = { ErrorState(state.error, onRetry = { state.eventSink(PostEvent.Refresh) }) })
                             }
                             if (state.isContextView) {
                                 item(
