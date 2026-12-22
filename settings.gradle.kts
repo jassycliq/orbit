@@ -36,6 +36,30 @@ plugins {
     id("org.gradle.toolchains.foojay-resolver-convention") version "1.0.0"
 }
 
+// CI's test jobs share compile and test results through a Worker over a Cloudflare bucket (tools/build-cache), because
+// GitHub's own cache keeps each PR's results from main. Without the two variables (local builds, forks, release builds)
+// it's off, and a failing server only turns it off for that build.
+val sharedCacheUrl = providers.environmentVariable("ORBIT_BUILD_CACHE_URL").orNull.orEmpty()
+val sharedCachePassword = providers.environmentVariable("ORBIT_BUILD_CACHE_PASSWORD").orNull.orEmpty()
+if (sharedCacheUrl.isNotBlank() && sharedCachePassword.isNotBlank()) {
+    // Gradle only logs a wrong address and builds without the cache, which is easy to miss.
+    require(sharedCacheUrl.startsWith("https://") && sharedCacheUrl.removeSuffix("/").endsWith("/cache")) {
+        "ORBIT_BUILD_CACHE_URL must look like https://<worker address>/cache/"
+    }
+    buildCache {
+        // One cache, so what GitHub restored on this runner never hides a result the shared one is missing.
+        local { isEnabled = false }
+        remote<HttpBuildCache> {
+            url = uri(sharedCacheUrl)
+            isPush = true
+            credentials {
+                username = "gradle"
+                password = sharedCachePassword
+            }
+        }
+    }
+}
+
 include(":androidApp")
 // Records :androidApp's baseline + startup profiles on a device (see README, "Release build").
 include(":baselineprofile")

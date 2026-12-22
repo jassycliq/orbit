@@ -99,7 +99,10 @@ A module whose sources and dependencies didn't change gets its compile and `jvmT
 only the tests of changed modules (and modules that depend on them) run, locally and in CI. CI runs the JVM and
 Android work as parallel jobs (`jvm`, `apk`, `screenshots` on two runners, then `smoke` and `e2e` on the APK), each
 with a single Gradle call; the `build` job is the required check and passes when all of them but `e2e` do. PR branches
-save their own Gradle cache. `orbit.screenshots` decides which modules' screenshots run on which runner
+save their own Gradle cache, and the test jobs also share results between PRs and main through a build cache on
+Cloudflare (`tools/build-cache/worker.js`, a Worker with an R2 bucket bound as `CACHE` and a `CACHE_PASSWORD` secret;
+its `/cache/` address and password are the `ORBIT_BUILD_CACHE_URL` and `ORBIT_BUILD_CACHE_PASSWORD` repository
+secrets). Release builds never read it. `orbit.screenshots` decides which modules' screenshots run on which runner
 (`verifyScreenshotsShard1`/`2`); new modules join the second. CI doesn't reuse the configuration cache between runs
 (`setup-gradle` v6 dropped that).
 
