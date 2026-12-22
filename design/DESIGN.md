@@ -437,7 +437,8 @@ In code, read them through `OrbitMotion` (`:core:designsystem`), and give lazy l
 - Swipe actions: the fill crossfades between short and long actions, the icon scales up when an action
   will fire, and a haptic tick marks each threshold.
 - Loading: the M3E `LoadingIndicator` (morphing shape) for a screen, the wavy progress bar for inline
-  progress. Never a bare spinner.
+  progress. Never a bare spinner. A button waiting on its own action adds nothing: its label or icon dims and light
+  sweeps across it (`loading = true`), so it still says what it's doing and keeps its size.
 - Bars: app bars collapse with the scroll. With Hide Bars on Scroll, the top bar and the navigation bar
   slide away together and come back on the first upward scroll.
 - Media viewer: drag to dismiss follows the finger 1:1 and the scrim fades with distance; release

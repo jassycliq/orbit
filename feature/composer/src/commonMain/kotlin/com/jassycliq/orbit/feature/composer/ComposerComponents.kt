@@ -65,7 +65,6 @@ import com.jassycliq.orbit.core.designsystem.components.OrbitFilterChip
 import com.jassycliq.orbit.core.designsystem.components.OrbitIconButton
 import com.jassycliq.orbit.core.designsystem.components.OrbitListItem
 import com.jassycliq.orbit.core.designsystem.components.OrbitLoadingIndicator
-import com.jassycliq.orbit.core.designsystem.components.OrbitLoadingSize
 import com.jassycliq.orbit.core.designsystem.components.OrbitOutlinedButton
 import com.jassycliq.orbit.core.designsystem.components.OrbitSuggestionChip
 import com.jassycliq.orbit.core.designsystem.components.OrbitTextButton
@@ -517,11 +516,12 @@ fun MarkdownBar(
         modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = Dimens.space4),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (isUploadingPhoto) {
-            OrbitLoadingIndicator(Modifier.padding(horizontal = Dimens.space8), size = OrbitLoadingSize.Icon)
-        } else {
-            OrbitIconButton(onClick = onPhoto, enabled = enabled, content = { Icon(PhotoIcon, stringResource(Res.string.composer_add_photo)) })
-        }
+        OrbitIconButton(
+            onClick = onPhoto,
+            enabled = enabled,
+            loading = isUploadingPhoto,
+            content = { Icon(PhotoIcon, stringResource(Res.string.composer_add_photo)) },
+        )
         val linkLabel = stringResource(Res.string.markdown_link)
         MarkdownAction.entries.forEach { action ->
             val label = action.label()
