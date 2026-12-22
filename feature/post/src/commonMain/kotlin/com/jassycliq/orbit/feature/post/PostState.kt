@@ -56,6 +56,10 @@ data class PostState(
     val findIndex: Int? = null,
     /** Comments the Live sort has added so far; the UI counts the ones you haven't scrolled up to. */
     val liveArrivals: Int = 0,
+    /** Comments posted since the thread on screen was loaded, waiting for a tap on their pill. */
+    val waitingCount: Int = 0,
+    /** Row of the first comment that tap brought in, to scroll it into view once. */
+    val arrivedIndex: Int? = null,
     /** False in the media viewer's comments sheet: the header leaves the media out. */
     val showMedia: Boolean = true,
     /** The post's media is being saved; the save rows wait for it. */

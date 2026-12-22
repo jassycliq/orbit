@@ -1,6 +1,8 @@
 package com.jassycliq.orbit.data.settings.testing
 
+import com.jassycliq.orbit.data.settings.CommentSortMemoryRepository
 import com.jassycliq.orbit.data.settings.CommunityPrefsRepository
+import com.jassycliq.orbit.data.settings.PostVisitRepository
 import com.jassycliq.orbit.data.settings.ReadHistoryRepository
 import com.jassycliq.orbit.data.settings.SavedCategoryRepository
 import com.jassycliq.orbit.data.settings.SettingsRepository
@@ -24,4 +26,8 @@ interface InMemorySettingsBindings {
     @Binds val InMemorySavedCategoryRepository.bindSavedCategories: SavedCategoryRepository
 
     @Binds val InMemoryCommunityPrefsRepository.bindCommunityPrefs: CommunityPrefsRepository
+
+    @Binds val InMemoryCommentSortMemoryRepository.bindCommentSorts: CommentSortMemoryRepository
+
+    @Binds val InMemoryPostVisitRepository.bindPostVisits: PostVisitRepository
 }

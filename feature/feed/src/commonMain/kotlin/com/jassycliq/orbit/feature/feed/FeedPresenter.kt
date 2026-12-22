@@ -57,6 +57,8 @@ import com.jassycliq.orbit.data.settings.FeedSettings
 import com.jassycliq.orbit.data.settings.ReadHistoryRepository
 import com.jassycliq.orbit.data.settings.SavedCategoryRepository
 import com.jassycliq.orbit.data.settings.SettingsRepository
+import com.jassycliq.orbit.data.source.CacheKey
+import com.jassycliq.orbit.data.source.ContentCache
 import com.jassycliq.orbit.data.source.ContentRepository
 import com.jassycliq.orbit.feature.communities.screen.CommunitiesScreen
 import com.jassycliq.orbit.feature.communities.screen.CommunityInfoScreen
@@ -108,6 +110,7 @@ class FeedPresenter(
     private val screen: FeedScreen,
     private val navigator: Navigator,
     private val source: ContentRepository,
+    private val cache: ContentCache,
     private val settings: SettingsRepository,
     private val auth: AuthRepository,
     private val readHistory: ReadHistoryRepository,
@@ -276,6 +279,8 @@ class FeedPresenter(
                 missingKeyFor = it.missingApiKeyService()
                 missingRequirement = it.missingSourceRequirement() ?: SourceRequirement.ClientId
                 error = it.userMessage(Res.string.feed_load_failed)
+                // Cached posts stay on screen, where the error itself doesn't show.
+                if (posts.isNotEmpty()) message = error
                 loading = false
                 refreshing = false
             },
@@ -286,15 +291,30 @@ class FeedPresenter(
             error = null
             missingKeyFor = null
             emptyPages = 0
+            // What this feed showed last time, until the source answers. A refresh keeps what's on screen instead.
+            val cached = if (posts.isEmpty() && loadKey.search == null) cache.get(CacheKey.Feed(feedSpec, choice.sort, choice.timeRange)) else null
+            if (cached != null && cached.items.isNotEmpty()) {
+                posts = cached.items
+                autoHide(cached.items)
+                after = cached.after
+                endReached = cached.after == null
+                loading = false
+            }
             var page = page(loadKey, choice, cursor = null, feed = feedSpec)
             val fallBack = feedSpec == null && loadKey.search == null && loadKey.account != null && page.items.isEmpty() &&
                 capabilities.canSubscribe && runSuspendCatching { source.subscriptions().isEmpty() }.getOrDefault(false)
             if (fallBack) page = page(loadKey, choice, cursor = null, feed = FeedTarget.ALL)
             homeShowsAll = fallBack
-            posts = page.items
-            autoHide(page.items)
-            after = page.after
-            endReached = page.after == null
+            if (cached != null && posts.size > cached.items.size) {
+                // Already scrolled on to later pages: the posts stay where they are and only their numbers change.
+                val fresh = page.items.associateBy { it.id }
+                posts = posts.map { fresh[it.id] ?: it }
+            } else {
+                posts = page.items
+                autoHide(page.items)
+                after = page.after
+                endReached = page.after == null
+            }
             overrides.clear()
             loading = false
             refreshing = false
@@ -468,7 +488,6 @@ class FeedPresenter(
                     }
                 }
                 is FeedEvent.OpenPost -> {
-                    source.holdPost(event.post)
                     val screen = PostScreen(event.post.id, event.post.subreddit)
                     if (event.inline) openDetail.screen = screen else navigator.goTo(screen)
                 }

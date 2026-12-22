@@ -19,6 +19,8 @@ import com.jassycliq.orbit.core.model.InboxItem
 import com.jassycliq.orbit.core.model.withRead
 import com.jassycliq.orbit.data.auth.AuthRepository
 import com.jassycliq.orbit.data.source.ContentRepository
+import com.jassycliq.orbit.data.source.CacheKey
+import com.jassycliq.orbit.data.source.ContentCache
 import com.jassycliq.orbit.data.source.InboxRepository
 import com.jassycliq.orbit.feature.account.screen.AccountScreen
 import com.jassycliq.orbit.feature.inbox.resources.Res
@@ -45,6 +47,7 @@ import org.jetbrains.compose.resources.getString
 class InboxPresenter(
     private val navigator: Navigator,
     private val inbox: InboxRepository,
+    private val cache: ContentCache,
     private val source: ContentRepository,
     private val auth: AuthRepository,
     private val scopes: PresenterScopes,
@@ -76,6 +79,7 @@ class InboxPresenter(
             signedIn,
             onError = {
                 error = it.userMessage(Res.string.inbox_load_failed)
+                if (items.isNotEmpty()) message = error
                 loading = false
                 refreshing = false
             },
@@ -87,10 +91,23 @@ class InboxPresenter(
                 return@LaunchedRetainedEffect
             }
             error = null
+            val cached = if (loading) cache.get(CacheKey.Inbox(box)) else null
+            if (cached != null) {
+                items = cached.items
+                after = cached.after
+                endReached = cached.after == null
+                loading = false
+            }
             val page = inbox.inbox(box, after = null)
-            items = page.items
-            after = page.after
-            endReached = page.after == null
+            if (cached != null && items.size > cached.items.size) {
+                // Already scrolled on to later pages: rows stay where they are and only their state changes.
+                val fresh = page.items.associateBy { it.ref }
+                items = items.map { fresh[it.ref] ?: it }
+            } else {
+                items = page.items
+                after = page.after
+                endReached = page.after == null
+            }
             loading = false
             refreshing = false
             inbox.refreshUnreadCount()

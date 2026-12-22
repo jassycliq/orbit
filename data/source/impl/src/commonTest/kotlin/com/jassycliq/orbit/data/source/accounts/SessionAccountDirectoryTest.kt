@@ -1,5 +1,13 @@
 package com.jassycliq.orbit.data.source.accounts
 
+import com.jassycliq.orbit.core.coroutines.OrbitDispatchers
+import com.jassycliq.orbit.core.mediacache.MediaCacheDirectory
+import com.jassycliq.orbit.data.source.AccountSession
+import com.jassycliq.orbit.data.source.SourceSession
+import com.jassycliq.orbit.data.source.cache.ContentDisk
+import kotlin.random.Random
+import kotlinx.coroutines.test.StandardTestDispatcher
+import okio.FileSystem
 import com.jassycliq.orbit.core.model.AccountChange
 import com.jassycliq.orbit.core.model.Accounts
 import com.jassycliq.orbit.core.model.ApiCredentials
@@ -18,6 +26,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 
 class SessionAccountDirectoryTest {
+    private val disk = ContentDisk(MediaCacheDirectory(FileSystem.SYSTEM_TEMPORARY_DIRECTORY / "orbit-directory-${Random.nextLong()}"))
     private val settings = InMemorySettingsRepository().apply {
         credentials.value = ApiCredentials(source = SourceKind.Lemmy, lemmyInstance = "https://lemmy.world/", piefedInstance = "piefed.social")
     }
@@ -125,6 +134,18 @@ class SessionAccountDirectoryTest {
         assertEquals(listOf(lem, alt, pie), store.saved)
     }
 
+    @Test
+    fun signingOutDeletesWhatTheAccountCached() = runTest {
+        val directory = directory()
+        val session = SourceSession.of(ApiCredentials(source = SourceKind.PieFed).withInstance(SourceKind.PieFed, "piefed.social"))
+        disk.write(AccountSession(session, "pie"), "feed", "posts")
+        disk.write(AccountSession(session, null), "feed", "posts")
+        directory.apply(AccountChange.SignOut(pie))
+        runCurrent()
+        assertEquals(null, disk.read(AccountSession(session, "pie"), "feed"))
+        assertEquals("posts", disk.read(AccountSession(session, null), "feed"))
+    }
+
     private fun TestScope.directory(): SessionAccountDirectory {
         val sessions = SourceSessions(
             settings,
@@ -134,7 +155,7 @@ class SessionAccountDirectoryTest {
             },
             backgroundScope,
         )
-        return SessionAccountDirectory(sessions, settings, store, backgroundScope).also { runCurrent() }
+        return SessionAccountDirectory(sessions, settings, store, disk, OrbitDispatchers.single(StandardTestDispatcher(testScheduler)), backgroundScope).also { runCurrent() }
     }
 
     private class MemoryStore : AccountListStore {

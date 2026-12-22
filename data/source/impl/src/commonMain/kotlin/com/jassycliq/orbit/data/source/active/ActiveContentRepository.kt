@@ -52,15 +52,6 @@ internal class ActiveContentRepository(private val sessions: SourceSessions) : C
     override suspend fun postWithComments(postId: String, sort: CommentSort, commentId: String?, context: Int): PostWithComments =
         source().postWithComments(postId, sort, commentId, context)
 
-    /** The post being opened and the account whose list it came from: its votes mean nothing to another one. */
-    private var held: Pair<ContentRepository?, Post>? = null
-
-    override fun holdPost(post: Post) {
-        held = now to post
-    }
-
-    override fun heldPost(postId: String): Post? = held?.takeIf { (account, post) -> account === now && post.id == postId }?.second
-
     // Links are routed while a tap is handled, so these read the account the status already follows. Before
     // settings load there is none yet: links get the shared default routing, and no profile is on screen to share.
     private val now: ContentRepository? get() = sessions.accountNow()?.content

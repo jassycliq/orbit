@@ -22,6 +22,12 @@ and fast tests. Read README.md for the module map.
   account's own token, never "the active one's". Switching closes the old account's graph. `PerAccountPresenter`
   (`:feature:app`) restarts every presenter on a switch and the tab stacks close pushed screens, so presenters don't
   handle it themselves; a screen that shows nothing of the account implements `AccountFreeScreen` (`:core:navigation`).
+- Content cache: whatever `ContentRepository`/`InboxRepository` load is kept per account (`AccountContentCache` in
+  `:data:source:impl`, in memory and in the app's cache folder; `Caching*Repository` wraps every source, so sources know
+  nothing of it). Reads always go to the source; a screen shows `ContentCache` (`peek`/`latestThread`/`post` on its first
+  frame, `get` for the disk) until the answer comes, and never moves what's being read: new comments wait behind a pill
+  (`CommentTree.refresh`). A new listing gets a `CacheKey` (its `id` names a file, so keep it stable), a new write a
+  `ContentEdit`. A changed `@Serializable` model shape bumps the folder version in `ContentDisk`.
 - Test stand-ins: one in-memory version per data API interface, in `:data:<name>:testing` (`InMemorySettingsRepository`,
   `InMemoryContentRepository`), not a private fake per test; for an odd case (a slow write) delegate to it and override. Only the test source sets of features and data impls may
   depend on one (`ModuleGraph`), and `orbit.app-root` skips them. Presenter tests get their presenter from a small
@@ -116,7 +122,7 @@ and fast tests. Read README.md for the module map.
   fading as they scale, while the row keeps its own copy; the post being left shrinks to its row and fades. A detail closed by a back gesture
   fades where the finger left it instead. A new part of a row that
   its page shows too gets a `PostPart`. Media flies into overlays in every window. A page only has something to land on if it
-  shows its content on the first frame, so whoever opens a post hands it over with `ContentRepository.holdPost`.
+  shows its content on the first frame, which it takes from `ContentCache` (a post any list has loaded is there: `ContentCache.post`).
 - Overlays: a screen that opens over the one it came from instead of replacing it (the media viewer) implements
   `OverlayScreen` (`:core:navigation`). `OverlayNavDecoration` (`:feature:app`) keeps the screen underneath composed
   (its record isn't current, so `isScreenShowing` is false and inline video pauses), and shared elements fly between

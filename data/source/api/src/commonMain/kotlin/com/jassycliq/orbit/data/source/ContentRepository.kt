@@ -53,15 +53,6 @@ interface ContentRepository {
     suspend fun postWithComments(postId: String, sort: CommentSort, commentId: String? = null, context: Int = 0): PostWithComments
 
     /**
-     * Keeps [post] as the list being tapped shows it, so its page can draw its header at once ([heldPost]) while
-     * [postWithComments] loads. Only the last one is kept, and only for the account in use.
-     */
-    fun holdPost(post: Post) = Unit
-
-    /** The post last given to [holdPost], if that was [postId]. */
-    fun heldPost(postId: String): Post? = null
-
-    /**
      * Where a tapped or deep-linked [url] goes, as this source reads links: its own posts, communities and
      * users open in Orbit, media opens in the viewer, and the rest goes to the browser. The default is
      * Reddit's link shapes ([LinkRouter]); other sources send Reddit links to the browser, since Reddit's ids

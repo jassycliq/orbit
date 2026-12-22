@@ -1,5 +1,6 @@
 package com.jassycliq.orbit.data.source.testing
 
+import com.jassycliq.orbit.data.source.ContentCache
 import com.jassycliq.orbit.data.source.ContentRepository
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.BindingContainer
@@ -11,4 +12,6 @@ import dev.zacsweers.metro.ContributesTo
 @BindingContainer
 interface InMemoryContentBindings {
     @Binds val InMemoryContentRepository.bindContent: ContentRepository
+
+    @Binds val InMemoryContentCache.bindCache: ContentCache
 }

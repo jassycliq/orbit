@@ -13,6 +13,8 @@ import com.jassycliq.orbit.core.designsystem.components.ShareCommentCard
 import com.jassycliq.orbit.core.designsystem.components.ShareImageParts
 import com.jassycliq.orbit.data.settings.AppearanceSettings
 import com.jassycliq.orbit.data.settings.CommentSettings
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import org.junit.Test
 import org.robolectric.annotation.Config
 import androidx.compose.foundation.layout.Box
@@ -98,7 +100,23 @@ class PostScreenshots : ScreenshotTest() {
 
     /** The Live sort's "N new comments" pill, shown while you're scrolled away from the top. */
     @Test
-    fun liveNewPill() = snapshot("post_live_new_pill", content = { Box(Modifier.padding(Dimens.space16), content = { LiveNewPill(count = 3, onClick = {}) }) })
+    fun liveNewPill() = snapshot("post_live_new_pill", content = { Box(Modifier.padding(Dimens.space16), content = { NewCommentsPill(count = 3, onClick = {}, icon = Icons.Filled.KeyboardArrowUp) }) })
+
+    /** Opened from its row, and the comments didn't load. (Loading ones aren't captured: their endless animation never lets Robolectric go idle.) */
+    @Test
+    fun commentsFailed() = snapshot("post_comments_failed", content = { PostUi(post().copy(rows = emptyList(), error = "Couldn't load comments.")) })
+
+    /** A thread from the cache whose refresh found newer comments. */
+    @Test
+    fun newCommentsWaiting() = snapshot("post_new_comments_waiting", content = { PostUi(post().copy(waitingCount = 3)) })
+
+    @Test
+    @Config(qualifiers = Devices.FOLDABLE)
+    fun newCommentsWaitingFoldable() = snapshot("post_new_comments_waiting_foldable", content = { PostUi(post().copy(waitingCount = 3)) })
+
+    @Test
+    @Config(qualifiers = Devices.TABLET)
+    fun newCommentsWaitingTablet() = snapshot("post_new_comments_waiting_tablet", content = { PostUi(post().copy(waitingCount = 3)) })
 
     /** Share as Image of a reply with its parent and one level of replies, the post and reply-level stepper offered. */
     @Test

@@ -39,6 +39,8 @@ import com.jassycliq.orbit.data.settings.AppearanceSettings
 import com.jassycliq.orbit.data.settings.ReadHistoryRepository
 import com.jassycliq.orbit.data.settings.SavedCategoryRepository
 import com.jassycliq.orbit.data.settings.SettingsRepository
+import com.jassycliq.orbit.data.source.CacheKey
+import com.jassycliq.orbit.data.source.ContentCache
 import com.jassycliq.orbit.data.source.ContentRepository
 import com.jassycliq.orbit.data.source.InboxRepository
 import com.jassycliq.orbit.feature.composer.screen.ComposerScreen
@@ -81,6 +83,7 @@ class ProfilePresenter(
     private val screen: ProfileScreen,
     private val navigator: Navigator,
     private val source: ContentRepository,
+    private val cache: ContentCache,
     private val auth: AuthRepository,
     private val settings: SettingsRepository,
     private val inbox: InboxRepository,
@@ -126,6 +129,7 @@ class ProfilePresenter(
 
         // No header is fine (deleted or suspended users): the listing below says what went wrong.
         scope.LaunchedRetainedEffect(screen.username, reloadKey, activeAccount, onError = { profile = null }) {
+            if (profile == null) profile = cache.get(CacheKey.Profile(screen.username))
             profile = source.user(screen.username)
         }
 
@@ -146,7 +150,9 @@ class ProfilePresenter(
             reloadKey,
             activeAccount,
             onError = {
-                items = emptyList()
+                // What was cached stays; the message says it's not up to date.
+                if (items.isNotEmpty() && !refreshing) message = it.userMessage()
+                else items = emptyList()
                 error = it.message?.takeIf(String::isNotBlank)
                     ?: getString(Res.string.profile_load_failed, getString(section.labelRes).lowercase())
                 loading = false
@@ -160,10 +166,24 @@ class ProfilePresenter(
                 after = null
                 endReached = true
             } else {
+                val key = CacheKey.ProfileList(screen.username, section, sort, timeRange)
+                val cached = if (loading && section != ProfileSection.RecentlyRead) cache.get(key) else null
+                if (cached != null) {
+                    items = cached.items
+                    after = cached.after
+                    endReached = cached.after == null
+                    loading = false
+                }
                 val page = fetch(cursor = null)
-                items = page.items
-                after = page.after
-                endReached = page.after == null
+                if (cached != null && items.size > cached.items.size) {
+                    // Already scrolled on to later pages: rows stay where they are and only their numbers change.
+                    val fresh = page.items.associateBy { it.ref }
+                    items = items.map { fresh[it.ref] ?: it }
+                } else {
+                    items = page.items
+                    after = page.after
+                    endReached = page.after == null
+                }
                 overrides.clear()
                 removed.clear()
             }
@@ -292,7 +312,6 @@ class ProfilePresenter(
                     timeRange = event.timeRange
                 }
                 is ProfileEvent.OpenPost -> {
-                    source.holdPost(event.post)
                     val screen = PostScreen(event.post.id, event.post.subreddit)
                     if (event.inline) openDetail.screen = screen else navigator.goTo(screen)
                 // A profile comment opens its own thread (with parents), not the top of the post.

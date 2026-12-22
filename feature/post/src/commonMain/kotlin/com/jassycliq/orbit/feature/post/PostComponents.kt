@@ -102,6 +102,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import com.jassycliq.orbit.core.designsystem.components.LinkReach
 import com.jassycliq.orbit.core.designsystem.components.OrbitTextLink
@@ -622,9 +623,12 @@ fun FindInCommentsBar(find: CommentFind, onEvent: (PostEvent) -> Unit, modifier:
     }
 }
 
-/** Live sort: "N new comments" while you're scrolled away from the top; tap to go up to them. */
+/**
+ * "N new comments", tap to see them. In the Live sort they're already in the list above you, so [icon] points up; a
+ * thread that opened from the cache holds them back until the tap.
+ */
 @Composable
-fun LiveNewPill(count: Int, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun NewCommentsPill(count: Int, onClick: () -> Unit, modifier: Modifier = Modifier, icon: ImageVector? = null) {
     OrbitPopVisibility(visible = count > 0, modifier = modifier, origin = TransformOrigin(0.5f, 0f)) {
         Surface(
             shape = CircleShape,
@@ -638,7 +642,7 @@ fun LiveNewPill(count: Int, onClick: () -> Unit, modifier: Modifier = Modifier) 
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(Dimens.space4),
             ) {
-                Icon(Icons.Filled.KeyboardArrowUp, contentDescription = null, modifier = Modifier.size(Dimens.iconSmall))
+                if (icon != null) Icon(icon, contentDescription = null, modifier = Modifier.size(Dimens.iconSmall))
                 Text(pluralStringResource(Res.plurals.live_new_comments, count, count), style = MaterialTheme.typography.labelLarge)
             }
         }

@@ -16,6 +16,8 @@ import com.jassycliq.orbit.core.model.InboxItem
 import com.jassycliq.orbit.core.model.MessageThread
 import com.jassycliq.orbit.core.model.withRead
 import com.jassycliq.orbit.data.auth.AuthRepository
+import com.jassycliq.orbit.data.source.CacheKey
+import com.jassycliq.orbit.data.source.ContentCache
 import com.jassycliq.orbit.data.source.InboxRepository
 import com.jassycliq.orbit.feature.inbox.resources.Res
 import com.jassycliq.orbit.feature.inbox.resources.inbox_load_conversation_failed
@@ -36,6 +38,7 @@ class MessageThreadPresenter(
     private val screen: MessageThreadScreen,
     private val navigator: Navigator,
     private val inbox: InboxRepository,
+    private val cache: ContentCache,
     private val auth: AuthRepository,
     private val scopes: PresenterScopes,
 ) : Presenter<MessageThreadState> {
@@ -61,6 +64,12 @@ class MessageThreadPresenter(
                 loading = false
             },
         ) {
+            if (thread == null) {
+                cache.get(CacheKey.Conversation(screen.threadId))?.let {
+                    thread = it
+                    loading = false
+                }
+            }
             val loaded = inbox.thread(screen.threadId)
             // Opening a conversation reads everything in it.
             val unread = loaded.unreadIds

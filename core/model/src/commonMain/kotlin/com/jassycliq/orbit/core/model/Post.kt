@@ -1,6 +1,9 @@
 package com.jassycliq.orbit.core.model
 
+import kotlinx.serialization.Serializable
+
 /** A link or text post, mapped out of its data source's own format. */
+@Serializable
 data class Post(
     val id: String,
     val title: String,
