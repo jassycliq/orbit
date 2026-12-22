@@ -400,7 +400,7 @@ is `{space.page}` (16dp), comments indent `{space.threadIndent}` per depth with 
   invisibly, which makes neighbors overlap, so r/ and u/ links use `OrbitTextLink`: `LinkReach.Slot`
   (its own 48dp slot) where links sit side by side with nothing tappable behind them, and the default
   `LinkReach.Inline` (text plus 4dp, no widening) inside a tappable row, so taps beside it reach the row.
-- Adaptive: read `LocalWindowAdaptiveInfo` and feed `calculatePaneScaffoldDirective`. Compact windows
+- Adaptive: list-detail screens are an `OrbitListDetail`, where back closes the open detail first. Compact windows
   get a bottom navigation bar; medium and expanded get a rail and list-detail panes. Single-pane content
   caps at `{size.contentMaxWidth}`.
 - Thumb zone: on a phone the bottom third is easy, the middle is fine, the top corners are a stretch.

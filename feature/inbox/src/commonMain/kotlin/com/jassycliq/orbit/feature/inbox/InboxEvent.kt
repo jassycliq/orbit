@@ -13,6 +13,9 @@ sealed interface InboxEvent : CircuitUiEvent {
 
     /** Opens a message thread or a reply's post; [inline] puts it in the detail pane. */
     data class Open(val item: InboxItem, val inline: Boolean) : InboxEvent
+
+    /** Empties the detail pane (back on wide windows). */
+    data object CloseDetail : InboxEvent
     data class ToggleRead(val item: InboxItem) : InboxEvent
     data object MarkAllRead : InboxEvent
     data class Vote(val item: InboxItem, val direction: VoteDirection) : InboxEvent

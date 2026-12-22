@@ -233,6 +233,7 @@ class InboxPresenter(
                         }
                     }
                 }
+                InboxEvent.CloseDetail -> selectedId = null
                 is InboxEvent.PaneNavigation ->
                     if (event.event is NavEvent.Pop) selectedId = null else navigator.onNavEvent(event.event)
                 InboxEvent.SignIn -> navigator.goTo(AccountScreen)

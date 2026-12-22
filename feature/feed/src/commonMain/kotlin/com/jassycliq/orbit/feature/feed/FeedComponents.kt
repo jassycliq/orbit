@@ -372,12 +372,8 @@ fun FeedListPane(state: FeedState, listState: LazyListState, twoPane: Boolean, m
         onCommand = { command ->
             when (command) {
                 KeyCommand.Refresh -> true.also { state.eventSink(FeedEvent.Refresh) }
-                // Back closes what's open on this screen before it leaves: the search, then the detail pane.
-                KeyCommand.Back -> when {
-                    state.search != null -> true.also { state.eventSink(FeedEvent.CloseSearch) }
-                    twoPane && state.selectedPost != null -> true.also { state.eventSink(FeedEvent.ClosePostPane) }
-                    else -> false
-                }
+                // Back closes the search before it leaves the screen (OrbitListDetail closes the detail pane first).
+                KeyCommand.Back -> state.search != null && true.also { state.eventSink(FeedEvent.CloseSearch) }
                 else -> false
             }
         },
