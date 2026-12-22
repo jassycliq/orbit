@@ -27,6 +27,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.jassycliq.orbit.core.designsystem.theme.OrbitMotion
 import com.jassycliq.orbit.core.keyboard.KeyCommand
@@ -48,7 +51,7 @@ import com.slack.circuit.foundation.LocalRecordLifecycle
  * its shared elements ([DetailPaneContent]); [contentKey] says when it's another item.
  *
  * Back belongs to the open detail first: system back, a predictive back gesture (the pane shrinks under the
- * finger) and the keyboard's Back all call [onCloseDetail], and only then do they reach the tab's stack. Something
+ * finger, and flies home from there) and the keyboard's Back all call [onCloseDetail], and only then do they reach the tab's stack. Something
  * open inside the detail (Find in Comments) still goes before it. Null means the pane is never empty, so it has
  * nothing to close and back goes straight to the stack.
  */
@@ -108,12 +111,14 @@ fun <T : Any> OrbitListDetail(
                                         val openDetail = LocalOpenDetail.current
                                         val carried = remember { openDetail?.carried }
                                         val open = contentKey(shown) == detailKey
-                                        val shrink = closePreviewFraction(preview.takeIf { open })
+                                        val fraction = closePreviewFraction(preview.takeIf { open })
+                                        val flown = detailFlown()
+                                        val shrink = remember(fraction, flown) { DetailPreview(fraction, flown) }
                                         Box(
                                             Modifier.closePreview(shrink),
                                             content = {
                                                 CompositionLocalProvider(
-                                                    LocalDetailShrunk provides remember(shrink) { { shrink.value > 0f } },
+                                                    LocalDetailPreview provides shrink,
                                                     LocalCarriedState provides carried,
                                                     content = { detailContent(shown) },
                                                 )
@@ -163,7 +168,7 @@ private class ClosePreview {
 
 /**
  * How far a back gesture has shrunk the detail. [current] is null once the detail is on its way out: it then keeps the
- * preview it left with, so it fades from where the finger let go instead of growing back first.
+ * preview it left with, so it flies home from where the finger let go instead of growing back first.
  */
 @Composable
 private fun closePreviewFraction(current: ClosePreview?): State<Float> {
@@ -176,14 +181,30 @@ private fun closePreviewFraction(current: ClosePreview?): State<Float> {
     )
 }
 
+/** How a back gesture has shrunk a detail, for the detail itself and for the flight home that starts from there. */
+@Stable
+internal class DetailPreview(private val fraction: State<Float>, private val flown: State<Float>) {
+    val scale: Float get() = 1f - (1f - PREVIEW_SCALE) * fraction.value
+
+    /** The radius of its corners, before [scale]. */
+    val corner: Dp get() = PreviewCorner * fraction.value
+
+    /**
+     * What's left of it on the way home. Compose flies elements in terms of the layout, which knows nothing of the
+     * shrinking: all of it is there at takeoff, so the flight leaves from just where the finger let go, and none at landing.
+     */
+    val flightScale: Float get() = scale + (1f - scale) * flown.value
+
+    /** The detail before it's shrunk, around its center. */
+    var place: LayoutCoordinates? = null
+}
+
 /** Shrinks the detail under a back gesture. */
-private fun Modifier.closePreview(shrink: State<Float>): Modifier = graphicsLayer {
-    val fraction = shrink.value
-    val scale = 1f - (1f - PREVIEW_SCALE) * fraction
-    scaleX = scale
-    scaleY = scale
-    clip = fraction > 0f
-    shape = RoundedCornerShape(PreviewCorner * fraction)
+private fun Modifier.closePreview(preview: DetailPreview): Modifier = onPlaced { preview.place = it }.graphicsLayer {
+    scaleX = preview.scale
+    scaleY = preview.scale
+    clip = preview.scale < 1f
+    shape = RoundedCornerShape(preview.corner)
 }
 
 /** Material's predictive back: the closing surface shrinks to 90% and its corners round. */

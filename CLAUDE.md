@@ -119,9 +119,10 @@ and fast tests. Read README.md for the module map.
   never per screen. Single pane (phones, foldables under 840dp): a pushed screen only slides, nothing flies with it.
   Two panes (`OrbitListDetail`): the picked row grows into the detail pane as one card (`SharedRow(card = ...)`
   on the row, `Modifier.orbitSharedPage` on the page) and its parts (`SharedRowElement`, `PostPartKey`) rearrange on it,
-  fading as they scale, while the row keeps its own copy; the post being left shrinks to its row and fades. A detail closed by a back gesture
-  fades where the finger left it instead. A new part of a row that
-  its page shows too gets a `PostPart`. Media flies into overlays in every window. A page only has something to land on if it
+  fading as they scale, while the row keeps its own copy; the post being left shrinks to its row and fades. A back gesture shrinks
+  the detail under the finger, and it flies home from that size and place (`DetailPreview`), however quick the swipe. A new part of a row that
+  its page shows too gets a `PostPart`. Media flies into overlays in every window. Dragging it out of one is the start of its
+  flight home: `rememberFlightDrag`/`Modifier.orbitDraggedElement` shrink it toward its thumbnail under the finger. A page only has something to land on if it
   shows its content on the first frame, which it takes from `ContentCache` (a post any list has loaded is there: `ContentCache.post`).
 - Overlays: a screen that opens over the one it came from instead of replacing it (the media viewer) implements
   `OverlayScreen` (`:core:navigation`). `OverlayNavDecoration` (`:feature:app`) keeps the screen underneath composed
