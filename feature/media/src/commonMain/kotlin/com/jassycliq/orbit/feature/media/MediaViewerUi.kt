@@ -254,10 +254,11 @@ fun MediaViewerUi(state: MediaViewerState, modifier: Modifier = Modifier) {
             }
         }
         // Tap toggles the chrome the same way it toggles the video controls: a fast fade, with the top bar
-        // also sliding a few dp so it reads as tucking away rather than blinking out.
+        // also sliding a few dp so it reads as tucking away rather than blinking out. On the way in it fades with the
+        // backdrop, on the same spec.
         AnimatedVisibility(
             visible = chromeVisible && progress < 0.2f && !leaving,
-            enter = fadeIn(OrbitMotion.fastEffects()),
+            enter = fadeIn(if (settled) OrbitMotion.fastEffects() else OrbitMotion.defaultEffects()),
             exit = fadeOut(OrbitMotion.fastEffects()),
             modifier = Modifier.drawAboveFlights().fillMaxSize(),
         ) {
