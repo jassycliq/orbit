@@ -43,6 +43,8 @@ val sharedCacheUrl = providers.environmentVariable("ORBIT_BUILD_CACHE_URL").orNu
 val sharedCachePassword = providers.environmentVariable("ORBIT_BUILD_CACHE_PASSWORD").orNull.orEmpty()
 if (sharedCacheUrl.isNotBlank() && sharedCachePassword.isNotBlank()) {
     buildCache {
+        // One cache, so what GitHub restored on this runner never hides a result the shared one is missing.
+        local { isEnabled = false }
         remote<HttpBuildCache> {
             url = uri(sharedCacheUrl)
             isPush = true
