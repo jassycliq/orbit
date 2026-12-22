@@ -73,7 +73,6 @@ import com.jassycliq.orbit.feature.settings.resources.api_keys
 import com.jassycliq.orbit.feature.settings.resources.api_keys_reddit_missing
 import com.jassycliq.orbit.feature.settings.resources.api_keys_reddit_set
 import com.jassycliq.orbit.feature.settings.screen.SettingsCategory
-import com.jassycliq.orbit.core.designsystem.components.orbitSharedBounds
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Face
@@ -95,14 +94,11 @@ fun SectionHeader(title: String, modifier: Modifier = Modifier) {
     )
 }
 
-/** A settings page's title: its row in the category list and the page's top bar (phones only; panes don't fly). */
-internal data class SettingsTitleKey(val page: Any)
-
 /** The API keys row at the top of the category list, saying whether Reddit has a client ID yet. */
 @Composable
-fun ApiKeysRow(configured: Boolean, selected: Boolean, flies: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+fun ApiKeysRow(configured: Boolean, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     OrbitListItem(
-        headline = { Text(stringResource(Res.string.api_keys), modifier = if (flies) Modifier.orbitSharedBounds(SettingsTitleKey("api_keys")) else Modifier) },
+        headline = { Text(stringResource(Res.string.api_keys)) },
         supporting = { Text(stringResource(if (configured) Res.string.api_keys_reddit_set else Res.string.api_keys_reddit_missing)) },
         leading = { Icon(Icons.Filled.Lock, contentDescription = null) },
         trailing = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
@@ -114,9 +110,9 @@ fun ApiKeysRow(configured: Boolean, selected: Boolean, flies: Boolean, modifier:
 
 /** One category in the list: icon, name and what's on its page. */
 @Composable
-fun CategoryRow(category: SettingsCategory, selected: Boolean, flies: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+fun CategoryRow(category: SettingsCategory, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     OrbitListItem(
-        headline = { Text(category.title(), modifier = if (flies) Modifier.orbitSharedBounds(SettingsTitleKey(category)) else Modifier) },
+        headline = { Text(category.title()) },
         supporting = { Text(category.summary()) },
         leading = { Icon(category.icon, contentDescription = null) },
         trailing = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },

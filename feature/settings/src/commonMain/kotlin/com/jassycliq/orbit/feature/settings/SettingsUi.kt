@@ -92,7 +92,6 @@ private fun LazyListScope.categoryRows(state: SettingsState, shownInPane: Any?, 
         ApiKeysRow(
             configured = state.redditKeyConfigured,
             selected = shownInPane is ApiKeysScreen,
-            flies = !inline,
             onClick = { state.eventSink(SettingsEvent.OpenApiKeys(inline)) },
         )
     }
@@ -101,7 +100,6 @@ private fun LazyListScope.categoryRows(state: SettingsState, shownInPane: Any?, 
         CategoryRow(
             category = category,
             selected = (shownInPane as? SettingsCategoryScreen)?.category == category,
-            flies = !inline,
             onClick = { state.eventSink(SettingsEvent.OpenCategory(category, inline)) },
             modifier = animateListItem(),
         )

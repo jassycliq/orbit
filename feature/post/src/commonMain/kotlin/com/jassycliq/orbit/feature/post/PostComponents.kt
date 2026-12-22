@@ -124,6 +124,7 @@ import com.jassycliq.orbit.core.designsystem.components.OrbitLoadingSize
 import com.jassycliq.orbit.core.designsystem.components.OrbitTextButton
 import com.jassycliq.orbit.core.designsystem.components.PeekableMedia
 import com.jassycliq.orbit.core.designsystem.components.RemoteImage
+import com.jassycliq.orbit.core.designsystem.components.FlightFit
 import com.jassycliq.orbit.core.designsystem.components.LocalSharedElementSources
 import com.jassycliq.orbit.core.designsystem.components.SheetAction
 import com.jassycliq.orbit.core.designsystem.components.SwipeAction
@@ -184,7 +185,8 @@ import com.jassycliq.orbit.core.model.posterlessStill
 import com.jassycliq.orbit.core.model.previewImageUrl
 import com.jassycliq.orbit.core.model.relativeAge
 import com.jassycliq.orbit.core.navigation.PostMediaKey
-import com.jassycliq.orbit.core.navigation.PostTitleKey
+import com.jassycliq.orbit.core.navigation.PostPart
+import com.jassycliq.orbit.core.navigation.PostPartKey
 import com.jassycliq.orbit.core.navigation.SubredditNameKey
 import com.jassycliq.orbit.core.navigation.UserNameKey
 import com.jassycliq.orbit.data.settings.AppearanceSettings
@@ -223,12 +225,12 @@ fun PostHeader(
     val uriHandler = LocalUriHandler.current
     val now = Clock.System.now().epochSeconds
     Column(modifier.padding(Dimens.pagePadding), verticalArrangement = Arrangement.spacedBy(Dimens.space12)) {
-        // Where the feed row's title lands (shared bounds: the type size changes, so it scales, not reflows).
+        // Beside a list, the parts of the row that opened the post land here, each on its twin (PostPart).
         Text(
             post.title,
             style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.orbitSharedBounds(PostTitleKey(post.id)),
+            modifier = Modifier.orbitSharedBounds(PostPartKey(post.id, PostPart.Title)),
         )
         // Each link has its own 48dp slot (AUDIT T1). The row moves left by a slot's inner padding so the
         // r/ text still lines up with the title. It wraps at large font sizes.
@@ -240,7 +242,7 @@ fun PostHeader(
                 text = "r/${post.subreddit}",
                 reach = LinkReach.Slot,
                 style = MaterialTheme.typography.labelLarge,
-                textModifier = Modifier.orbitSharedBounds(SubredditNameKey(post.subreddit), source = source),
+                textModifier = Modifier.orbitSharedBounds(PostPartKey(post.id, PostPart.Community)).orbitSharedBounds(SubredditNameKey(post.subreddit), source = source),
                 onClick = {
                     sources.claim(SubredditNameKey(post.subreddit), source)
                     onEvent(PostEvent.OpenSubreddit(post.subreddit))
@@ -256,7 +258,7 @@ fun PostHeader(
                 reach = LinkReach.Slot,
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textModifier = Modifier.orbitSharedBounds(UserNameKey(post.author), source = source),
+                textModifier = Modifier.orbitSharedBounds(PostPartKey(post.id, PostPart.Author)).orbitSharedBounds(UserNameKey(post.author), source = source),
                 onClick = {
                     sources.claim(UserNameKey(post.author), source)
                     onEvent(PostEvent.OpenUser(post.author))
@@ -266,16 +268,17 @@ fun PostHeader(
                 "· ${relativeAge(post.createdUtcSeconds, now)}",
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.orbitSharedBounds(PostPartKey(post.id, PostPart.Age)),
             )
             // Apollo's edited pencil and % upvoted, tappable for the post's details.
-            ContentStatsRow(post.stats(scoreVisible = SourceFeature.Scores in capabilities), now, Modifier.padding(start = Dimens.space4))
+            ContentStatsRow(post.stats(scoreVisible = SourceFeature.Scores in capabilities), now, Modifier.padding(start = Dimens.space4).orbitSharedBounds(PostPartKey(post.id, PostPart.Stats)))
         }
         when (val media = post.media) {
             Media.None -> Unit
             is Media.Link -> Surface(
                 shape = MaterialTheme.shapes.large,
                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                modifier = Modifier.fillMaxWidth().throttledClickable { uriHandler.openUri(media.url) },
+                modifier = Modifier.fillMaxWidth().orbitSharedBounds(PostPartKey(post.id, PostPart.Link), MaterialTheme.shapes.large).throttledClickable { uriHandler.openUri(media.url) },
             ) {
                 Column(Modifier.padding(Dimens.space12)) {
                     Text(post.domain, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
@@ -285,12 +288,18 @@ fun PostHeader(
             else -> if (showMedia) PostHeaderMedia(post, media, appearance, onOpen = { onEvent(PostEvent.OpenMedia()) }, onEvent = onEvent)
         }
         if (post.selfText.isNotBlank()) {
-            MarkdownText(post.selfText, style = MaterialTheme.typography.bodyLarge, onLinkClick = { onEvent(PostEvent.OpenLink(it, fromSelfText = true)) })
+            MarkdownText(
+                post.selfText,
+                style = MaterialTheme.typography.bodyLarge,
+                onLinkClick = { onEvent(PostEvent.OpenLink(it, fromSelfText = true)) },
+                modifier = Modifier.orbitSharedBounds(PostPartKey(post.id, PostPart.Body), fit = FlightFit.Top),
+            )
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             VoteControls(
                 post.score,
                 post.vote,
+                Modifier.orbitSharedBounds(PostPartKey(post.id, PostPart.Votes), fit = FlightFit.Own),
                 canVote = capabilities.canVote,
                 canDownvote = capabilities.canDownvote,
                 onVote = { onEvent(PostEvent.VotePost(it)) },
@@ -312,7 +321,10 @@ fun PostHeader(
                 onClick = { onFollowUp(PostFollowUp.Share(post.shareContent(), post.title)) },
                 content = { Icon(Icons.Filled.Share, stringResource(DsRes.string.action_share)) },
             )
-            PostHeaderMenu(post, isMine, allCollapsed, isSavingMedia, capabilities, onEvent, onRequestDelete, onFollowUp)
+            Box(
+                Modifier.orbitSharedBounds(PostPartKey(post.id, PostPart.Menu)),
+                content = { PostHeaderMenu(post, isMine, allCollapsed, isSavingMedia, capabilities, onEvent, onRequestDelete, onFollowUp) },
+            )
         }
     }
 }

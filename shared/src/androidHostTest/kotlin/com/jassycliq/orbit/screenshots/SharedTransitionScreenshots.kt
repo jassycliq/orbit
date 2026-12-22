@@ -1,21 +1,36 @@
 package com.jassycliq.orbit.screenshots
 
+import com.jassycliq.orbit.feature.feed.FeedEvent
+import com.jassycliq.orbit.core.navigation.ProvideNavigationBackDispatcher
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
+import androidx.activity.OnBackPressedDispatcher
+import androidx.activity.BackEventCompat
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.core.createChildTransition
+import androidx.compose.animation.core.updateTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshots.Snapshot
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.onRoot
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.jassycliq.orbit.core.model.CommentSort
 import com.jassycliq.orbit.core.model.CommentTree
 import com.jassycliq.orbit.core.model.FeedSort
+import com.jassycliq.orbit.core.designsystem.components.OrbitSharedElementLayout
+import com.jassycliq.orbit.core.designsystem.components.OverlayUnderlay
 import com.jassycliq.orbit.core.model.Media
+import com.jassycliq.orbit.core.model.Post
 import com.jassycliq.orbit.core.screenshots.Devices
 import com.jassycliq.orbit.core.screenshots.Fixtures
 import com.jassycliq.orbit.core.screenshots.OrbitSurface
@@ -39,8 +54,8 @@ import com.slack.circuit.foundation.CircuitCompositionLocals
 import com.slack.circuit.runtime.presenter.presenterOf
 import com.slack.circuit.sharedelements.ProvideAnimatedTransitionScope
 import com.slack.circuit.sharedelements.ProvideStaticAnimatedTransitionScope
-import com.slack.circuit.sharedelements.SharedElementTransitionLayout
 import com.slack.circuit.sharedelements.SharedElementTransitionScope.AnimatedScope.Navigation
+import kotlin.test.assertNotEquals
 import org.junit.Rule
 import org.junit.Test
 import org.robolectric.annotation.Config
@@ -57,20 +72,21 @@ class SharedTransitionScreenshots : ScreenshotTest() {
     @get:Rule
     val compose = createComposeRule()
 
+    private val linkPost = Fixtures.posts[2].copy(media = Media.Link("https://github.com/jassycliq/orbit", previewUrl = null))
     private val mediaPost = Fixtures.posts[1].copy(media = Media.Image("https://i.redd.it/m3e.png", 1600, 900, previewUrl = "https://preview.redd.it/m3e.png"))
 
-    private fun feed(selected: PostScreen? = null) = FeedState(
+    private fun feed(selected: PostScreen? = null, layout: PostLayout = PostLayout.Large) = FeedState(
         title = "Home",
         sort = FeedSort.Best,
         timeRange = null,
-        posts = listOf(mediaPost) + Fixtures.posts.filter { it.id != mediaPost.id },
+        posts = listOf(mediaPost, linkPost) + Fixtures.posts.filter { it.id != mediaPost.id && it.id != linkPost.id },
         isLoading = false,
         isRefreshing = false,
         isAppending = false,
         endReached = false,
         error = null,
-        appearance = AppearanceSettings(postLayout = PostLayout.Large),
-        layout = PostLayout.Large,
+        appearance = AppearanceSettings(postLayout = layout),
+        layout = layout,
         feedSettings = FeedSettings(),
         readIds = emptySet(),
         hasReadPosts = false,
@@ -84,11 +100,13 @@ class SharedTransitionScreenshots : ScreenshotTest() {
         categoryPicker = null,
         categories = emptyList(),
         categoryOf = emptyMap(),
-        eventSink = {},
+        eventSink = { if (it is FeedEvent.ClosePostPane) onClosePane() },
     )
 
-    private val post = PostState(
-        post = mediaPost,
+    private var onClosePane: () -> Unit = {}
+
+    private fun post(post: Post = mediaPost) = PostState(
+        post = post,
         rows = CommentTree.flatten(Fixtures.comments, emptySet()),
         sort = CommentSort.Confidence,
         isLoading = false,
@@ -124,48 +142,148 @@ class SharedTransitionScreenshots : ScreenshotTest() {
         eventSink = {},
     )
 
-    /** Feed row → post page: the media and the title fly into the post header. */
+    /** Feed row → post page on a phone: a plain screen transition. Nothing flies, media included. */
     @Test
-    fun feedToPost() = midFlight("transition_feed_to_post") { pushed -> Push(pushed, { FeedUi(feed()) }) { PostUi(post) } }
+    fun feedToPost() = midFlight("transition_feed_to_post") { pushed -> Push(pushed, { FeedUi(feed()) }, { PostUi(post()) }) }
 
-    /** Feed thumbnail → media viewer: the image flies out of the row while the backdrop fades in. */
+    /** Feed thumbnail → media viewer, on a phone too: the image flies out of the row while the backdrop fades in. */
     @Test
-    fun feedToViewer() = midFlight("transition_feed_to_viewer") { pushed -> Push(pushed, { FeedUi(feed()) }) { MediaViewerUi(viewer) } }
+    fun feedToViewer() = midFlight("transition_feed_to_viewer") { open -> Overlay(open, { FeedUi(feed()) }, { MediaViewerUi(viewer) }) }
 
-    /** Two-pane: picking a post flies its media from the row (which stays put) into the detail pane. */
+    /** Two-pane: the picked row grows into the detail pane as one card, its parts rearranging on it; the row stays put. */
     @Test
     @Config(qualifiers = Devices.TABLET)
-    fun tabletSelectPost() = midFlight("transition_tablet_select_post") { picked ->
-        CircuitCompositionLocals(postCircuit()) {
-            SharedElementTransitionLayout {
-                // The Home screen sits still underneath, as when nothing is being pushed.
-                ProvideStaticAnimatedTransitionScope(Navigation) {
-                    FeedUi(feed(selected = if (picked) PostScreen(mediaPost.id, mediaPost.subreddit) else null))
+    fun tabletSelectPost() = midFlight("transition_tablet_select_post") { picked -> TwoPane(mediaPost.takeIf { picked }) }
+
+    /** The same from compact rows. */
+    @Test
+    @Config(qualifiers = Devices.TABLET)
+    fun tabletSelectCompactPost() =
+        midFlight("transition_tablet_select_compact_post") { picked -> TwoPane(mediaPost.takeIf { picked }, PostLayout.Compact) }
+
+    /** Picking another post while one is open: the open one shrinks toward its row and fades as the new one grows out of its own. */
+    @Test
+    @Config(qualifiers = Devices.TABLET)
+    fun tabletSwitchPosts() = midFlight("transition_tablet_switch_posts") { switched -> TwoPane(if (switched) linkPost else mediaPost) }
+
+    /** The first frame of leaving: the open post's picture still has its round corners. */
+    @Test
+    @Config(qualifiers = Devices.TABLET)
+    fun tabletLeavingKeepsCorners() {
+        val open = mutableStateOf<Post?>(null)
+        fly(afterMs = 0, first = { open.value = mediaPost }) { closed -> TwoPane(open.value.takeUnless { closed }) }
+        // Asserted instead of a golden: a first frame's text antialiasing differs between runs.
+        val frame = compose.onRoot().captureToImage().toPixelMap()
+        val x = frame.width * 2 / 3
+        val y = frame.height / 2
+        val picture = frame[x, y]
+        val left = (x downTo 0).first { frame[it, y] != picture } + 1
+        val top = (y downTo 0).first { frame[x, it] != picture } + 1
+        assertNotEquals(picture, frame[left + 2, top + 2], "The picture's corner is square")
+    }
+
+    /** Closing with a back gesture: the shrunk post fades where the finger left it, instead of growing back to fly home. */
+    @Test
+    @Config(qualifiers = Devices.TABLET)
+    fun tabletBackGestureFadesInPlace() {
+        lateinit var back: OnBackPressedDispatcher
+        val open = mutableStateOf<Post?>(null)
+        onClosePane = { open.value = null }
+        fly(afterMs = SETTLE_MS, first = { open.value = mediaPost }) {
+            back = LocalOnBackPressedDispatcherOwner.current!!.onBackPressedDispatcher
+            ProvideNavigationBackDispatcher { TwoPane(open.value) }
+        }
+        compose.runOnUiThread {
+            back.dispatchOnBackStarted(BackEventCompat(1f, 400f, 0f, BackEventCompat.EDGE_LEFT))
+            listOf(0.3f, 0.8f).forEach { back.dispatchOnBackProgressed(BackEventCompat(1f + it * 200f, 400f, it, BackEventCompat.EDGE_LEFT)) }
+        }
+        compose.mainClock.advanceTimeByFrame()
+        compose.waitForIdle()
+        compose.runOnUiThread {
+            back.onBackPressed()
+            Snapshot.sendApplyNotifications()
+        }
+        compose.mainClock.advanceTimeByFrame()
+        compose.mainClock.advanceTimeBy(MID_FLIGHT_MS)
+        compose.onRoot().captureRoboImage(goldenPath("transition_tablet_back_gesture"))
+    }
+
+    /** Two-pane, no post open: a row's thumbnail flies into the viewer, as on a phone. */
+    @Test
+    @Config(qualifiers = Devices.TABLET)
+    fun tabletRowToViewer() = midFlight("transition_tablet_row_to_viewer") { open -> Overlay(open, { FeedPanes(null) }, { MediaViewerUi(viewer) }) }
+
+    /** Two-pane, the post open: its picture in the pane is the one that flies. */
+    @Test
+    @Config(qualifiers = Devices.TABLET)
+    fun tabletPostToViewer() = midFlight("transition_tablet_post_to_viewer") { open -> Overlay(open, { FeedPanes(mediaPost) }, { MediaViewerUi(viewer) }) }
+
+    /** While its post is open, a row shows what it did before: each part that flew out has a stand-in. */
+    @Test
+    @Config(qualifiers = Devices.TABLET)
+    fun tabletRowStaysWhole() = midFlight("transition_tablet_row_stays_whole", SETTLE_MS) { picked -> TwoPane(mediaPost.takeIf { picked }) }
+
+    @Composable
+    private fun TwoPane(open: Post?, layout: PostLayout = PostLayout.Large) {
+        OrbitSharedElementLayout {
+            // The Home screen sits still underneath, as when nothing is being pushed.
+            ProvideStaticAnimatedTransitionScope(Navigation, content = { FeedPanes(open, layout) })
+        }
+    }
+
+    @Composable
+    private fun FeedPanes(open: Post?, layout: PostLayout = PostLayout.Large) {
+        val circuit = remember { postCircuit() }
+        CircuitCompositionLocals(circuit) { FeedUi(feed(selected = open?.let { PostScreen(it.id, it.subreddit) }, layout = layout)) }
+    }
+
+    private fun postCircuit() = Circuit.Builder()
+        .addPresenter<PostScreen, PostState> { screen, _, _ -> presenterOf { post(if (screen.postId == linkPost.id) linkPost else mediaPost) } }
+        .addUi<PostScreen, PostState> { state, modifier -> PostUi(state, modifier) }
+        .build()
+
+    /** A screen push as the app does it: under a media overlay that isn't up, each side with the Navigation scope. */
+    @Composable
+    private fun Push(pushed: Boolean, from: @Composable () -> Unit, to: @Composable () -> Unit) {
+        OrbitSharedElementLayout {
+            OverlayUnderlay(updateTransition(EnterExitState.Visible)) {
+                AnimatedContent(pushed, transitionSpec = { fadeIn() togetherWith fadeOut() }) { top ->
+                    ProvideAnimatedTransitionScope(Navigation, this) { if (top) to() else from() }
                 }
             }
         }
     }
 
-    private fun postCircuit() = Circuit.Builder()
-        .addPresenter<PostScreen, PostState> { _, _, _ -> presenterOf { post } }
-        .addUi<PostScreen, PostState> { state, modifier -> PostUi(state, modifier) }
-        .build()
-
-    /** A screen push the way Circuit's animated decorator does it: each side gets the Navigation scope. */
+    /** An overlay the way OverlayNavDecoration opens it: over [from], which only gives up what flies. */
     @Composable
-    private fun Push(pushed: Boolean, from: @Composable () -> Unit, to: @Composable () -> Unit) {
-        SharedElementTransitionLayout {
-            AnimatedContent(pushed, transitionSpec = { fadeIn() togetherWith fadeOut() }) { top ->
-                ProvideAnimatedTransitionScope(Navigation, this) { if (top) to() else from() }
+    private fun Overlay(open: Boolean, from: @Composable () -> Unit, to: @Composable () -> Unit) {
+        OrbitSharedElementLayout {
+            val transition = updateTransition(open)
+            OverlayUnderlay(transition.createChildTransition { if (it) EnterExitState.PostExit else EnterExitState.Visible }) {
+                ProvideStaticAnimatedTransitionScope(Navigation, content = { from() })
+            }
+            transition.AnimatedVisibility(visible = { it }, enter = fadeIn(), exit = fadeOut()) {
+                ProvideAnimatedTransitionScope(Navigation, this) { to() }
             }
         }
     }
 
-    private fun midFlight(name: String, content: @Composable (Boolean) -> Unit) {
+    private fun midFlight(name: String, afterMs: Long = MID_FLIGHT_MS, content: @Composable (Boolean) -> Unit) {
+        fly(afterMs, content = content)
+        compose.onRoot().captureRoboImage(goldenPath(name))
+    }
+
+    private fun fly(afterMs: Long, first: () -> Unit = {}, content: @Composable (Boolean) -> Unit) {
         val flipped: MutableState<Boolean> = mutableStateOf(false)
         compose.mainClock.autoAdvance = false
         compose.setContent {
             OrbitSurface(dark = false, pureBlack = false) { content(flipped.value) }
+        }
+        compose.mainClock.advanceTimeBy(SETTLE_MS)
+        // What the user did before the change under test, all the way to its end.
+        compose.runOnUiThread {
+            first()
+            Snapshot.sendApplyNotifications()
         }
         compose.mainClock.advanceTimeBy(SETTLE_MS)
         compose.runOnUiThread {
@@ -174,8 +292,7 @@ class SharedTransitionScreenshots : ScreenshotTest() {
         }
         // One frame to compose the new side and start the transition, then part of the flight.
         compose.mainClock.advanceTimeByFrame()
-        compose.mainClock.advanceTimeBy(MID_FLIGHT_MS)
-        compose.onRoot().captureRoboImage(goldenPath(name))
+        compose.mainClock.advanceTimeBy(afterMs)
     }
 
     private companion object {

@@ -56,12 +56,19 @@ object OrbitMotion {
     fun <T> screenSlide(): FiniteAnimationSpec<T> = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow)
 
     /**
+     * A row's parts flying into the pane beside the list, and back. Picking the next post happens tens of times a
+     * session, so it lands in under 300 ms and never overshoots.
+     */
+    fun <T> paneFlight(): FiniteAnimationSpec<T> = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = PANE_FLIGHT_STIFFNESS)
+
+    /**
      * For everything a finger drives through a seekable transition (a swipe back or forward, predictive
      * back). Seeking maps the finger's fraction to the same point of every animation, so they must all be
      * linear and equally long, or a spring would race ahead of the finger.
      */
     fun <T> seekLinked(): FiniteAnimationSpec<T> = tween(SEEK_LINKED_MS, easing = LinearEasing)
 
+    private const val PANE_FLIGHT_STIFFNESS = 700f
     private const val SEEK_LINKED_MS = 300
 }
 

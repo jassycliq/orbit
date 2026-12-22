@@ -13,8 +13,14 @@ package com.jassycliq.orbit.core.navigation
  */
 data class PostMediaKey(val postId: String, val blurred: Boolean = false)
 
-/** A post's title: feed row to post page (shared bounds, so the text scales rather than reflows). */
-data class PostTitleKey(val postId: String)
+/**
+ * The rest of a post that its row and its page both show, each [part] on its own: the row's scatter to
+ * their places on the page. What only one side shows (a row's flair, the page's Save button) has no key.
+ * [PostPart.Card] is the whole of it: the row that grows into the page.
+ */
+data class PostPartKey(val postId: String, val part: PostPart)
+
+enum class PostPart { Card, Title, Community, Author, Age, Stats, Link, Body, Votes, Menu, CommentCount }
 
 /** A subreddit's name: the r/ link or search result you tapped and the title of that subreddit's feed. */
 data class SubredditNameKey private constructor(val name: String) {

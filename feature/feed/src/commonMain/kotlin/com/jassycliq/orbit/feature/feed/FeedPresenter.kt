@@ -485,8 +485,9 @@ class FeedPresenter(
                         scope.launch { communityPrefs.rememberSort(feedKey, FeedSortChoice(event.sort, event.timeRange)) }
                     }
                 }
-                is FeedEvent.OpenPost ->
+                is FeedEvent.OpenPost -> {
                     if (event.inline) selected = event.post.id else navigator.goTo(PostScreen(event.post.id, event.post.subreddit))
+                }
                 FeedEvent.ClosePostPane -> selected = null
                 is FeedEvent.OpenMedia ->
                     // Only the first image flies from its tile; a later mosaic tile opens without the flight.

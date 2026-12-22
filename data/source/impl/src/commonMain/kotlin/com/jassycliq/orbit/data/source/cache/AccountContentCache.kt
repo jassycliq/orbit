@@ -202,7 +202,7 @@ class AccountContentCache(
     private companion object {
         const val MAX_THREADS = 30
         const val MAX_LISTS = 20
-        const val MAX_POSTS = 300
+        const val MAX_POSTS = 1000
         const val MAX_EDITS = 100
     }
 }

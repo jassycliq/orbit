@@ -101,6 +101,7 @@ class PostPresenter(
     @Composable
     override fun present(): PostState {
         val capabilities by source.capabilities.collectAsState()
+        val isContextView = screen.commentId != null
         // Null until the opening sort is worked out (remembered, suggested or default; see CommentSortChoice).
         var chosenSort by rememberSaveable { mutableStateOf<CommentSort?>(null) }
         // You picked a sort here, so a suggested sort that arrives with the thread doesn't override it.
@@ -136,7 +137,10 @@ class PostPresenter(
         var arrivedId by rememberRetained { mutableStateOf<String?>(null) }
         var hasMoreParents by rememberRetained { mutableStateOf(opening?.thread?.hasMoreParents ?: false) }
         var loadingParents by remember { mutableStateOf(false) } // presenter-state-ok: in flight, cancelled with the screen
-        var post by rememberRetained { mutableStateOf(opening?.thread?.post ?: cache.post(screen.postId)) }
+        // A comment's context view waits for its thread, as it opens on the comment rather than the header.
+        var post by rememberRetained {
+            mutableStateOf(opening?.thread?.post ?: if (isContextView) null else cache.post(screen.postId))
+        }
         var tree by rememberRetained { mutableStateOf(opening?.thread?.comments.orEmpty()) }
         var collapsed by rememberSaveable { mutableStateOf(emptySet<String>()) }
         var loading by rememberRetained { mutableStateOf(opening == null) }
@@ -152,7 +156,6 @@ class PostPresenter(
         val commentSettings by settings.comments.collectAsRetainedState(null)
         val appearance by settings.appearance.collectAsRetainedState(AppearanceSettings())
         val upvoteOnSave by remember { settings.feed.map { it.upvoteOnSave } }.collectAsRetainedState(false)
-        val isContextView = screen.commentId != null
 
         // The opening sort, from what's known before the thread loads: per-post or per-subreddit memory, else
         // the default. Once the thread arrives, its suggested sort (and its subreddit, for links) may change it.

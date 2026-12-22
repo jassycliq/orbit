@@ -8,7 +8,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -21,9 +23,11 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathOperation
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.addOutline
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.toSize
@@ -43,6 +47,31 @@ import kotlin.math.abs
  * so a rounded thumbnail would turn square the moment it takes off for the media viewer. Each end records its
  * shape too, and the flight's corners go from one end's to the other's with the distance covered ([flightOutline]).
  */
+
+/** Cuts a flight at the bottom of its bounds only, for content as wide as them that goes on below. */
+internal val ShowsTop: Shape = GenericShape { size, _ -> addRect(Rect(-size.width, -size.height, size.width * 2, size.height)) }
+
+/**
+ * Clips a flight whose content always has the size of its bounds to its corners on the way ([flightOutline]). It
+ * clips the content itself, not the flight in the host's overlay: Compose can draw the overlay before the element
+ * has worked out its clip, so a flight's first frame came out square and its second still cut to where it had been.
+ */
+internal fun Modifier.flightCorners(shared: SharedTransitionScope, end: FlightEnd?, shape: Shape?): Modifier {
+    if (end == null || shape == null) return this
+    val outline = Path()
+    var place: LayoutCoordinates? = null
+    return onPlaced { place = it }.drawWithContent {
+        val host = end.host?.takeIf { it.isAttached }
+        val here = place?.takeIf { it.isAttached }
+        if (!shared.isTransitionActive || host == null || here == null) {
+            drawContent()
+        } else {
+            outline.reset()
+            outline.addOutline(flightOutline(end, shape, Rect(host.localPositionOf(here), size), layoutDirection, this))
+            clipPath(outline) { this@drawWithContent.drawContent() }
+        }
+    }
+}
 
 /** Every flight end the host knows, by shared element key. One per [OrbitSharedElementLayout]. */
 internal class FlightEnds {
@@ -145,7 +174,7 @@ private const val HELD = 0.5f
  * A flight's clip: [shape] (null: none) around the flying bounds, its corners on their way to the other end's, cut to the window between both ends'
  * viewports at the point the flight has reached.
  */
-internal fun flightClip(end: FlightEnd?, shape: Shape?): SharedTransitionScope.OverlayClip = FlightClip(end, shape)
+internal fun flightClip(end: FlightEnd?, shape: Shape? = null): SharedTransitionScope.OverlayClip = FlightClip(end, shape)
 
 private class FlightClip(private val end: FlightEnd?, private val shape: Shape?) : SharedTransitionScope.OverlayClip {
     private val outline = Path()
