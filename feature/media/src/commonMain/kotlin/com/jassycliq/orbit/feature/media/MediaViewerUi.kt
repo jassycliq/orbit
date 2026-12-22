@@ -44,6 +44,8 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import com.jassycliq.orbit.core.designsystem.components.drawAboveFlights
+import com.jassycliq.orbit.core.designsystem.components.isScreenLeaving
 import com.jassycliq.orbit.core.designsystem.components.isScreenSettled
 import com.jassycliq.orbit.core.designsystem.components.OrbitSnackbarHost
 import com.jassycliq.orbit.core.designsystem.components.isScreenTransitionRunning
@@ -84,7 +86,7 @@ fun MediaViewerUi(state: MediaViewerState, modifier: Modifier = Modifier) {
     // Smart Rotation Lock keeps the app in portrait, but media follows the device into landscape.
     AllowRotation()
     // Apollo's opening: the media flies out of the tapped thumbnail (a shared element) while the backdrop
-    // fades in, and flies back into it on close. While it flies, the pager waits underneath, hidden.
+    // fades in, and flies back into it on close. While it flies, it stands in for the pager's media.
     val sharedKey = state.sharedPostId?.let { PostMediaKey(it) }
     val flying = sharedKey != null && isScreenTransitionRunning
     var zoomed by remember { mutableStateOf(false) }
@@ -126,6 +128,8 @@ fun MediaViewerUi(state: MediaViewerState, modifier: Modifier = Modifier) {
     // second Dismiss.
     var dismissing by remember { mutableStateOf(false) }
     val settled = isScreenSettled
+    // The buttons and video controls are there from the start and go once the viewer leaves.
+    val leaving = isScreenLeaving
     val canOpenComments = state.commentsPostId != null && settled && !dismissing
     // What a flick up does is fixed when the drag starts, so it can't change under the finger as the viewer settles.
     var upOpensComments by remember { mutableStateOf(false) }
@@ -211,9 +215,17 @@ fun MediaViewerUi(state: MediaViewerState, modifier: Modifier = Modifier) {
         val pageModifier = Modifier
             .fillMaxSize()
             .offset { IntOffset(0, dismissOffset.value.roundToInt()) }
-            .graphicsLayer { alpha = if (flying) 0f else 1f }
         if (state.items.isEmpty()) {
-            HostedPlaceholder(state, pageModifier)
+            HostedPlaceholder(state, pageModifier.graphicsLayer { alpha = if (flying) 0f else 1f })
+        }
+        if (sharedKey != null) {
+            FlightImage(
+                key = sharedKey,
+                item = state.items.getOrNull(pager.currentPage),
+                hosted = state.hosted,
+                visible = flying,
+                modifier = pageModifier,
+            )
         }
         // Pages wait for the media settings (a frame or two), so a video never starts with the wrong mute state.
         if (playback != null) {
@@ -226,7 +238,7 @@ fun MediaViewerUi(state: MediaViewerState, modifier: Modifier = Modifier) {
                 MediaPage(
                     item = state.items[page],
                     active = page == pager.currentPage,
-                    controlsVisible = chromeVisible && progress < 0.2f,
+                    controlsVisible = chromeVisible && progress < 0.2f && !leaving,
                     speed = speed,
                     playback = playback,
                     onSpeedChange = { speed = it },
@@ -236,26 +248,18 @@ fun MediaViewerUi(state: MediaViewerState, modifier: Modifier = Modifier) {
                     onSave = { state.eventSink(MediaViewerEvent.Save(listOf(state.items[page]))) },
                     onShare = { shareLink(state.items[page]) },
                     flying = flying,
+                    leaving = leaving,
                     onTap = { chromeVisible = !chromeVisible },
                 )
             }
         }
-        if (sharedKey != null) {
-            FlightImage(
-                key = sharedKey,
-                item = state.items.getOrNull(pager.currentPage),
-                hosted = state.hosted,
-                visible = flying,
-                modifier = Modifier.fillMaxSize().offset { IntOffset(0, dismissOffset.value.roundToInt()) },
-            )
-        }
         // Tap toggles the chrome the same way it toggles the video controls: a fast fade, with the top bar
         // also sliding a few dp so it reads as tucking away rather than blinking out.
         AnimatedVisibility(
-            visible = chromeVisible && progress < 0.2f && !flying,
+            visible = chromeVisible && progress < 0.2f && !leaving,
             enter = fadeIn(OrbitMotion.fastEffects()),
             exit = fadeOut(OrbitMotion.fastEffects()),
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.drawAboveFlights().fillMaxSize(),
         ) {
             val slide = OrbitMotion.fastSpatial<IntOffset>()
             val nudge = with(LocalDensity.current) { CHROME_NUDGE.roundToPx() }

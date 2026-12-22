@@ -65,6 +65,7 @@ import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
 import com.jassycliq.orbit.core.designsystem.components.animate
+import com.jassycliq.orbit.core.designsystem.components.drawAboveFlights
 import coil3.compose.rememberAsyncImagePainter
 import com.jassycliq.orbit.core.designsystem.components.ActionSheet
 import com.jassycliq.orbit.core.designsystem.components.OrbitButton
@@ -175,7 +176,8 @@ import org.jetbrains.compose.resources.stringResource
  * browser, except on a video's right third, where holding plays it at 2× until you let go. Each bump of
  * [unmuteRequests] (a volume-up key press) unmutes the active video. [playback] decides whether videos start
  * muted and whether ones with sound loop; [onMuteChosen] reports a mute choice so the viewer can remember it.
- * While the viewer is [flying] open or home, a video plays on in the media that flies.
+ * While the viewer is [flying] open or home, the media that flies stands in for this page's (a video plays on in
+ * it); only the controls show here, until the viewer is [leaving].
  */
 @Composable
 fun MediaPage(
@@ -192,6 +194,7 @@ fun MediaPage(
     onShare: () -> Unit,
     modifier: Modifier = Modifier,
     flying: Boolean = false,
+    leaving: Boolean = false,
     onTap: () -> Unit,
 ) {
     var scale by remember { mutableFloatStateOf(1f) }
@@ -308,6 +311,7 @@ fun MediaPage(
         contentAlignment = Alignment.Center,
     ) {
         val contentModifier = Modifier.fillMaxSize().graphicsLayer {
+            alpha = if (flying) 0f else 1f
             scaleX = scale
             scaleY = scale
             translationX = offset.x
@@ -333,6 +337,7 @@ fun MediaPage(
                     },
                 )
                 when {
+                    flying -> Unit
                     player.error != null -> MediaErrorCard(item.url) { uriHandler.openUri(item.url) }
                     else -> MediaLoadingIndicator(player.isBuffering && !video.isDrawing)
                 }
@@ -366,11 +371,12 @@ fun MediaPage(
                     }
                 }
                 AnimatedVisibility(
-                    visible = controlsVisible && !flying && player.error == null,
+                    visible = controlsVisible && player.error == null,
                     enter = fadeIn(OrbitMotion.defaultEffects()),
                     exit = fadeOut(OrbitMotion.fastEffects()),
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
+                        .drawAboveFlights()
                         .navigationBarsPadding()
                         .padding(start = Dimens.space16, end = Dimens.space16, bottom = CONTROLS_BOTTOM_INSET),
                 ) {
@@ -387,9 +393,16 @@ fun MediaPage(
             item.isVideo -> {
                 RemoteImage(item.posterUrl, null, contentModifier, contentScale = ContentScale.Fit)
                 // No inline player on this platform (desktop): hand the stream to the system.
-                OrbitFilledTonalButton(onClick = { uriHandler.openUri(item.url) }) {
-                    Icon(Icons.Filled.PlayArrow, null)
-                    Text(stringResource(Res.string.media_play_video))
+                AnimatedVisibility(
+                    visible = !leaving,
+                    enter = fadeIn(OrbitMotion.fastEffects()),
+                    exit = fadeOut(OrbitMotion.fastEffects()),
+                    modifier = Modifier.drawAboveFlights(),
+                ) {
+                    OrbitFilledTonalButton(onClick = { uriHandler.openUri(item.url) }) {
+                        Icon(Icons.Filled.PlayArrow, null)
+                        Text(stringResource(Res.string.media_play_video))
+                    }
                 }
             }
             else -> ViewerImage(item, contentModifier)
