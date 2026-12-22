@@ -97,7 +97,7 @@ Build speed: the Gradle build cache, configuration cache (stored and loaded in p
 execution and Kotlin incremental compilation (common sources included) are all on in `gradle.properties`.
 A module whose sources and dependencies didn't change gets its compile and `jvmTest` results from the cache, so
 only the tests of changed modules (and modules that depend on them) run, locally and in CI. CI runs the JVM and
-Android work as parallel jobs (`jvm`, `apk`, `screenshots` on two runners, then `smoke` and `e2e` on the APK), each
+Android work as parallel jobs (`jvm`, `apk`, `screenshots` on two runners, then `smoke` and `e2e` on the APK, `e2e` on two), each
 with a single Gradle call; the `build` job is the required check and passes when all of them but `e2e` do. PR branches
 save their own Gradle cache, and the test jobs also share results between PRs and main through a build cache on
 Cloudflare (`tools/build-cache/worker.js`, a Worker with an R2 bucket bound as `CACHE` and a `CACHE_PASSWORD` secret;

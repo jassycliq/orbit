@@ -4,7 +4,7 @@
 #   apk          debug APK                                                                  ├─ build (the required
 #   screenshots  Roborazzi screenshot + Robolectric tests, split over two runners           │  check)
 #   smoke        10-second launch of that APK in apksim (needs apk)                         ┘
-#   e2e          Maestro flows against that APK in apksim (needs apk)
+#   e2e          Maestro flows against that APK in apksim, split over two runners (needs apk)
 #
 # On main more jobs publish the build as a GitHub Release that the app updates itself from:
 #
@@ -224,10 +224,16 @@ jobs:
           test "${{ needs.screenshots.result }}" = success
           test "${{ needs.smoke.result }}" = success
 
+  # The flows run one after another in one simulator, so they're split over two runners (see "Keep this runner's flows").
   e2e:
-    name: e2e (Maestro on apksim)
+    name: e2e (Maestro on apksim, ${{ matrix.shard }}/2)
     needs: apk
     runs-on: ubuntu-latest
+    strategy:
+      # Report every broken flow, not just the first shard's.
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     timeout-minutes: 20
     env:
       ANDROID_CLI_APKSIM: '1'
@@ -281,6 +287,20 @@ jobs:
           echo "$HOME/tools/clt/cmdline-tools/bin" >> "$GITHUB_PATH"
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
 
+      # The first runner takes the long tab flows, the second every other flow, new ones too. Rebalance here when one
+      # takes much longer than the other.
+      - name: Keep this runner's flows
+        run: |
+          for flow in .maestro/*.yaml; do
+            case "$(basename "$flow" .yaml)" in
+              config) continue ;;
+              tabs|tab_back|subreddit_list) shard=1 ;;
+              *) shard=2 ;;
+            esac
+            [ "$shard" = "${{ matrix.shard }}" ] || rm "$flow"
+          done
+          ls .maestro
+
       # Flows tagged `network` need reddit.com, which tends to block datacenter IPs: run those locally.
       # --disable-animations: the runner taps where it found an element, so a tap during a slide or sheet animation hit
       # the wrong row now and then (see .maestro/config.yaml; the runner ignores that file's key on droidsim).
@@ -294,7 +314,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v5
         with:
-          name: maestro-results
+          name: maestro-results-${{ matrix.shard }}
           path: maestro-out/
           retention-days: 7
 
