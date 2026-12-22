@@ -145,7 +145,8 @@ and fast tests. Read README.md for the module map.
   more is retired with `VideoPlayer.retire`, which copies its last frame and stops it on the playback thread. Never copy a
   frame, take a surface away or release a player on the main thread while a list may be scrolling. On Android a player has one lasting surface (`PlayerStage`,
   `:core:coil-media3`) that moves between its views, and a posterless video's still reads through the video cache.
-  A video that stops leaves its last frame on its posters. Image loader components go in OrbitApp's one `components {}` block: Coil keeps
+  A video that stops leaves its last frame on its posters. Once its flight home has landed (`SharedVideoPlayers.land`) it's paused and that
+  frame is final: nothing may replace it until another view takes the video. Image loader components go in OrbitApp's one `components {}` block: Coil keeps
   only the last block.
 - Adaptive: a list that opens its items beside it on wide windows is an `OrbitListDetail` (designsystem), never a raw
   `ListDetailPaneScaffold` (the `design-system-imports` check fails on it). It owns the panes, their keyboard scopes and

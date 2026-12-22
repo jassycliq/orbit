@@ -78,7 +78,7 @@ fun Modifier.videoFlightSource(video: SharedVideo, flying: Boolean): Modifier {
     // Home: the thumbnail is at rest, but this screen stays for another frame or two, in which its picture may be
     // empty (on a phone the original poster showed). So the thumbnail gets the frame it landed on right away.
     val landing = Modifier.onFlightLanded { landed ->
-        if (landed) players.refreshStill(video.key)
+        if (landed) players.land(video) else players.takeOff(video)
         players.redrawingPosters { flight.landed = landed }
     }
     return then(landing).onSizeChanged { flight.page = it }.drawWithContent {
