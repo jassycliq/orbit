@@ -43,6 +43,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
@@ -161,6 +162,9 @@ import com.jassycliq.orbit.core.designsystem.components.RemoteImage
 import com.jassycliq.orbit.core.designsystem.components.SavedCategoryDialog
 import com.jassycliq.orbit.core.designsystem.components.LocalSharedElementSources
 import com.jassycliq.orbit.core.designsystem.components.FlightFit
+import com.jassycliq.orbit.core.designsystem.components.OrbitAdaptiveRow
+import com.jassycliq.orbit.core.designsystem.components.OrbitMetaLine
+import com.jassycliq.orbit.core.designsystem.components.OrbitMetaText
 import com.jassycliq.orbit.core.designsystem.components.SharedRow
 import com.jassycliq.orbit.core.designsystem.components.SharedRowElement
 import com.jassycliq.orbit.core.designsystem.components.SheetAction
@@ -810,22 +814,13 @@ private fun CompactPost(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            // Without vote buttons the row below says how many comments there are too; one of the two flies.
-            PostMeta(post, sharesCommentCount = votes != null)
+            // Without vote buttons the line below says how many comments there are.
+            PostMeta(post, showCommentCount = votes != null)
             // With vote buttons beside the row the score is already there.
             if (votes == null) {
-                Row(horizontalArrangement = Arrangement.spacedBy(Dimens.space12)) {
-                    SharedPart(
-                        post,
-                        PostPart.Votes,
-                        fit = FlightFit.Own,
-                        content = { Text(compactCount(post.score), style = MaterialTheme.typography.labelMedium, color = post.vote.tint(MaterialTheme.colorScheme.onSurfaceVariant)) },
-                    )
-                    SharedPart(
-                        post,
-                        PostPart.CommentCount,
-                        content = { Text(pluralStringResource(DsRes.plurals.comment_count, post.commentCount, compactCount(post.commentCount)), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) },
-                    )
+                OrbitMetaLine(spacing = Dimens.space12) {
+                    item(dot = false, content = { SharedPart(post, PostPart.Votes, fit = FlightFit.Own, content = { OrbitMetaText(compactCount(post.score), color = post.vote.tint(MaterialTheme.colorScheme.onSurfaceVariant)) }) })
+                    item(dot = false, content = { SharedPart(post, PostPart.CommentCount, content = { OrbitMetaText(pluralStringResource(DsRes.plurals.comment_count, post.commentCount, compactCount(post.commentCount))) }) })
                 }
             }
         }
@@ -982,88 +977,64 @@ private fun MediaBadge(media: Media, playing: Boolean, modifier: Modifier = Modi
 
 @Composable
 private fun PostFooter(post: Post, menu: PostMenuOptions, onEvent: (FeedEvent) -> Unit, onMenu: () -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    OrbitAdaptiveRow(
+        actions = {
+            SharedPart(post, PostPart.Votes, fit = FlightFit.Own) {
+                VoteControls(
+                    post.score,
+                    post.vote,
+                    canVote = menu.capabilities.canVote,
+                    canDownvote = menu.capabilities.canDownvote,
+                    onVote = { onEvent(FeedEvent.Vote(post, it)) },
+                )
+            }
+            SharedPart(
+                post,
+                PostPart.Menu,
+                content = { OrbitIconButton(onClick = onMenu, content = { Icon(Icons.Filled.MoreVert, stringResource(DsRes.string.action_more)) }) },
+            )
+        },
+    ) {
         // Several rows show the same r/ name: only the tapped one flies into the subreddit's title.
         val source = rememberSaveable { Random.nextLong() }
         val sources = LocalSharedElementSources.current
-        Column(Modifier.weight(1f)) {
-            PostMeta(post, showSubreddit = true, subredditSource = source) {
-                sources.claim(SubredditNameKey(post.subreddit), source)
-                onEvent(FeedEvent.OpenSubreddit(post.subreddit))
-            }
+        PostMeta(post, subredditSource = source) {
+            sources.claim(SubredditNameKey(post.subreddit), source)
+            onEvent(FeedEvent.OpenSubreddit(post.subreddit))
         }
-        SharedPart(post, PostPart.Votes, fit = FlightFit.Own) {
-            VoteControls(
-                post.score,
-                post.vote,
-                canVote = menu.capabilities.canVote,
-                canDownvote = menu.capabilities.canDownvote,
-                onVote = { onEvent(FeedEvent.Vote(post, it)) },
-            )
-        }
-        SharedPart(
-            post,
-            PostPart.Menu,
-            content = { OrbitIconButton(onClick = onMenu, content = { Icon(Icons.Filled.MoreVert, stringResource(DsRes.string.action_more)) }) },
-        )
     }
 }
 
+/** The post's details, on as many lines as the row's width asks for. [showCommentCount] false where the row says it elsewhere. */
 @OptIn(ExperimentalTime::class)
 @Composable
 private fun PostMeta(
     post: Post,
-    showSubreddit: Boolean = true,
     subredditSource: Any? = null,
-    sharesCommentCount: Boolean = true,
+    showCommentCount: Boolean = true,
     onSubredditClick: (() -> Unit)? = null,
 ) {
     val now = Clock.System.now().epochSeconds
-    Row(horizontalArrangement = Arrangement.spacedBy(Dimens.space4), verticalAlignment = Alignment.CenterVertically) {
-        if (showSubreddit && onSubredditClick != null) {
-            // Inline reach (AUDIT T2): a tap beside the link opens the post, not the subreddit.
-            OrbitTextLink(
-                text = "r/${post.subreddit}",
-                textModifier = Modifier.orbitSharedBounds(SubredditNameKey(post.subreddit), source = subredditSource),
-                textFrame = { text -> SharedPart(post, PostPart.Community, content = text) },
-                onClick = onSubredditClick,
-            )
-        } else if (showSubreddit) {
-            SharedPart(
-                post,
-                PostPart.Community,
-                content = { Text("r/${post.subreddit}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary) },
-            )
+    val stats = post.stats()
+    OrbitMetaLine {
+        item {
+            if (onSubredditClick != null) {
+                // Inline reach (AUDIT T2): a tap beside the link opens the post, not the subreddit.
+                OrbitTextLink(
+                    text = "r/${post.subreddit}",
+                    textModifier = Modifier.orbitSharedBounds(SubredditNameKey(post.subreddit), source = subredditSource),
+                    textFrame = { text -> SharedPart(post, PostPart.Community, content = text) },
+                    onClick = onSubredditClick,
+                )
+            } else {
+                SharedPart(post, PostPart.Community, content = { OrbitMetaText("r/${post.subreddit}", color = MaterialTheme.colorScheme.primary) })
+            }
         }
-        // A long username gives way first; the age, stats and comment count always show.
-        SharedPart(post, PostPart.Author, Modifier.weight(1f, fill = false)) {
-            Text(
-                "· ${post.author}",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        SharedPart(post, PostPart.Age) {
-            Text(
-                "· ${relativeAge(post.createdUtcSeconds, now)}",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-            )
-        }
-        val stats = post.stats()
-        if (!stats.isPlain) SharedPart(post, PostPart.Stats, content = { ContentStatsRow(stats, now) })
-        val comments = @Composable {
-            Text(
-                "· ${compactCount(post.commentCount)} 💬",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-            )
-        }
-        if (sharesCommentCount) SharedPart(post, PostPart.CommentCount, content = comments) else comments()
+        // A long username gives way first.
+        item(flexible = true, content = { SharedPart(post, PostPart.Author, content = { OrbitMetaText(post.author) }) })
+        item(content = { SharedPart(post, PostPart.Age, content = { OrbitMetaText(relativeAge(post.createdUtcSeconds, now)) }) })
+        if (!stats.isPlain) item(content = { SharedPart(post, PostPart.Stats, content = { ContentStatsRow(stats, now) }) })
+        if (showCommentCount) item(content = { SharedPart(post, PostPart.CommentCount, content = { OrbitMetaText("${compactCount(post.commentCount)} 💬") }) })
     }
 }
 
@@ -1079,7 +1050,7 @@ private fun PostFlags(post: Post) {
         post.flair?.let(::add)
     }
     if (flags.isEmpty()) return
-    Row(
+    FlowRow(
         horizontalArrangement = Arrangement.spacedBy(Dimens.space8),
         content = { flags.forEach { OrbitTagChip(it) } },
     )

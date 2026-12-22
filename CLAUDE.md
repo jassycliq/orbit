@@ -117,6 +117,11 @@ and fast tests. Read README.md for the module map.
   purpose: `MaterialTheme`, `Text`, `Icon`, `Surface`, snackbar state types and the adaptive navigation scaffold.
   Need something new? Add a wrapper to designsystem, ban the raw API in `DesignSystemWrappers.BANNED`, and mark the wrapper's own import
   `// ds-wrapper`. One-line lambdas go in named parameters (`content = { Text(x) }`); trailing lambdas are for blocks.
+- Rows lay out from the width they get, never the window: the same row sits on a phone, in a list pane and at a 200% font
+  size. A row's details ("r/x · name · 5h") are an `OrbitMetaLine` (designsystem), one `item` each, never a `Row` of texts or a
+  joined string: whole items wrap, a `flexible` name is cut first, and it draws the dots. Buttons beside them go in an
+  `OrbitAdaptiveRow`, which moves them below when there's no room. A new row type gets a `widthsSnapshot`
+  (`:core:screenshots`) with `Fixtures.longNamePosts`.
 - Shared elements (designsystem `SharedElements.kt`; keys in `:core:navigation`): what flies is decided there by the window,
   never per screen. Single pane (phones, foldables under 840dp): a pushed screen only slides, nothing flies with it.
   Two panes (`OrbitListDetail`): the picked row grows into the detail pane as one card (`SharedRow(card = ...)`

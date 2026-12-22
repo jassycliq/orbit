@@ -94,6 +94,8 @@ import com.jassycliq.orbit.core.designsystem.components.PeekableMedia
 import com.jassycliq.orbit.core.designsystem.components.RemoteImage
 import com.jassycliq.orbit.core.designsystem.components.SavedCategoryDialog
 import com.jassycliq.orbit.core.designsystem.components.FlightFit
+import com.jassycliq.orbit.core.designsystem.components.OrbitMetaLine
+import com.jassycliq.orbit.core.designsystem.components.OrbitMetaText
 import com.jassycliq.orbit.core.designsystem.components.SharedRow
 import com.jassycliq.orbit.core.designsystem.components.SharedRowElement
 import com.jassycliq.orbit.core.designsystem.components.SheetAction
@@ -451,20 +453,11 @@ fun ProfilePostRow(
                             )
                         }
                         ItemMeta(post.subreddit, post.author, post.createdUtcSeconds, post) { onEvent(ProfileEvent.OpenSubreddit(post.subreddit)) }
-                        Row(horizontalArrangement = Arrangement.spacedBy(Dimens.space12)) {
-                            SharedPart(
-                                post,
-                                PostPart.Votes,
-                                fit = FlightFit.Own,
-                                content = { Text(compactCount(post.score), style = MaterialTheme.typography.labelMedium, color = post.vote.tint(MaterialTheme.colorScheme.onSurfaceVariant)) },
-                            )
-                            SharedPart(
-                                post,
-                                PostPart.CommentCount,
-                                content = { Text(pluralStringResource(DsRes.plurals.comment_count, post.commentCount, compactCount(post.commentCount)), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) },
-                            )
-                            if (item.isSaved) SavedLabel(category)
-                            if (item.isHidden) Text(stringResource(Res.string.profile_hidden), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        OrbitMetaLine(spacing = Dimens.space12) {
+                            item(dot = false, content = { SharedPart(post, PostPart.Votes, fit = FlightFit.Own, content = { OrbitMetaText(compactCount(post.score), color = post.vote.tint(MaterialTheme.colorScheme.onSurfaceVariant)) }) })
+                            item(dot = false, content = { SharedPart(post, PostPart.CommentCount, content = { OrbitMetaText(pluralStringResource(DsRes.plurals.comment_count, post.commentCount, compactCount(post.commentCount))) }) })
+                            if (item.isSaved) item(dot = false, content = { SavedLabel(category) })
+                            if (item.isHidden) item(dot = false, content = { OrbitMetaText(stringResource(Res.string.profile_hidden)) })
                         }
                     }
                     val thumb = post.media.rowThumbnailUrl(post.thumbnailUrl)
@@ -552,9 +545,9 @@ fun ProfileCommentRow(
                     )
                     ItemMeta(comment.subreddit, comment.author, comment.createdUtcSeconds) { onEvent(ProfileEvent.OpenSubreddit(comment.subreddit)) }
                     Text(comment.body, style = MaterialTheme.typography.bodyMedium, maxLines = 8, overflow = TextOverflow.Ellipsis)
-                    Row(horizontalArrangement = Arrangement.spacedBy(Dimens.space12)) {
-                        Text(compactCount(comment.score), style = MaterialTheme.typography.labelMedium, color = comment.vote.tint(MaterialTheme.colorScheme.onSurfaceVariant))
-                        if (item.isSaved) SavedLabel(category)
+                    OrbitMetaLine(spacing = Dimens.space12) {
+                        item(dot = false, content = { OrbitMetaText(compactCount(comment.score), color = comment.vote.tint(MaterialTheme.colorScheme.onSurfaceVariant)) })
+                        if (item.isSaved) item(dot = false, content = { SavedLabel(category) })
                     }
                 }
                 ItemMenu(item, capabilities, isMine = me != null && item.author.equals(me, ignoreCase = true), open = menuOpen, onOpenChange = { menuOpen = it }, onEvent = onEvent)
@@ -567,26 +560,11 @@ fun ProfileCommentRow(
 @Composable
 private fun ItemMeta(subreddit: String, author: String, createdUtcSeconds: Long, post: Post? = null, onSubredditClick: () -> Unit) {
     val now = Clock.System.now().epochSeconds
-    Row(horizontalArrangement = Arrangement.spacedBy(Dimens.space4), verticalAlignment = Alignment.CenterVertically) {
+    OrbitMetaLine {
         // Inline reach (AUDIT T2): a tap beside the link opens the item, not the subreddit.
-        OrbitTextLink(text = "r/$subreddit", textFrame = { text -> SharedPart(post, PostPart.Community, content = text) }, onClick = onSubredditClick)
-        SharedPart(post, PostPart.Author, Modifier.weight(1f, fill = false)) {
-            Text(
-                "· u/$author",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        SharedPart(post, PostPart.Age) {
-            Text(
-                "· ${relativeAge(createdUtcSeconds, now)}",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-            )
-        }
+        item(content = { OrbitTextLink(text = "r/$subreddit", textFrame = { text -> SharedPart(post, PostPart.Community, content = text) }, onClick = onSubredditClick) })
+        item(flexible = true, content = { SharedPart(post, PostPart.Author, content = { OrbitMetaText("u/$author") }) })
+        item(content = { SharedPart(post, PostPart.Age, content = { OrbitMetaText(relativeAge(createdUtcSeconds, now)) }) })
     }
 }
 

@@ -57,6 +57,8 @@ import com.jassycliq.orbit.core.designsystem.components.OrbitDividerStyle
 import com.jassycliq.orbit.core.designsystem.components.OrbitTabRow
 import com.jassycliq.orbit.core.designsystem.components.OrbitIconButton
 import com.jassycliq.orbit.core.designsystem.components.OrbitLoadingRow
+import com.jassycliq.orbit.core.designsystem.components.OrbitMetaLine
+import com.jassycliq.orbit.core.designsystem.components.OrbitMetaText
 import com.jassycliq.orbit.core.designsystem.components.OrbitPullToRefresh
 import com.jassycliq.orbit.core.designsystem.components.OrbitScaffold
 import com.jassycliq.orbit.core.designsystem.components.OrbitTextButton
@@ -284,20 +286,12 @@ private fun InboxRowContent(item: InboxItem, sent: Boolean) {
             val kind = kindLabel(item.kind)
             val recipient = item.recipient
             val who = if (sent && recipient != null) stringResource(Res.string.inbox_to_user, recipient) else "u/${item.author}"
-            Text(
-                text = buildString {
-                    append(kind)
-                    append(" · ")
-                    append(who)
-                    item.subreddit?.let { append(" · r/").append(it) }
-                    append(" · ")
-                    append(relativeAge(item.createdUtcSeconds, now))
-                },
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            OrbitMetaLine {
+                item(content = { OrbitMetaText(kind) })
+                item(flexible = true, content = { OrbitMetaText(who) })
+                item.subreddit?.let { item(content = { OrbitMetaText("r/$it") }) }
+                item(content = { OrbitMetaText(relativeAge(item.createdUtcSeconds, now)) })
+            }
             Text(item.body, style = MaterialTheme.typography.bodyMedium, maxLines = 4, overflow = TextOverflow.Ellipsis)
             if (item.isComment) {
                 Text(
