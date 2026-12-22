@@ -124,7 +124,8 @@ and fast tests. Read README.md for the module map.
   `BackHandlersEnabled(false)` (`:core:navigation`) and `KeyCommandsEnabled(false)` (`:core:keyboard`). Once it's popped,
   its flight home only draws: touches pass through it to the screen underneath. Screens keep
   taking input mid-transition; something that shouldn't start then (a sheet over a viewer flying home) checks
-  `isScreenSettled` (designsystem).
+  `isScreenSettled` (designsystem). An overlay's controls don't wait for that: they show from the first frame, above the
+  flying media (`Modifier.drawAboveFlights`), and go when `isScreenLeaving`.
   Nav decorations a finger can drive (`OverlayNavDecoration`, `TabSlideNavDecoration`) run on
   `rememberInterruptibleTransition` (designsystem), not a raw `SeekableTransitionState`: a dismiss or back swipe turns
   a screen around while it's still on its way in. Awaiting `seekTo` in a gesture waits for the running animation to end.

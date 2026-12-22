@@ -46,6 +46,7 @@ import com.jassycliq.orbit.core.media.VideoPreload
 import com.jassycliq.orbit.core.media.VideoSource
 import com.jassycliq.orbit.core.media.videoInFlight
 import com.jassycliq.orbit.core.navigation.PostMediaKey
+import com.jassycliq.orbit.core.screenshots.Devices
 import com.jassycliq.orbit.core.screenshots.OrbitSurface
 import com.jassycliq.orbit.core.screenshots.ScreenshotTest
 import com.jassycliq.orbit.feature.media.screen.MediaItem
@@ -62,15 +63,19 @@ import com.slack.circuit.runtime.presenter.presenterOf
 import kotlin.math.abs
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performTouchInput
 import com.jassycliq.orbit.core.media.warmVideoOnPress
 import com.jassycliq.orbit.core.model.Media
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import org.robolectric.annotation.Config
 
 /**
  * The report: a delay between tapping a thumbnail and the video. The flight into the viewer carries the video:
@@ -83,6 +88,7 @@ class VideoFlightScreenshots : ScreenshotTest() {
     val compose = createComposeRule()
 
     private lateinit var navigator: Navigator
+    private var showControls = false
     private val engine = FakeEngine()
     private val players = SharedVideoPlayers(PlaybackMemory(), engine, HostedVideoLookup.None)
 
@@ -104,6 +110,59 @@ class VideoFlightScreenshots : ScreenshotTest() {
         val first = reds.indexOfFirst { it != null }
         assertTrue("no video during the flight: $reds", first in 0 until FLIGHT_FRAMES)
         assertTrue("the poster came back: $reds", reds.drop(first).all { it != null })
+    }
+
+    /**
+     * The close button and the video's controls come up at the start of the flight, not once it has settled, and
+     * draw over the media that flies; they go as soon as the viewer leaves.
+     */
+    @Test
+    fun controlsShowFromTheStart() = controlsInFlight()
+
+    @Test
+    @Config(qualifiers = Devices.FOLDABLE)
+    fun controlsShowFromTheStartFoldable() = controlsInFlight()
+
+    @Test
+    @Config(qualifiers = Devices.TABLET)
+    fun controlsShowFromTheStartTablet() = controlsInFlight()
+
+    private fun controlsInFlight() {
+        showControls = true
+        start(inline = true)
+        val controls = listOf("Close", "Pause", "Play") // not-ui-text: finds the buttons
+        fun shown() = controls.map { compose.onAllNodesWithContentDescription(it).fetchSemanticsNodes().size }
+        compose.runOnIdle { navigator.goTo(viewer()) }
+        repeat(EARLY_FRAMES) { frame() }
+        val (close, pause, play) = shown()
+        assertEquals("close button", 1, close)
+        assertEquals("video controls", 1, pause + play)
+        // Faded in and in front: the button's own color, wherever the media is on its way.
+        repeat(EARLY_FRAMES) { frame() }
+        val inFlight = closeButton()
+        compose.mainClock.advanceTimeBy(HOLD_ENDS_MS)
+        compose.waitForIdle()
+        assertEquals(closeButton(), inFlight)
+        val button = compose.onNodeWithContentDescription("Close").fetchSemanticsNode().boundsInRoot.run { Offset(left + width / 5, center.y) } // not-ui-text: finds the button
+        assertEquals(inFlight, pixelAt(button))
+        compose.runOnIdle { navigator.pop() }
+        repeat(FLIGHT_FRAMES) { frame() }
+        // Its nudge can outlast its fade, so the button is judged by what's drawn.
+        assertNotEquals("close button gone once it leaves", inFlight, pixelAt(button))
+        assertEquals("video controls gone once it leaves", listOf(0, 0), shown().drop(1))
+    }
+
+    /** The color just inside the close button's left edge. */
+    private fun closeButton(): Int {
+        val image = compose.onNodeWithContentDescription("Close").captureToImage().asAndroidBitmap() // not-ui-text: finds the button
+        return image.getPixel(image.width / 5, image.height / 2)
+    }
+
+    private fun pixelAt(point: Offset): Int = compose.onRoot().captureToImage().asAndroidBitmap().getPixel(point.x.toInt(), point.y.toInt())
+
+    private fun frame() {
+        compose.mainClock.advanceTimeByFrame()
+        compose.waitForIdle()
     }
 
     /** Back from the viewer, a thumbnail rests on the frame the video was on, not its poster, with the player gone. */
@@ -150,7 +209,7 @@ class VideoFlightScreenshots : ScreenshotTest() {
 
     /** Opens the viewer and returns the red at the media's middle in each frame; null where it isn't the video. */
     private fun open(): List<Int?> {
-        compose.runOnIdle { navigator.goTo(MediaViewerScreen(listOf(ITEM), postId = POST_ID, fromPostMedia = true)) }
+        compose.runOnIdle { navigator.goTo(viewer()) }
         return List(FRAMES) {
             compose.mainClock.advanceTimeByFrame()
             compose.waitForIdle()
@@ -160,6 +219,8 @@ class VideoFlightScreenshots : ScreenshotTest() {
             (0..SAMPLES).mapNotNull { step -> videoRed(image.getPixel(image.width * step / (2 * SAMPLES), image.height * step / (2 * SAMPLES))) }.maxOrNull()
         }
     }
+
+    private fun viewer() = MediaViewerScreen(listOf(ITEM), postId = POST_ID, fromPostMedia = true)
 
     private fun videoRed(pixel: Int): Int? {
         val color = Color(pixel)
@@ -206,7 +267,7 @@ class VideoFlightScreenshots : ScreenshotTest() {
     @Composable
     private fun viewerState(): MediaViewerState {
         var playback by remember { mutableStateOf<ViewerPlayback?>(null) }
-        LaunchedEffect(Unit) { playback = ViewerPlayback(showControls = false) }
+        LaunchedEffect(Unit) { playback = ViewerPlayback(showControls = showControls) }
         return MediaViewerState(
             items = listOf(ITEM),
             startIndex = 0,
@@ -287,6 +348,9 @@ class VideoFlightScreenshots : ScreenshotTest() {
         const val HOLD_ENDS_MS = 3_000L
         const val START_FRAMES = 3
         const val FLIGHT_FRAMES = 14
+
+        /** Early in the flight, which takes about 50 frames to settle. */
+        const val EARLY_FRAMES = 8
         const val FRAMES = 60
         const val SAMPLES = 40
     }

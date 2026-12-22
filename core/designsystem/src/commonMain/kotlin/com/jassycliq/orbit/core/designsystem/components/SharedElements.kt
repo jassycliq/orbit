@@ -538,6 +538,24 @@ private fun SharedElementTransitionScope.leavingUnderOverlay(): Boolean {
 val isScreenSettled: Boolean
     @Composable get() = currentSharedScope()?.findAnimatedScope(Navigation)?.transition?.isSettled ?: true
 
+/**
+ * True from the moment this screen starts to leave (popped, or under a back swipe) until it's gone. Controls stay
+ * up on the way in and go away with this, rather than waiting for [isScreenSettled]: a spring takes long after it
+ * looks finished to settle.
+ */
+val isScreenLeaving: Boolean
+    @Composable get() = currentSharedScope()?.findAnimatedScope(Navigation)?.transition?.targetState == EnterExitState.PostExit
+
+/**
+ * Draws this (an overlay's buttons) above media in flight, which otherwise covers everything on screen. It then
+ * draws outside its parents, so it doesn't fade with them: give it a fade of its own.
+ */
+@Composable
+fun Modifier.drawAboveFlights(): Modifier {
+    val shared = currentSharedScope() ?: return this
+    return with(shared) { this@drawAboveFlights.renderInSharedTransitionScopeOverlay(zIndexInOverlay = 1f) }
+}
+
 private val Transition<EnterExitState>.isSettled: Boolean
     get() = currentState == EnterExitState.Visible && targetState == EnterExitState.Visible
 
