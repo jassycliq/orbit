@@ -17,9 +17,13 @@ import androidx.compose.material3.adaptive.navigationsuite.rememberNavigationSui
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -73,6 +77,13 @@ fun HomeUi(state: HomeState, modifier: Modifier = Modifier) {
     // Retained state per tab too, so a tab's screens (the feed's loaded posts) outlive switching to another tab.
     val tabRetained = rememberRetainedStateHolder()
     val stacks = rememberTabStacks()
+    // Switching accounts closes the screens of the one being left, in every tab. Done while composing, before the
+    // stacks are read, so none of them runs even once as the new account.
+    var stacksAccount by rememberSaveable { mutableStateOf(state.accountKey) }
+    if (state.accountKey != null && state.accountKey != stacksAccount) {
+        if (stacksAccount != null) stacks.values.forEach { it.leaveAccount() }
+        stacksAccount = state.accountKey
+    }
     val tab = state.selectedTab
     val stack = stacks.getValue(tab)
     val navigator = rememberTabNavigator(

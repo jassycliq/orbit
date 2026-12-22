@@ -6,21 +6,21 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.jassycliq.orbit.core.model.CommentSort
 import com.jassycliq.orbit.core.model.SortMemoryLog
-import com.jassycliq.orbit.data.source.SessionScoped
-import com.jassycliq.orbit.data.source.SourceSessionScope
+import com.jassycliq.orbit.data.source.ActiveUserScope
+import com.jassycliq.orbit.data.source.ActiveUserScoped
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.SingleIn
 import dev.zacsweers.metro.binding
 import kotlinx.coroutines.flow.first
 
 /**
- * The last [SortMemoryLog.MAX] subreddits' and posts' comment sorts, one preference each. One per source session
- * (Reddit, or a Lemmy instance), on that session's own DataStore.
+ * The last [SortMemoryLog.MAX] subreddits' and posts' comment sorts, one preference each. One per account session
+ * (see [ActiveUserScope]), on that account's own DataStore.
  */
-@ContributesBinding(SourceSessionScope::class, binding = binding<@SessionScoped CommentSortMemoryRepository>())
-@SingleIn(SourceSessionScope::class)
+@ContributesBinding(ActiveUserScope::class, binding = binding<@ActiveUserScoped CommentSortMemoryRepository>())
+@SingleIn(ActiveUserScope::class)
 internal class DataStoreCommentSortMemoryRepository(
-    @SessionScoped private val dataStore: DataStore<Preferences>,
+    @ActiveUserScoped private val dataStore: DataStore<Preferences>,
 ) : CommentSortMemoryRepository {
 
     // Subreddit names are case-insensitive.
@@ -40,8 +40,11 @@ internal class DataStoreCommentSortMemoryRepository(
         dataStore.edit { it[key] = SortMemoryLog.record(it[key], item, sort) }
     }
 
-    private companion object {
-        val BY_SUBREDDIT = stringPreferencesKey("comment_sort_by_subreddit")
-        val BY_POST = stringPreferencesKey("comment_sort_by_post")
+    internal companion object {
+        private val BY_SUBREDDIT = stringPreferencesKey("comment_sort_by_subreddit")
+        private val BY_POST = stringPreferencesKey("comment_sort_by_post")
+
+        /** What an account takes over from its server's store (see AccountStorageBindings). */
+        val KEYS: List<Preferences.Key<*>> = listOf(BY_SUBREDDIT, BY_POST)
     }
 }

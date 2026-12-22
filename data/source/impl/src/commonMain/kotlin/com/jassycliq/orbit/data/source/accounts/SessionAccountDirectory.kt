@@ -5,10 +5,12 @@ import com.jassycliq.orbit.core.coroutines.runSuspendCatching
 import com.jassycliq.orbit.core.model.AccountChange
 import com.jassycliq.orbit.core.model.AccountList
 import com.jassycliq.orbit.core.model.ApiCredentials
+import com.jassycliq.orbit.core.model.AuthState
 import com.jassycliq.orbit.core.model.SourceAccount
 import com.jassycliq.orbit.core.model.SourceKind
 import com.jassycliq.orbit.data.auth.AccountDirectory
 import com.jassycliq.orbit.data.auth.AuthRepository
+import com.jassycliq.orbit.data.auth.AuthorizationRequest
 import com.jassycliq.orbit.data.settings.SettingsRepository
 import com.jassycliq.orbit.data.source.SourceSession
 import com.jassycliq.orbit.data.source.session.SourceSessions
@@ -95,9 +97,22 @@ internal class SessionAccountDirectory(
         username: String,
         password: String,
         twoFactorCode: String?,
+    ): Result<SourceAccount> = add(source, instance) { it.signInWithPassword(username, password, twoFactorCode) }
+
+    override suspend fun beginWebsiteSignIn(source: SourceKind): AuthorizationRequest =
+        finishing { onService(session(source, instance = ""), block = { it.beginAuthorization() }) }
+
+    override suspend fun completeWebsiteSignIn(source: SourceKind, request: AuthorizationRequest, redirectUrl: String): Result<SourceAccount> =
+        add(source, instance = "") { it.completeAuthorization(request, redirectUrl) }
+
+    /** Signs in on a service with [signIn], beside the accounts already there, and switches to the account only once it worked. */
+    private suspend fun add(
+        source: SourceKind,
+        instance: String,
+        signIn: suspend (AuthRepository) -> Result<AuthState.SignedIn>,
     ): Result<SourceAccount> = finishing {
         val session = session(source, instance)
-        onService(session, block = { it.signInWithPassword(username, password, twoFactorCode) })
+        onService(session, signIn)
             .onSuccess { open(source, instance) }
             .map { SourceAccount(source, session.instance, it.username) }
     }
@@ -118,12 +133,13 @@ internal class SessionAccountDirectory(
         return result
     }
 
-    /** Points the app at a service and waits until it's the one in use. */
+    /** Points the app at a service and waits until its account is the one in use. */
     private suspend fun open(source: SourceKind, instance: String) {
         val credentials = settings.credentials.first()
         val target = session(source, instance)
         if (SourceSession.of(credentials) != target) settings.updateCredentials(credentials.copy(source = source).withInstance(source, instance))
         sessions.current.first { it.session == target }
+        sessions.account()
     }
 
     private suspend fun update(transform: (AccountList) -> AccountList) = mutex.withLock {

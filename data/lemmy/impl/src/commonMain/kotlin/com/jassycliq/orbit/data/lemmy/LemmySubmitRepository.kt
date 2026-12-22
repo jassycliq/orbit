@@ -3,14 +3,14 @@ package com.jassycliq.orbit.data.lemmy
 import com.jassycliq.orbit.core.model.SourceKind
 import com.jassycliq.orbit.core.model.SubmitOptions
 import com.jassycliq.orbit.core.model.Subreddit
-import com.jassycliq.orbit.data.source.SourceSessionScope
+import com.jassycliq.orbit.data.source.ActiveUserScope
 import com.jassycliq.orbit.data.source.SubmitRepository
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 
 /** Composer lookups on Lemmy. Lemmy has no post flair, so [submitOptions] is always none. */
 @Inject
-@SingleIn(SourceSessionScope::class)
+@SingleIn(ActiveUserScope::class)
 internal class LemmySubmitRepository(private val api: LemmyApiClient) : SubmitRepository {
 
     override suspend fun submitOptions(community: String): SubmitOptions = SubmitOptions.None

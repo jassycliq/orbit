@@ -27,7 +27,7 @@ import kotlinx.serialization.json.put
 @Inject
 @SingleIn(SourceSessionScope::class)
 internal class LemmyAuthRepository(
-    private val api: LemmyApiClient,
+    private val http: LemmyHttp,
     private val session: LemmySession,
     @SessionCoroutineScope sessionScope: CoroutineScope,
 ) : AuthRepository {
@@ -42,24 +42,24 @@ internal class LemmyAuthRepository(
 
     override suspend fun beginAuthorization(): AuthorizationRequest = throw UnsupportedBySourceException("Browser sign-in")
 
-    override suspend fun completeAuthorization(redirectUrl: String): Result<AuthState.SignedIn> =
+    override suspend fun completeAuthorization(request: AuthorizationRequest, redirectUrl: String): Result<AuthState.SignedIn> =
         Result.failure(UnsupportedBySourceException("Browser sign-in"))
 
     override suspend fun signInWithPassword(username: String, password: String, twoFactorCode: String?): Result<AuthState.SignedIn> =
         runSuspendCatching {
-            val login = api.anonymous(
+            val login = http.send(
                 HttpMethod.Post,
                 "/user/login",
                 buildJsonObject {
-                    put(api.dialect.loginNameField, username.trim())
+                    put(http.dialect.loginNameField, username.trim())
                     put("password", password)
                     // PieFed's login takes no 2FA code (and checks for unknown fields), so only Lemmy gets one.
-                    twoFactorCode?.trim()?.takeIf { it.isNotEmpty() && api.dialect == LemmyDialect.Lemmy }?.let { put("totp_2fa_token", it) }
+                    twoFactorCode?.trim()?.takeIf { it.isNotEmpty() && http.dialect == LemmyDialect.Lemmy }?.let { put("totp_2fa_token", it) }
                 },
             )
-            val token = login.str("jwt") ?: throw api.failure(400, login.str("error") ?: "incorrect_login")
+            val token = login.str("jwt") ?: throw http.failure(400, login.str("error") ?: "incorrect_login")
             // The token alone doesn't say who you are; the site's my_user does (with the name's real casing).
-            val person = api.anonymous(HttpMethod.Get, "/site", body = null, token = token)
+            val person = http.send(HttpMethod.Get, "/site", body = null, token = token)
                 .obj("my_user")?.obj("local_user_view")?.obj("person")
             val name = person?.let(LemmyJson::actorName) ?: username.trim()
             session.add(name, person?.long("id"), token)

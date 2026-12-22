@@ -58,11 +58,11 @@ internal class LemmySession(
     /** [accounts] once they've been read. */
     suspend fun awaitAccounts(): Accounts = read { it.toAccounts() }
 
-    /** The active account's token. */
-    suspend fun token(): String? = read { it.active?.let { name -> it.tokens[name.lowercase()] } }
+    /** [username]'s token, while it's signed in. */
+    suspend fun token(username: String): String? = read { it.tokens[username.lowercase()] }
 
-    /** The active account's person id (to tell sent messages apart), cached when it signed in. */
-    suspend fun personId(): Long? = read { it.active?.let { name -> it.personIds[name.lowercase()] } }
+    /** [username]'s person id (to tell sent messages apart), cached when it signed in. */
+    suspend fun personId(username: String): Long? = read { it.personIds[username.lowercase()] }
 
     suspend fun add(username: String, personId: Long?, token: String) = update { instance ->
         val accounts = instance.toAccounts().add(username)

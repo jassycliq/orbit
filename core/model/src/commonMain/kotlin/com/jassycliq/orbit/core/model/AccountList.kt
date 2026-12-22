@@ -15,10 +15,10 @@ data class AccountList(
     val instance: String = "",
     val active: SourceAccount? = null,
 ) {
-    /** True when an account is signed in to [source] on [instance] (as typed). */
-    fun hasAccountOn(source: SourceKind, instance: String): Boolean {
+    /** The accounts signed in to [source] on [instance] (as typed). */
+    fun accountsOn(source: SourceKind, instance: String): List<SourceAccount> {
         val server = ApiCredentials.normalizeInstance(instance).orEmpty().removePrefix("https://")
-        return accounts.any { it.isOn(source, if (source == SourceKind.Reddit) "" else server) }
+        return accounts.filter { it.isOn(source, if (source == SourceKind.Reddit) "" else server) }
     }
 
     /**

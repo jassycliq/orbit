@@ -4,6 +4,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
+import com.jassycliq.orbit.core.coroutines.runSuspendCatching
 import com.jassycliq.orbit.core.model.Accounts
 import com.jassycliq.orbit.core.model.ApiCredentials
 import com.jassycliq.orbit.core.model.AuthState
@@ -46,7 +47,7 @@ import kotlinx.serialization.json.Json
  * Reddit OAuth2 for an "installed app" (no client secret). Handles the user code flow, refresh, and the
  * app-only `installed_client` grant used for browsing while signed out. Several accounts can be signed in;
  * each keeps its own tokens in the app DataStore under [AccountKeys], encrypted with [SecretCipher], and
- * requests use the active one.
+ * a request uses the token of the account that made it.
  */
 @OptIn(ExperimentalTime::class)
 @SingleIn(SourceSessionScope::class)
@@ -75,10 +76,8 @@ internal class RedditAuthRepository(
         return accounts.value
     }
 
-    private var pendingState: String? = null
-
-    /** The active account's access token, cached in memory; keyed by username so a switch never reuses it. */
-    private var userToken: CachedToken? = null
+    /** Access tokens cached in memory, by lowercased username, so one account never uses another's. */
+    private val userTokens = mutableMapOf<String, CachedToken>()
     private var appToken: CachedToken? = null
 
     init {
@@ -100,7 +99,6 @@ internal class RedditAuthRepository(
             throw MissingApiKeyException("Add your Reddit client ID in Settings › API keys to sign in.")
         }
         val state = randomString(24)
-        pendingState = state
         return AuthorizationRequest(
             url = OAuthUrls.authorizeUrl(creds.redditClientId, creds.redditRedirectUri, state),
             redirectUri = creds.redditRedirectUri,
@@ -108,19 +106,18 @@ internal class RedditAuthRepository(
         )
     }
 
-    override suspend fun completeAuthorization(redirectUrl: String): Result<AuthState.SignedIn> = runCatching {
+    override suspend fun completeAuthorization(request: AuthorizationRequest, redirectUrl: String): Result<AuthState.SignedIn> = runSuspendCatching {
         val params = OAuthUrls.redirectParams(redirectUrl)
         params["error"]?.let { error("Reddit returned: $it") }
         val code = params["code"] ?: error("That URL has no authorization code in it.")
-        val expected = pendingState
-        if (expected != null && params["state"] != expected) error("Sign-in state didn't match. Try again.")
+        if (params["state"] != request.state) error("Sign-in state didn't match. Try again.")
 
         val creds = settings.credentials.first()
         val token = requestToken(
             creds,
             "grant_type" to "authorization_code",
             "code" to code,
-            "redirect_uri" to creds.redditRedirectUri,
+            "redirect_uri" to request.redirectUri,
         )
         val access = token.accessToken ?: error(token.error ?: "No access token returned.")
         val refresh = token.refreshToken ?: error("Reddit didn't return a refresh token.")
@@ -135,10 +132,9 @@ internal class RedditAuthRepository(
                 it[AccountKeys.expiresAt(username)] = expiresAt
                 AccountKeys.write(it, updated)
             }
-            userToken = CachedToken(username, access, expiresAt)
+            userTokens[username.lowercase()] = CachedToken(access, expiresAt)
             publish(updated)
         }
-        pendingState = null
         AuthState.SignedIn(username)
     }
 
@@ -146,7 +142,6 @@ internal class RedditAuthRepository(
         val updated = _accounts.value.switchTo(username)
         if (updated == _accounts.value) return@withLock
         dataStore.edit { AccountKeys.write(it, updated) }
-        userToken = null
         publish(updated)
     }
 
@@ -156,9 +151,7 @@ internal class RedditAuthRepository(
             AccountKeys.forget(it, username)
             AccountKeys.write(it, updated)
         }
-        if (userToken?.username.equals(username, ignoreCase = true) || updated.active != _accounts.value.active) {
-            userToken = null
-        }
+        userTokens -= username.lowercase()
         publish(updated)
     }
 
@@ -173,20 +166,18 @@ internal class RedditAuthRepository(
         removeAccount(active)
     }
 
-    override suspend fun currentToken(): AccessToken? = mutex.withLock {
+    override suspend fun currentToken(username: String?): AccessToken? = mutex.withLock {
         val creds = settings.credentials.first()
         if (!creds.hasRedditClient) return@withLock null
-        userAccessToken(creds)?.let { return@withLock AccessToken(it, isUser = true) }
-        appAccessToken(creds)?.let { AccessToken(it, isUser = false) }
+        username?.let { userAccessToken(creds, it) }?.let { return@withLock AccessToken(it, username) }
+        appAccessToken(creds)?.let { AccessToken(it, username = null) }
     }
 
     override suspend fun invalidate(token: AccessToken): Unit = mutex.withLock {
-        if (token.isUser) {
-            val username = userToken?.username ?: _accounts.value.active
-            userToken = null
-            if (username != null) {
-                dataStore.edit { it.remove(AccountKeys.access(username)); it.remove(AccountKeys.expiresAt(username)) }
-            }
+        val username = token.username
+        if (username != null) {
+            userTokens -= username.lowercase()
+            dataStore.edit { it.remove(AccountKeys.access(username)); it.remove(AccountKeys.expiresAt(username)) }
         } else {
             appToken = null
         }
@@ -197,15 +188,15 @@ internal class RedditAuthRepository(
         _authState.value = accounts.active?.let(AuthState::SignedIn) ?: AuthState.SignedOut
     }
 
-    private suspend fun userAccessToken(creds: ApiCredentials): String? {
-        val username = _accounts.value.active ?: return null
-        userToken?.takeIf { it.username == username && it.isFresh() }?.let { return it.value }
+    private suspend fun userAccessToken(creds: ApiCredentials, username: String): String? {
+        if (!_accounts.value.contains(username)) return null
+        userTokens[username.lowercase()]?.takeIf { it.isFresh() }?.let { return it.value }
         val prefs = dataStore.data.first()
         val refresh = cipher.open(prefs[AccountKeys.refresh(username)]) ?: return null
         val stored = cipher.open(prefs[AccountKeys.access(username)])
         val storedExpiry = prefs[AccountKeys.expiresAt(username)] ?: 0
-        if (stored != null && CachedToken(username, stored, storedExpiry).isFresh()) {
-            return stored.also { userToken = CachedToken(username, stored, storedExpiry) }
+        if (stored != null && CachedToken(stored, storedExpiry).isFresh()) {
+            return stored.also { userTokens[username.lowercase()] = CachedToken(stored, storedExpiry) }
         }
         val response = runCatching {
             requestToken(creds, "grant_type" to "refresh_token", "refresh_token" to refresh)
@@ -224,7 +215,7 @@ internal class RedditAuthRepository(
             return null
         }
         val expiresAt = expiryFrom(response.expiresIn)
-        userToken = CachedToken(username, access, expiresAt)
+        userTokens[username.lowercase()] = CachedToken(access, expiresAt)
         dataStore.edit {
             it[AccountKeys.access(username)] = cipher.encrypt(access)
             it[AccountKeys.expiresAt(username)] = expiresAt
@@ -242,7 +233,7 @@ internal class RedditAuthRepository(
             requestToken(creds, "grant_type" to OAuthUrls.INSTALLED_CLIENT_GRANT, "device_id" to deviceId)
         }.getOrNull()
         val access = response?.accessToken ?: return null
-        appToken = CachedToken(null, access, expiryFrom(response.expiresIn))
+        appToken = CachedToken(access, expiryFrom(response.expiresIn))
         return access
     }
 
@@ -273,7 +264,7 @@ internal class RedditAuthRepository(
 
     private fun expiryFrom(expiresIn: Long): Long = nowSeconds() + expiresIn
 
-    private inner class CachedToken(val username: String?, val value: String, val expiresAtSeconds: Long) {
+    private inner class CachedToken(val value: String, val expiresAtSeconds: Long) {
         // Refresh a minute early so in-flight requests don't race the expiry.
         fun isFresh(): Boolean = nowSeconds() < expiresAtSeconds - 60
     }

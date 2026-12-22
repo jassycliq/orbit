@@ -16,6 +16,12 @@ and fast tests. Read README.md for the module map.
   `:screen` modules depend on `:core:*` only. Only `:shared` (the app root) may depend on feature or data impls,
   so no catch-all modules (tests go in the module they cover). `ModuleGraph` in build-logic, applied to every
   project, fails the build on a forbidden edge.
+- Accounts: every service holds several. `SourceSessionScope` is one server (its accounts' list and tokens, signing in);
+  `ActiveUserScope`, a Metro graph extension nested in it, is the account in use there, or browsing it signed out.
+  Anything that belongs to a person (content, inbox, history, favorites) is bound in `ActiveUserScope` and sends that
+  account's own token, never "the active one's". Switching closes the old account's graph. `PerAccountPresenter`
+  (`:feature:app`) restarts every presenter on a switch and the tab stacks close pushed screens, so presenters don't
+  handle it themselves; a screen that shows nothing of the account implements `AccountFreeScreen` (`:core:navigation`).
 - Test stand-ins: one in-memory version per data API interface, in `:data:<name>:testing` (`InMemorySettingsRepository`,
   `InMemoryContentRepository`), not a private fake per test; for an odd case (a slow write) delegate to it and override. Only the test source sets of features and data impls may
   depend on one (`ModuleGraph`), and `orbit.app-root` skips them. Presenter tests get their presenter from a small
@@ -38,7 +44,8 @@ and fast tests. Read README.md for the module map.
   `scopes.rememberScope { message = it.userMessage() }`, then `scope.launch {}` / `scope.LaunchedEffect(keys) {}`;
   a failure goes to that handler (or a call's own `onError`, e.g. to roll back an optimistic edit), never a
   try/catch. App-lifetime work takes `@AppCoroutineScope CoroutineScope`; classes `@SingleIn(SourceSessionScope)` take
-  `@SessionCoroutineScope` instead (the session graph cancels it on close, when the user switches source); dispatchers come from `OrbitDispatchers`
+  `@SessionCoroutineScope` instead (the session graph cancels it on close, when the user switches source), and
+  `@SingleIn(ActiveUserScope)` ones `@ActiveUserCoroutineScope`; dispatchers come from `OrbitDispatchers`
   (`LocalOrbitDispatchers` in non-DI composables), and an expected failure uses `runSuspendCatching`.
   The `coroutine-scopes` compile check fails on self-made scopes, raw `Dispatchers`, `rememberCoroutineScope`
   in a presenter and `catch (CancellationException)` (escape: `// coroutines-ok: <why>`); UI code may keep

@@ -8,14 +8,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import com.jassycliq.orbit.core.coroutines.PresenterScopes
-import com.jassycliq.orbit.core.coroutines.runSuspendCatching
 import com.jassycliq.orbit.core.designsystem.userMessage
 import com.jassycliq.orbit.core.model.ApiCredentials
 import com.jassycliq.orbit.core.model.SourceKind
 import com.jassycliq.orbit.data.auth.AccountDirectory
-import com.jassycliq.orbit.data.auth.AuthRepository
-import com.jassycliq.orbit.data.auth.OAuthLaunchResult
-import com.jassycliq.orbit.data.auth.OAuthLauncher
 import com.jassycliq.orbit.data.settings.SettingsRepository
 import com.jassycliq.orbit.feature.account.resources.Res
 import com.jassycliq.orbit.feature.account.resources.account_sign_in_failed
@@ -35,8 +31,7 @@ import org.jetbrains.compose.resources.getString
 class AddAccountPresenter(
     private val navigator: Navigator,
     private val directory: AccountDirectory,
-    private val auth: AuthRepository,
-    private val launcher: OAuthLauncher,
+    private val website: WebsiteSignIn,
     private val settings: SettingsRepository,
     private val scopes: PresenterScopes,
 ) : Presenter<AddAccountState> {
@@ -50,34 +45,32 @@ class AddAccountPresenter(
         val source = pickedSource ?: credentials.source
         val instance = typedInstance ?: credentials.instanceFor(source)
         var working by remember { mutableStateOf(false) } // presenter-state-ok: in flight, cancelled with the screen
-        var awaitingPaste by rememberRetained { mutableStateOf(false) }
+        var pendingSignIn by rememberRetained { mutableStateOf<WebsiteSignIn.Pending?>(null) }
         var error by rememberRetained { mutableStateOf<String?>(null) }
         val scope = scopes.rememberScope {
             error = it.userMessage(Res.string.account_sign_in_failed)
             working = false
         }
 
-        /** Finishes the website's sign-in; true when the account was added. */
-        suspend fun complete(url: String): Boolean {
-            val result = auth.completeAuthorization(url)
-            result.onFailure { error = it.message ?: getString(Res.string.account_sign_in_failed) }
-            return result.isSuccess
+        fun follow(outcome: WebsiteSignIn.Outcome) {
+            pendingSignIn = (outcome as? WebsiteSignIn.Outcome.NeedsUrl)?.pending
+            if (outcome == WebsiteSignIn.Outcome.Added) navigator.pop()
         }
 
         return AddAccountState(
             source = source,
             instance = instance,
             hasRedditClient = credentials.hasRedditClient,
-            hasAccountThere = accounts.hasAccountOn(source, instance),
+            accountsThere = accounts.accountsOn(source, instance).map { it.username },
             isWorking = working,
-            awaitingPastedUrl = awaitingPaste,
+            awaitingPastedUrl = pendingSignIn != null,
             error = error,
         ) { event ->
             when (event) {
                 is AddAccountEvent.PickSource -> {
                     pickedSource = event.source
                     typedInstance = null
-                    awaitingPaste = false
+                    pendingSignIn = null
                 }
                 is AddAccountEvent.InstanceChanged -> typedInstance = event.instance
                 is AddAccountEvent.SubmitPassword -> scope.launch {
@@ -87,26 +80,14 @@ class AddAccountPresenter(
                         .onFailure { error = it.message ?: getString(Res.string.account_sign_in_failed) }
                     working = false
                 }
-                AddAccountEvent.SignInOnWebsite -> {
-                    val before = credentials
-                    suspend fun goBack() = directory.browse(before.source, before.instanceFor(before.source))
-                    scope.launch {
-                        working = true
-                        // The website's answer comes back to the service in use, so it has to be this one first.
-                        directory.browse(source, instance)
-                        val launched = runSuspendCatching { launcher.launch(auth.beginAuthorization()) }
-                        when (val result = launched.getOrNull()) {
-                            is OAuthLaunchResult.Redirected -> if (complete(result.url)) navigator.pop() else goBack()
-                            OAuthLaunchResult.OpenedExternally -> awaitingPaste = true
-                            OAuthLaunchResult.Cancelled, null -> goBack()
-                        }
-                        launched.onFailure { error = it.userMessage(Res.string.account_sign_in_failed) }
-                        working = false
-                    }
+                AddAccountEvent.SignInOnWebsite -> scope.launch {
+                    working = true
+                    follow(website.start(source))
+                    working = false
                 }
                 is AddAccountEvent.SubmitRedirectUrl -> scope.launch {
                     working = true
-                    if (complete(event.url.trim())) navigator.pop()
+                    pendingSignIn?.let { follow(website.finish(it, event.url.trim())) }
                     working = false
                 }
                 AddAccountEvent.BrowseSignedOut -> scope.launch {

@@ -9,6 +9,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
+import com.jassycliq.orbit.core.navigation.AccountFreeScreen
 import com.slack.circuit.foundation.navstack.rememberSaveableNavStack
 import com.slack.circuit.runtime.navigation.NavStack
 import com.slack.circuit.runtime.navigation.NavStackList
@@ -46,6 +47,9 @@ internal class TabStack(
     // Only while the main stack is at its root: that's the screen next to the side page.
     private var sideShowing by sideShowing
 
+    /** Keys of screens whose account isn't the one in use anymore. */
+    private val leftBehind = mutableSetOf<String>()
+
     private val showing: NavStack<out NavStack.Record> get() = side?.takeIf { sideShowing } ?: main
 
     override val size: Int get() = main.size + (side?.size ?: 0)
@@ -76,7 +80,9 @@ internal class TabStack(
     override fun push(record: NavStack.Record): Boolean = push(record.screen)
 
     override fun pop(): NavStack.Record? = Snapshot.withMutableSnapshot {
-        if (side != null && sideShowing && side.isAtRoot) side.currentRecord.also { hideSide() } else showing.pop()
+        val popped = if (side != null && sideShowing && side.isAtRoot) side.currentRecord.also { hideSide() } else showing.pop()
+        showing.dropLeftBehind()
+        popped
     }
 
     override fun forward(): Boolean = when {
@@ -86,7 +92,7 @@ internal class TabStack(
     }
 
     override fun backward(): Boolean = when {
-        showing.backward() -> true
+        showing.backward() -> true.also { showing.dropLeftBehind() }
         side != null && !sideShowing -> true.also { sideShowing = true }
         else -> false
     }
@@ -95,6 +101,26 @@ internal class TabStack(
     fun popToRoot() = Snapshot.withMutableSnapshot {
         if (sideShowing) hideSide()
         while (!main.isAtRoot) main.pop()
+    }
+
+    /**
+     * Closes the screens that belong to the account being left: all but the tab's first ones and
+     * [AccountFreeScreen]s. One under a screen that stays (Add account, opened from a post) goes when that closes.
+     */
+    fun leaveAccount() = Snapshot.withMutableSnapshot {
+        listOfNotNull(main, side).forEach { row ->
+            row.rootToTop().drop(1).filterNot { it.screen is AccountFreeScreen }.forEach { leftBehind += it.key }
+            row.dropLeftBehind()
+        }
+    }
+
+    /** Drops [leftBehind] screens from the top, forward ones included, and stays where it was if that's still there. */
+    private fun NavStack<out NavStack.Record>.dropLeftBehind() {
+        if (leftBehind.isEmpty()) return
+        val before = currentRecord?.key
+        while (forward()) Unit
+        while (!isAtRoot && topRecord?.key in leftBehind) pop()
+        if (rootToTop().any { it.key == before }) while (currentRecord?.key != before && backward()) Unit
     }
 
     private fun hideSide() {

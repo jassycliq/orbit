@@ -30,4 +30,10 @@ interface AccountDirectory {
         password: String,
         twoFactorCode: String? = null,
     ): Result<SourceAccount>
+
+    /** The page to sign in to a website service on (Reddit). The app stays on the account it's on. */
+    suspend fun beginWebsiteSignIn(source: SourceKind): AuthorizationRequest
+
+    /** Finishes [request] from the URL the website went to, then switches to the new account. If it fails, nothing changes. */
+    suspend fun completeWebsiteSignIn(source: SourceKind, request: AuthorizationRequest, redirectUrl: String): Result<SourceAccount>
 }

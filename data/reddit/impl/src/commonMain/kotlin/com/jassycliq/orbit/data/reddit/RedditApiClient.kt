@@ -4,8 +4,9 @@ import com.jassycliq.orbit.core.model.ApiKeyMissingException
 import com.jassycliq.orbit.data.auth.AccessToken
 import com.jassycliq.orbit.data.auth.AccessTokenProvider
 import com.jassycliq.orbit.data.settings.SettingsRepository
+import com.jassycliq.orbit.data.source.AccountSession
+import com.jassycliq.orbit.data.source.ActiveUserScope
 import com.jassycliq.orbit.data.source.NotSignedInException
-import com.jassycliq.orbit.data.source.SourceSessionScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import io.ktor.client.HttpClient
@@ -33,15 +34,16 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 
 /**
- * Sends Reddit requests to oauth.reddit.com with the user's token, or an app-only token when signed out.
+ * Sends Reddit requests to oauth.reddit.com with this account's token, or an app-only token when signed out.
  * Without a client id it fails fast with [RedditClientIdMissingException]: Reddit blocks the keyless
  * www.reddit.com `.json` endpoints Apollo-Reborn fell back to (403 since May 2026). Always sends the user's
  * configured User-Agent, and retries once with a fresh token after a 401.
  */
 @Inject
-@SingleIn(SourceSessionScope::class)
+@SingleIn(ActiveUserScope::class)
 internal class RedditApiClient(
     private val httpClient: HttpClient,
+    private val account: AccountSession,
     private val tokens: AccessTokenProvider,
     private val settings: SettingsRepository,
     private val json: Json,
@@ -111,10 +113,10 @@ internal class RedditApiClient(
 
     private val noRedirectClient by lazy { httpClient.config { followRedirects = false } }
 
-    suspend fun isSignedIn(): Boolean = tokens.currentToken()?.isUser == true
+    suspend fun isSignedIn(): Boolean = tokens.currentToken(account.username)?.isUser == true
 
     /** The signed-in user's current access token, to key per-account caches on (null signed out). */
-    suspend fun userToken(): String? = tokens.currentToken()?.takeIf { it.isUser }?.value
+    suspend fun userToken(): String? = tokens.currentToken(account.username)?.takeIf { it.isUser }?.value
 
     private suspend fun withToken(
         requireUser: Boolean,
@@ -123,13 +125,13 @@ internal class RedditApiClient(
         val credentials = settings.credentials.first()
         if (!credentials.hasRedditClient) throw RedditClientIdMissingException()
         val userAgent = credentials.effectiveUserAgent()
-        var token = tokens.currentToken()
+        var token = tokens.currentToken(account.username)
         if (requireUser && token?.isUser != true) throw NotSignedInException()
         if (token == null) throw RedditApiException(HttpStatusCode.Unauthorized.value, "Couldn't get a Reddit token. Check your client ID in Settings › API keys.")
         var response = request(token, userAgent)
         if (response.status == HttpStatusCode.Unauthorized && token != null) {
             tokens.invalidate(token)
-            token = tokens.currentToken()
+            token = tokens.currentToken(account.username)
             response = request(token, userAgent)
         }
         if (!response.status.isSuccess()) {

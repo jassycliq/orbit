@@ -6,9 +6,9 @@ import com.jassycliq.orbit.core.model.InboxItem
 import com.jassycliq.orbit.core.model.MessageThread
 import com.jassycliq.orbit.core.model.Page
 import com.jassycliq.orbit.core.model.SourceKind
+import com.jassycliq.orbit.data.source.ActiveUserScope
 import com.jassycliq.orbit.data.source.InboxRepository
 import com.jassycliq.orbit.data.source.NotSignedInException
-import com.jassycliq.orbit.data.source.SourceSessionScope
 import com.jassycliq.orbit.data.source.UnsupportedBySourceException
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
@@ -28,10 +28,9 @@ import kotlinx.serialization.json.put
  * "thread" is every message with one person, and its id is that person's id.
  */
 @Inject
-@SingleIn(SourceSessionScope::class)
+@SingleIn(ActiveUserScope::class)
 internal class LemmyInboxRepository(
     private val api: LemmyApiClient,
-    private val session: LemmySession,
 ) : InboxRepository {
 
     private val _unread = MutableStateFlow(0)
@@ -50,7 +49,7 @@ internal class LemmyInboxRepository(
         if (!api.isSignedIn()) throw NotSignedInException()
         val page = LemmyPaging.pageOf(after)
         val mapper = api.mapper()
-        val me = session.personId()
+        val me = api.personId()
         val unreadOnly = box == InboxBox.Unread
         val wantReplies = box in setOf(InboxBox.All, InboxBox.Unread, InboxBox.CommentReplies)
         val wantMentions = box in setOf(InboxBox.All, InboxBox.Unread, InboxBox.Mentions)
@@ -77,7 +76,7 @@ internal class LemmyInboxRepository(
         if (!api.isSignedIn()) throw NotSignedInException()
         val partner = threadId.toLongOrNull() ?: throw IllegalArgumentException("Not a Lemmy conversation: $threadId")
         val mapper = api.mapper()
-        val me = session.personId()
+        val me = api.personId()
         val messages = ArrayList<JsonObject>()
         for (page in 1..THREAD_PAGES) {
             val batch = api.get("/private_message/list", mapOf("page" to page, "limit" to THREAD_PAGE_SIZE)).arr("private_messages")
@@ -125,7 +124,7 @@ internal class LemmyInboxRepository(
             val partner = InboxIds.partnerId(parent.id) ?: throw IllegalArgumentException("No recipient for ${parent.id}")
             val view = api.write("/private_message", buildJsonObject { put("content", text); put("recipient_id", partner) })
                 .obj("private_message_view")
-            view?.let { api.mapper().messageInboxItem(it, session.personId()) }
+            view?.let { api.mapper().messageInboxItem(it, api.personId()) }
         }
         is ContentRef.Comment -> {
             val postId = api.get("/comment", mapOf("id" to parent.lemmyId)).obj("comment_view")?.obj("comment")?.long("post_id")
