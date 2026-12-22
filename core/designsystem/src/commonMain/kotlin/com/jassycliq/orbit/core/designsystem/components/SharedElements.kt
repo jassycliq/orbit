@@ -100,6 +100,8 @@ fun NoSharedElements(content: @Composable () -> Unit) {
     CompositionLocalProvider(LocalSharedElementsAllowed provides false, content = content)
 }
 
+private data class LayoutKey(val key: Any, val twoPane: Boolean)
+
 private val LocalSharedElementWindow = staticCompositionLocalOf<WindowInfo?> { null }
 private val LocalSharedElementsAllowed = staticCompositionLocalOf { true }
 
@@ -509,6 +511,9 @@ private fun SharedElementTransitionScope.activeScope(withCover: Boolean = true):
  * single pane) counts as visible on both the screen being pushed and the one it covers, and Compose would fly it from
  * one to the other. So it takes no part in flights while its screen is pushed or popped, unless an overlay's flight is
  * under way (the viewer closing onto the post it opens).
+ *
+ * The two layouts have elements of their own: on a fold the old layout's page leaves in the same frame as the new one's
+ * arrives, and nothing should fly between them ([FoldMotion] moves the whole layout).
  */
 @Composable
 private fun SharedElementTransitionScope.rememberFlightState(key: Any): SharedTransitionScope.SharedContentState {
@@ -519,7 +524,7 @@ private fun SharedElementTransitionScope.rememberFlightState(key: Any): SharedTr
     val config = remember(cover, push, staysOutOfPushes, shrunk) {
         FlightConfig(enabled = { !shrunk() && (!staysOutOfPushes || push == null || push.isSettled || cover?.isSettled == false) })
     }
-    return rememberSharedContentState(key, config)
+    return rememberSharedContentState(LayoutKey(key, twoPane = LocalPushFlights.current), config)
 }
 
 /**

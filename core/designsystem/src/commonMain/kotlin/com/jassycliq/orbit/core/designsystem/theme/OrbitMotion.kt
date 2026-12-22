@@ -11,6 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.IntOffset
+import com.jassycliq.orbit.core.model.FoldAnimation
 
 /**
  * Orbit's motion vocabulary, read from `MaterialTheme.motionScheme` (expressive, set in [OrbitTheme]) so
@@ -60,6 +61,19 @@ object OrbitMotion {
      * session, so it lands in under 300 ms and never overshoots.
      */
     fun <T> paneFlight(): FiniteAnimationSpec<T> = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = PANE_FLIGHT_STIFFNESS)
+
+    /**
+     * The window folding or unfolding ([opening]). Never overshoots, as the layout would uncover its own edge, and
+     * folding is quicker than unfolding: you're on your way out of the big screen, not settling into it.
+     */
+    fun <T> fold(animation: FoldAnimation, opening: Boolean): FiniteAnimationSpec<T> = spring(
+        dampingRatio = Spring.DampingRatioNoBouncy,
+        stiffness = when (animation) {
+            FoldAnimation.SettleIn -> if (opening) 576f else 900f
+            FoldAnimation.Book -> if (opening) 256f else 432f
+            else -> if (opening) 400f else 676f
+        },
+    )
 
     /**
      * For everything a finger drives through a seekable transition (a swipe back or forward, predictive

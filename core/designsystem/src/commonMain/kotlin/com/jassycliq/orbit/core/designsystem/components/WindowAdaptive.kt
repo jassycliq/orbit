@@ -29,6 +29,10 @@ internal fun orbitPaneDirective(): PaneScaffoldDirective =
 /** Room for a list and its detail side by side. */
 internal val PaneScaffoldDirective.isTwoPane: Boolean get() = maxHorizontalPartitions > 1
 
+/** Whether lists show what they open beside them here ([OrbitListDetail]) rather than on a page over them. */
+@Composable
+fun isTwoPaneWindow(): Boolean = orbitPaneDirective().isTwoPane
+
 /** Snaps raw dimensions to the canonical Material breakpoints. */
 fun windowSizeClassFor(width: Dp, height: Dp): WindowSizeClass =
     WindowSizeClass.BREAKPOINTS_V1.computeWindowSizeClass(widthDp = width.value, heightDp = height.value)

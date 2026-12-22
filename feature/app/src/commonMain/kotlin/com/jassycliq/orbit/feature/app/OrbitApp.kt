@@ -1,5 +1,6 @@
 package com.jassycliq.orbit.feature.app
 
+import com.jassycliq.orbit.core.designsystem.components.LocalFoldAnimation
 import com.jassycliq.orbit.core.designsystem.components.LocalSwipeLayouts
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -128,6 +129,8 @@ class OrbitApp(
                             // Gestures › Disable Left/Right Swipes and Disable Navigation Gestures.
                             LocalSwipeSides provides SwipeSides(leading = !appearance.disableLeftSwipes, trailing = !appearance.disableRightSwipes),
                             LocalNavigationGestures provides !appearance.disableNavigationGestures,
+                            // Appearance › Fold and unfold animation.
+                            LocalFoldAnimation provides appearance.foldAnimation,
                             LocalUriHandler provides links,
                             LocalOrbitDispatchers provides dispatchers,
                             content = { AppLockGate(appLock, content = { navHost(root = root, onRootPop = onRootPop) }) },
