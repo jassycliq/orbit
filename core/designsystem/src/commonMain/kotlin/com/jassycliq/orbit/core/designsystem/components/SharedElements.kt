@@ -553,6 +553,14 @@ val isScreenSettled: Boolean
 val isScreenLeaving: Boolean
     @Composable get() = currentSharedScope()?.findAnimatedScope(Navigation)?.transition?.targetState == EnterExitState.PostExit
 
+/** True in the detail pane of a two-pane layout ([DetailPaneContent]), whose items fly out of the list and back. */
+val isInDetailPane: Boolean
+    @Composable get() = currentSharedScope()?.findAnimatedScope(DetailPaneScope) != null
+
+/** True while this detail pane's item is arriving or leaving, its media on the way between the row and its place here. */
+val isDetailPaneMoving: Boolean
+    @Composable get() = currentSharedScope()?.findAnimatedScope(DetailPaneScope)?.transition?.isSettled == false
+
 /**
  * Draws this (an overlay's buttons) above media in flight, which otherwise covers everything on screen. It then
  * draws outside its parents, so it doesn't fade with them: give it a fade of its own.
