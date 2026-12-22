@@ -1,6 +1,6 @@
 // Records :androidApp's baseline profile (AOT-compiled at install) and startup profile (R8 puts those classes
 // first in classes.dex). Runs only when asked (`generateBaselineProfile`), on the managed device below or a
-// connected phone, so it costs nothing in a normal build. The output is committed under
+// connected phone, so it costs nothing in a normal build. Also holds the scroll benchmark. The output is committed under
 // androidApp/src/release/generated/baselineProfiles. See README, "Release build".
 plugins {
     alias(libs.plugins.androidTest)
@@ -19,6 +19,8 @@ android {
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        // The scroll benchmark compares builds on one emulator; Macrobenchmark refuses to run there unless told so.
+        testInstrumentationRunnerArguments["androidx.benchmark.suppressErrors"] = "EMULATOR"
     }
 
     compileOptions {

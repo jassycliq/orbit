@@ -67,6 +67,13 @@ android {
     }
 }
 
+// HTTP stays off, except in the two builds :baselineprofile drives, whose feed comes from a server on the device
+// (LocalLemmy). Set per variant: the profile plugin creates their build types as copies of release.
+androidComponents.onVariants { variant ->
+    val driven = variant.buildType == "benchmarkRelease" || variant.buildType == "nonMinifiedRelease"
+    variant.manifestPlaceholders.put("cleartextTraffic", driven.toString())
+}
+
 // Ships the profiles :baselineprofile records (committed in src/main/generated/baselineProfiles): the baseline
 // profile is compiled ahead of time at install (profileinstaller does it for APKs installed outside Play), and
 // the startup profile makes R8 lay out startup code first in classes.dex. Recording is a manual step that needs a

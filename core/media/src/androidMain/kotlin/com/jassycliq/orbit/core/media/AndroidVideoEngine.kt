@@ -14,7 +14,7 @@ import dev.zacsweers.metro.SingleIn
 import java.io.IOException
 
 /**
- * Media3 players that read through one on-disk video cache, and Media3's [PreCacheHelper] filling that cache
+ * Media3 players from one [ExoPlayerPool] that read through one on-disk video cache, and Media3's [PreCacheHelper] filling that cache
  * ahead of them: progressive files get their first bytes, HLS playlists their first segments. Built lazily, on
  * the first video the app shows. Preloads go through a [PreloadQueue] so only a couple download at once.
  */
@@ -25,6 +25,7 @@ internal class AndroidVideoEngine(
     private val context: Application,
     private val streams: VideoStreams,
 ) : VideoEngine {
+    private val pool by lazy { ExoPlayerPool(context, streams) }
     private val queue = PreloadQueue()
     private val running = HashMap<String, Running>()
     private val main by lazy { Handler(Looper.getMainLooper()) }
@@ -51,12 +52,12 @@ internal class AndroidVideoEngine(
     }
 
     override fun createPlayer(source: VideoSource, loop: Boolean, muted: Boolean, startPositionMs: Long): VideoPlayer =
-        ExoVideoPlayer(context, streams.newMediaSources(), source, loop, muted, startPositionMs)
+        traced("orbit:createPlayer") { ExoVideoPlayer(pool, source, loop, muted, startPositionMs) }
 
     override fun preload(source: VideoSource, startPositionMs: Long): VideoPreload =
         queue.enqueue(source.key) { finished ->
             val item = source.toMediaItem()
-            val helper = preCache.create(item)
+            val helper = traced("orbit:preload") { preCache.create(item) }
             // A host that refuses the file makes the helper retry for a long while without a word; give its turn
             // to the next video instead.
             val timeout = Runnable { done(item) }

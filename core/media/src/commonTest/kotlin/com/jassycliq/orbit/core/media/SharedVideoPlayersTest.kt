@@ -217,6 +217,39 @@ class SharedVideoPlayersTest {
         }
     }
 
+    // Copying a frame at once stalls the scroll that took the row away; only a view taking over needs it that soon.
+    @Test
+    fun aRowScrollingAwayCopiesNothingOnTheSpot() {
+        val row = show()
+        val player = built.single().apply { frame = FakeFrame }
+        player.detachView()
+        assertEquals(0, player.captures)
+        val viewer = show()
+        assertEquals(1, player.captures, "handed over")
+        players.clearStill("clip")
+        player.detachView()
+        assertEquals(2, player.captures, "the row takes over")
+        viewer.onForgotten()
+        row.onForgotten()
+    }
+
+    @Test
+    fun aFrameThatArrivesLateIsOnlyForAVideoStillGone() {
+        val row = show()
+        val gone = built.single().apply { retiresLater = true }
+        row.onForgotten()
+        assertNull(players.still("clip"))
+        show()
+        gone.lastFrame?.invoke(FakeFrame)
+        assertNull(players.still("clip"), "back on show")
+
+        val other = show("other")
+        val otherPlayer = built.last().apply { retiresLater = true }
+        other.onForgotten()
+        otherPlayer.lastFrame?.invoke(FakeFrame)
+        assertSame(FakeFrame, players.still("other"))
+    }
+
     @Test
     fun onlyTheLatestFramesAreKept() {
         repeat(11) { index ->
@@ -249,6 +282,11 @@ class SharedVideoPlayersTest {
         var released = false
         var position = start
         var frame: ImageBitmap? = null
+        var captures = 0
+        var retiresLater = false
+        var lastFrame: ((ImageBitmap?) -> Unit)? = null
+
+        fun detachView() = leaveView()
 
         init {
             positionMs = start
@@ -265,7 +303,10 @@ class SharedVideoPlayersTest {
         }
         @Composable
         override fun Surface(modifier: Modifier, contentScale: ContentScale, onDrawingChange: (Boolean) -> Unit) = Unit
-        override fun captureFrame(): ImageBitmap? = frame
+        override fun captureFrame(): ImageBitmap? = frame.also { captures++ }
+        override fun retire(onLastFrame: (ImageBitmap?) -> Unit) {
+            if (retiresLater) lastFrame = onLastFrame else super.retire(onLastFrame)
+        }
         override fun release() {
             released = true
         }

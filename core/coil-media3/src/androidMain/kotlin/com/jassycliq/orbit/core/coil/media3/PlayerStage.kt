@@ -3,6 +3,8 @@ package com.jassycliq.orbit.core.coil.media3
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.SurfaceTexture
+import android.os.Handler
+import android.view.PixelCopy
 import android.view.Surface
 import android.view.TextureView
 import android.widget.FrameLayout
@@ -18,7 +20,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.graphics.createBitmap
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
@@ -26,6 +30,7 @@ import androidx.media3.common.Tracks
 import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.compose.modifiers.resizeWithContentScale
+import kotlin.math.roundToInt
 
 /**
  * [player]'s picture, on one surface for as long as the stage lives. The player is given that surface once and never
@@ -116,6 +121,33 @@ class PlayerStage(private val player: Player) : VideoStage, AutoCloseable {
 
     /** The frame on screen right now, no longer than [maxSide] on its longest side; null when no place shows one. */
     fun snapshot(maxSide: Int): Bitmap? = if (hasFrame) current?.snapshot(maxSide) else null
+
+    /** The picture's own size, no longer than [maxSide] on its longest side; null while there's no frame. */
+    fun pictureSize(maxSide: Int): IntSize? {
+        val size = videoSize?.takeIf { hasFrame && !closed } ?: return null
+        val scale = (maxSide / size.maxDimension).coerceAtMost(1f)
+        return IntSize((size.width * scale).roundToInt().coerceAtLeast(1), (size.height * scale).roundToInt().coerceAtLeast(1))
+    }
+
+    /**
+     * Copies the last frame the player drew, at [size] ([pictureSize]), and hands it to [onCopied] on [callback]'s
+     * thread; null if there's none. It reads the surface itself, so it works with no place left, and unlike
+     * [snapshot] nothing waits on the main thread. Call it from another thread, before [close]: older Android
+     * versions copy before returning.
+     */
+    fun copyPicture(size: IntSize?, callback: Handler, onCopied: (Bitmap?) -> Unit) {
+        if (size == null || !surface.isValid) {
+            callback.post { onCopied(null) }
+            return
+        }
+        val copy = createBitmap(size.width, size.height)
+        try {
+            PixelCopy.request(surface, copy, { result -> onCopied(copy.takeIf { result == PixelCopy.SUCCESS }) }, callback)
+        } catch (_: IllegalArgumentException) {
+            // The surface went away in between.
+            callback.post { onCopied(null) }
+        }
+    }
 
     internal fun pictureLeaving(place: StagePlace) {
         if (!closed && place === current) onPictureLeaving?.invoke()

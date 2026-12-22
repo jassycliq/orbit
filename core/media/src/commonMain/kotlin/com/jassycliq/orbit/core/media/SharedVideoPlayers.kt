@@ -56,7 +56,7 @@ class SharedVideoPlayers(private val memory: PlaybackMemory, private val engine:
     private fun streamOf(key: String, create: (startPositionMs: Long) -> VideoPlayer): Stream = streams.getOrPut(key) {
         // Its still bridges to the new player's first frame, so it isn't up for eviction any more.
         kept.remove(key)
-        Stream(create(memory.position(key))).also { it.player.onViewLeaving = { refreshStill(key) } }
+        Stream(create(memory.position(key))).also { it.player.onViewLeaving = { viewLeaving(key) } }
     }
 
     /** Borrows [source]'s player, building it with the [engine] if no view has it. */
@@ -145,6 +145,11 @@ class SharedVideoPlayers(private val memory: PlaybackMemory, private val engine:
         redrawingPosters { stills[key] = frame }
     }
 
+    /** Copied right away only for a view that takes over; the last one's frame comes as the player retires. */
+    private fun viewLeaving(key: String) {
+        if ((streams[key]?.leases?.size ?: 0) > 1) refreshStill(key)
+    }
+
     /** The video is playing in its new place, so the still has done its job. */
     internal fun clearStill(key: String) {
         stills.remove(key)
@@ -170,16 +175,25 @@ class SharedVideoPlayers(private val memory: PlaybackMemory, private val engine:
 
     private fun releaseIfUnused(key: String, stream: Stream) {
         if (stream.leases.isNotEmpty() || stream.holds > 0) return
-        // Its view may still be there to read (whether it goes before or after its lease is up to Compose).
-        refreshStill(key)
         streams.remove(key)
-        if (key in stills) {
-            kept += key
-            if (kept.size > MAX_KEPT_STILLS) clearStill(kept.first())
-        }
+        keepStill(key)
         stream.player.refresh()
         memory.save(key, stream.player.positionMs)
-        stream.player.release()
+        stream.player.retire { frame ->
+            // Unless the video is back on show, with a player that has newer frames.
+            if (frame != null && key !in streams) {
+                redrawingPosters { stills[key] = frame }
+                keepStill(key)
+            }
+        }
+    }
+
+    /** [key] has no player: its still, if it has one, stays until enough others have come after it. */
+    private fun keepStill(key: String) {
+        if (key !in stills) return
+        kept.remove(key)
+        kept += key
+        if (kept.size > MAX_KEPT_STILLS) clearStill(kept.first())
     }
 
     private companion object {

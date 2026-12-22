@@ -32,7 +32,8 @@ import org.jetbrains.compose.resources.stringResource
  * Lay it over the poster (with [videoInFlight]), which shows through wherever this draws nothing: until the first
  * frame, without an inline player, when the stream fails, and while another view of the same stream is on top (the
  * viewer, or the detail pane next to the list), which has the playback then. While [active] is false the video
- * stays loaded but paused (the comments header pauses once scrolled out of view).
+ * stays loaded but paused on its frame, without its controls (the comments header once scrolled out of view, a feed
+ * row whose turn is over).
  */
 @Composable
 fun InlineVideo(
@@ -58,9 +59,9 @@ fun InlineVideo(
             // Only while it's about to play here: once another view has it, the poster below flies there alone.
             shutter = { if (video.isOwner) Box(Modifier.fillMaxSize().videoStill(source, ContentScale.Crop)) },
         )
-        MediaLoadingIndicator(player.isBuffering && video.isOwner && !video.isDrawing, Modifier.align(Alignment.Center))
+        MediaLoadingIndicator(active && player.isBuffering && video.isOwner && !video.isDrawing, Modifier.align(Alignment.Center))
         // The controls go with the picture: while it's in another view (or on its way back) there's nothing to control.
-        if (!video.isOwner) return@Box
+        if (!video.isOwner || !active) return@Box
         if (showProgress) VideoProgressLine(player.progress)
         if (!source.isGif) {
             Surface(
