@@ -10,8 +10,10 @@ import com.jassycliq.orbit.core.model.CommentTree
 import com.jassycliq.orbit.core.screenshots.Devices
 import com.jassycliq.orbit.core.screenshots.Fixtures
 import com.jassycliq.orbit.core.screenshots.PlainPictures
+import com.jassycliq.orbit.core.screenshots.ROW_WIDTHS_WINDOW
 import com.jassycliq.orbit.core.screenshots.ScreenshotTest
 import com.jassycliq.orbit.core.screenshots.snapshot
+import com.jassycliq.orbit.core.screenshots.widthsSnapshot
 import org.junit.Rule
 import org.junit.Test
 import org.robolectric.annotation.Config
@@ -30,6 +32,11 @@ class LinkedMediaScreenshots : ScreenshotTest() {
     @Test
     @Config(qualifiers = Devices.TABLET)
     fun commentsTablet() = snapshot("post_comment_media_tablet", content = { Comments() })
+
+    /** The row sizes itself to its content first, so media in a narrow pane mustn't leave it too tall. */
+    @Test
+    @Config(qualifiers = ROW_WIDTHS_WINDOW)
+    fun commentWidths() = widthsSnapshot("post_comment_media_widths", rows = { Comments() })
 
     @Composable
     private fun Comments() {
