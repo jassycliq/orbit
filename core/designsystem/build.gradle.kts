@@ -6,6 +6,9 @@ plugins {
     id("orbit.screenshots")
 }
 
+// MediaFlight and isScreenSettled are made of Compose's own state here, so nobody else has to read it.
+orbitChecks { disable("raw-flight-state") }
+
 kotlin {
     sourceSets.commonMain.dependencies {
         implementation(project(":core:model"))

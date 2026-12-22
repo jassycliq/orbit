@@ -21,7 +21,6 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -51,10 +50,9 @@ import androidx.compose.ui.unit.center
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toOffset
 import com.jassycliq.orbit.core.designsystem.components.drawAboveFlights
-import com.jassycliq.orbit.core.designsystem.components.isScreenLeaving
-import com.jassycliq.orbit.core.designsystem.components.isScreenSettled
+import com.jassycliq.orbit.core.designsystem.components.FlightPhase
 import com.jassycliq.orbit.core.designsystem.components.OrbitSnackbarHost
-import com.jassycliq.orbit.core.designsystem.components.isScreenTransitionRunning
+import com.jassycliq.orbit.core.designsystem.components.currentMediaFlight
 import com.jassycliq.orbit.core.designsystem.components.rememberFlightDrag
 import com.jassycliq.orbit.core.designsystem.components.rememberShareText
 import com.jassycliq.orbit.core.designsystem.resources.Res as DsRes
@@ -92,15 +90,18 @@ fun MediaViewerUi(state: MediaViewerState, modifier: Modifier = Modifier) {
     val scope = rememberCoroutineScope()
     var heightPx by remember { mutableStateOf(1f) }
     var middle by remember { mutableStateOf(Offset.Zero) }
+    // Everything about where the media is between its thumbnail and here comes from its flight.
+    val flight = currentMediaFlight()
+    val phase = flight.phase
+    val closed = phase == FlightPhase.Landing || phase == FlightPhase.Landed
     // Smart Rotation Lock keeps the app in portrait, but media follows the device into landscape.
-    AllowRotation()
+    if (!closed) AllowRotation()
     // Apollo's opening: the media flies out of the tapped thumbnail (a shared element) while the backdrop
     // fades in, and flies back into it on close. While it flies, it stands in for the pager's media.
     val sharedKey = state.sharedKey
     // A drag starts the same flight: the media shrinks toward its thumbnail under the finger, and goes on from there.
     val drag = rememberFlightDrag(sharedKey)
-    val dragging by remember(drag) { derivedStateOf { drag.isUnderWay } }
-    val flying = sharedKey != null && (isScreenTransitionRunning || dragging)
+    val flying = sharedKey != null && phase != FlightPhase.Open
     var zoomed by remember { mutableStateOf(false) }
     // "Show Controls When Opened": chrome (and video controls) start visible or hidden per the setting once
     // it loads; a tap toggles them.
@@ -163,13 +164,12 @@ fun MediaViewerUi(state: MediaViewerState, modifier: Modifier = Modifier) {
     // The viewer keeps taking input while its media flies in or out. `dismissing` also covers the stretch before the
     // pop, while the media flies off on its own, and stops it closing twice.
     var dismissing by remember { mutableStateOf(false) }
-    val settled = isScreenSettled
     // The buttons and video controls are there from the start and go once the viewer leaves.
-    val leaving = isScreenLeaving
+    val leaving = flight.isLeaving
     fun close(event: MediaViewerEvent) {
         if (dismissing) return
         dismissing = true
-        state.eventSink(event)
+        flight.close { state.eventSink(event) }
     }
     fun dismiss() = close(MediaViewerEvent.Dismiss)
     fun openComments() = close(MediaViewerEvent.OpenComments)
@@ -190,9 +190,9 @@ fun MediaViewerUi(state: MediaViewerState, modifier: Modifier = Modifier) {
     val exitFade = exitFrom?.let { from ->
         ((abs(dismissOffset.value) - abs(from)) / (heightPx - abs(from)).coerceAtLeast(1f)).coerceIn(0f, 1f)
     } ?: 0f
-    // Light bar icons over the black backdrop; once a drag has faded it past halfway, or the viewer is on its
-    // way out, the screen underneath shows through and its theme takes the bars back.
-    if (exitFrom == null && progress < 0.5f) SystemBarIcons(onDarkBackground = true)
+    // Light bar icons over the black backdrop; once a drag or a back swipe has faded it past halfway, or the viewer is on
+    // its way out, the screen underneath shows through and its theme takes the bars back.
+    if (exitFrom == null && progress < 0.5f && flight.isOverlayShowing) SystemBarIcons(onDarkBackground = true)
     val settle = OrbitMotion.defaultSpatial<Float>()
     val flyOut = OrbitMotion.fastSpatial<Float>()
     fun dismissWithFling(velocity: Float) {
@@ -212,7 +212,8 @@ fun MediaViewerUi(state: MediaViewerState, modifier: Modifier = Modifier) {
             // Bounded at the screen edge, so the spring ends the moment the media has left the screen.
             dismissOffset.updateBounds(-heightPx, heightPx)
             dismissOffset.animateTo(direction * heightPx, flyOut, initialVelocity = velocity)
-            state.eventSink(MediaViewerEvent.Dismiss)
+            // Back may have closed it on the way.
+            flight.close { state.eventSink(MediaViewerEvent.Dismiss) }
         }
     }
 
@@ -302,7 +303,7 @@ fun MediaViewerUi(state: MediaViewerState, modifier: Modifier = Modifier) {
         // backdrop, on the same spec.
         AnimatedVisibility(
             visible = chromeVisible && !scrubbing && progress < 0.2f && !leaving,
-            enter = fadeIn(if (settled) OrbitMotion.fastEffects() else OrbitMotion.defaultEffects()),
+            enter = fadeIn(if (phase == FlightPhase.Open) OrbitMotion.fastEffects() else OrbitMotion.defaultEffects()),
             exit = fadeOut(controlsExit),
             modifier = Modifier.drawAboveFlights().fillMaxSize(),
         ) {

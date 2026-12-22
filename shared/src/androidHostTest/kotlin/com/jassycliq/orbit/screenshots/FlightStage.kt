@@ -24,13 +24,13 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
+import com.jassycliq.orbit.core.designsystem.components.MediaFlightHost
 import com.jassycliq.orbit.core.designsystem.components.OrbitSharedElementLayout
 import com.jassycliq.orbit.core.designsystem.components.OverlayUnderlay
 import com.jassycliq.orbit.core.media.VideoEngine
 import com.jassycliq.orbit.core.media.VideoPlayer
 import com.jassycliq.orbit.core.media.VideoPreload
 import com.jassycliq.orbit.core.media.VideoSource
-import com.slack.circuit.sharedelements.ProvideAnimatedTransitionScope
 import com.slack.circuit.sharedelements.ProvideStaticAnimatedTransitionScope
 import com.slack.circuit.sharedelements.SharedElementTransitionScope.AnimatedScope.Navigation
 import org.robolectric.annotation.Config
@@ -44,7 +44,7 @@ internal fun Overlay(open: Boolean, from: @Composable () -> Unit, to: @Composabl
             ProvideStaticAnimatedTransitionScope(Navigation, content = { from() })
         }
         transition.AnimatedVisibility(visible = { it }, enter = fadeIn(), exit = fadeOut()) {
-            ProvideAnimatedTransitionScope(Navigation, this) { to() }
+            MediaFlightHost(isOnStack = open, content = { to() })
         }
     }
 }

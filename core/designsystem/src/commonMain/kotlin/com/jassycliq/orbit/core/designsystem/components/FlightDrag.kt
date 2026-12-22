@@ -1,6 +1,7 @@
 package com.jassycliq.orbit.core.designsystem.components
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -67,7 +68,10 @@ class FlightDrag internal constructor(private val ends: FlightEnds?, private val
 @Composable
 fun rememberFlightDrag(key: Any?): FlightDrag {
     val ends = LocalFlightEnds.current
-    return remember(ends, key) { FlightDrag(ends, key) }
+    val drag = remember(ends, key) { FlightDrag(ends, key) }
+    val flight = currentMediaFlight()
+    SideEffect { flight.drag = drag }
+    return drag
 }
 
 /** The media [drag] moves: its shared element, for the flight that follows. Goes on a layout with a fixed size. */

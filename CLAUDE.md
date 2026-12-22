@@ -148,7 +148,14 @@ and fast tests. Read README.md for the module map.
   composition with it (Compose cancels everything after it in the hit path, so the gesture underneath dies too). Screens keep
   taking input mid-transition; something that shouldn't start then (a sheet over a viewer flying home) checks
   `isScreenSettled` (designsystem). An overlay's controls don't wait for that: they show from the first frame, above the
-  flying media (`Modifier.drawAboveFlights`), and go when `isScreenLeaving`.
+  flying media (`Modifier.drawAboveFlights`), and go when its flight `isLeaving`.
+  An overlay's media has one `MediaFlight` (designsystem), from its first frame until it's gone: `currentMediaFlight()` gives its
+  `phase` (Opening, Open, Held under a finger, Landing, Landed). Anything that depends on whether the media still flies (which
+  picture shows, the video, bar icons, rotation) reads that, and `OnFlightLanded` says when it's home by its own place, whatever else
+  is flying. Everything that closes the overlay goes through `MediaFlight.close`, so two ways out at once never close the screen
+  underneath too. The `raw-flight-state` compile check (`checks-compose`) fails on reading Compose's own answers
+  (`isTransitionActive`, a `Transition<EnterExitState>`'s states) outside designsystem. `MediaFlightScreenshots` (`:shared`)
+  takes the real viewer through every phase; a new way to close it or a new phase-dependent thing gets a case there.
   Nav decorations a finger can drive (`OverlayNavDecoration`, `TabSlideNavDecoration`) run on
   `rememberInterruptibleTransition` (designsystem), not a raw `SeekableTransitionState`: a dismiss or back swipe turns
   a screen around while it's still on its way in. Awaiting `seekTo` in a gesture waits for the running animation to end.

@@ -177,16 +177,6 @@ val LocalNavigationGesture = staticCompositionLocalOf<State<Boolean>> { mutableS
 val LocalSharedElementSources = staticCompositionLocalOf { SharedElementSources() }
 
 /**
- * True while this screen is being pushed or popped (including a predictive back drag), so the media viewer can
- * show its flying image instead of the pager. Known from the first frame, unlike the flight itself.
- */
-val isScreenTransitionRunning: Boolean
-    @Composable get() {
-        val transition = currentSharedScope()?.navigationScope()?.transition ?: return false
-        return !transition.isSettled
-    }
-
-/**
  * This element (an image, an icon, a container) is the same object as the element with [key] on the
  * screen or pane being opened or closed, and flies there. [shape] is how its parent clips it at rest: the
  * flight's corners go from one end's shape to the other's on the way; null leaves it unclipped (text that keeps its own size while it moves). With a [source], it flies only if it's the one claimed in [LocalSharedElementSources].
@@ -200,7 +190,11 @@ fun Modifier.orbitSharedElement(key: Any, shape: Shape? = RectangleShape, source
     val bounds = orbitBoundsTransform(inPane = animated.isPaneFlight(shared))
     val end = rememberFlightEnd(key, shape)
     val covered = animated === shared.findAnimatedScope(OverlayCoverScope)
-    SideEffect { end?.isCovered = covered }
+    val flight = LocalMediaFlight.current
+    SideEffect {
+        end?.isCovered = covered
+        flight?.key = key
+    }
     val state = shared.rememberFlightState(key)
     val pane = shared.findAnimatedScope(DetailPaneScope)
     if (pane != null && LocalRowScope.current == null) {
@@ -218,6 +212,7 @@ fun Modifier.orbitSharedElement(key: Any, shape: Shape? = RectangleShape, source
                     exit = ExitTransition.None,
                     boundsTransform = bounds,
                     resizeMode = SharedTransitionScope.ResizeMode.RemeasureToBounds,
+                    renderInOverlayDuringTransition = end?.hasLanded != true,
                     clipInOverlayDuringTransition = flightClip(end),
                 )
                 .flightShrink(shared, end, state)
@@ -233,6 +228,7 @@ fun Modifier.orbitSharedElement(key: Any, shape: Shape? = RectangleShape, source
                 sharedContentState = state,
                 animatedVisibilityScope = animated,
                 boundsTransform = bounds,
+                renderInOverlayDuringTransition = end?.hasLanded != true,
                 clipInOverlayDuringTransition = flightClip(end),
             )
             .flightCorners(shared, end, shape)
@@ -644,14 +640,6 @@ private fun SharedElementTransitionScope.leavingUnderOverlay(): Boolean {
  */
 val isScreenSettled: Boolean
     @Composable get() = currentSharedScope()?.findAnimatedScope(Navigation)?.transition?.isSettled ?: true
-
-/**
- * True from the moment this screen starts to leave (popped, or under a back swipe) until it's gone. Controls stay
- * up on the way in and go away with this, rather than waiting for [isScreenSettled]: a spring takes long after it
- * looks finished to settle.
- */
-val isScreenLeaving: Boolean
-    @Composable get() = currentSharedScope()?.findAnimatedScope(Navigation)?.transition?.targetState == EnterExitState.PostExit
 
 /** True in the detail pane of a two-pane layout ([DetailPaneContent]), whose items fly out of the list and back. */
 val isInDetailPane: Boolean

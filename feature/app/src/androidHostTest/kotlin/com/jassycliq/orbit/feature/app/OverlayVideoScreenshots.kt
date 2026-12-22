@@ -39,7 +39,8 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.dp
 import com.jassycliq.orbit.core.designsystem.components.OrbitSharedElementLayout
-import com.jassycliq.orbit.core.designsystem.components.isScreenTransitionRunning
+import com.jassycliq.orbit.core.designsystem.components.FlightPhase
+import com.jassycliq.orbit.core.designsystem.components.currentMediaFlight
 import com.jassycliq.orbit.core.designsystem.components.orbitSharedElement
 import com.jassycliq.orbit.core.media.HostedVideoLookup
 import com.jassycliq.orbit.core.media.InlineVideo
@@ -176,7 +177,7 @@ class OverlayVideoScreenshots : ScreenshotTest() {
         row = kind
         start()
         // Only the viewer has played it so far: on until its red changes with every frame.
-        compose.mainClock.advanceTimeBy(SETTLE_MS)
+        compose.mainClock.advanceTimeBy(2 * SETTLE_MS)
         compose.waitForIdle()
         compose.runOnIdle { navigator.pop() }
         val atRest = thumbnailAtRest(2 * FRAMES)
@@ -270,7 +271,7 @@ class OverlayVideoScreenshots : ScreenshotTest() {
     /** The viewer's shape: the video's own view full screen, and what flies in its place. */
     @Composable
     private fun Viewer(modifier: Modifier) {
-        val flying = isScreenTransitionRunning
+        val flying = currentMediaFlight().phase != FlightPhase.Open
         Box(modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
             val video = rememberSharedVideoPlayer(SOURCE, active = true, loop = true, muted = false)
             VideoSurface(video, Modifier.fillMaxSize().videoFlightSource(video, flying))
