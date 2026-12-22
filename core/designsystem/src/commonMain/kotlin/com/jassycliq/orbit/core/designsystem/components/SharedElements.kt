@@ -6,6 +6,8 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.BoundsTransform
 import androidx.compose.animation.EnterExitState
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.SharedTransitionScope.ResizeMode.Companion.scaleToBounds
@@ -15,14 +17,17 @@ import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.Transition
 import androidx.compose.animation.core.TwoWayConverter
 import androidx.compose.animation.core.VectorizedFiniteAnimationSpec
+import androidx.compose.animation.core.updateTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
@@ -36,6 +41,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.WindowInfo
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import com.jassycliq.orbit.core.designsystem.theme.OrbitMotion
 import com.slack.circuit.sharedelements.ProvideAnimatedTransitionScope
 import com.slack.circuit.sharedelements.SharedElementTransitionLayout // ds-wrapper
@@ -47,9 +53,14 @@ import com.slack.circuit.sharedelements.SharedElementTransitionScope.AnimatedSco
  *
  * One SharedElementTransitionLayout wraps the nav host, so every screen push gets Circuit's `Navigation`
  * animated scope (predictive back scrubs the flight). List-detail layouts add a second scope for their
- * detail pane ([DetailPaneContent]), because a pane swaps posts without any navigator push. Feature code
- * only calls the modifiers below; they pick the right scope and do nothing where there is none (tests,
- * previews), so the same code runs on phones, foldables and tablets.
+ * detail pane ([DetailPaneContent]), because a pane swaps posts without any navigator push, and a third for
+ * the row that opened it ([SharedRow]). Feature code only calls the modifiers below; they pick the right scope
+ * and do nothing where there is none (tests, previews), so the same code runs on phones, foldables and tablets.
+ *
+ * What flies depends on the layout, decided here ([LocalPushFlights]) and not by screens. In a two-pane window
+ * a row grows into the pane beside it and its parts rearrange on the way, fading in as they scale, while the row
+ * keeps its own copy. In a single-pane window a pushed screen only slides: nothing flies
+ * with it. Media flies into an overlay (the media viewer) and back in both.
  */
 
 /**
@@ -69,9 +80,16 @@ fun OrbitSharedElementLayout(modifier: Modifier = Modifier, content: @Composable
     CompositionLocalProvider(
         LocalSharedElementWindow provides LocalWindowInfo.current,
         LocalFlightEnds provides ends,
+        LocalPushFlights provides orbitPaneDirective().isTwoPane,
         content = { SharedElementTransitionLayout(modifier, content = { content() }) },
     )
 }
+
+/**
+ * Whether elements fly along with a screen push: only in windows wide enough for two panes. On a single pane
+ * the screen slide is the whole transition, and only overlays have flights.
+ */
+private val LocalPushFlights = compositionLocalOf { true }
 
 /** [content] draws outside the shared element host's layout (a sheet, a dialog): its elements never fly. */
 @Composable
@@ -168,105 +186,213 @@ val isScreenTransitionRunning: Boolean
 fun Modifier.orbitSharedElement(key: Any, shape: Shape? = RectangleShape, source: Any? = null): Modifier {
     val shared = currentSharedScope() ?: return this
     if (source != null && !LocalSharedElementSources.current.isClaimed(key, source)) return this
-    if (shared.leavingUnderOverlay()) return this
+    if (LocalRowStandIn.current || shared.leavingUnderOverlay()) return this
     val animated = shared.activeScope() ?: return this
-    val bounds = orbitBoundsTransform()
+    val bounds = orbitBoundsTransform(inPane = animated.isPaneFlight(shared))
     val end = rememberFlightEnd(key, shape)
+    val state = shared.rememberFlightState(key)
+    val pane = shared.findAnimatedScope(DetailPaneScope)
+    if (pane != null && LocalRowScope.current == null) {
+        val enter = if (animated === pane) paneFlightEnter() else EnterTransition.None
+        val exit = if (animated === pane) paneFlightExit() else ExitTransition.None
+        return with(shared) {
+            this@orbitSharedElement
+                .flightEnd(shared, end)
+                // Bounds rather than an element, which only draws the side that arrives: a picture going home fades
+                // out on the way, while its row never stopped showing its own.
+                .sharedBounds(
+                    sharedContentState = state,
+                    animatedVisibilityScope = animated,
+                    enter = enter,
+                    exit = exit,
+                    boundsTransform = bounds,
+                    resizeMode = SharedTransitionScope.ResizeMode.RemeasureToBounds,
+                    clipInOverlayDuringTransition = flightClip(end),
+                )
+                .flightCorners(shared, end, shape)
+                .hiddenWhileCovered(animated, state)
+        }
+    }
     return with(shared) {
-        val state = rememberSharedContentState(key)
         this@orbitSharedElement
             .flightEnd(shared, end)
             .sharedElement(
                 sharedContentState = state,
                 animatedVisibilityScope = animated,
                 boundsTransform = bounds,
-                clipInOverlayDuringTransition = flightClip(end, shape),
+                clipInOverlayDuringTransition = flightClip(end),
             )
+            .flightCorners(shared, end, shape)
             .hiddenWhileCovered(animated, state)
     }
 }
 
+/** How the two sides of an [orbitSharedBounds] flight, which look different, share its moving bounds. */
+enum class FlightFit {
+    /** A line or two of text, or a control: each side is scaled to fit the bounds whole. */
+    Whole,
+
+    /**
+     * Content cut to a different length on each side (a post's text and its excerpt in the row): each side is
+     * scaled to the bounds' width and shows as much of its top as they have room for.
+     */
+    Top,
+
+    /** A control and a smaller stand-in for it (vote buttons and a bare score): each side keeps its own size. */
+    Own,
+
+    /** A whole row growing into the page it opens: each side keeps its own size, showing from its top corner. */
+    Page,
+}
+
 /**
- * Text or a container whose two sides look different (a title in two type sizes, a row and a whole
- * screen): the bounds fly while the two contents crossfade, each scaled into the moving bounds so text never
- * reflows mid-flight. A [remeasure]d container instead lays its content out again at each size (a
- * container transform), for content that can't be scaled.
+ * Text or a container whose two sides look different (a title in two type sizes, a card with more detail):
+ * the bounds fly while the two contents crossfade, each scaled into the moving bounds ([fit]) so text never
+ * reflows mid-flight. Never flies in a single-pane window, where only media does (see [LocalPushFlights]).
  */
 @Composable
 fun Modifier.orbitSharedBounds(
     key: Any,
     shape: Shape = RectangleShape,
     source: Any? = null,
-    remeasure: Boolean = false,
+    fit: FlightFit = FlightFit.Whole,
 ): Modifier {
+    if (!LocalPushFlights.current || LocalRowStandIn.current) return this
     val shared = currentSharedScope() ?: return this
     if (source != null && !LocalSharedElementSources.current.isClaimed(key, source)) return this
     if (shared.leavingUnderOverlay()) return this
     // Only elements that fly into an overlay take its scope: a title fading out under the media viewer would
     // stay faded while a drag shows the screen through it.
     val animated = shared.activeScope(withCover = false) ?: return this
-    val bounds = orbitBoundsTransform()
+    val inPane = animated.isPaneFlight(shared)
+    val cover = shared.findAnimatedScope(OverlayCoverScope)?.transition
+    val bounds = orbitBoundsTransform(inPane)
     val gesture = LocalNavigationGesture.current.value
-    val enter = fadeIn(if (gesture) OrbitMotion.seekLinked() else OrbitMotion.defaultEffects())
-    val exit = fadeOut(if (gesture) OrbitMotion.seekLinked() else OrbitMotion.fastEffects())
+    val enter = when {
+        gesture -> fadeIn(OrbitMotion.seekLinked())
+        // The card covers what's behind it before its parts show, so they never cross the feed's text.
+        fit == FlightFit.Page -> fadeIn(OrbitMotion.fastEffects())
+        inPane -> paneFlightEnter()
+        else -> fadeIn(OrbitMotion.defaultEffects())
+    }
+    val exit = when {
+        gesture -> fadeOut(OrbitMotion.seekLinked())
+        inPane -> paneFlightExit()
+        else -> fadeOut(OrbitMotion.fastEffects())
+    }
     val end = rememberFlightEnd(key, shape)
+    val state = shared.rememberFlightState(key)
     return with(shared) {
         this@orbitSharedBounds.flightEnd(shared, end).sharedBounds(
-            sharedContentState = rememberSharedContentState(key),
+            sharedContentState = state,
             animatedVisibilityScope = animated,
             enter = enter,
             exit = exit,
             boundsTransform = bounds,
-            resizeMode = if (remeasure) SharedTransitionScope.ResizeMode.RemeasureToBounds else scaleToBounds(ContentScale.Fit, Alignment.CenterStart),
-            clipInOverlayDuringTransition = flightClip(end, shape),
+            resizeMode = when (fit) {
+                FlightFit.Whole -> scaleToBounds(ContentScale.Fit, Alignment.CenterStart)
+                FlightFit.Top -> scaleToBounds(ContentScale.FillWidth, Alignment.TopStart)
+                FlightFit.Page -> scaleToBounds(ContentScale.None, Alignment.TopStart)
+                FlightFit.Own -> scaleToBounds(ContentScale.None, Alignment.CenterStart)
+            },
+            // Only media flies into an overlay. The host counts as flying while it does, and would lift a page that
+            // matches its row above the overlay's backdrop.
+            renderInOverlayDuringTransition = cover == null || cover.isSettled,
+            clipInOverlayDuringTransition = when (fit) {
+                // Scaled to fit, so nothing sticks out.
+                FlightFit.Whole, FlightFit.Own -> flightClip(end)
+                FlightFit.Top -> flightClip(end, ShowsTop)
+                FlightFit.Page -> flightClip(end, shape)
+            },
         )
     }
 }
 
+/** What flies into a pane fades in as it grows out of its row: the row keeps its own copy, so nothing leaves it. */
+@Composable
+private fun paneFlightEnter(): EnterTransition = fadeIn(OrbitMotion.slowEffects())
+
+/** And fades out as it shrinks back toward the row, sooner than it came. */
+@Composable
+private fun paneFlightExit(): ExitTransition = fadeOut(OrbitMotion.defaultEffects())
+
 /**
- * A piece of a list row (a thumbnail) that flies to the detail it opens, on phones and in two-pane layouts.
+ * A list row whose parts ([SharedRowElement]) fly into the detail pane beside it. [openInPane] says whether the
+ * pane shows this row's item; null when there's no pane (a phone), where the row's screen is covered instead.
  *
- * [detailShowsThis] is null when no detail pane is on screen: the row then shares [key] through the
- * navigation scope like any element. In a two-pane layout the row never leaves, so a copy of [content]
- * ("ghost") is drawn over the real one and carries the key: while this row's item is open in the detail
- * pane (or another screen covers the list) the ghost is hidden, which sends it flying into the pane, and
- * it flies home when the pane moves on. The row underneath stays put.
+ * A row never leaves the list when its item opens, but a shared element only travels between a side that leaves
+ * and one that arrives. So the row runs its own transition: Visible while its item is closed, PostExit while the
+ * pane shows it. Its parts fly out on the way there and home on the way back, all on that one transition.
+ *
+ * With a [card] key the row grows into the page the pane shows as one card ([orbitSharedPage] on the page), and the
+ * parts rearrange inside it, over the card instead of over the rows they pass.
+ */
+@Composable
+fun SharedRow(openInPane: Boolean?, card: Any?, content: @Composable () -> Unit) {
+    val flight = if (openInPane == null || currentSharedScope() == null) {
+        null
+    } else {
+        val transition = updateTransition(
+            targetState = if (openInPane) EnterExitState.PostExit else EnterExitState.Visible,
+            label = "SharedRow", // not-ui-text: animation label
+        )
+        remember(transition) { RowScope(transition) }
+    }
+    CompositionLocalProvider(LocalRowScope provides flight) {
+        if (flight == null || card == null) {
+            content()
+        } else {
+            Box(propagateMinConstraints = true) {
+                Box(Modifier.matchParentSize().orbitSharedBounds(card, MaterialTheme.shapes.large, fit = FlightFit.Page))
+                content()
+            }
+        }
+    }
+}
+
+/** The page a [SharedRow] with the same [card] key grows into. Goes on the page's root, which needs its own background. */
+@Composable
+fun Modifier.orbitSharedPage(card: Any): Modifier = orbitSharedBounds(card, fit = FlightFit.Page)
+
+/** The [SharedRow] around an element, when a pane beside the list can show its item. */
+private class RowScope(override val transition: Transition<EnterExitState>) : AnimatedVisibilityScope
+
+private val LocalRowScope = compositionLocalOf<RowScope?> { null }
+
+/** Inside the copy that holds a flown part's place in its row; the copy itself has nothing to fly. */
+private val LocalRowStandIn = staticCompositionLocalOf { false }
+
+/**
+ * A part of a list row (its thumbnail, title, votes) that flies to the detail the row opens. [crossfade] null: the
+ * same picture on both sides ([orbitSharedElement]); otherwise the sides look different ([orbitSharedBounds]).
+ *
+ * While the pane shows the row's item, the part that flew there is gone from the row, so a copy of [content] takes
+ * its place and its taps. At rest there's only one of the two, so rows cost nothing extra while scrolling. Since
+ * [content] can be on screen twice, keep what must exist once (a sheet it opens) outside.
  */
 @Composable
 fun SharedRowElement(
     key: Any,
-    detailShowsThis: Boolean?,
     modifier: Modifier = Modifier,
     shape: Shape? = RectangleShape,
+    crossfade: FlightFit? = null,
     content: @Composable () -> Unit,
 ) {
-    val shared = currentSharedScope()
-    if (shared != null && shared.leavingUnderOverlay()) {
-        Box(modifier, content = { content() })
+    val flying = if (crossfade == null) Modifier.orbitSharedElement(key, shape) else Modifier.orbitSharedBounds(key, shape ?: RectangleShape, fit = crossfade)
+    val row = LocalRowScope.current
+    if (row == null || LocalRowStandIn.current) {
+        Box(modifier.then(flying), propagateMinConstraints = true, content = { content() })
         return
     }
-    if (shared == null || detailShowsThis == null) {
-        Box(modifier.orbitSharedElement(key, shape), content = { content() })
-        return
-    }
-    val navigation = shared.navigationScope()?.transition
-    val screenShown = navigation == null || navigation.targetState == EnterExitState.Visible
-    val bounds = orbitBoundsTransform()
-    val state = with(shared) { rememberSharedContentState(key) }
-    val end = rememberFlightEnd(key, shape)
-    // Covered by an overlay showing this row's media: the row hides its copy too (see [OverlayUnderlay]).
-    val covered = navigation != null && navigation.isCovered && state.isMatchFound
-    Box(modifier) {
-        Box(Modifier.graphicsLayer { alpha = if (covered) 0f else 1f }, content = { content() })
-        val ghost = with(shared) {
-            Modifier.matchParentSize().flightEnd(shared, end).sharedElementWithCallerManagedVisibility(
-                sharedContentState = state,
-                visible = !detailShowsThis && screenShown,
-                boundsTransform = bounds,
-                clipInOverlayDuringTransition = flightClip(end, shape),
-            )
-        }
-        Box(ghost, content = { content() })
+    val away = !row.transition.isSettled
+    Box(modifier, propagateMinConstraints = true) {
+        // Accessibility finds the copy while there is one, not both.
+        Box(
+            if (away) Modifier.clearAndSetSemantics(properties = {}) else Modifier,
+            propagateMinConstraints = true,
+            content = { Box(flying, propagateMinConstraints = true, content = { Box(if (away) Modifier.graphicsLayer(alpha = 0f) else Modifier, propagateMinConstraints = true, content = { content() }) }) },
+        )
+        if (away) CompositionLocalProvider(LocalRowStandIn provides true, content = content)
     }
 }
 
@@ -294,9 +420,14 @@ fun <T> DetailPaneContent(
 }
 
 
+/** Whether this scope runs a flight between a row and the pane beside it, rather than a push or an overlay. */
 @Composable
-private fun orbitBoundsTransform(): BoundsTransform {
-    val spec = OrbitMotion.defaultSpatial<Rect>()
+private fun AnimatedVisibilityScope.isPaneFlight(shared: SharedElementTransitionScope): Boolean =
+    this === LocalRowScope.current || this === shared.findAnimatedScope(DetailPaneScope)
+
+@Composable
+private fun orbitBoundsTransform(inPane: Boolean): BoundsTransform {
+    val spec = if (inPane) OrbitMotion.paneFlight() else OrbitMotion.defaultSpatial<Rect>()
     val linked = OrbitMotion.seekLinked<Rect>()
     val gesture = LocalNavigationGesture.current
     return remember(spec, linked, gesture) {
@@ -331,14 +462,51 @@ internal fun currentSharedScope(): SharedElementTransitionScope? {
 }
 
 /**
- * The detail pane's scope while the screen itself sits still; the screen's navigation scope while it's being
- * pushed, popped or covered, so a pane's media still flies into the media viewer and back.
+ * The transition an element flies in:
+ * - part of a [SharedRow]: the row's own, except that a row whose item isn't open flies into an overlay (the
+ *   viewer opened from its thumbnail). With the item open, the pane's copy is the one that flies there.
+ * - single pane: an overlay's, always (see [LocalPushFlights]). The overlay itself has only its navigation scope.
+ * - in a detail pane: the pane's while the screen itself sits still; the screen's navigation scope while it's being
+ *   pushed, popped or covered, so a pane's media still flies into the media viewer and back.
  */
+@Composable
 private fun SharedElementTransitionScope.activeScope(withCover: Boolean = true): AnimatedVisibilityScope? {
+    val cover = if (withCover) findAnimatedScope(OverlayCoverScope) else null
+    val row = LocalRowScope.current
+    if (row != null) return if (cover != null && !cover.transition.isSettled && row.transition.isSettled) cover else row
+    if (!LocalPushFlights.current && cover != null) return cover
     val navigation = navigationScope(withCover)
     val pane = findAnimatedScope(DetailPaneScope) ?: return navigation
     if (navigation == null) return pane
     return if (navigation.transition.isSettled) pane else navigation
+}
+
+/**
+ * The state of the element with [key]. An element that isn't in the navigation's scope (a row's part, anything on a
+ * single pane) counts as visible on both the screen being pushed and the one it covers, and Compose would fly it from
+ * one to the other. So it takes no part in flights while its screen is pushed or popped, unless an overlay's flight is
+ * under way (the viewer closing onto the post it opens).
+ */
+@Composable
+private fun SharedElementTransitionScope.rememberFlightState(key: Any): SharedTransitionScope.SharedContentState {
+    val cover = findAnimatedScope(OverlayCoverScope)?.transition
+    val push = navigationScope(withCover = false)?.transition
+    val staysOutOfPushes = LocalRowScope.current != null || (!LocalPushFlights.current && cover != null)
+    val shrunk = LocalDetailShrunk.current
+    val config = remember(cover, push, staysOutOfPushes, shrunk) {
+        FlightConfig(enabled = { !shrunk() && (!staysOutOfPushes || push == null || push.isSettled || cover?.isSettled == false) })
+    }
+    return rememberSharedContentState(key, config)
+}
+
+/**
+ * Whether a back gesture has shrunk the detail this is in ([OrbitListDetail]). Flights take off from where elements
+ * are laid out, so one from there would first jump back to full size: a detail closed by the gesture just fades.
+ */
+internal val LocalDetailShrunk = staticCompositionLocalOf<() -> Boolean> { { false } }
+
+private class FlightConfig(private val enabled: () -> Boolean) : SharedTransitionScope.SharedContentConfig {
+    override val SharedTransitionScope.SharedContentState.isEnabled: Boolean get() = enabled()
 }
 
 /**
@@ -384,6 +552,14 @@ val isScreenSettled: Boolean
  */
 val isScreenLeaving: Boolean
     @Composable get() = currentSharedScope()?.findAnimatedScope(Navigation)?.transition?.targetState == EnterExitState.PostExit
+
+/** True in the detail pane of a two-pane layout ([DetailPaneContent]), whose items fly out of the list and back. */
+val isInDetailPane: Boolean
+    @Composable get() = currentSharedScope()?.findAnimatedScope(DetailPaneScope) != null
+
+/** True while this detail pane's item is arriving or leaving, its media on the way between the row and its place here. */
+val isDetailPaneMoving: Boolean
+    @Composable get() = currentSharedScope()?.findAnimatedScope(DetailPaneScope)?.transition?.isSettled == false
 
 /**
  * Draws this (an overlay's buttons) above media in flight, which otherwise covers everything on screen. It then

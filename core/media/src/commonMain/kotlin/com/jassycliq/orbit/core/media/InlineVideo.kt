@@ -19,6 +19,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
+import com.jassycliq.orbit.core.designsystem.components.isDetailPaneMoving
 import com.jassycliq.orbit.core.media.resources.Res
 import com.jassycliq.orbit.core.media.resources.media_mute
 import com.jassycliq.orbit.core.media.resources.media_unmute
@@ -49,16 +50,19 @@ fun InlineVideo(
     // carries on playing instead of starting a new player.
     val video = rememberSharedVideoPlayer(source, active = active, loop = true, muted = muted)
     val player = video.player
+    // Its poster is flying between the list and this pane, and shows the video on the way.
+    val flying = isDetailPaneMoving
 
     Box(modifier) {
         if (player.error != null) return@Box
         VideoSurface(
             video = video,
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().then(if (flying) Modifier.paneFlightSource(video) else Modifier),
             contentScale = ContentScale.Crop,
             // Only while it's about to play here: once another view has it, the poster below flies there alone.
             shutter = { if (video.isOwner) Box(Modifier.fillMaxSize().videoStill(source, ContentScale.Crop)) },
         )
+        if (flying) return@Box
         MediaLoadingIndicator(active && player.isBuffering && video.isOwner && !video.isDrawing, Modifier.align(Alignment.Center))
         // The controls go with the picture: while it's in another view (or on its way back) there's nothing to control.
         if (!video.isOwner || !active) return@Box

@@ -63,6 +63,7 @@ import com.jassycliq.orbit.core.designsystem.components.OrbitTextButton
 import com.jassycliq.orbit.core.designsystem.components.OrbitTextField
 import com.jassycliq.orbit.core.designsystem.components.OrbitTopBar
 import com.jassycliq.orbit.core.designsystem.components.OrbitTopBarSize
+import com.jassycliq.orbit.core.designsystem.components.SharedRow
 import com.jassycliq.orbit.core.designsystem.components.SharedRowElement
 import com.jassycliq.orbit.core.designsystem.components.SwipeAction
 import com.jassycliq.orbit.core.designsystem.components.SwipeActions
@@ -91,6 +92,7 @@ import com.jassycliq.orbit.core.model.VoteDirection
 import com.jassycliq.orbit.core.model.compactCount
 import com.jassycliq.orbit.core.model.relativeAge
 import com.jassycliq.orbit.core.navigation.MessageSubjectKey
+import com.jassycliq.orbit.core.navigation.MessageThreadKey
 import com.jassycliq.orbit.feature.inbox.resources.Res
 import com.jassycliq.orbit.feature.inbox.resources.inbox_all_caught_up
 import com.jassycliq.orbit.feature.inbox.resources.inbox_empty_box
@@ -250,14 +252,14 @@ fun InboxRow(
                 else -> MaterialTheme.colorScheme.surface
             },
             modifier = Modifier.fillMaxWidth().throttledClickable { onEvent(InboxEvent.Open(item, inline = twoPane)) },
-            content = { InboxRowContent(item, sent, detailShowsThis = if (twoPane) selected else null) },
+            content = { SharedRow(openInPane = if (twoPane) selected else null, card = item.threadId?.let(::MessageThreadKey), content = { InboxRowContent(item, sent) }) },
         )
     }
 }
 
 @OptIn(ExperimentalTime::class)
 @Composable
-private fun InboxRowContent(item: InboxItem, sent: Boolean, detailShowsThis: Boolean?) {
+private fun InboxRowContent(item: InboxItem, sent: Boolean) {
     val now = Clock.System.now().epochSeconds
     Row(Modifier.padding(Dimens.space16), horizontalArrangement = Arrangement.spacedBy(Dimens.space12)) {
         val dot = if (item.isUnread) Modifier.background(MaterialTheme.colorScheme.primary, CircleShape) else Modifier
@@ -272,10 +274,10 @@ private fun InboxRowContent(item: InboxItem, sent: Boolean, detailShowsThis: Boo
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            // A conversation's subject flies into the thread's title, pushed or in the detail pane.
+            // A conversation's subject flies into the title of the thread in the detail pane.
             val thread = item.threadId
             if (thread != null) {
-                SharedRowElement(MessageSubjectKey(thread), detailShowsThis, shape = null, content = headline)
+                SharedRowElement(MessageSubjectKey(thread), shape = null, content = headline)
             } else {
                 headline()
             }

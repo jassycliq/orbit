@@ -84,6 +84,18 @@ class FeedPresenterTest {
     }
 
     @Test
+    fun openingAPostHandsItToItsPage() = runTest {
+        // The page draws its header from this in its first frame, which is what the row's parts fly to.
+        val graph = graph()
+        graph.presenter().test(LocalDensity provides Density(1f)) {
+            val state = awaitLoaded()
+            state.eventSink(FeedEvent.OpenPost(state.posts.last(), inline = true))
+            assertEquals(state.posts.last(), graph.content.heldPost("b"))
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
     fun theTabRootShowsTheDefaultFeedAndFollowsIt() = runTest {
         val graph = graph()
         graph.communityPrefs.defaultFeed.value = DefaultFeed("popular")
