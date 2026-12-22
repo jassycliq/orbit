@@ -492,11 +492,18 @@ private fun SharedElementTransitionScope.rememberFlightState(key: Any): SharedTr
     val cover = findAnimatedScope(OverlayCoverScope)?.transition
     val push = navigationScope(withCover = false)?.transition
     val staysOutOfPushes = LocalRowScope.current != null || (!LocalPushFlights.current && cover != null)
-    val config = remember(cover, push, staysOutOfPushes) {
-        FlightConfig(enabled = { !staysOutOfPushes || push == null || push.isSettled || cover?.isSettled == false })
+    val shrunk = LocalDetailShrunk.current
+    val config = remember(cover, push, staysOutOfPushes, shrunk) {
+        FlightConfig(enabled = { !shrunk() && (!staysOutOfPushes || push == null || push.isSettled || cover?.isSettled == false) })
     }
     return rememberSharedContentState(key, config)
 }
+
+/**
+ * Whether a back gesture has shrunk the detail this is in ([OrbitListDetail]). Flights take off from where elements
+ * are laid out, so one from there would first jump back to full size: a detail closed by the gesture just fades.
+ */
+internal val LocalDetailShrunk = staticCompositionLocalOf<() -> Boolean> { { false } }
 
 private class FlightConfig(private val enabled: () -> Boolean) : SharedTransitionScope.SharedContentConfig {
     override val SharedTransitionScope.SharedContentState.isEnabled: Boolean get() = enabled()

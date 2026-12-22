@@ -17,6 +17,7 @@ kotlin {
     // cross feature boundaries, so they live here, in the one module that sees every feature.
     sourceSets.getByName("androidHostTest").dependencies {
         implementation(projects.feature.feed)
+        implementation(libs.androidx.activity.compose)
         implementation(projects.feature.post)
         implementation(projects.feature.media)
         implementation(projects.feature.post.screen)

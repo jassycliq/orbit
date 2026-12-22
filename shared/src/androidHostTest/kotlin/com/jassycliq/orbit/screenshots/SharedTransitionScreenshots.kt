@@ -1,5 +1,10 @@
 package com.jassycliq.orbit.screenshots
 
+import com.jassycliq.orbit.feature.feed.FeedEvent
+import com.jassycliq.orbit.core.navigation.ProvideNavigationBackDispatcher
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
+import androidx.activity.OnBackPressedDispatcher
+import androidx.activity.BackEventCompat
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterExitState
@@ -95,8 +100,10 @@ class SharedTransitionScreenshots : ScreenshotTest() {
         categoryPicker = null,
         categories = emptyList(),
         categoryOf = emptyMap(),
-        eventSink = {},
+        eventSink = { if (it is FeedEvent.ClosePostPane) onClosePane() },
     )
+
+    private var onClosePane: () -> Unit = {}
 
     private fun post(post: Post = mediaPost) = PostState(
         post = post,
@@ -173,6 +180,32 @@ class SharedTransitionScreenshots : ScreenshotTest() {
         val left = (x downTo 0).first { frame[it, y] != picture } + 1
         val top = (y downTo 0).first { frame[x, it] != picture } + 1
         assertNotEquals(picture, frame[left + 2, top + 2], "The picture's corner is square")
+    }
+
+    /** Closing with a back gesture: the shrunk post fades where the finger left it, instead of growing back to fly home. */
+    @Test
+    @Config(qualifiers = Devices.TABLET)
+    fun tabletBackGestureFadesInPlace() {
+        lateinit var back: OnBackPressedDispatcher
+        val open = mutableStateOf<Post?>(null)
+        onClosePane = { open.value = null }
+        fly(afterMs = SETTLE_MS, first = { open.value = mediaPost }) {
+            back = LocalOnBackPressedDispatcherOwner.current!!.onBackPressedDispatcher
+            ProvideNavigationBackDispatcher { TwoPane(open.value) }
+        }
+        compose.runOnUiThread {
+            back.dispatchOnBackStarted(BackEventCompat(1f, 400f, 0f, BackEventCompat.EDGE_LEFT))
+            listOf(0.3f, 0.8f).forEach { back.dispatchOnBackProgressed(BackEventCompat(1f + it * 200f, 400f, it, BackEventCompat.EDGE_LEFT)) }
+        }
+        compose.mainClock.advanceTimeByFrame()
+        compose.waitForIdle()
+        compose.runOnUiThread {
+            back.onBackPressed()
+            Snapshot.sendApplyNotifications()
+        }
+        compose.mainClock.advanceTimeByFrame()
+        compose.mainClock.advanceTimeBy(MID_FLIGHT_MS)
+        compose.onRoot().captureRoboImage(goldenPath("transition_tablet_back_gesture"))
     }
 
     /** Two-pane, no post open: a row's thumbnail flies into the viewer, as on a phone. */

@@ -26,7 +26,7 @@ object DesignSystemWrappers {
         put("androidx.compose.foundation.combinedClickable", "throttledCombinedClickable")
         // Everything else a screen is built from (Orbit*.kt in :core:designsystem components). Kept raw on
         // purpose: MaterialTheme (colors, type, shapes), Text, Icon, Surface (a plain shaped container),
-        // Snackbar state types, and the adaptive pane/navigation scaffolds.
+        // Snackbar state types, and the adaptive navigation scaffold.
         val m3 = "androidx.compose.material3"
         put("$m3.Scaffold", "OrbitScaffold")
         put("$m3.SnackbarHost", "OrbitScaffold(snackbar = ...) or OrbitSnackbarHost")
@@ -85,6 +85,13 @@ object DesignSystemWrappers {
         put("$m3.pulltorefresh.rememberPullToRefreshState", "OrbitPullToRefresh")
         // Shared element host: keeps flights out of sheets, dialogs and popups (SharedElements.kt).
         put("com.slack.circuit.sharedelements.SharedElementTransitionLayout", "OrbitSharedElementLayout")
+        // Two-pane screens: back closes the detail pane before it leaves the screen (OrbitListDetail.kt).
+        val adaptive = "androidx.compose.material3.adaptive"
+        put("$adaptive.layout.ListDetailPaneScaffold", "OrbitListDetail")
+        put("$adaptive.navigation.NavigableListDetailPaneScaffold", "OrbitListDetail")
+        put("$adaptive.navigation.rememberListDetailPaneScaffoldNavigator", "OrbitListDetail")
+        put("$adaptive.layout.*", "OrbitListDetail")
+        put("$adaptive.navigation.*", "OrbitListDetail")
         // A star import would hide every name above from this check.
         put("$m3.*", "explicit imports")
         put("$m3.pulltorefresh.*", "OrbitPullToRefresh")

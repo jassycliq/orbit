@@ -1,6 +1,6 @@
 import org.gradle.api.artifacts.VersionCatalogsExtension
 
-// Umbrella for :feature:* modules: KMP + Compose + Metro/Circuit, the adaptive layouts, and the core
+// Umbrella for :feature:* modules: KMP + Compose + Metro/Circuit, the window size info, and the core
 // modules every screen uses. Data deps are declared per feature (api modules only, never impl).
 plugins {
     id("orbit.kmp.library")
@@ -18,8 +18,6 @@ kotlin {
         implementation(project(":core:coroutines"))
         implementation(libs.findLibrary("kotlinx-coroutinesCore").get())
         implementation(libs.findLibrary("material3-adaptive").get())
-        implementation(libs.findLibrary("material3-adaptive-layout").get())
-        implementation(libs.findLibrary("material3-adaptive-navigation").get())
     }
     sourceSets.commonTest.dependencies {
         implementation(libs.findLibrary("kotlinx-coroutinesTest").get())

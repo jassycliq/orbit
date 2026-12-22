@@ -106,14 +106,15 @@ and fast tests. Read README.md for the module map.
   `OrbitListItem`, `OrbitFilterChip`/`OrbitSuggestionChip`/`OrbitInputChip`/`OrbitTagChip`, `OrbitAlertDialog`,
   `OrbitBottomSheet` (menus: `ActionSheet`), `OrbitTabRow`, `OrbitChoiceGroup`, `OrbitLoadingIndicator`/`OrbitLoadingRow`,
   `OrbitProgressBar`, `OrbitPullToRefresh` (off inside an `OrbitBottomSheet`, where a pull down drags the sheet), `OrbitSwitch`, `OrbitSlider`, `OrbitDivider`, `OrbitBadgedBox`. Raw on
-  purpose: `MaterialTheme`, `Text`, `Icon`, `Surface`, snackbar state types and the adaptive pane/navigation scaffolds.
+  purpose: `MaterialTheme`, `Text`, `Icon`, `Surface`, snackbar state types and the adaptive navigation scaffold.
   Need something new? Add a wrapper to designsystem, ban the raw API in `DesignSystemWrappers.BANNED`, and mark the wrapper's own import
   `// ds-wrapper`. One-line lambdas go in named parameters (`content = { Text(x) }`); trailing lambdas are for blocks.
 - Shared elements (designsystem `SharedElements.kt`; keys in `:core:navigation`): what flies is decided there by the window,
   never per screen. Single pane (phones, foldables under 840dp): a pushed screen only slides, nothing flies with it.
-  Two panes (`orbitPaneDirective().isTwoPane`): the picked row grows into the detail pane as one card (`SharedRow(card = ...)`
+  Two panes (`OrbitListDetail`): the picked row grows into the detail pane as one card (`SharedRow(card = ...)`
   on the row, `Modifier.orbitSharedPage` on the page) and its parts (`SharedRowElement`, `PostPartKey`) rearrange on it,
-  fading as they scale, while the row keeps its own copy; the post being left shrinks to its row and fades. A new part of a row that
+  fading as they scale, while the row keeps its own copy; the post being left shrinks to its row and fades. A detail closed by a back gesture
+  fades where the finger left it instead. A new part of a row that
   its page shows too gets a `PostPart`. Media flies into overlays in every window. A page only has something to land on if it
   shows its content on the first frame, so whoever opens a post hands it over with `ContentRepository.holdPost`.
 - Overlays: a screen that opens over the one it came from instead of replacing it (the media viewer) implements
@@ -139,7 +140,10 @@ and fast tests. Read README.md for the module map.
   `:core:coil-media3`) that moves between its views, and a posterless video's still reads through the video cache.
   A video that stops leaves its last frame on its posters. Image loader components go in OrbitApp's one `components {}` block: Coil keeps
   only the last block.
-- Adaptive: read `LocalWindowAdaptiveInfo` (provided in `OrbitApp`) and feed `calculatePaneScaffoldDirective`.
+- Adaptive: a list that opens its items beside it on wide windows is an `OrbitListDetail` (designsystem), never a raw
+  `ListDetailPaneScaffold` (the `design-system-imports` check fails on it). It owns the panes, their keyboard scopes and
+  back: back (button, predictive gesture, keyboard) closes the open detail through `onCloseDetail` before it reaches the
+  tab's stack. Anything else reads `LocalWindowAdaptiveInfo` (provided in `OrbitApp`).
 - Behavior target: Apollo's UX, catalogued in the project's apollo-behaviors checklist (gestures, media viewer,
   comments). Don't copy Apollo's assets or visual design.
 - API keys are user-entered at runtime and stored in DataStore. Never commit keys; the repo is public.
