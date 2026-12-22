@@ -250,6 +250,86 @@ class SharedVideoPlayersTest {
         assertSame(FakeFrame, players.still("other"))
     }
 
+    // Jose: the thumbnail stopped on the video's last frame, then changed again after a slight pause.
+    @Test
+    fun aThumbnailKeepsTheFrameItsVideoLandedOn() {
+        val viewer = show()
+        val player = built.single().apply {
+            frame = FakeFrame
+            retiresLater = true
+            play()
+        }
+        players.land(viewer)
+        assertFalse(player.isPlaying, "stops where it landed")
+        viewer.onForgotten()
+        player.lastFrame?.invoke(OtherFrame)
+        assertSame(FakeFrame, players.still("clip"))
+    }
+
+    @Test
+    fun aPressThatOutlastsTheViewerLeavesTheLandedFrameAlone() {
+        val hold = players.warm(VideoSource("clip"))
+        val viewer = players.lease(VideoSource("clip"), loop = true, muted = false).also { it.onRemembered() }
+        val player = built.single().apply { frame = FakeFrame }
+        player.play()
+        players.land(viewer)
+        viewer.onForgotten()
+        assertFalse(player.isPlaying)
+        player.frame = OtherFrame
+        hold.cancel()
+        assertTrue(player.released)
+        assertSame(FakeFrame, players.still("clip"))
+    }
+
+    // Swapped out without a flight, there's no landing to stop it.
+    @Test
+    fun aHeldPlayerNobodyWatchesDoesNotPlayOn() {
+        players.warm(VideoSource("clip"))
+        val viewer = show()
+        built.single().play()
+        viewer.onForgotten()
+        assertFalse(built.single().isPlaying)
+    }
+
+    @Test
+    fun aVideoThatLandedWithoutAFrameTakesItsLastOne() {
+        val viewer = show()
+        val player = built.single().apply { retiresLater = true }
+        players.land(viewer)
+        viewer.onForgotten()
+        player.lastFrame?.invoke(FakeFrame)
+        assertSame(FakeFrame, players.still("clip"))
+    }
+
+    @Test
+    fun aVideoThatTakesOffAgainPlaysOnlyIfItWasPlaying() {
+        val viewer = show()
+        val player = built.single().apply { frame = FakeFrame }
+        players.land(viewer)
+        players.takeOff(viewer)
+        assertFalse(player.isPlaying, "the user had paused it")
+        player.play()
+        players.land(viewer)
+        players.takeOff(viewer)
+        assertTrue(player.isPlaying)
+        // Its next last frame counts again.
+        player.frame = OtherFrame
+        viewer.onForgotten()
+        assertSame(OtherFrame, players.still("clip"))
+    }
+
+    @Test
+    fun aRowThatTookOverLeavesItsOwnLastFrame() {
+        val row = show()
+        val viewer = show()
+        val player = built.single().apply { frame = FakeFrame }
+        players.land(viewer)
+        viewer.onForgotten()
+        player.frame = OtherFrame
+        row.onForgotten()
+        assertSame(OtherFrame, players.still("clip"))
+    }
+
     @Test
     fun onlyTheLatestFramesAreKept() {
         repeat(11) { index ->
@@ -292,8 +372,14 @@ class SharedVideoPlayersTest {
             positionMs = start
         }
 
-        override fun play() = Unit
-        override fun pause() = Unit
+        override fun play() {
+            isPlaying = true
+        }
+
+        override fun pause() {
+            isPlaying = false
+        }
+
         override fun updateMuted(muted: Boolean) = Unit
         override fun seekTo(positionMs: Long) = Unit
         override fun updateSpeed(speed: Float) = Unit
@@ -313,7 +399,7 @@ class SharedVideoPlayersTest {
     }
 
     /** Never drawn; a real bitmap needs a graphics platform. */
-    private object FakeFrame : ImageBitmap {
+    private open class Frame : ImageBitmap {
         override val width = 1
         override val height = 1
         override val colorSpace: ColorSpace = ColorSpaces.Srgb
@@ -324,4 +410,7 @@ class SharedVideoPlayersTest {
 
         override fun prepareToDraw() = Unit
     }
+
+    private object FakeFrame : Frame()
+    private object OtherFrame : Frame()
 }
