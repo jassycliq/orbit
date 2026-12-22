@@ -55,6 +55,7 @@ import com.jassycliq.orbit.core.media.rememberSharedVideoPlayer
 import com.jassycliq.orbit.core.media.videoFlightSource
 import com.jassycliq.orbit.core.media.videoInFlight
 import com.jassycliq.orbit.core.navigation.ProvideNavigationBackDispatcher
+import com.jassycliq.orbit.core.screenshots.Devices
 import com.jassycliq.orbit.core.screenshots.OrbitSurface
 import com.jassycliq.orbit.core.screenshots.ScreenshotTest
 import com.jassycliq.orbit.feature.home.screen.HomeScreen
@@ -72,9 +73,11 @@ import com.slack.circuit.runtime.ExperimentalCircuitApi
 import com.slack.circuit.runtime.Navigator
 import com.slack.circuit.runtime.presenter.presenterOf
 import com.slack.circuit.sharedelements.SharedElementTransitionScope
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import org.robolectric.annotation.Config
 
 /**
  * The report: a system back turned the playing video into its thumbnail at once, while a swipe down looked
@@ -87,8 +90,17 @@ class OverlayVideoScreenshots : ScreenshotTest() {
     val compose = createAndroidComposeRule<ComponentActivity>()
 
     private lateinit var navigator: Navigator
-    /** False for a row with only a thumbnail (compact rows, autoplay off): no view there takes the video over. */
-    private var rowPlays = true
+    private enum class RowVideo {
+        Playing,
+
+        /** Its turn to autoplay is over: the video's view is there, paused. */
+        Paused,
+
+        /** Only a thumbnail (compact rows, autoplay off): no view there takes the video over. */
+        Thumbnail,
+    }
+
+    private var row = RowVideo.Playing
     private var shared: SharedTransitionScope? = null
     private val inFlight get() = shared?.isTransitionActive == true
     private var thumbnailMiddle = 0
@@ -125,7 +137,7 @@ class OverlayVideoScreenshots : ScreenshotTest() {
      */
     @Test
     fun aLandedThumbnailNoLongerNeedsTheViewer() {
-        rowPlays = false
+        row = RowVideo.Thumbnail
         engine.tintsLive = true
         start()
         val back = compose.activity.onBackPressedDispatcher
@@ -137,17 +149,49 @@ class OverlayVideoScreenshots : ScreenshotTest() {
         compose.runOnIdle { back.onBackPressed() }
         compose.mainClock.advanceTimeByFrame()
         compose.runOnIdle { assertTrue("nothing flies", inFlight) }
-        val atRest = List(FRAMES) {
-            compose.mainClock.advanceTimeByFrame()
-            compose.waitForIdle()
-            val image = compose.onRoot().captureToImage().asAndroidBitmap()
-            Color(image.getPixel(image.width / 2, thumbnailMiddle)).takeUnless { inFlight }
-        }.filterNotNull()
+        val atRest = thumbnailAtRest(FRAMES)
         assertTrue("never landed", atRest.isNotEmpty())
         atRest.forEachIndexed { frame, color ->
             assertTrue("frame $frame at rest isn't the video's last frame: $color", color.red > 0.3f && color.green < 0.05f && color.blue < 0.05f)
         }
     }
+
+    /**
+     * The report: the thumbnail's picture changed again a moment after the video had landed on it. The viewer is still
+     * there for a frame or two, and a player that ran on until it went left a later frame on the thumbnail.
+     */
+    @Test
+    fun aLandedThumbnailNeverChanges() = assertRestsOnOneFrame(RowVideo.Thumbnail)
+
+    /** Both panes' width: nothing about the landing differs there. */
+    @Test
+    @Config(qualifiers = Devices.TABLET)
+    fun aLandedThumbnailNeverChangesTablet() = assertRestsOnOneFrame(RowVideo.Thumbnail)
+
+    /** A row whose turn to play is over shows its paused video again: on the frame that landed, not a later one. */
+    @Test
+    fun aLandedVideoThatIsPausedInItsRowNeverChanges() = assertRestsOnOneFrame(RowVideo.Paused)
+
+    private fun assertRestsOnOneFrame(kind: RowVideo) {
+        row = kind
+        start()
+        // Only the viewer has played it so far: on until its red changes with every frame.
+        compose.mainClock.advanceTimeBy(SETTLE_MS)
+        compose.waitForIdle()
+        compose.runOnIdle { navigator.pop() }
+        val atRest = thumbnailAtRest(2 * FRAMES)
+        assertTrue("never landed", atRest.size > FRAMES)
+        assertTrue("not the moving video: $atRest", atRest.first().let { it.red > FIRST_RED / 255f && it.red < 1f && it.green < 0.05f && it.blue < 0.05f })
+        assertEquals("the picture changed after it landed", 1, atRest.distinct().size)
+    }
+
+    /** The middle of the thumbnail in each of the next [frames] frames in which nothing flies. */
+    private fun thumbnailAtRest(frames: Int): List<Color> = List(frames) {
+        compose.mainClock.advanceTimeByFrame()
+        compose.waitForIdle()
+        val image = compose.onRoot().captureToImage().asAndroidBitmap()
+        Color(image.getPixel(image.width / 2, thumbnailMiddle)).takeUnless { inFlight }
+    }.filterNotNull()
 
     /** Never the poster, never standing still for long, never an earlier frame. */
     private fun assertPlaysOn(reds: List<Int?>) {
@@ -209,7 +253,16 @@ class OverlayVideoScreenshots : ScreenshotTest() {
         Box(modifier.fillMaxSize().padding(16.dp)) {
             Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).onGloballyPositioned { thumbnailMiddle = it.boundsInRoot().center.y.toInt() }) {
                 Box(Modifier.fillMaxSize().orbitSharedElement(MEDIA_KEY).background(Color.Gray).videoInFlight(SOURCE))
-                if (rowPlays) InlineVideo(SOURCE, muted = true, onToggleMute = {}, showProgress = false, modifier = Modifier.fillMaxSize())
+                if (row != RowVideo.Thumbnail) {
+                    InlineVideo(
+                        source = SOURCE,
+                        muted = true,
+                        onToggleMute = {},
+                        showProgress = false,
+                        active = row == RowVideo.Playing,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
             }
         }
     }
@@ -245,7 +298,7 @@ class OverlayVideoScreenshots : ScreenshotTest() {
     private class RedPlayer(private val tintsLive: Boolean) : VideoPlayer() {
         private var frame by mutableIntStateOf(0)
         private var running = true
-        private val color get() = Color(red = 80 + (frame - PLAYED).coerceIn(0, 175), green = 0, blue = 0)
+        private val color get() = Color(red = FIRST_RED + (frame - PLAYED).coerceIn(0, 175), green = 0, blue = 0)
 
         init {
             aspectRatio = 16f / 9f
@@ -276,6 +329,12 @@ class OverlayVideoScreenshots : ScreenshotTest() {
         override fun captureFrame(): ImageBitmap =
             Bitmap.createBitmap(16, 9, Bitmap.Config.ARGB_8888).apply { eraseColor(color.toArgb()) }.asImageBitmap()
 
+        /** As on a phone, where the playback thread is a few frames further by the time it copies and stops. */
+        override fun retire(onLastFrame: (ImageBitmap?) -> Unit) {
+            frame += LATE_FRAMES
+            super.retire(onLastFrame)
+        }
+
         override fun play() {
             running = true
         }
@@ -297,7 +356,9 @@ class OverlayVideoScreenshots : ScreenshotTest() {
         const val URL = "https://v.example.com/clip.mp4"
         val SOURCE = VideoSource(URL)
         val VIEWER = MediaViewerScreen(listOf(MediaItem(URL, isVideo = true, width = 1600, height = 900)))
+        const val FIRST_RED = 80
         const val START_FRAMES = 3
+        const val LATE_FRAMES = 5
         const val SETTLE_MS = 1_000L
         const val HELD_FRAMES = 10
         const val FRAMES = 60
