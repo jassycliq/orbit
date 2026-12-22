@@ -220,6 +220,58 @@ class VideoControlsScreenshots : ScreenshotTest() {
         assertTrue("$events", events.single() is MediaViewerEvent.Save)
     }
 
+    @Test
+    fun theControlsGoByThemselvesWhileItPlays() {
+        start()
+        assertEquals(1, bars())
+        leaveAlone(CONTROLS_TIMEOUT_MS)
+        assertEquals(0, bars())
+        compose.onNodeWithContentDescription("Download video").assertDoesNotExist() // not-ui-text: finds the button
+    }
+
+    @Test
+    fun aPausedVideoKeepsItsControls() {
+        start()
+        player.pause()
+        leaveAlone(CONTROLS_TIMEOUT_MS * 2)
+        assertEquals(1, bars())
+        player.play()
+        leaveAlone(CONTROLS_TIMEOUT_MS)
+        assertEquals("playing on starts the wait", 0, bars())
+    }
+
+    /** A finger holds the wait, and lifting it starts a new one. */
+    @Test
+    fun aFingerKeepsTheControls() {
+        start()
+        bar().performTouchInput { down(center) }
+        leaveAlone(CONTROLS_TIMEOUT_MS * 2)
+        bar().performTouchInput { up() }
+        leaveAlone(CONTROLS_TIMEOUT_MS / 2)
+        assertEquals(1, bars())
+        leaveAlone(CONTROLS_TIMEOUT_MS)
+        assertEquals(0, bars())
+    }
+
+    /** With the controls hidden a skip brings up only the bar, and takes it away again. */
+    @Test
+    fun aSkipShowsTheBar() {
+        start(showControls = false)
+        assertEquals(0, bars())
+        tap(0.85f, times = 2)
+        compose.mainClock.advanceTimeBy(300)
+        assertEquals(1, bars())
+        compose.onNodeWithContentDescription("Download video").assertDoesNotExist() // not-ui-text: finds the button
+        settle()
+        assertEquals(0, bars())
+    }
+
+    /** [ms], and the fade after it. */
+    private fun leaveAlone(ms: Long) {
+        compose.mainClock.advanceTimeBy(ms)
+        settle()
+    }
+
     private fun bar() = compose.onNodeWithContentDescription(BAR)
 
     private fun bars() = compose.onAllNodesWithContentDescription(BAR).fetchSemanticsNodes().size

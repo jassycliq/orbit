@@ -100,6 +100,21 @@ fun MediaViewerUi(state: MediaViewerState, modifier: Modifier = Modifier) {
             chromeDecided = true
         }
     }
+    // Over a playing video the controls go by themselves. That fade is a little softer than the one after a tap: a tap
+    // wants its answer at once, while this one shouldn't pull the eye off the video.
+    val activity = remember { ViewerActivity() }
+    var watching by remember { mutableStateOf(false) }
+    var choosingSave by remember { mutableStateOf(false) }
+    var timedOut by remember { mutableStateOf(false) }
+    val controlsExit = if (timedOut) OrbitMotion.defaultEffects<Float>() else OrbitMotion.fastEffects()
+    ControlsTimeout(
+        running = chromeVisible && watching && !choosingSave && !state.isSaving,
+        activity = activity,
+        onTimeout = {
+            timedOut = true
+            chromeVisible = false
+        },
+    )
     // The chosen playback speed sticks for the rest of this viewer session, across pages.
     var speed by rememberSaveable { mutableFloatStateOf(1f) }
     var unmuteRequests by remember { mutableIntStateOf(0) }
@@ -182,6 +197,7 @@ fun MediaViewerUi(state: MediaViewerState, modifier: Modifier = Modifier) {
     Box(
         modifier
             .fillMaxSize()
+            .then(activity.watch)
             .onGloballyPositioned { heightPx = it.size.height.toFloat() }
             // Volume up unmutes the current video; the key still reaches the system to change the volume.
             .onPreviewKeyEvent { event ->
@@ -242,10 +258,15 @@ fun MediaViewerUi(state: MediaViewerState, modifier: Modifier = Modifier) {
                     onSave = { state.eventSink(MediaViewerEvent.Save(listOf(state.items[page]))) },
                     onShare = { shareLink(state.items[page]) },
                     onScrubbingChanged = { scrubbing = it },
+                    onWatchingChanged = { watching = it },
+                    controlsExit = controlsExit,
                     bottomInset = controlsInset,
                     flying = flying,
                     leaving = leaving,
-                    onTap = { chromeVisible = !chromeVisible },
+                    onTap = {
+                        timedOut = false
+                        chromeVisible = !chromeVisible
+                    },
                 )
             }
         }
@@ -255,7 +276,7 @@ fun MediaViewerUi(state: MediaViewerState, modifier: Modifier = Modifier) {
         AnimatedVisibility(
             visible = chromeVisible && !scrubbing && progress < 0.2f && !leaving,
             enter = fadeIn(if (settled) OrbitMotion.fastEffects() else OrbitMotion.defaultEffects()),
-            exit = fadeOut(OrbitMotion.fastEffects()),
+            exit = fadeOut(controlsExit),
             modifier = Modifier.drawAboveFlights().fillMaxSize(),
         ) {
             val slide = OrbitMotion.fastSpatial<IntOffset>()
@@ -277,6 +298,7 @@ fun MediaViewerUi(state: MediaViewerState, modifier: Modifier = Modifier) {
                     onComments = ::openComments,
                     onSave = { state.items.getOrNull(pager.currentPage)?.let { state.eventSink(MediaViewerEvent.Save(listOf(it))) } },
                     onSaveAll = { state.eventSink(MediaViewerEvent.Save(state.items)) },
+                    onChoosingSave = { choosingSave = it },
                     onBottomHeightChanged = { chromeBottomPx = it },
                 )
             }

@@ -1,6 +1,7 @@
 package com.jassycliq.orbit.feature.media
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
@@ -197,7 +198,8 @@ import org.jetbrains.compose.resources.stringResource
  * While the viewer is [flying] open or home, the media that flies stands in for this page's (a video plays on in
  * it); only the controls show here, until the viewer is [leaving]. They sit above [bottomInset], what the chrome
  * shows at the bottom. While a scrub runs only its bar stays, also when the controls were hidden;
- * [onScrubbingChanged] lets the chrome step back too.
+ * [onScrubbingChanged] lets the chrome step back too. [onWatchingChanged] tells whether a video is playing with nothing
+ * else going on, when the controls may hide by themselves; they go with [controlsExit].
  */
 @Composable
 fun MediaPage(
@@ -213,6 +215,8 @@ fun MediaPage(
     onSave: () -> Unit,
     onShare: () -> Unit,
     onScrubbingChanged: (Boolean) -> Unit,
+    onWatchingChanged: (Boolean) -> Unit,
+    controlsExit: FiniteAnimationSpec<Float>,
     modifier: Modifier = Modifier,
     bottomInset: Dp = 0.dp,
     flying: Boolean = false,
@@ -265,6 +269,8 @@ fun MediaPage(
             skips = null
         }
     }
+    val watching = player != null && player.isPlaying && !player.isBuffering && !player.isScrubbing && player.error == null && !menuOpen && !flying
+    LaunchedEffect(active, watching) { if (active) onWatchingChanged(watching) }
     val currentSpeed by rememberUpdatedState(speed)
     val haptics = LocalHapticFeedback.current
     // Apollo: the volume buttons unmute a fullscreen video (and that choice is remembered for the viewer).
@@ -401,7 +407,7 @@ fun MediaPage(
                     // The loading indicator takes its place while there's nothing to play yet.
                     visible = controlsVisible && !scrubbing && player.error == null && (flying || !loading),
                     enter = fadeIn(OrbitMotion.defaultEffects()),
-                    exit = fadeOut(OrbitMotion.fastEffects()),
+                    exit = fadeOut(controlsExit),
                     modifier = Modifier.drawAboveFlights(),
                 ) {
                     OrbitGlassIconButton(
@@ -412,10 +418,11 @@ fun MediaPage(
                     )
                 }
                 LaunchedEffect(active, scrubbing) { if (active) onScrubbingChanged(scrubbing) }
+                // A skip shows the bar too when the controls are hidden, so there's something to see how far it went by.
                 AnimatedVisibility(
-                    visible = (controlsVisible || scrubbing) && player.error == null,
+                    visible = (controlsVisible || scrubbing || skips != null) && player.error == null,
                     enter = fadeIn(OrbitMotion.defaultEffects()),
-                    exit = fadeOut(OrbitMotion.fastEffects()),
+                    exit = fadeOut(controlsExit),
                     modifier = Modifier.align(Alignment.BottomCenter).drawAboveFlights(),
                 ) {
                     VideoControls(
@@ -657,6 +664,7 @@ fun BoxScope.ViewerChrome(
     onComments: () -> Unit,
     onSave: () -> Unit,
     onSaveAll: () -> Unit,
+    onChoosingSave: (Boolean) -> Unit,
     onBottomHeightChanged: (Int) -> Unit,
     topBarModifier: Modifier = Modifier,
 ) {
@@ -673,7 +681,7 @@ fun BoxScope.ViewerChrome(
                 content = { Text(stringResource(Res.string.media_page_position, current + 1, count), Modifier.padding(horizontal = Dimens.space12, vertical = Dimens.space4), color = Color.White) },
             )
         }
-        if (item != null) SaveButton(item, count, isSaving, onSave, onSaveAll) else Spacer(Modifier.size(Dimens.touchTarget))
+        if (item != null) SaveButton(item, count, isSaving, onSave, onSaveAll, onChoosingSave) else Spacer(Modifier.size(Dimens.touchTarget))
     }
     Column(
         Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().padding(Dimens.space16).onSizeChanged { onBottomHeightChanged(it.height) },
@@ -696,8 +704,17 @@ fun BoxScope.ViewerChrome(
  * one or all of them (Apollo's Save All Media). Sharing and the browser are in the media's hold menu.
  */
 @Composable
-private fun SaveButton(item: MediaItem, count: Int, isSaving: Boolean, onSave: () -> Unit, onSaveAll: () -> Unit) {
+private fun SaveButton(
+    item: MediaItem,
+    count: Int,
+    isSaving: Boolean,
+    onSave: () -> Unit,
+    onSaveAll: () -> Unit,
+    onChoosing: (Boolean) -> Unit,
+) {
     var choosing by remember { mutableStateOf(false) }
+    // The question lives with this button, which has to stay for as long as it's open.
+    LaunchedEffect(choosing) { onChoosing(choosing) }
     val label = saveLabel(item)
     OrbitGlassIconButton(
         onClick = { if (count > 1) choosing = true else onSave() },
