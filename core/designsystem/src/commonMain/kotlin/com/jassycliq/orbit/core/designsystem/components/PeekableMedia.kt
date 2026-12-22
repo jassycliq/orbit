@@ -40,14 +40,17 @@ fun PeekableMedia(
 ) {
     var peeking by remember { mutableStateOf(false) }
     val haptics = LocalHapticFeedback.current
+    // Not keys of the gesture: they're new whenever the row redraws, which would drop a tap under way.
+    val currentPeekUrl by rememberUpdatedState(peekUrl)
+    val currentOnOpen by rememberUpdatedState(onOpen)
     val currentOnHold by rememberUpdatedState(onHold)
     Box(
-        modifier.pointerInput(peekUrl, onOpen) {
+        modifier.pointerInput(Unit) {
             detectTapGestures(
-                onTap = { onOpen() },
+                onTap = { currentOnOpen() },
                 onLongPress = {
                     when {
-                        peekUrl != null -> peeking = true
+                        currentPeekUrl != null -> peeking = true
                         else -> currentOnHold?.let { hold ->
                             haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                             hold()

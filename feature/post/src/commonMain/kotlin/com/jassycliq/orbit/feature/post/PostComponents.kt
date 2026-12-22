@@ -88,6 +88,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -546,11 +547,12 @@ enum class FindMark { None, Match, Current }
 @Composable
 private fun Modifier.longPressOnly(label: String, onLongPress: () -> Unit): Modifier {
     val haptics = LocalHapticFeedback.current
-    return pointerInput(onLongPress) {
+    val currentOnLongPress by rememberUpdatedState(onLongPress)
+    return pointerInput(Unit) {
         detectTapGestures(
             onLongPress = {
                 haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                onLongPress()
+                currentOnLongPress()
             },
         )
     }.semantics {

@@ -105,6 +105,8 @@ and fast tests. Read README.md for the module map.
   `OrbitIconButton`/`OrbitFilledTonalIconButton`/`OrbitGlassIconButton` (over media)/`OrbitExtendedFab`, which throttleFirst the click (`ThrottleFirst` in
   `:core:model`) and take `loading = true` while the action they started waits on the network (send, submit, sign in).
   Other taps use `Modifier.throttledClickable`/`throttledCombinedClickable` or `rememberThrottleFirst`.
+  A `pointerInput` never takes a callback as a key (a redraw would restart the gesture and lose the tap); read it through
+  `rememberUpdatedState`. The `pointer-input-lambda-key` compile check (`checks-compose`) enforces it.
   The `design-system-imports` compile check fails on raw imports listed in `DesignSystemWrappers.BANNED`
   (`checks-designsystem`); a wrapper's own import of the raw API takes `// ds-wrapper`.
 - Components: screens are built from the designsystem `Orbit*` wrappers, not raw Material: `OrbitScaffold`
@@ -130,7 +132,8 @@ and fast tests. Read README.md for the module map.
   them through `OverlayCoverScope`/`OverlayUnderlay` (designsystem `SharedElements.kt`); back seeks that flight.
   While an overlay is on the stack it owns back and the keyboard: the screen underneath runs inside
   `BackHandlersEnabled(false)` (`:core:navigation`) and `KeyCommandsEnabled(false)` (`:core:keyboard`). Once it's popped,
-  its flight home only draws: touches pass through it to the screen underneath. Screens keep
+  its flight home only draws: touches pass through it to the screen underneath, and nothing a touch hits may leave
+  composition with it (Compose cancels everything after it in the hit path, so the gesture underneath dies too). Screens keep
   taking input mid-transition; something that shouldn't start then (a sheet over a viewer flying home) checks
   `isScreenSettled` (designsystem). An overlay's controls don't wait for that: they show from the first frame, above the
   flying media (`Modifier.drawAboveFlights`), and go when `isScreenLeaving`.
