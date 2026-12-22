@@ -13,4 +13,7 @@ kotlin {
         // Binds the media cache size setting for the cache budget.
         implementation(project(":core:mediacache"))
     }
+    sourceSets.commonTest.dependencies {
+        implementation(libs.kotlinx.coroutinesTest)
+    }
 }

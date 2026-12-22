@@ -13,6 +13,8 @@ kotlin {
         implementation(project(":core:mediacache"))
         implementation(project(":core:permissions"))
         implementation(project(":data:settings:api"))
+        // Which account is in use: presenters start again when it changes.
+        implementation(project(":data:source:api"))
         implementation(project(":data:diagnostics:api"))
         implementation(project(":data:update:api"))
         implementation(project(":data:applock:api"))

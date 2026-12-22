@@ -1,6 +1,7 @@
 package com.jassycliq.orbit.feature.home
 
 import androidx.compose.runtime.mutableStateOf
+import com.jassycliq.orbit.feature.account.screen.AddAccountScreen
 import com.jassycliq.orbit.feature.communities.screen.CommunitiesScreen
 import com.jassycliq.orbit.feature.communities.screen.CommunityInfoScreen
 import com.jassycliq.orbit.feature.feed.screen.FeedScreen
@@ -121,7 +122,41 @@ class TabStackTest {
         assertTrue(plain.isAtRoot)
     }
 
+    @Test
+    fun switchingAccountsClosesTheScreensOpenedOverTheFirst() {
+        val root = stack.currentRecord
+        stack.push(KOTLIN)
+        stack.push(PROFILE)
+        stack.backward()
+        stack.leaveAccount()
+        assertEquals(root, stack.currentRecord)
+        // Nothing of the old account is left to swipe forward to either.
+        assertEquals(listOf(CommunitiesScreen, HOME), row)
+    }
+
+    @Test
+    fun switchingAccountsOnTheListStaysOnIt() {
+        stack.push(KOTLIN)
+        stack.push(CommunitiesScreen)
+        stack.leaveAccount()
+        assertEquals(CommunitiesScreen, showing)
+        assertEquals(listOf(CommunitiesScreen, HOME), row)
+    }
+
+    /** Add account, opened from a post, switches to the new account while it's still up. */
+    @Test
+    fun whatWasUnderAScreenThatStaysGoesWithIt() {
+        stack.push(KOTLIN)
+        stack.push(AddAccountScreen)
+        stack.leaveAccount()
+        assertEquals(AddAccountScreen, showing)
+        stack.pop()
+        assertEquals(HOME, showing)
+        assertEquals(listOf(CommunitiesScreen, HOME), row)
+    }
+
     private companion object {
+        val PROFILE = CommunityInfoScreen("someone")
         val HOME = FeedScreen(isDefaultFeed = true)
         val KOTLIN = FeedScreen("kotlin")
         val ABOUT = CommunityInfoScreen("kotlin")

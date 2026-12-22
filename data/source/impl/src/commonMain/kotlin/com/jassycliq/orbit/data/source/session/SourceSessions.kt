@@ -2,6 +2,7 @@ package com.jassycliq.orbit.data.source.session
 
 import com.jassycliq.orbit.core.coroutines.AppCoroutineScope
 import com.jassycliq.orbit.data.settings.SettingsRepository
+import com.jassycliq.orbit.data.source.AccountSession
 import com.jassycliq.orbit.data.source.SourceSession
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
@@ -13,9 +14,12 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
@@ -31,7 +35,7 @@ import kotlinx.coroutines.withContext
  */
 @SingleIn(AppScope::class)
 class SourceSessions internal constructor(
-    sessions: Flow<SourceSession>,
+    private val sessions: Flow<SourceSession>,
     private val factory: SourceSessionGraph.Factory,
     private val appScope: CoroutineScope,
 ) {
@@ -56,8 +60,26 @@ class SourceSessions internal constructor(
     /** The active session's graph right now, for one-shot calls. */
     suspend fun active(): SourceSessionGraph = current.first()
 
-    /** The active session's graph if settings have loaded, for calls that can't suspend (routing a tapped link). */
-    fun now(): SourceSessionGraph? = current.replayCache.lastOrNull()
+    /** The graph of the account in use, following switches between accounts and between servers. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val accounts: SharedFlow<AccountSessionGraph> = current
+        .flatMapLatest { it.accounts.current }
+        .shareIn(appScope, SharingStarted.Eagerly, replay = 1)
+
+    val activeAccount: StateFlow<AccountSession?> = accounts.map { it.account }.stateIn(appScope, SharingStarted.Eagerly, null)
+
+    /**
+     * The active account's graph, for one-shot calls. During a switch it waits for the new account's, so a call made
+     * right after one never runs as the account being left.
+     */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    suspend fun account(): AccountSessionGraph = combine(sessions, accounts) { wanted, graph -> graph.takeIf { it.account.source == wanted } }
+        .flatMapLatest { graph -> graph?.auth?.accounts?.map { now -> graph.takeIf { it.account.username == now.active } } ?: flowOf(null) }
+        .filterNotNull()
+        .first()
+
+    /** The active account's graph if there is one yet, for calls that can't suspend (routing a tapped link). */
+    fun accountNow(): AccountSessionGraph? = accounts.replayCache.lastOrNull()
 
     /**
      * Runs [block] on [session]'s graph without switching to it: the active graph if that's the one, otherwise one
@@ -82,4 +104,9 @@ class SourceSessions internal constructor(
     @OptIn(ExperimentalCoroutinesApi::class)
     fun <T> follow(initial: T, select: (SourceSessionGraph) -> StateFlow<T>): StateFlow<T> =
         current.flatMapLatest { select(it) }.stateIn(appScope, SharingStarted.Eagerly, initial)
+
+    /** [follow] for the active account's graph. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun <T> followAccount(initial: T, select: (AccountSessionGraph) -> StateFlow<T>): StateFlow<T> =
+        accounts.flatMapLatest { select(it) }.stateIn(appScope, SharingStarted.Eagerly, initial)
 }

@@ -17,9 +17,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.plus
 
 /**
- * The DataStore a source session keeps its item data in (read history, saved categories, visits). Reddit uses
- * the app's main store, where that data lived before sources existed; each Lemmy instance gets its own file,
- * open while its session is.
+ * The DataStore a source session keeps what its accounts share in (their list and tokens), and what's remembered
+ * while browsing it signed out; each account's own data is in [AccountStorageBindings]. Reddit uses the app's main
+ * store, where it lived before sources existed; each Lemmy instance gets its own file, open while its session is.
  */
 @ContributesTo(SourceSessionScope::class)
 @BindingContainer
@@ -41,5 +41,7 @@ object SessionStorageBindings {
 
     /** `source-lemmy@lemmy.world.preferences_pb`; anything but letters, digits, `.`, `-` and `@` becomes `_`. */
     internal fun sessionFileName(storageScope: String): String =
-        "source-" + storageScope.replace(Regex("[^A-Za-z0-9.@-]"), "_") + ".preferences_pb"
+        "source-" + safeFileName(storageScope) + ".preferences_pb"
 }
+
+internal fun safeFileName(name: String): String = name.replace(Regex("[^A-Za-z0-9.@-]"), "_")

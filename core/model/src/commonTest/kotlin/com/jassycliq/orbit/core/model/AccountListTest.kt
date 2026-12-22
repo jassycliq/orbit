@@ -2,7 +2,6 @@ package com.jassycliq.orbit.core.model
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -28,9 +27,9 @@ class AccountListTest {
 
     @Test
     fun findsAccountsOnAServerAsTyped() {
-        assertTrue(list.hasAccountOn(SourceKind.Lemmy, "https://Lemmy.World/"))
-        assertTrue(list.hasAccountOn(SourceKind.Reddit, ""))
-        assertFalse(list.hasAccountOn(SourceKind.PieFed, "lemmy.world"))
+        assertTrue(list.accountsOn(SourceKind.Lemmy, "https://Lemmy.World/").isNotEmpty())
+        assertTrue(list.accountsOn(SourceKind.Reddit, "").isNotEmpty())
+        assertTrue(list.accountsOn(SourceKind.PieFed, "lemmy.world").isEmpty())
     }
 
     @Test

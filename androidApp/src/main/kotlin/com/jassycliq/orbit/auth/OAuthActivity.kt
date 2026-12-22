@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.os.Bundle
 import android.webkit.CookieManager
 import android.webkit.WebResourceRequest
+import android.webkit.WebStorage
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.ComponentActivity
@@ -30,8 +31,6 @@ class OAuthActivity : ComponentActivity() {
             finish()
             return
         }
-        // Start from a clean session so switching accounts works.
-        CookieManager.getInstance().removeAllCookies(null)
         val webView = WebView(this).apply {
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
@@ -53,7 +52,10 @@ class OAuthActivity : ComponentActivity() {
             WindowInsetsCompat.CONSUMED
         }
         setContentView(webView)
-        webView.loadUrl(url)
+        // Another account's sign-in may have left the site signed in. The page waits until that's gone (cookies clear
+        // in the background), or it would offer to add the same account again.
+        WebStorage.getInstance().deleteAllData()
+        CookieManager.getInstance().removeAllCookies { if (!isDestroyed) webView.loadUrl(url) }
     }
 
     override fun onDestroy() {

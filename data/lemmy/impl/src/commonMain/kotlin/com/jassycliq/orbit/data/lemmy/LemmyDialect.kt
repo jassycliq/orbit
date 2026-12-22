@@ -6,6 +6,7 @@ import com.jassycliq.orbit.core.model.SearchSort
 import com.jassycliq.orbit.core.model.SourceCapabilities
 import com.jassycliq.orbit.core.model.SourceKind
 import com.jassycliq.orbit.data.auth.AuthRepository
+import com.jassycliq.orbit.data.source.ActiveUserScope
 import com.jassycliq.orbit.data.source.ContentRepository
 import com.jassycliq.orbit.data.source.InboxRepository
 import com.jassycliq.orbit.data.source.SourceKey
@@ -92,32 +93,32 @@ internal enum class LemmyDialect(
 }
 
 /*
- * The source maps' entries for both kinds. Each is the session's one Lemmy implementation, which takes its
- * dialect from the session ([LemmyApiClient.dialect]), so Lemmy and PieFed share every line of client code.
+ * The source maps' entries for both kinds. Each is the account's (sign-in: the session's) one Lemmy implementation, which takes its
+ * dialect from the session ([LemmyHttp.dialect]), so Lemmy and PieFed share every line of client code.
  * The maps hold providers, so only the session's own kind is ever built.
  */
 
-@ContributesIntoMap(SourceSessionScope::class, binding = binding<ContentRepository>())
+@ContributesIntoMap(ActiveUserScope::class, binding = binding<ContentRepository>())
 @SourceKey(SourceKind.Lemmy)
 internal class LemmyContentEntry(impl: LemmyContentRepository) : ContentRepository by impl
 
-@ContributesIntoMap(SourceSessionScope::class, binding = binding<ContentRepository>())
+@ContributesIntoMap(ActiveUserScope::class, binding = binding<ContentRepository>())
 @SourceKey(SourceKind.PieFed)
 internal class PieFedContentEntry(impl: LemmyContentRepository) : ContentRepository by impl
 
-@ContributesIntoMap(SourceSessionScope::class, binding = binding<InboxRepository>())
+@ContributesIntoMap(ActiveUserScope::class, binding = binding<InboxRepository>())
 @SourceKey(SourceKind.Lemmy)
 internal class LemmyInboxEntry(impl: LemmyInboxRepository) : InboxRepository by impl
 
-@ContributesIntoMap(SourceSessionScope::class, binding = binding<InboxRepository>())
+@ContributesIntoMap(ActiveUserScope::class, binding = binding<InboxRepository>())
 @SourceKey(SourceKind.PieFed)
 internal class PieFedInboxEntry(impl: LemmyInboxRepository) : InboxRepository by impl
 
-@ContributesIntoMap(SourceSessionScope::class, binding = binding<SubmitRepository>())
+@ContributesIntoMap(ActiveUserScope::class, binding = binding<SubmitRepository>())
 @SourceKey(SourceKind.Lemmy)
 internal class LemmySubmitEntry(impl: LemmySubmitRepository) : SubmitRepository by impl
 
-@ContributesIntoMap(SourceSessionScope::class, binding = binding<SubmitRepository>())
+@ContributesIntoMap(ActiveUserScope::class, binding = binding<SubmitRepository>())
 @SourceKey(SourceKind.PieFed)
 internal class PieFedSubmitEntry(impl: LemmySubmitRepository) : SubmitRepository by impl
 

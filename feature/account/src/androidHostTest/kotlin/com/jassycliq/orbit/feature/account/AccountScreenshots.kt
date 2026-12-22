@@ -51,4 +51,18 @@ class AccountScreenshots : ScreenshotTest() {
     @Test
     @Config(qualifiers = Devices.TABLET)
     fun addAccountTablet() = snapshot("add_account_tablet", content = { AddAccountUi(adding(SourceKind.PieFed, "piefed.social")) })
+
+    /** With accounts there already, the page says a new one joins them. */
+    @Test
+    fun addAnotherAccount() = snapshot("add_account_beside_others", content = { AddAccountUi(anotherOnLemmy) })
+
+    @Test
+    @Config(qualifiers = Devices.FOLDABLE)
+    fun addAnotherAccountFoldable() = snapshot("add_account_beside_others_foldable", content = { AddAccountUi(anotherOnLemmy) })
+
+    @Test
+    @Config(qualifiers = Devices.TABLET)
+    fun addAnotherAccountTablet() = snapshot("add_account_beside_others_tablet", content = { AddAccountUi(anotherOnLemmy) })
+
+    private val anotherOnLemmy get() = adding(SourceKind.Lemmy, "lemmy.world").copy(accountsThere = listOf("jose", "jose_alt"))
 }

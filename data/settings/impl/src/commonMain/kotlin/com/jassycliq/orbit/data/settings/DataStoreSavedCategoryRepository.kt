@@ -6,8 +6,8 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import com.jassycliq.orbit.core.model.ContentRef
 import com.jassycliq.orbit.core.model.SavedCategories
-import com.jassycliq.orbit.data.source.SessionScoped
-import com.jassycliq.orbit.data.source.SourceSessionScope
+import com.jassycliq.orbit.data.source.ActiveUserScope
+import com.jassycliq.orbit.data.source.ActiveUserScoped
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.SingleIn
 import dev.zacsweers.metro.binding
@@ -15,11 +15,11 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
-// One per source session (Reddit, or a Lemmy instance), on that session's own DataStore.
-@ContributesBinding(SourceSessionScope::class, binding = binding<@SessionScoped SavedCategoryRepository>())
-@SingleIn(SourceSessionScope::class)
+// One per account session (see ActiveUserScope), on that account's own DataStore.
+@ContributesBinding(ActiveUserScope::class, binding = binding<@ActiveUserScoped SavedCategoryRepository>())
+@SingleIn(ActiveUserScope::class)
 internal class DataStoreSavedCategoryRepository(
-    @SessionScoped private val dataStore: DataStore<Preferences>,
+    @ActiveUserScoped private val dataStore: DataStore<Preferences>,
 ) : SavedCategoryRepository {
 
     override val categories: Flow<List<String>> =
@@ -63,8 +63,11 @@ internal class DataStoreSavedCategoryRepository(
 
     private fun encode(map: Map<String, String>): Set<String> = map.mapTo(HashSet()) { (k, v) -> "$k\t$v" }
 
-    private companion object {
-        val CATEGORIES = stringSetPreferencesKey("saved_categories")
-        val ASSIGNMENTS = stringSetPreferencesKey("saved_category_assignments")
+    internal companion object {
+        private val CATEGORIES = stringSetPreferencesKey("saved_categories")
+        private val ASSIGNMENTS = stringSetPreferencesKey("saved_category_assignments")
+
+        /** What an account takes over from its server's store (see AccountStorageBindings). */
+        val KEYS: List<Preferences.Key<*>> = listOf(CATEGORIES, ASSIGNMENTS)
     }
 }

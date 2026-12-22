@@ -27,10 +27,10 @@ import com.jassycliq.orbit.core.model.Subreddit
 import com.jassycliq.orbit.core.model.TimeRange
 import com.jassycliq.orbit.core.model.UserProfile
 import com.jassycliq.orbit.core.model.VoteDirection
+import com.jassycliq.orbit.data.source.ActiveUserCoroutineScope
+import com.jassycliq.orbit.data.source.ActiveUserScope
 import com.jassycliq.orbit.data.source.ContentRepository
 import com.jassycliq.orbit.data.source.NotSignedInException
-import com.jassycliq.orbit.data.source.SessionCoroutineScope
-import com.jassycliq.orbit.data.source.SourceSessionScope
 import com.jassycliq.orbit.data.source.UnsupportedBySourceException
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
@@ -51,15 +51,14 @@ import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 
 @Inject
-@SingleIn(SourceSessionScope::class)
+@SingleIn(ActiveUserScope::class)
 internal class LemmyContentRepository(
     private val api: LemmyApiClient,
-    private val session: LemmySession,
-    @SessionCoroutineScope sessionScope: CoroutineScope,
+    @ActiveUserCoroutineScope accountScope: CoroutineScope,
 ) : ContentRepository {
 
     /** The session's instance (`https://lemmy.world`), or null before one is picked. */
-    private val baseUrl: String? = session.baseUrl
+    private val baseUrl: String? = api.baseUrlOrNull
 
     private val dialect = api.dialect
 
@@ -68,7 +67,7 @@ internal class LemmyContentRepository(
     // Instances can turn downvotes off; the site settings say so. Until they load (or if they can't), assume on.
     override val capabilities: StateFlow<SourceCapabilities> =
         flow { emit(lemmyCapabilities(dialect.capabilities, baseUrl?.let { runSuspendCatching { api.getOrNull("/site") }.getOrNull() })) }
-            .stateIn(sessionScope, SharingStarted.Eagerly, dialect.capabilities)
+            .stateIn(accountScope, SharingStarted.Eagerly, dialect.capabilities)
 
     override fun route(url: String): LinkTarget = LemmyLinks.route(url, baseUrl)
 
@@ -320,7 +319,7 @@ internal class LemmyContentRepository(
     private var nsfwBlur: Pair<String, Boolean?>? = null
 
     override suspend fun accountBlursNsfw(): Boolean? {
-        val token = session.token() ?: return null
+        val token = api.token() ?: return null
         nsfwBlur?.let { (key, value) -> if (key == token) return value }
         val value = api.get("/site").obj("my_user")?.obj("local_user_view")?.obj("local_user")?.bool("blur_nsfw")
         nsfwBlur = token to value

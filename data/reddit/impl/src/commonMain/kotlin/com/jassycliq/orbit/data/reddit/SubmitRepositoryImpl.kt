@@ -4,8 +4,8 @@ import com.jassycliq.orbit.core.model.PostSubmission
 import com.jassycliq.orbit.core.model.SourceKind
 import com.jassycliq.orbit.core.model.SubmitOptions
 import com.jassycliq.orbit.core.model.Subreddit
+import com.jassycliq.orbit.data.source.ActiveUserScope
 import com.jassycliq.orbit.data.source.SourceKey
-import com.jassycliq.orbit.data.source.SourceSessionScope
 import com.jassycliq.orbit.data.source.SubmitRepository
 import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metro.SingleIn
@@ -13,8 +13,8 @@ import dev.zacsweers.metro.binding
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 
-@SingleIn(SourceSessionScope::class)
-@ContributesIntoMap(SourceSessionScope::class, binding = binding<SubmitRepository>())
+@SingleIn(ActiveUserScope::class)
+@ContributesIntoMap(ActiveUserScope::class, binding = binding<SubmitRepository>())
 @SourceKey(SourceKind.Reddit)
 internal class SubmitRepositoryImpl(private val api: RedditApiClient) : SubmitRepository {
 

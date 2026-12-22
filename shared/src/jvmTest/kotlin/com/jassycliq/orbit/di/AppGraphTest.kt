@@ -3,6 +3,9 @@ package com.jassycliq.orbit.di
 import com.jassycliq.orbit.data.auth.OAuthLaunchResult
 import com.jassycliq.orbit.data.auth.OAuthLauncher
 import com.jassycliq.orbit.data.platform.PlatformContext
+import com.jassycliq.orbit.feature.account.AddAccountPresenter
+import com.jassycliq.orbit.feature.account.screen.AddAccountScreen
+import com.jassycliq.orbit.feature.app.PerAccountPresenter
 import com.jassycliq.orbit.feature.inbox.InboxPresenter
 import com.jassycliq.orbit.feature.inbox.screen.InboxScreen
 import com.jassycliq.orbit.feature.post.PostPresenter
@@ -33,7 +36,9 @@ class AppGraphTest {
     @Test
     fun presentersAreBuiltFromCircuitProvidedParameters() {
         val circuit = (graph as AppGraph).circuit
-        assertIs<InboxPresenter>(circuit.presenter(InboxScreen, Navigator.NoOp))
-        assertIs<PostPresenter>(circuit.presenter(PostScreen("abc123"), Navigator.NoOp))
+        assertIs<InboxPresenter>(assertIs<PerAccountPresenter<*>>(circuit.presenter(InboxScreen, Navigator.NoOp)).delegate)
+        assertIs<PostPresenter>(assertIs<PerAccountPresenter<*>>(circuit.presenter(PostScreen("abc123"), Navigator.NoOp)).delegate)
+        // Adding an account goes on while the app switches to it.
+        assertIs<AddAccountPresenter>(circuit.presenter(AddAccountScreen, Navigator.NoOp))
     }
 }

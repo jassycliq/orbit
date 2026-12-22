@@ -29,7 +29,7 @@ class SourceSessionsTest {
         active.value = world
         runCurrent()
         history.markRead("b")
-        assertEquals(listOf("b"), (sessions.active() as FakeSessionGraph).readHistory.readPostIds.value)
+        assertEquals(listOf("b"), (sessions.account() as FakeAccountGraph).readHistory.readPostIds.value)
     }
 
     @Test

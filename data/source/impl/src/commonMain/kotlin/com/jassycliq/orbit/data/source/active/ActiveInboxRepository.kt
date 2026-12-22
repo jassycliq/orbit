@@ -12,14 +12,14 @@ import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.flow.StateFlow
 
-/** The [InboxRepository] features get: the picked source's inbox and unread badge. */
+/** The [InboxRepository] features get: the active account's inbox and unread badge. */
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)
 internal class ActiveInboxRepository(private val sessions: SourceSessions) : InboxRepository {
 
-    private suspend fun source(): InboxRepository = sessions.active().inbox
+    private suspend fun source(): InboxRepository = sessions.account().inbox
 
-    override val unreadCount: StateFlow<Int> = sessions.follow(0) { it.inbox.unreadCount }
+    override val unreadCount: StateFlow<Int> = sessions.followAccount(0) { it.inbox.unreadCount }
 
     override suspend fun refreshUnreadCount() = source().refreshUnreadCount()
 

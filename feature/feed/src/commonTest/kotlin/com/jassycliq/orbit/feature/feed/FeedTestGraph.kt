@@ -63,7 +63,7 @@ internal class FakeAuth : AuthRepository {
     override val authState = MutableStateFlow<AuthState>(AuthState.SignedOut)
     override val accounts = MutableStateFlow(Accounts())
     override suspend fun beginAuthorization(): AuthorizationRequest = unused()
-    override suspend fun completeAuthorization(redirectUrl: String): Result<AuthState.SignedIn> = unused()
+    override suspend fun completeAuthorization(request: AuthorizationRequest, redirectUrl: String): Result<AuthState.SignedIn> = unused()
     override suspend fun switchAccount(username: String) = unused()
     override suspend fun removeAccount(username: String) = unused()
     override suspend fun moveAccount(from: Int, to: Int) = unused()

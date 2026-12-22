@@ -8,8 +8,8 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import com.jassycliq.orbit.core.model.FeedSortChoice
 import com.jassycliq.orbit.core.model.CommunityList
-import com.jassycliq.orbit.data.source.SessionScoped
-import com.jassycliq.orbit.data.source.SourceSessionScope
+import com.jassycliq.orbit.data.source.ActiveUserScope
+import com.jassycliq.orbit.data.source.ActiveUserScoped
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.SingleIn
 import dev.zacsweers.metro.binding
@@ -17,11 +17,11 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
-// One per source session (Reddit, or a Lemmy instance), on that session's own DataStore.
-@ContributesBinding(SourceSessionScope::class, binding = binding<@SessionScoped CommunityPrefsRepository>())
-@SingleIn(SourceSessionScope::class)
+// One per account session (see ActiveUserScope), on that account's own DataStore.
+@ContributesBinding(ActiveUserScope::class, binding = binding<@ActiveUserScoped CommunityPrefsRepository>())
+@SingleIn(ActiveUserScope::class)
 internal class DataStoreCommunityPrefsRepository(
-    @SessionScoped private val dataStore: DataStore<Preferences>,
+    @ActiveUserScoped private val dataStore: DataStore<Preferences>,
 ) : CommunityPrefsRepository {
 
     override val favorites: Flow<List<String>> = dataStore.data.map { it.favorites() }.distinctUntilChanged()
@@ -65,10 +65,13 @@ internal class DataStoreCommunityPrefsRepository(
         this[FAVORITES] = names.joinToString("\n")
     }
 
-    private companion object {
-        val FAVORITES = stringPreferencesKey("community_favorites")
-        val DEFAULT_FEED = stringPreferencesKey("community_default_feed")
-        val DEFAULT_FEED_TITLE = stringPreferencesKey("community_default_feed_title")
-        val FEED_SORTS = stringSetPreferencesKey("community_feed_sorts")
+    internal companion object {
+        private val FAVORITES = stringPreferencesKey("community_favorites")
+        private val DEFAULT_FEED = stringPreferencesKey("community_default_feed")
+        private val DEFAULT_FEED_TITLE = stringPreferencesKey("community_default_feed_title")
+        private val FEED_SORTS = stringSetPreferencesKey("community_feed_sorts")
+
+        /** What an account takes over from its server's store (see AccountStorageBindings). */
+        val KEYS: List<Preferences.Key<*>> = listOf(FAVORITES, DEFAULT_FEED, DEFAULT_FEED_TITLE, FEED_SORTS)
     }
 }

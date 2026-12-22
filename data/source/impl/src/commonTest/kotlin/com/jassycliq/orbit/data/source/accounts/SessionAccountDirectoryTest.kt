@@ -3,12 +3,10 @@ package com.jassycliq.orbit.data.source.accounts
 import com.jassycliq.orbit.core.model.AccountChange
 import com.jassycliq.orbit.core.model.Accounts
 import com.jassycliq.orbit.core.model.ApiCredentials
-import com.jassycliq.orbit.core.model.AuthState
 import com.jassycliq.orbit.core.model.SourceAccount
 import com.jassycliq.orbit.core.model.SourceKind
-import com.jassycliq.orbit.data.auth.AuthRepository
-import com.jassycliq.orbit.data.auth.AuthorizationRequest
 import com.jassycliq.orbit.data.settings.testing.InMemorySettingsRepository
+import com.jassycliq.orbit.data.source.session.FakeAccounts
 import com.jassycliq.orbit.data.source.session.FakeSessionGraph
 import com.jassycliq.orbit.data.source.session.SourceSessions
 import kotlin.test.Test
@@ -80,12 +78,41 @@ class SessionAccountDirectoryTest {
         assertEquals(lem, directory.accounts.value.active)
         assertEquals("https://lemmy.world/", settings.credentials.value.lemmyInstance)
 
-        val added = directory.signInWithPassword(SourceKind.Lemmy, "https://lemmy.ml/", "new", PASSWORD).getOrThrow()
+        val added = directory.signInWithPassword(SourceKind.Lemmy, "https://lemmy.ml/", "new", FakeAccounts.PASSWORD).getOrThrow()
         runCurrent()
         assertEquals(SourceAccount(SourceKind.Lemmy, "lemmy.ml", "new"), added)
         assertEquals(added, directory.accounts.value.active)
         // The other instance's accounts are still listed.
         assertTrue(lem in directory.accounts.value.accounts)
+    }
+
+    @Test
+    fun addingASecondAccountKeepsTheFirst() = runTest {
+        val directory = directory()
+        for (name in listOf("second", "third")) {
+            val added = directory.signInWithPassword(SourceKind.PieFed, "piefed.social", name, FakeAccounts.PASSWORD).getOrThrow()
+            assertEquals(added, directory.accounts.value.active)
+        }
+        assertEquals(listOf("pie", "second", "third"), directory.accounts.value.accountsOn(SourceKind.PieFed, "piefed.social").map { it.username })
+        directory.apply(AccountChange.SwitchTo(pie))
+        runCurrent()
+        assertEquals(pie, directory.accounts.value.active)
+    }
+
+    @Test
+    fun signingInOnAWebsiteStaysPutUntilItWorked() = runTest {
+        val directory = directory()
+        val request = directory.beginWebsiteSignIn(SourceKind.Reddit)
+        runCurrent()
+        assertEquals(lem, directory.accounts.value.active)
+        assertTrue(directory.completeWebsiteSignIn(SourceKind.Reddit, request, "orbit://?error=access_denied").isFailure)
+        runCurrent()
+        assertEquals(lem, directory.accounts.value.active)
+
+        val added = directory.completeWebsiteSignIn(SourceKind.Reddit, request, "orbit://?code=blue").getOrThrow()
+        runCurrent()
+        assertEquals(added, directory.accounts.value.active)
+        assertEquals(listOf("red", "blue"), directory.accounts.value.accountsOn(SourceKind.Reddit, "").map { it.username })
     }
 
     @Test
@@ -116,24 +143,5 @@ class SessionAccountDirectoryTest {
         override suspend fun save(accounts: List<SourceAccount>) {
             saved = accounts
         }
-    }
-
-    private class FakeAccounts(override val accounts: MutableStateFlow<Accounts>) : AuthRepository {
-        override val authState = MutableStateFlow<AuthState>(AuthState.SignedOut)
-        override suspend fun switchAccount(username: String) { accounts.value = accounts.value.switchTo(username) }
-        override suspend fun removeAccount(username: String) { accounts.value = accounts.value.remove(username) }
-        override suspend fun moveAccount(from: Int, to: Int) = Unit
-        override suspend fun signOut() = Unit
-        override suspend fun beginAuthorization(): AuthorizationRequest = error("unused")
-        override suspend fun completeAuthorization(redirectUrl: String): Result<AuthState.SignedIn> = error("unused")
-        override suspend fun signInWithPassword(username: String, password: String, twoFactorCode: String?): Result<AuthState.SignedIn> {
-            if (password != PASSWORD) return Result.failure(IllegalArgumentException("Wrong password"))
-            accounts.value = accounts.value.add(username)
-            return Result.success(AuthState.SignedIn(username))
-        }
-    }
-
-    private companion object {
-        const val PASSWORD = "right"
     }
 }

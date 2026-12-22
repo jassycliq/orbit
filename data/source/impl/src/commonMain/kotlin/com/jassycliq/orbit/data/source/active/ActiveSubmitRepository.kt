@@ -13,7 +13,7 @@ import dev.zacsweers.metro.SingleIn
 @ContributesBinding(AppScope::class)
 internal class ActiveSubmitRepository(private val sessions: SourceSessions) : SubmitRepository {
 
-    private suspend fun source(): SubmitRepository = sessions.active().submit
+    private suspend fun source(): SubmitRepository = sessions.account().submit
 
     override suspend fun submitOptions(community: String): SubmitOptions = source().submitOptions(community)
 

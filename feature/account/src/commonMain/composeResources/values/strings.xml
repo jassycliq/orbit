@@ -23,5 +23,6 @@
     <string name="account_instance">Server</string>
     <string name="account_instance_example_lemmy">lemmy.world</string>
     <string name="account_instance_example_piefed">piefed.social</string>
+    <string name="account_already_there">Already signed in: %1$s. Signing in again adds another account and keeps these.</string>
     <string name="account_browse_signed_out">Browse %1$s without an account</string>
 </resources>
