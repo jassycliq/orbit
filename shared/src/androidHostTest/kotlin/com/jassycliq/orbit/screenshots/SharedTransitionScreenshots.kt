@@ -39,6 +39,8 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshots.Snapshot
@@ -73,6 +75,7 @@ import com.jassycliq.orbit.feature.media.MediaViewerState
 import com.jassycliq.orbit.feature.media.ViewerPlayback
 import com.jassycliq.orbit.feature.media.MediaViewerUi
 import com.jassycliq.orbit.feature.media.screen.MediaItem
+import com.jassycliq.orbit.feature.media.screen.toViewerItems
 import com.jassycliq.orbit.feature.post.PostState
 import com.jassycliq.orbit.feature.post.PostUi
 import com.jassycliq.orbit.feature.post.screen.PostScreen
@@ -82,6 +85,7 @@ import com.slack.circuit.runtime.presenter.presenterOf
 import com.slack.circuit.sharedelements.ProvideAnimatedTransitionScope
 import com.slack.circuit.sharedelements.ProvideStaticAnimatedTransitionScope
 import com.slack.circuit.sharedelements.SharedElementTransitionScope.AnimatedScope.Navigation
+import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 import org.junit.Rule
@@ -193,7 +197,7 @@ class SharedTransitionScreenshots : ScreenshotTest() {
     @Config(qualifiers = Devices.TABLET)
     fun tabletSelectVideoPost() {
         firstPost = videoPost
-        val players = SharedVideoPlayers(PlaybackMemory(), RedEngine, HostedVideoLookup.None)
+        val players = SharedVideoPlayers(PlaybackMemory(), SolidEngine(), HostedVideoLookup.None)
         midFlight("transition_tablet_select_video_post") { picked ->
             CompositionLocalProvider(
                 LocalSharedVideoPlayers provides players,
@@ -335,6 +339,105 @@ class SharedTransitionScreenshots : ScreenshotTest() {
     @Config(qualifiers = Devices.TABLET)
     fun tabletPostToViewer() = midFlight("transition_tablet_post_to_viewer") { open -> Overlay(open, { FeedPanes(mediaPost) }, { MediaViewerUi(viewer) }) }
 
+    /** The viewer opened from the pane is the pane's business: the row's thumbnail of the same post never changes, there or back. */
+    @Test
+    @Config(qualifiers = Devices.TABLET)
+    fun rowIgnoresVideoOpenedFromPane() = viewerOverPane(tallVideo(isGif = false), PostLayout.Compact)
+
+    @Test
+    @Config(qualifiers = Devices.TABLET)
+    fun rowIgnoresGifOpenedFromPane() = viewerOverPane(tallVideo(isGif = true), PostLayout.Compact)
+
+    @Test
+    @Config(qualifiers = Devices.TABLET)
+    fun rowIgnoresImageOpenedFromPane() = viewerOverPane(mediaPost, PostLayout.Compact)
+
+    @Test
+    @Config(qualifiers = Devices.TABLET)
+    fun largeRowIgnoresVideoOpenedFromPane() = viewerOverPane(tallVideo(isGif = false), PostLayout.Large)
+
+    /** Opened from the thumbnail itself, the video does come home to it and stays there. */
+    @Test
+    @Config(qualifiers = Devices.TABLET)
+    fun rowTakesVideoOpenedFromIt() {
+        val stage = ViewerStage(tallVideo(isGif = false), PostLayout.Compact)
+        stage.playOn()
+        assertEquals(0, stage.rowFrame().playedPixels(), "The row shows the video before it was opened")
+        stage.show(viewer = true)
+        stage.show(viewer = false)
+        assertTrue(stage.rowFrame().playedPixels() > 0, "The video didn't land in its row")
+    }
+
+    private fun viewerOverPane(post: Post, layout: PostLayout) {
+        val stage = ViewerStage(post, layout)
+        stage.pick()
+        val before = stage.rowFrame()
+        val check = { frame: List<Color> -> assertEquals(0, frame.playedPixels(), "The row's thumbnail joined the viewer's flight") }
+        check(before)
+        stage.show(viewer = true, eachFrame = check)
+        stage.show(viewer = false, eachFrame = check)
+        assertEquals(before, stage.rowFrame(), "The row changed after the viewer closed")
+    }
+
+    private fun tallVideo(isGif: Boolean) =
+        mediaPost.copy(media = Media.Video("https://v.example.com/tall.mp4", hlsUrl = null, 900, 1600, posterUrl = null, isGif = isGif))
+
+    /** The feed beside its pane with the viewer over both, driven frame by frame. Tall media stays clear of the list while it flies. */
+    private inner class ViewerStage(private val post: Post, private val layout: PostLayout) {
+        private val picked = mutableStateOf<Post?>(null)
+        private val open = mutableStateOf(false)
+        private val engine = SolidEngine()
+        private val players = SharedVideoPlayers(PlaybackMemory(), engine, HostedVideoLookup.None)
+        private val state = viewer.copy(items = checkNotNull(post.media.toViewerItems()))
+
+        init {
+            firstPost = post
+            compose.mainClock.autoAdvance = false
+            compose.setContent {
+                OrbitSurface(dark = false, pureBlack = false) {
+                    CompositionLocalProvider(LocalSharedVideoPlayers provides players) {
+                        Overlay(open.value, { FeedPanes(picked.value, layout) }, { MediaViewerUi(state) })
+                    }
+                }
+            }
+            compose.mainClock.advanceTimeBy(SETTLE_MS)
+        }
+
+        /** Opens the post in the pane, where its video plays on. */
+        fun pick() {
+            change { picked.value = post }
+            playOn()
+        }
+
+        /** From here on the video's picture is one no row has shown ([PLAYED]). */
+        fun playOn() = change { engine.picture = PLAYED }
+
+        fun show(viewer: Boolean, eachFrame: (List<Color>) -> Unit = {}) = change(eachFrame) { open.value = viewer }
+
+        private fun change(eachFrame: (List<Color>) -> Unit = {}, change: () -> Unit) {
+            compose.runOnUiThread {
+                change()
+                Snapshot.sendApplyNotifications()
+            }
+            repeat(FLIGHT_FRAMES) {
+                compose.mainClock.advanceTimeByFrame()
+                compose.waitForIdle()
+                eachFrame(rowFrame())
+            }
+            compose.mainClock.advanceTimeBy(SETTLE_MS)
+            compose.waitForIdle()
+        }
+
+        /** The list's side of the window, sampled. */
+        fun rowFrame(): List<Color> {
+            val frame = compose.onRoot().captureToImage().toPixelMap()
+            return (0 until frame.height step 6).flatMap { y -> (0 until frame.width * 3 / 10 step 6).map { x -> frame[x, y] } }
+        }
+    }
+
+    /** Pixels of [PLAYED], also as the viewer's backdrop dims it. */
+    private fun List<Color>.playedPixels(): Int = count { it.blue > 0.2f && it.red < 0.02f && it.green < 0.02f }
+
     /** While its post is open, a row shows what it did before: each part that flew out has a stand-in. */
     @Test
     @Config(qualifiers = Devices.TABLET)
@@ -421,6 +524,8 @@ class SharedTransitionScreenshots : ScreenshotTest() {
         const val MID_FLIGHT_MS = 64L
         const val LANDING_FRAMES = 60
         const val FRAME_MS = 16L
+        const val FLIGHT_FRAMES = 45
+        val PLAYED = Color.Blue
         const val DRAG_STEPS = 40
 
         /** Of the window's height. */
@@ -430,13 +535,15 @@ class SharedTransitionScreenshots : ScreenshotTest() {
         const val WIDE_FOLDABLE = "w932dp-h704dp-large-notlong-notround-any-420dpi-keyshidden-nonav"
     }
 
-    /** Robolectric has no decoder, so a stand-in player draws plain red. */
-    private object RedEngine : VideoEngine {
-        override fun createPlayer(source: VideoSource, loop: Boolean, muted: Boolean, startPositionMs: Long): VideoPlayer = RedPlayer()
+    /** Robolectric has no decoder, so a stand-in player draws a plain color: red until a test changes the [picture]. */
+    private class SolidEngine : VideoEngine {
+        var picture by mutableStateOf(Color.Red)
+
+        override fun createPlayer(source: VideoSource, loop: Boolean, muted: Boolean, startPositionMs: Long): VideoPlayer = SolidPlayer(picture = { picture })
         override fun preload(source: VideoSource, startPositionMs: Long) = VideoPreload.None
     }
 
-    private class RedPlayer : VideoPlayer() {
+    private class SolidPlayer(private val picture: () -> Color) : VideoPlayer() {
         init {
             aspectRatio = 16f / 9f
         }
@@ -444,11 +551,11 @@ class SharedTransitionScreenshots : ScreenshotTest() {
         @Composable
         override fun Surface(modifier: Modifier, contentScale: ContentScale, onDrawingChange: (Boolean) -> Unit) {
             LaunchedEffect(Unit) { onDrawingChange(true) }
-            Box(modifier.fillMaxSize().background(Color.Red))
+            Box(modifier.fillMaxSize().background(picture()))
         }
 
         override fun captureFrame(): ImageBitmap =
-            Bitmap.createBitmap(16, 9, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.Red.toArgb()) }.asImageBitmap()
+            Bitmap.createBitmap(16, 9, Bitmap.Config.ARGB_8888).apply { eraseColor(picture().toArgb()) }.asImageBitmap()
 
         override fun play() = Unit
         override fun pause() = Unit

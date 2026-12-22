@@ -387,6 +387,34 @@ private class RowScope(override val transition: Transition<EnterExitState>) : An
 
 private val LocalRowScope = compositionLocalOf<RowScope?> { null }
 
+/** Where the item of the [SharedRow] around an element is, for content that must not follow what the pane's copy does. */
+enum class RowItemPlace {
+    /** Nowhere but here (also outside any [SharedRow]): this copy is the one that flies. */
+    Row,
+
+    /** On its way to the pane beside the list, which takes over what the row was showing. */
+    Leaving,
+
+    /** In the pane. Whatever opens from there flies from the pane's copy, and the row's stays as it is. */
+    Pane,
+
+    /** On its way back from the pane. */
+    Returning,
+}
+
+val rowItemPlace: RowItemPlace
+    @Composable get() {
+        val row = LocalRowScope.current?.transition ?: return RowItemPlace.Row
+        val leaving = row.targetState == EnterExitState.PostExit
+        return when {
+            row.isSettled -> RowItemPlace.Row
+            !leaving -> RowItemPlace.Returning
+            // An overlay can open from the pane before the row's own transition has quite settled.
+            row.isCovered || currentSharedScope()?.findAnimatedScope(OverlayCoverScope)?.transition?.isSettled == false -> RowItemPlace.Pane
+            else -> RowItemPlace.Leaving
+        }
+    }
+
 /** Inside the copy that holds a flown part's place in its row; the copy itself has nothing to fly. */
 private val LocalRowStandIn = staticCompositionLocalOf { false }
 
